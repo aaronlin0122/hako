@@ -1,0 +1,40 @@
+import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import { cn } from '@/lib/cn';
+
+type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> & {
+  label: string;
+  hint?: ReactNode;
+  error?: string | undefined;
+  mono?: boolean;
+  onValueChange: (value: string) => void;
+};
+
+/** A labelled text input with an optional hint and error message. */
+export function Field({ label, hint, error, mono, className, onValueChange, ...input }: FieldProps) {
+  const id = useId();
+  const describedBy = `${id}-desc`;
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      <input
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? describedBy : undefined}
+        className={cn(
+          'h-11 rounded-lg border border-line bg-bg px-3 text-fg outline-none placeholder:text-fg-faint focus:border-fg',
+          error && 'border-accent',
+          mono && 'font-mono text-[13px]',
+        )}
+        onChange={(e) => onValueChange(e.target.value)}
+        {...input}
+      />
+      {(error || hint) && (
+        <span id={describedBy} className={cn('text-[12.5px]', error ? 'text-accent' : 'text-fg-subtle')}>
+          {error ?? hint}
+        </span>
+      )}
+    </div>
+  );
+}

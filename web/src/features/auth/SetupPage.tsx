@@ -1,0 +1,131 @@
+import { useForm } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
+import { z } from 'zod';
+import { api, errorMessage, unwrap } from '@/api/client';
+import { meQuery, statusQuery } from '@/api/queries';
+import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { AuthFootnote, AuthLayout } from './AuthLayout';
+import { PasswordStrength } from './PasswordStrength';
+import { displayNameSchema, firstError, passwordSchema, usernameSchema } from './schemas';
+
+const setupSchema = z.object({
+  username: usernameSchema,
+  displayName: displayNameSchema,
+  password: passwordSchema,
+  libraryRoot: z.string().trim().min(1, '請填媒體庫的位置'),
+});
+
+/** First run: create the admin and choose the library root. */
+export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [submitError, setSubmitError] = useState<string>();
+
+  const form = useForm({
+    defaultValues: { username: '', displayName: '', password: '', libraryRoot: 'D:\\Library' },
+    validators: { onSubmit: setupSchema },
+    onSubmit: async ({ value }) => {
+      setSubmitError(undefined);
+      try {
+        const user = await unwrap(api.POST('/setup', { body: value }));
+        queryClient.setQueryData(meQuery.queryKey, user);
+        queryClient.setQueryData(statusQuery.queryKey, (s) => s && { ...s, setupRequired: false });
+        await navigate({ to: '/' });
+      } catch (err) {
+        setSubmitError(errorMessage(err));
+      }
+    },
+  });
+
+  if (!allowedHere) {
+    return (
+      <AuthLayout title="還沒設定好" intro="hako 還沒有管理員。第一次設定只能在執行 hako 的那台電腦上進行。">
+        <AuthFootnote>
+          <span>請在那台電腦打開 http://localhost:8080。</span>
+        </AuthFootnote>
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout title="第一次設定" intro="建立管理員帳號，並選好媒體庫要放哪裡。這一頁只有在這台電腦上打開才看得到。">
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.Field name="displayName">
+          {(field) => (
+            <Field
+              label="你的名字"
+              hint="朋友看到的名字。"
+              autoFocus
+              value={field.state.value}
+              onValueChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={firstError(field.state.meta.errors)}
+            />
+          )}
+        </form.Field>
+        <form.Field name="username">
+          {(field) => (
+            <Field
+              label="管理員帳號"
+              hint="登入用，英文字母、數字或底線。"
+              autoComplete="username"
+              value={field.state.value}
+              onValueChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={firstError(field.state.meta.errors)}
+            />
+          )}
+        </form.Field>
+        <form.Field name="password">
+          {(field) => (
+            <Field
+              label="密碼"
+              type="password"
+              autoComplete="new-password"
+              value={field.state.value}
+              onValueChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={firstError(field.state.meta.errors)}
+              hint={<PasswordStrength password={field.state.value} />}
+            />
+          )}
+        </form.Field>
+        <form.Field name="libraryRoot">
+          {(field) => (
+            <Field
+              label="媒體庫根目錄"
+              hint="會在底下建立 anime 和 files 兩個資料夾，原本的檔案不會被動到。"
+              mono
+              value={field.state.value}
+              onValueChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={firstError(field.state.meta.errors)}
+            />
+          )}
+        </form.Field>
+        {submitError && (
+          <p role="alert" className="text-accent">
+            {submitError}
+          </p>
+        )}
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <Button type="submit" disabled={submitting} className="h-11">
+              {submitting ? '設定中…' : '完成設定'}
+            </Button>
+          )}
+        </form.Subscribe>
+      </form>
+    </AuthLayout>
+  );
+}

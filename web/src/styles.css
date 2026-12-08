@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. The palette is warm neutrals with one accent; the theme
+ * follows the system (light/dark). Components use these names only, never
+ * raw colours, so a later restyle changes this file and nothing else.
+ */
+:root {
+  --c-bg: #ffffff;
+  --c-surface: #f6f5f3;
+  --c-hover: #f1f0ed;
+  --c-fg: #2f2e2b;
+  --c-fg-muted: #5c5a55;
+  --c-fg-subtle: #7a7873;
+  --c-fg-faint: #a9a6a0;
+  --c-line: #e8e6e1;
+  --c-line-soft: #f1efeb;
+  --c-primary: #2f2e2b;
+  --c-on-primary: #ffffff;
+  --c-accent: #b4532a;
+  --c-ok: #3f7a4f;
+  --c-avatar: #e9e1d6;
+  --c-on-avatar: #6b5b45;
+  --c-danger-bg: #f9ece7;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-bg: #191918;
+    --c-surface: #232321;
+    --c-hover: #2a2a28;
+    --c-fg: #ecebe8;
+    --c-fg-muted: #c2c0bb;
+    --c-fg-subtle: #9a9892;
+    --c-fg-faint: #6e6c67;
+    --c-line: #34332f;
+    --c-line-soft: #2a2926;
+    --c-primary: #ecebe8;
+    --c-on-primary: #191918;
+    --c-accent: #e0875f;
+    --c-ok: #7bb68a;
+    --c-avatar: #3a342c;
+    --c-on-avatar: #d9c7ad;
+    --c-danger-bg: #3a2620;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --font-sans: Inter, 'Noto Sans TC', 'Microsoft JhengHei UI', 'PingFang TC', system-ui, sans-serif;
+  --font-mono: ui-monospace, Consolas, 'Cascadia Mono', monospace;
+
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-hover: var(--c-hover);
+  --color-fg: var(--c-fg);
+  --color-fg-muted: var(--c-fg-muted);
+  --color-fg-subtle: var(--c-fg-subtle);
+  --color-fg-faint: var(--c-fg-faint);
+  --color-line: var(--c-line);
+  --color-line-soft: var(--c-line-soft);
+  --color-primary: var(--c-primary);
+  --color-on-primary: var(--c-on-primary);
+  --color-accent: var(--c-accent);
+  --color-ok: var(--c-ok);
+  --color-avatar: var(--c-avatar);
+  --color-on-avatar: var(--c-on-avatar);
+  --color-danger-bg: var(--c-danger-bg);
+}
+
+@layer base {
+  html {
+    @apply bg-bg font-sans text-[14px] text-fg antialiased;
+  }
+  ::selection {
+    @apply bg-accent/20;
+  }
+}

@@ -1,0 +1,150 @@
+// Command hako is the whole application: the web server, the Windows service
+// wrapper and the tray icon, in one executable.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+
+	"github.com/aaronlin0122/hako/internal/api"
+	"github.com/aaronlin0122/hako/internal/app"
+	"github.com/aaronlin0122/hako/internal/config"
+	"github.com/aaronlin0122/hako/internal/tray"
+	"github.com/aaronlin0122/hako/internal/winsvc"
+)
+
+// version is set at build time with -ldflags "-X main.version=v0.1.0".
+var version = "dev"
+
+const usage = `hako %s
+
+用法：
+  hako [run] [--data 資料夾] [--addr 位址]   在前景執行網站
+  hako service install [--data …] [--addr …]  安裝成 Windows 服務（需系統管理員）
+  hako service uninstall|start|stop           管理 Windows 服務
+  hako tray [--addr …]                        顯示系統匣圖示
+  hako openapi                                輸出 API 的 OpenAPI 文件
+  hako version                                顯示版本
+`
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "hako:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	cmd := "run"
+	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
+		cmd, args = args[0], args[1:]
+	}
+	switch cmd {
+	case "run":
+		cfg, err := parseConfig("run", args)
+		if err != nil {
+			return err
+		}
+		return serve(cfg)
+	case "service":
+		return serviceCmd(args)
+	case "tray":
+		cfg, err := parseConfig("tray", args)
+		if err != nil {
+			return err
+		}
+		return tray.Run(tray.LocalURL(cfg.Addr))
+	case "openapi":
+		return printOpenAPI()
+	case "version":
+		fmt.Println(version)
+		return nil
+	case "help", "-h", "--help":
+		fmt.Printf(usage, version)
+		return nil
+	default:
+		fmt.Fprintf(os.Stderr, usage, version)
+		return fmt.Errorf("unknown command %q", cmd)
+	}
+}
+
+func parseConfig(name string, args []string) (config.Config, error) {
+	cfg := config.Default()
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.StringVar(&cfg.DataDir, "data", cfg.DataDir, "資料庫、快取與紀錄檔的資料夾")
+	fs.StringVar(&cfg.Addr, "addr", cfg.Addr, "網站監聽的位址")
+	if err := fs.Parse(args); err != nil {
+		return cfg, err
+	}
+	abs, err := filepath.Abs(cfg.DataDir)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.DataDir = abs
+	return cfg, nil
+}
+
+// serve runs the site under the service manager when started by it, and in
+// the foreground until Ctrl+C otherwise.
+func serve(cfg config.Config) error {
+	isService, err := winsvc.IsService()
+	if err != nil {
+		return err
+	}
+	runApp := func(ctx context.Context) error { return app.Run(ctx, cfg, version) }
+	if isService {
+		return winsvc.Run(runApp)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return runApp(ctx)
+}
+
+func serviceCmd(args []string) error {
+	if len(args) == 0 {
+		return errors.New("service needs one of: install, uninstall, start, stop")
+	}
+	switch args[0] {
+	case "install":
+		cfg, err := parseConfig("service install", args[1:])
+		if err != nil {
+			return err
+		}
+		if err := winsvc.Install(
+			[]string{"run", "--data", cfg.DataDir, "--addr", cfg.Addr},
+			[]string{"tray", "--addr", cfg.Addr},
+		); err != nil {
+			return err
+		}
+		if err := winsvc.Start(); err != nil {
+			return err
+		}
+		fmt.Printf("已安裝並啟動 hako 服務。請在這台電腦打開 %s 完成第一次設定。\n", tray.LocalURL(cfg.Addr))
+		return nil
+	case "uninstall":
+		return winsvc.Uninstall()
+	case "start":
+		return winsvc.Start()
+	case "stop":
+		return winsvc.Stop()
+	default:
+		return fmt.Errorf("unknown service command %q", args[0])
+	}
+}
+
+// printOpenAPI writes the API description used to generate the web client's
+// TypeScript types.
+func printOpenAPI() error {
+	spec := api.New(http.NewServeMux(), api.Deps{Version: version}).OpenAPI()
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(spec)
+}

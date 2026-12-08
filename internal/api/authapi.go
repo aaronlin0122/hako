@@ -1,0 +1,130 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+type loginInput struct {
+	UserAgent string `header:"User-Agent"`
+	Body      struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+}
+
+type logoutInput struct {
+	Cookie string `header:"Cookie"`
+}
+
+type logoutOutput struct {
+	SetCookie http.Cookie `header:"Set-Cookie"`
+}
+
+type userOutput struct {
+	Body User
+}
+
+type inviteTokenInput struct {
+	Token string `path:"token"`
+}
+
+type invitePreviewOutput struct {
+	Body struct {
+		InvitedBy   string      `json:"invitedBy"`
+		Permissions Permissions `json:"permissions"`
+		ExpiresAt   time.Time   `json:"expiresAt"`
+	}
+}
+
+type acceptInviteInput struct {
+	Token     string `path:"token"`
+	UserAgent string `header:"User-Agent"`
+	Body      struct {
+		Username    string `json:"username"`
+		DisplayName string `json:"displayName"`
+		Password    string `json:"password"`
+	}
+}
+
+func (s *server) registerAuth() {
+	huma.Register(s.api, huma.Operation{
+		OperationID: "login",
+		Method:      http.MethodPost,
+		Path:        "/auth/login",
+		Summary:     "Log in and start a session",
+		Tags:        []string{"auth"},
+	}, func(ctx context.Context, in *loginInput) (*userWithCookieOutput, error) {
+		info := reqInfo(ctx)
+		token, u, err := s.deps.Auth.Login(ctx, in.Body.Username, in.Body.Password, in.UserAgent, info.remoteAddr)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "logout",
+		Method:        http.MethodPost,
+		Path:          "/auth/logout",
+		Summary:       "End the current session",
+		Tags:          []string{"auth"},
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *logoutInput) (*logoutOutput, error) {
+		if err := s.deps.Auth.Logout(ctx, sessionToken(in.Cookie)); err != nil {
+			return nil, toHTTP(err)
+		}
+		return &logoutOutput{SetCookie: clearedSessionCookie(reqInfo(ctx).tls)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "getMe",
+		Method:      http.MethodGet,
+		Path:        "/auth/me",
+		Summary:     "The logged-in user",
+		Tags:        []string{"auth"},
+		Middlewares: huma.Middlewares{s.requireUser},
+	}, func(ctx context.Context, _ *struct{}) (*userOutput, error) {
+		return &userOutput{Body: toUser(currentUser(ctx))}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "getInvite",
+		Method:      http.MethodGet,
+		Path:        "/invites/{token}",
+		Summary:     "What an invite link grants, if it is still usable",
+		Tags:        []string{"auth"},
+	}, func(ctx context.Context, in *inviteTokenInput) (*invitePreviewOutput, error) {
+		inv, err := s.deps.Auth.LookupInvite(ctx, in.Token)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &invitePreviewOutput{}
+		out.Body.InvitedBy = inv.CreatedBy
+		out.Body.Permissions = toPermissions(inv.Permissions)
+		out.Body.ExpiresAt = inv.ExpiresAt
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "acceptInvite",
+		Method:      http.MethodPost,
+		Path:        "/invites/{token}/accept",
+		Summary:     "Create an account from an invite and log in",
+		Tags:        []string{"auth"},
+	}, func(ctx context.Context, in *acceptInviteInput) (*userWithCookieOutput, error) {
+		info := reqInfo(ctx)
+		u, err := s.deps.Auth.AcceptInvite(ctx, in.Token, in.Body.Username, in.Body.DisplayName, in.Body.Password)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		token, err := s.deps.Auth.StartSession(ctx, u.ID, in.UserAgent, info.remoteAddr)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
+	})
+}

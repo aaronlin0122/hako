@@ -1,0 +1,185 @@
+package api
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/aaronlin0122/hako/internal/auth"
+)
+
+// AdminUser adds what only the admin sees to User.
+type AdminUser struct {
+	User
+	ActiveSessions int `json:"activeSessions" doc:"Devices currently logged in"`
+}
+
+type usersOutput struct {
+	Body []AdminUser
+}
+
+type userIDInput struct {
+	ID int64 `path:"id"`
+}
+
+type invitesOutput struct {
+	Body []Invite
+}
+
+type createInviteInput struct {
+	Body struct {
+		Note        string      `json:"note" maxLength:"40" doc:"Only the admin sees this"`
+		Permissions Permissions `json:"permissions"`
+	}
+}
+
+type createInviteOutput struct {
+	Body struct {
+		Token  string `json:"token" doc:"Goes into the invite link; shown only once"`
+		Invite Invite `json:"invite"`
+	}
+}
+
+type inviteIDInput struct {
+	ID int64 `path:"id"`
+}
+
+type libraryOutput struct {
+	Body Library
+}
+
+type setLibraryInput struct {
+	Body struct {
+		Root string `json:"root" doc:"Absolute path, e.g. D:\\Library"`
+	}
+}
+
+func (s *server) registerAdmin() {
+	admin := huma.Middlewares{s.requireAdmin}
+	tags := []string{"admin"}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "listUsers",
+		Method:      http.MethodGet,
+		Path:        "/admin/users",
+		Summary:     "Every account",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, _ *struct{}) (*usersOutput, error) {
+		users, err := s.deps.Auth.ListUsers(ctx)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &usersOutput{Body: make([]AdminUser, 0, len(users))}
+		for i := range users {
+			out.Body = append(out.Body, AdminUser{User: toUser(&users[i]), ActiveSessions: users[i].ActiveSessions})
+		}
+		return out, nil
+	})
+
+	for _, op := range []struct {
+		id, path, summary string
+		disabled          bool
+	}{
+		{"disableUser", "/admin/users/{id}/disable", "Turn a friend's account off and log it out everywhere", true},
+		{"enableUser", "/admin/users/{id}/enable", "Turn a friend's account back on", false},
+	} {
+		huma.Register(s.api, huma.Operation{
+			OperationID:   op.id,
+			Method:        http.MethodPost,
+			Path:          op.path,
+			Summary:       op.summary,
+			Tags:          tags,
+			Middlewares:   admin,
+			DefaultStatus: http.StatusNoContent,
+		}, func(ctx context.Context, in *userIDInput) (*struct{}, error) {
+			return nil, toHTTP(s.deps.Auth.SetDisabled(ctx, in.ID, op.disabled))
+		})
+	}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "listInvites",
+		Method:      http.MethodGet,
+		Path:        "/admin/invites",
+		Summary:     "Invites not yet used, revoked or expired",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, _ *struct{}) (*invitesOutput, error) {
+		invites, err := s.deps.Auth.PendingInvites(ctx)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &invitesOutput{Body: make([]Invite, 0, len(invites))}
+		for i := range invites {
+			out.Body = append(out.Body, toInvite(&invites[i]))
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "createInvite",
+		Method:        http.MethodPost,
+		Path:          "/admin/invites",
+		Summary:       "Make a one-time invite link valid for 7 days",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusCreated,
+	}, func(ctx context.Context, in *createInviteInput) (*createInviteOutput, error) {
+		p := in.Body.Permissions
+		token, inv, err := s.deps.Auth.CreateInvite(ctx, currentUser(ctx).ID, in.Body.Note, auth.Permissions{
+			CanWatchAnime:    p.CanWatchAnime,
+			CanUpload:        p.CanUpload,
+			UploadQuotaBytes: p.UploadQuotaBytes,
+		})
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &createInviteOutput{}
+		out.Body.Token = token
+		out.Body.Invite = toInvite(inv)
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "revokeInvite",
+		Method:        http.MethodDelete,
+		Path:          "/admin/invites/{id}",
+		Summary:       "Make a pending invite unusable",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *inviteIDInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Auth.RevokeInvite(ctx, in.ID))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "getLibrary",
+		Method:      http.MethodGet,
+		Path:        "/admin/library",
+		Summary:     "The media library root",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, _ *struct{}) (*libraryOutput, error) {
+		st, err := s.deps.Library.Status(ctx)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &libraryOutput{Body: toLibrary(st)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "setLibrary",
+		Method:      http.MethodPut,
+		Path:        "/admin/library",
+		Summary:     "Change the media library root, creating anime and files under it",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *setLibraryInput) (*libraryOutput, error) {
+		st, err := s.deps.Library.SetRoot(ctx, in.Body.Root)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &libraryOutput{Body: toLibrary(st)}, nil
+	})
+}

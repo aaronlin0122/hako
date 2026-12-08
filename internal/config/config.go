@@ -1,0 +1,51 @@
+// Package config holds the settings hako needs before the database is open:
+// where its data lives and which address it listens on.
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+)
+
+// Config is resolved once at start-up from flags and environment variables.
+type Config struct {
+	// DataDir holds the database, cache, upload staging area and logs.
+	// It is kept apart from the media library.
+	DataDir string
+	// Addr is the HTTP listen address, e.g. ":8080".
+	Addr string
+}
+
+// Default returns the settings used when no flag or environment variable is given.
+func Default() Config {
+	return Config{
+		DataDir: envOr("HAKO_DATA", defaultDataDir()),
+		Addr:    envOr("HAKO_ADDR", ":8080"),
+	}
+}
+
+// DBPath is the SQLite database file.
+func (c Config) DBPath() string { return filepath.Join(c.DataDir, "hako.db") }
+
+// LogDir holds hako's own log files.
+func (c Config) LogDir() string { return filepath.Join(c.DataDir, "logs") }
+
+func defaultDataDir() string {
+	if runtime.GOOS == "windows" {
+		if pd := os.Getenv("ProgramData"); pd != "" {
+			return filepath.Join(pd, "hako")
+		}
+	}
+	if dir, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(dir, "hako")
+	}
+	return "hako-data"
+}
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}

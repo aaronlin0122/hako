@@ -1,0 +1,9 @@
+node_modules/
+web/dist/*
+!web/dist/.keep
+web/src/routeTree.gen.ts
+/hako
+/hako.exe
+/dist/
+*.log
+.env*

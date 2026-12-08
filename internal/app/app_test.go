@@ -1,0 +1,199 @@
+package app
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/aaronlin0122/hako/internal/api"
+	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/library"
+)
+
+const (
+	local  = "127.0.0.1:50000"
+	lan    = "192.168.1.20:50000"
+	public = "203.0.113.9:50000"
+)
+
+type client struct {
+	t       *testing.T
+	h       http.Handler
+	remote  string
+	cookie  string
+	headers map[string]string
+}
+
+func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
+	c.t.Helper()
+	var r *http.Request
+	if body != nil {
+		b, _ := json.Marshal(body)
+		r = httptest.NewRequest(method, path, strings.NewReader(string(b)))
+		r.Header.Set("Content-Type", "application/json")
+	} else {
+		r = httptest.NewRequest(method, path, nil)
+	}
+	r.RemoteAddr = c.remote
+	if c.cookie != "" {
+		r.Header.Set("Cookie", c.cookie)
+	}
+	for k, v := range c.headers {
+		r.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	c.h.ServeHTTP(w, r)
+	for _, ck := range w.Result().Cookies() {
+		if ck.Name == "hako_session" {
+			if ck.MaxAge < 0 {
+				c.cookie = ""
+			} else {
+				c.cookie = ck.Name + "=" + ck.Value
+			}
+		}
+	}
+	return w
+}
+
+func expect(t *testing.T, w *httptest.ResponseRecorder, status int) {
+	t.Helper()
+	if w.Code != status {
+		t.Fatalf("status %d, want %d: %s", w.Code, status, w.Body.String())
+	}
+}
+
+func newHandler(t *testing.T) http.Handler {
+	t.Helper()
+	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	return Handler(api.Deps{Auth: auth.NewService(conn), Library: library.NewService(conn), Version: "test"})
+}
+
+const pw = "correct horse battery"
+
+func setupAdmin(t *testing.T, h http.Handler) *client {
+	admin := &client{t: t, h: h, remote: local}
+	expect(t, admin.do("POST", "/api/setup", map[string]string{
+		"username": "aaron", "displayName": "Aaron", "password": pw,
+		"libraryRoot": filepath.Join(t.TempDir(), "Library"),
+	}), http.StatusOK)
+	return admin
+}
+
+func TestSetupOnlyFromThisComputer(t *testing.T) {
+	h := newHandler(t)
+	body := map[string]string{"username": "aaron", "displayName": "Aaron", "password": pw, "libraryRoot": filepath.Join(t.TempDir(), "L")}
+
+	w := (&client{t: t, h: h, remote: lan}).do("GET", "/api/system/status", nil)
+	expect(t, w, http.StatusOK)
+	if !strings.Contains(w.Body.String(), `"setupRequired":true`) || !strings.Contains(w.Body.String(), `"origin":"lan"`) {
+		t.Fatalf("status body: %s", w.Body.String())
+	}
+
+	expect(t, (&client{t: t, h: h, remote: lan}).do("POST", "/api/setup", body), http.StatusForbidden)
+	admin := &client{t: t, h: h, remote: local}
+	expect(t, admin.do("POST", "/api/setup", body), http.StatusOK)
+	if admin.cookie == "" {
+		t.Fatal("setup should log the admin in")
+	}
+	expect(t, admin.do("GET", "/api/auth/me", nil), http.StatusOK)
+	expect(t, (&client{t: t, h: h, remote: local}).do("POST", "/api/setup", body), http.StatusConflict)
+}
+
+func TestAdminOnlyFromTrustedNetworks(t *testing.T) {
+	h := newHandler(t)
+	admin := setupAdmin(t, h)
+	expect(t, admin.do("GET", "/api/admin/users", nil), http.StatusOK)
+
+	admin.remote = lan
+	expect(t, admin.do("GET", "/api/admin/users", nil), http.StatusOK)
+
+	// Same valid session, but from the internet.
+	admin.remote = public
+	expect(t, admin.do("GET", "/api/admin/users", nil), http.StatusForbidden)
+	expect(t, admin.do("GET", "/api/auth/me", nil), http.StatusOK)
+}
+
+func TestInviteFlowAndRoles(t *testing.T) {
+	h := newHandler(t)
+	admin := setupAdmin(t, h)
+
+	w := admin.do("POST", "/api/admin/invites", map[string]any{
+		"note":        "表妹",
+		"permissions": map[string]any{"canWatchAnime": true, "canUpload": false, "uploadQuotaBytes": 0},
+	})
+	expect(t, w, http.StatusCreated)
+	var created struct {
+		Token string `json:"token"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &created)
+
+	friend := &client{t: t, h: h, remote: public}
+	w = friend.do("GET", "/api/invites/"+created.Token, nil)
+	expect(t, w, http.StatusOK)
+	if !strings.Contains(w.Body.String(), `"invitedBy":"Aaron"`) {
+		t.Fatalf("preview: %s", w.Body.String())
+	}
+	expect(t, friend.do("POST", "/api/invites/"+created.Token+"/accept", map[string]string{
+		"username": "mei_c", "displayName": "表妹", "password": "short",
+	}), http.StatusUnprocessableEntity)
+	expect(t, friend.do("POST", "/api/invites/"+created.Token+"/accept", map[string]string{
+		"username": "mei_c", "displayName": "表妹", "password": pw,
+	}), http.StatusOK)
+	expect(t, friend.do("GET", "/api/auth/me", nil), http.StatusOK)
+	expect(t, friend.do("GET", "/api/invites/"+created.Token, nil), http.StatusGone)
+
+	// A friend is not an admin, even from the home network.
+	friend.remote = lan
+	expect(t, friend.do("GET", "/api/admin/users", nil), http.StatusForbidden)
+
+	expect(t, friend.do("POST", "/api/auth/logout", nil), http.StatusNoContent)
+	expect(t, friend.do("GET", "/api/auth/me", nil), http.StatusUnauthorized)
+
+	login := &client{t: t, h: h, remote: public}
+	expect(t, login.do("POST", "/api/auth/login", map[string]string{"username": "mei_c", "password": "wrong password!"}), http.StatusUnauthorized)
+	expect(t, login.do("POST", "/api/auth/login", map[string]string{"username": "mei_c", "password": pw}), http.StatusOK)
+	expect(t, login.do("GET", "/api/auth/me", nil), http.StatusOK)
+}
+
+var newInvite = map[string]any{
+	"note":        "",
+	"permissions": map[string]any{"canWatchAnime": true, "canUpload": false, "uploadQuotaBytes": 0},
+}
+
+func TestCrossSiteRequestsRefused(t *testing.T) {
+	h := newHandler(t)
+	admin := setupAdmin(t, h)
+	admin.headers = map[string]string{"Origin": "https://evil.example"}
+	expect(t, admin.do("POST", "/api/admin/invites", newInvite), http.StatusForbidden)
+
+	admin.headers = map[string]string{"Sec-Fetch-Site": "cross-site"}
+	expect(t, admin.do("POST", "/api/auth/logout", nil), http.StatusForbidden)
+
+	// Same origin is fine. httptest requests have Host "example.com".
+	admin.headers = map[string]string{"Origin": "http://example.com", "Sec-Fetch-Site": "same-origin"}
+	expect(t, admin.do("POST", "/api/admin/invites", newInvite), http.StatusCreated)
+}
+
+func TestSecurityHeadersAndSPAFallback(t *testing.T) {
+	h := newHandler(t)
+	c := &client{t: t, h: h, remote: lan}
+	w := c.do("GET", "/admin/users", nil)
+	if w.Header().Get("Content-Security-Policy") == "" || w.Header().Get("X-Frame-Options") != "DENY" {
+		t.Fatalf("missing security headers: %v", w.Header())
+	}
+	// Without a built front end the fallback explains what to do; with one it
+	// serves index.html. Either way it is not a 404.
+	if w.Code == http.StatusNotFound {
+		t.Fatalf("client route returned 404")
+	}
+	expect(t, c.do("GET", "/missing.js", nil), http.StatusNotFound)
+	expect(t, c.do("GET", "/api/nope", nil), http.StatusNotFound)
+}

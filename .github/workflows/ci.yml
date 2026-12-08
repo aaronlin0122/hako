@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: vet (linux and windows)
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+      - name: deadcode (linux and windows)
+        run: |
+          go run golang.org/x/tools/cmd/deadcode@latest -test ./... | tee deadcode.txt
+          GOOS=windows go run golang.org/x/tools/cmd/deadcode@latest -test ./... | tee -a deadcode.txt
+          test ! -s deadcode.txt
+      - name: test
+        run: go test -race ./...
+      - name: windows build
+        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o /dev/null ./cmd/hako
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: API types match the Go server
+        run: |
+          pnpm run gen:api
+          git diff --exit-code -- src/api/schema.gen.ts
+      - name: build (also generates the route tree)
+        run: pnpm exec vp build
+      - run: pnpm exec vp check
+      - run: pnpm exec vp test
+      - name: knip (unused files, exports, dependencies)
+        run: pnpm exec knip

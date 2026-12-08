@@ -1,0 +1,93 @@
+import { useForm } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
+import { z } from 'zod';
+import { api, errorMessage, unwrap } from '@/api/client';
+import { meQuery } from '@/api/queries';
+import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { AuthFootnote, AuthLayout } from './AuthLayout';
+import { firstError, safeRedirect } from './schemas';
+
+const loginSchema = z.object({
+  username: z.string().trim().min(1, '請填帳號'),
+  password: z.string().min(1, '請填密碼'),
+});
+
+export function LoginPage({ redirect }: { redirect?: string | undefined }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [submitError, setSubmitError] = useState<string>();
+
+  const form = useForm({
+    defaultValues: { username: '', password: '' },
+    validators: { onSubmit: loginSchema },
+    onSubmit: async ({ value }) => {
+      setSubmitError(undefined);
+      try {
+        const user = await unwrap(api.POST('/auth/login', { body: value }));
+        queryClient.setQueryData(meQuery.queryKey, user);
+        await navigate({ href: safeRedirect(redirect) });
+      } catch (err) {
+        setSubmitError(errorMessage(err));
+      }
+    },
+  });
+
+  return (
+    <AuthLayout title="登入">
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.Field name="username">
+          {(field) => (
+            <Field
+              label="帳號"
+              autoComplete="username"
+              autoFocus
+              value={field.state.value}
+              onValueChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={firstError(field.state.meta.errors)}
+            />
+          )}
+        </form.Field>
+        <form.Field name="password">
+          {(field) => (
+            <Field
+              label="密碼"
+              type="password"
+              autoComplete="current-password"
+              value={field.state.value}
+              onValueChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={firstError(field.state.meta.errors)}
+            />
+          )}
+        </form.Field>
+        {submitError && (
+          <p role="alert" className="text-accent">
+            {submitError}
+          </p>
+        )}
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <Button type="submit" disabled={submitting} className="h-11">
+              {submitting ? '登入中…' : '登入'}
+            </Button>
+          )}
+        </form.Subscribe>
+      </form>
+      <AuthFootnote>
+        <span>還沒有帳號？hako 只能用邀請加入，請跟管理員要邀請連結。</span>
+        <span>忘記密碼？請管理員給你一個重設連結。</span>
+      </AuthFootnote>
+    </AuthLayout>
+  );
+}

@@ -1,0 +1,83 @@
+// Package app wires hako's services together and runs the HTTP server.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/api"
+	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/config"
+	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/web"
+)
+
+// Handler builds the full HTTP handler: the API under /api and the web app
+// everywhere else.
+func Handler(deps api.Deps) http.Handler {
+	mux := http.NewServeMux()
+	api.New(mux, deps)
+	mux.Handle(api.Prefix+"/", http.NotFoundHandler()) // unknown API paths are not client routes
+	mux.Handle("/", web.Handler())
+	return securityHeaders(sameOrigin(mux))
+}
+
+// Run opens the data directory and serves until ctx is cancelled.
+func Run(ctx context.Context, cfg config.Config, version string) error {
+	if err := os.MkdirAll(cfg.LogDir(), 0o755); err != nil {
+		return err
+	}
+	logFile, err := os.OpenFile(filepath.Join(cfg.LogDir(), "hako.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	defer logFile.Close()
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, logFile), nil)))
+
+	conn, err := db.Open(cfg.DBPath())
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	handler := Handler(api.Deps{
+		Auth:    auth.NewService(conn),
+		Library: library.NewService(conn),
+		Version: version,
+	})
+
+	ln, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
+	}
+	srv := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	slog.Info("hako started", "version", version, "addr", ln.Addr().String(), "data", cfg.DataDir)
+
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(ln) }()
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	slog.Info("hako stopped")
+	return nil
+}
