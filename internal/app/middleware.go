@@ -7,8 +7,9 @@ import (
 
 // securityHeaders sets headers that apply to every response.
 func securityHeaders(next http.Handler) http.Handler {
+	// lain.bgm.tv serves the thumbnails in the admin's Bangumi search.
 	const csp = "default-src 'self'; " +
-		"img-src 'self' data: blob:; " +
+		"img-src 'self' data: blob: https://lain.bgm.tv; " +
 		"media-src 'self' blob:; " +
 		"style-src 'self' 'unsafe-inline'; " +
 		"script-src 'self'; " +

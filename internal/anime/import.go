@@ -1,0 +1,495 @@
+package anime
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/disk"
+	"github.com/aaronlin0122/hako/internal/jobs"
+)
+
+const (
+	importJobKind = "anime.import"
+	modeSetting   = "import_mode"
+	seasonFolder  = "Season 01"
+)
+
+// Errors shown while preparing an import.
+var (
+	ErrSourceNotAbsolute = errors.New("請填完整路徑，例如 E:\\Downloads\\芙莉蓮")
+	ErrSourceNotFound    = errors.New("找不到這個位置")
+	ErrNoVideos          = errors.New("這裡沒有影片檔（mp4、mkv、webm）")
+	ErrInvalidMode       = errors.New("請選連結、複製或移動")
+	ErrNothingToImport   = errors.New("沒有選任何要加入的集數")
+	ErrBadEpisodeNumber  = errors.New("集數要大於 0，而且不能重複")
+	ErrOutsideSource     = errors.New("檔案不在選的資料夾裡")
+)
+
+// Skip reasons shown next to a file in the preview.
+const (
+	reasonExtra       = "看起來是片頭、片尾或特典"
+	reasonUnknown     = "認不出是第幾集"
+	reasonDuplicate   = "同一集有好幾個檔案"
+	reasonAlreadyHave = "這一集已經有檔案了"
+)
+
+// PreviewFile is one video found at the source and what would happen to it.
+type PreviewFile struct {
+	Source string
+	Size   int64
+	// Number is the recognised episode; 0 when none.
+	Number   float64
+	Skip     bool
+	Reason   string
+	Subtitle string
+	// Target is the path under <library>/anime it would get.
+	Target string
+}
+
+// Preview is what an import would do, for the admin to check and adjust.
+type Preview struct {
+	Title         string
+	OriginalTitle string
+	AirDate       string
+	Episodes      int
+	// WorkID is set when the work is already in the library.
+	WorkID     int64
+	Folder     string
+	Files      []PreviewFile
+	TotalBytes int64
+	// SameVolume is true when a link would be a hard link and a move a
+	// rename; false means a symbolic link, or copy then delete.
+	SameVolume bool
+	FreeBytes  uint64
+	LastMode   Mode
+}
+
+// Preview scans source (a folder or one video) for episodes of a Bangumi
+// subject. title, if not empty, replaces the Bangumi title.
+func (s *Service) Preview(ctx context.Context, source string, subjectID int64, title string) (*Preview, error) {
+	animeRoot, err := s.animeRoot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	videos, subs, err := scanSource(source)
+	if err != nil {
+		return nil, err
+	}
+	subj, err := s.bgm.Subject(ctx, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	eps, err := s.bgm.Episodes(ctx, subjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	p := &Preview{
+		Title:         strings.TrimSpace(title),
+		OriginalTitle: subj.Name,
+		AirDate:       subj.Date,
+		Episodes:      subj.Episodes(),
+		LastMode:      s.lastMode(ctx),
+	}
+	if p.Title == "" {
+		p.Title = subj.Title()
+	}
+	p.Folder = FolderName(p.Title, subj.Date)
+	have := map[float64]bool{}
+	if w, err := s.workByBangumi(ctx, subjectID); err != nil {
+		return nil, err
+	} else if w != nil {
+		p.WorkID, p.Folder = w.id, w.folder
+		if have, err = s.episodesWithFiles(ctx, w.id); err != nil {
+			return nil, err
+		}
+	}
+
+	bySort := map[float64]float64{}
+	isEp := map[float64]bool{}
+	for _, e := range eps {
+		isEp[e.Ep] = true
+		bySort[e.Sort] = e.Ep
+	}
+	seen := map[float64]bool{}
+	for _, v := range videos {
+		f := PreviewFile{Source: v.path, Size: v.size}
+		n, ok, extra := ParseEpisode(v.path)
+		if ok && !isEp[n] {
+			// A later cour numbered on from the first: Bangumi's sort is
+			// the running number and ep restarts at 1.
+			if ep, found := bySort[n]; found {
+				n = ep
+			}
+		}
+		switch {
+		case extra:
+			f.Skip, f.Reason = true, reasonExtra
+		case !ok:
+			f.Skip, f.Reason = true, reasonUnknown
+		case seen[n]:
+			f.Number, f.Skip, f.Reason = n, true, reasonDuplicate
+		case have[n]:
+			f.Number, f.Skip, f.Reason = n, true, reasonAlreadyHave
+		default:
+			f.Number = n
+			seen[n] = true
+		}
+		f.Subtitle = matchSubtitle(v.path, f.Number, subs)
+		if f.Number > 0 {
+			f.Target = targetPath(p.Folder, p.Title, f.Number, v.path)
+		}
+		if !f.Skip {
+			p.TotalBytes += f.Size
+		}
+		p.Files = append(p.Files, f)
+	}
+
+	srcDir := source
+	if fi, err := os.Stat(source); err == nil && !fi.IsDir() {
+		srcDir = filepath.Dir(source)
+	}
+	p.SameVolume, _ = disk.SameVolume(srcDir, animeRoot)
+	p.FreeBytes, _ = disk.Free(animeRoot)
+	return p, nil
+}
+
+func (s *Service) episodesWithFiles(ctx context.Context, workID int64) (map[float64]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT number FROM episodes WHERE work_id = ? AND path IS NOT NULL`, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	have := map[float64]bool{}
+	for rows.Next() {
+		var n float64
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		have[n] = true
+	}
+	return have, rows.Err()
+}
+
+func (s *Service) lastMode(ctx context.Context) Mode {
+	var v string
+	_ = s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, modeSetting).Scan(&v)
+	if m := Mode(v); m.Valid() {
+		return m
+	}
+	return ModeLink
+}
+
+type foundFile struct {
+	path string
+	size int64
+}
+
+// scanSource lists videos and subtitles at source, a folder (searched with
+// its sub-folders) or a single video.
+func scanSource(source string) (videos []foundFile, subs []string, err error) {
+	source = strings.TrimSpace(source)
+	if !filepath.IsAbs(source) {
+		return nil, nil, ErrSourceNotAbsolute
+	}
+	fi, err := os.Stat(source)
+	if err != nil {
+		return nil, nil, ErrSourceNotFound
+	}
+	if !fi.IsDir() {
+		if !IsVideo(source) {
+			return nil, nil, ErrNoVideos
+		}
+		entries, _ := os.ReadDir(filepath.Dir(source))
+		for _, e := range entries {
+			if !e.IsDir() && IsSubtitle(e.Name()) {
+				subs = append(subs, filepath.Join(filepath.Dir(source), e.Name()))
+			}
+		}
+		return []foundFile{{source, fi.Size()}}, subs, nil
+	}
+	err = filepath.WalkDir(source, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil // unreadable folders are skipped, not fatal
+		}
+		if strings.HasPrefix(d.Name(), ".") && path != source {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		switch {
+		case IsVideo(path):
+			info, err := d.Info()
+			if err == nil {
+				videos = append(videos, foundFile{path, info.Size()})
+			}
+		case IsSubtitle(path):
+			subs = append(subs, path)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(videos) == 0 {
+		return nil, nil, ErrNoVideos
+	}
+	sort.Slice(videos, func(i, j int) bool { return videos[i].path < videos[j].path })
+	return videos, subs, nil
+}
+
+// matchSubtitle finds the subtitle for a video: one whose name starts with
+// the video's name ("ep01.mkv" → "ep01.sc.ass"), or failing that the only
+// subtitle whose name gives the same episode number.
+func matchSubtitle(video string, number float64, subs []string) string {
+	base := strings.TrimSuffix(video, filepath.Ext(video))
+	var byName []string
+	for _, s := range subs {
+		if strings.HasPrefix(s, base+".") {
+			byName = append(byName, s)
+		}
+	}
+	if len(byName) > 0 {
+		return preferTraditional(byName)
+	}
+	if number <= 0 {
+		return ""
+	}
+	var byNumber []string
+	for _, s := range subs {
+		if n, ok, _ := ParseEpisode(s); ok && n == number && filepath.Dir(s) == filepath.Dir(video) {
+			byNumber = append(byNumber, s)
+		}
+	}
+	if len(byNumber) == 0 {
+		return ""
+	}
+	return preferTraditional(byNumber)
+}
+
+// preferTraditional picks the Traditional Chinese track when there are
+// several ("tc", "cht", "繁").
+func preferTraditional(subs []string) string {
+	for _, s := range subs {
+		l := strings.ToLower(filepath.Base(s))
+		for _, tag := range []string{".tc.", ".cht.", "繁", ".zh-hant.", ".big5."} {
+			if strings.Contains(l, tag) {
+				return s
+			}
+		}
+	}
+	sort.Strings(subs)
+	return subs[0]
+}
+
+// targetPath is the episode's path under <library>/anime, with / separators.
+func targetPath(folder, title string, number float64, video string) string {
+	return folder + "/" + seasonFolder + "/" + EpisodeBase(title, number) + strings.ToLower(filepath.Ext(video))
+}
+
+// subtitleTarget names a subtitle after its video's target, keeping any
+// language tag: "x.sc.ass" next to "x.mkv" becomes "<target>.sc.ass".
+func subtitleTarget(videoTarget, video, sub string) string {
+	tail := filepath.Ext(sub)
+	videoBase := strings.TrimSuffix(filepath.Base(video), filepath.Ext(video))
+	if name := filepath.Base(sub); strings.HasPrefix(name, videoBase+".") {
+		tail = name[len(videoBase):]
+	}
+	return strings.TrimSuffix(videoTarget, filepath.Ext(videoTarget)) + strings.ToLower(tail)
+}
+
+// ImportItem is one file the admin chose to add, as which episode.
+type ImportItem struct {
+	Source   string  `json:"source"`
+	Number   float64 `json:"number"`
+	Subtitle string  `json:"subtitle,omitempty"`
+}
+
+// ImportRequest adds files at Source to the work for SubjectID.
+type ImportRequest struct {
+	SubjectID int64
+	Title     string
+	Source    string
+	Mode      Mode
+	Items     []ImportItem
+}
+
+type importPayload struct {
+	WorkID int64        `json:"workId"`
+	Mode   Mode         `json:"mode"`
+	Items  []ImportItem `json:"items"`
+}
+
+// StartImport saves the work and its Bangumi data now, so it appears at
+// once, and queues the file work.
+func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, jobID int64, err error) {
+	if !req.Mode.Valid() {
+		return 0, 0, ErrInvalidMode
+	}
+	if len(req.Items) == 0 {
+		return 0, 0, ErrNothingToImport
+	}
+	if _, err := s.animeRoot(ctx); err != nil {
+		return 0, 0, err
+	}
+	root := filepath.Clean(strings.TrimSpace(req.Source))
+	if !filepath.IsAbs(root) {
+		return 0, 0, ErrSourceNotAbsolute
+	}
+	numbers := map[float64]bool{}
+	for _, it := range req.Items {
+		if it.Number <= 0 || numbers[it.Number] {
+			return 0, 0, ErrBadEpisodeNumber
+		}
+		numbers[it.Number] = true
+		for _, p := range []string{it.Source, it.Subtitle} {
+			if p != "" && !within(root, p) {
+				return 0, 0, ErrOutsideSource
+			}
+		}
+		if !IsVideo(it.Source) || (it.Subtitle != "" && !IsSubtitle(it.Subtitle)) {
+			return 0, 0, ErrNoVideos
+		}
+	}
+
+	subj, err := s.bgm.Subject(ctx, req.SubjectID)
+	if err != nil {
+		return 0, 0, err
+	}
+	eps, err := s.bgm.Episodes(ctx, req.SubjectID)
+	if err != nil {
+		return 0, 0, err
+	}
+	title := strings.TrimSpace(req.Title)
+	if title == "" {
+		title = subj.Title()
+	}
+	if workID, err = s.saveWork(ctx, subj, eps, title); err != nil {
+		return 0, 0, err
+	}
+	s.fetchPoster(ctx, workID, subj)
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, modeSetting, string(req.Mode)); err != nil {
+		return 0, 0, err
+	}
+	jobID, err = s.jobs.Enqueue(ctx, importJobKind, "匯入 "+title,
+		importPayload{WorkID: workID, Mode: req.Mode, Items: req.Items})
+	return workID, jobID, err
+}
+
+// within reports whether path is root or inside it.
+func within(root, path string) bool {
+	rel, err := filepath.Rel(root, filepath.Clean(path))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// runImport places each file and records it on its episode. A file that
+// fails does not stop the others; the job fails at the end listing them.
+func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Progress) error {
+	var p importPayload
+	if err := json.Unmarshal(job.Payload, &p); err != nil {
+		return err
+	}
+	animeRoot, err := s.animeRoot(ctx)
+	if err != nil {
+		return err
+	}
+	w, err := s.workByID(ctx, p.WorkID)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(animeRoot, filepath.FromSlash(w.folder), seasonFolder), 0o755); err != nil {
+		return err
+	}
+
+	sizes := make([]int64, len(p.Items))
+	var total, done int64
+	for i, it := range p.Items {
+		if fi, err := os.Stat(it.Source); err == nil {
+			sizes[i] = fi.Size()
+			total += fi.Size()
+		}
+	}
+	progress(0, int(total))
+
+	var failed []string
+	for i, it := range p.Items {
+		if err := s.importOne(ctx, animeRoot, w, p.Mode, it, func(n int64) {
+			done += n
+			progress(int(done), int(total))
+		}); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			failed = append(failed, fmt.Sprintf("第 %s 集：%v", FormatNumber(it.Number), err))
+		}
+		// Links and renames report nothing while placing: count the file now.
+		done = sumUpTo(sizes, i+1)
+		progress(int(done), int(total))
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("%d 個檔案沒有加入：%s", len(failed), strings.Join(failed, "；"))
+	}
+	return nil
+}
+
+func sumUpTo(sizes []int64, n int) int64 {
+	var t int64
+	for _, s := range sizes[:n] {
+		t += s
+	}
+	return t
+}
+
+func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, mode Mode, it ImportItem, copied func(int64)) error {
+	rel := targetPath(w.folder, w.title, it.Number, it.Source)
+	dst := filepath.Join(animeRoot, filepath.FromSlash(rel))
+
+	// A move finished on an earlier run has no source left; its episode
+	// already points at the file.
+	if _, err := os.Stat(it.Source); errors.Is(err, fs.ErrNotExist) {
+		var path sql.NullString
+		_ = s.db.QueryRowContext(ctx, `SELECT path FROM episodes WHERE work_id = ? AND number = ?`, w.id, it.Number).Scan(&path)
+		if path.Valid && path.String == rel {
+			return nil
+		}
+		return errors.New("找不到原本的檔案")
+	}
+
+	storage, err := place(ctx, it.Source, dst, mode, copied)
+	if err != nil {
+		return err
+	}
+	fi, err := os.Stat(dst)
+	if err != nil {
+		return err
+	}
+	var subRel sql.NullString
+	if it.Subtitle != "" {
+		r := subtitleTarget(rel, it.Source, it.Subtitle)
+		if _, err := place(ctx, it.Subtitle, filepath.Join(animeRoot, filepath.FromSlash(r)), mode, nil); err == nil {
+			subRel = sql.NullString{String: r, Valid: true}
+		}
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO episodes
+		(work_id, number, path, size_bytes, subtitle_path, storage, source_path, added_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (work_id, number) DO UPDATE SET path = excluded.path, size_bytes = excluded.size_bytes,
+			subtitle_path = excluded.subtitle_path, storage = excluded.storage,
+			source_path = excluded.source_path, added_at = excluded.added_at`,
+		w.id, it.Number, rel, fi.Size(), subRel, string(storage), it.Source, time.Now().Unix())
+	return err
+}

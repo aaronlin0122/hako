@@ -1,0 +1,352 @@
+package anime
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// WorkCard is a work as the shelf shows it.
+type WorkCard struct {
+	ID      int64
+	Title   string
+	AirDate string
+	// Season is the broadcast season, e.g. "2023 秋季"; "" if unknown.
+	Season    string
+	HasPoster bool
+	// Available counts episodes with a file; Total is Bangumi's count.
+	Available int
+	Total     int
+}
+
+// Shelf is the works of one broadcast season.
+type Shelf struct {
+	// Key sorts shelves newest first ("2023-10"); "" for unknown dates.
+	Key   string
+	Label string
+	Works []WorkCard
+}
+
+// EpisodeRef names an episode briefly.
+type EpisodeRef struct {
+	ID     int64
+	Number float64
+	Title  string
+}
+
+// ContinueItem is a place a user can pick up from.
+type ContinueItem struct {
+	Work     WorkCard
+	Episode  EpisodeRef
+	Position float64
+	Duration float64
+}
+
+// Home is the bookshelf page.
+type Home struct {
+	Continue []ContinueItem
+	Shelves  []Shelf
+}
+
+// Episode is an episode with the user's progress on it.
+type Episode struct {
+	ID              int64
+	Number          float64
+	Title           string
+	AirDate         string
+	DurationSeconds int
+	Available       bool
+	// Format is the file extension without the dot, e.g. "mp4".
+	Format    string
+	SizeBytes int64
+	Position  float64
+	Duration  float64
+	Finished  bool
+}
+
+// WorkDetail is the work page.
+type WorkDetail struct {
+	WorkCard
+	OriginalTitle string
+	Summary       string
+	Episodes      []Episode
+	// Next is the episode the play button starts; Resume is true when the
+	// user is part-way through it or has watched earlier ones.
+	Next   *EpisodeRef
+	Resume bool
+}
+
+const cardColumns = `w.id, w.title, w.air_date, w.has_poster, w.total_episodes,
+	(SELECT COUNT(*) FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL)`
+
+func scanCard(s interface{ Scan(...any) error }) (WorkCard, error) {
+	var c WorkCard
+	err := s.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.Total, &c.Available)
+	if key, label := season(c.AirDate); key != "" {
+		c.Season = label
+	}
+	return c, err
+}
+
+// Home lists where userID left off and every work with at least one file,
+// grouped by broadcast season.
+func (s *Service) Home(ctx context.Context, userID int64) (*Home, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+` FROM works w
+		WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL)
+		ORDER BY w.air_date DESC, w.title`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	cards := map[int64]WorkCard{}
+	shelves := map[string]*Shelf{}
+	for rows.Next() {
+		c, err := scanCard(rows)
+		if err != nil {
+			return nil, err
+		}
+		cards[c.ID] = c
+		key, label := season(c.AirDate)
+		sh := shelves[key]
+		if sh == nil {
+			sh = &Shelf{Key: key, Label: label}
+			shelves[key] = sh
+		}
+		sh.Works = append(sh.Works, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	h := &Home{}
+	for _, sh := range shelves {
+		h.Shelves = append(h.Shelves, *sh)
+	}
+	sort.Slice(h.Shelves, func(i, j int) bool {
+		a, b := h.Shelves[i].Key, h.Shelves[j].Key
+		if a == "" || b == "" {
+			return b == "" && a != ""
+		}
+		return a > b
+	})
+
+	h.Continue, err = s.continueWatching(ctx, userID, cards)
+	return h, err
+}
+
+// season groups an air date into the quarter it belongs to. Shows that
+// start in the last days of a quarter are counted in the next one, as
+// Bangumi does ("2023-09-29" is a 2023-10 show).
+func season(airDate string) (key, label string) {
+	t, err := time.Parse("2006-01-02", airDate)
+	if err != nil {
+		return "", "其他"
+	}
+	if t.Day() >= 20 && int(t.Month())%3 == 0 {
+		t = t.AddDate(0, 0, 15)
+	}
+	q := (int(t.Month()) - 1) / 3
+	y := strconv.Itoa(t.Year())
+	return y + "-" + pad2(q*3+1), y + " " + [...]string{"冬季", "春季", "夏季", "秋季"}[q]
+}
+
+// continueWatching takes the user's latest episode in each work: if it is
+// unfinished they resume it, otherwise they start the next one with a file.
+func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[int64]WorkCard) ([]ContinueItem, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT e.work_id, e.id, e.number, e.title, p.position_seconds,
+		p.duration_seconds, p.finished FROM watch_progress p JOIN episodes e ON e.id = p.episode_id
+		WHERE p.user_id = ? ORDER BY p.updated_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	type latest struct {
+		workID   int64
+		ep       EpisodeRef
+		pos, dur float64
+		finished bool
+	}
+	var order []latest
+	seen := map[int64]bool{}
+	for rows.Next() {
+		var l latest
+		if err := rows.Scan(&l.workID, &l.ep.ID, &l.ep.Number, &l.ep.Title, &l.pos, &l.dur, &l.finished); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if !seen[l.workID] {
+			seen[l.workID] = true
+			order = append(order, l)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	var items []ContinueItem
+	for _, l := range order {
+		card, ok := cards[l.workID]
+		if !ok {
+			continue
+		}
+		if !l.finished {
+			items = append(items, ContinueItem{Work: card, Episode: l.ep, Position: l.pos, Duration: l.dur})
+		} else {
+			next, err := s.nextAvailable(ctx, userID, l.workID, l.ep.Number)
+			if err != nil {
+				return nil, err
+			}
+			if next != nil {
+				items = append(items, ContinueItem{Work: card, Episode: *next})
+			}
+		}
+		if len(items) == 12 {
+			break
+		}
+	}
+	return items, nil
+}
+
+// nextAvailable is the first episode after number that has a file and that
+// the user has not finished.
+func (s *Service) nextAvailable(ctx context.Context, userID, workID int64, after float64) (*EpisodeRef, error) {
+	var e EpisodeRef
+	err := s.db.QueryRowContext(ctx, `SELECT e.id, e.number, e.title FROM episodes e
+		LEFT JOIN watch_progress p ON p.episode_id = e.id AND p.user_id = ?
+		WHERE e.work_id = ? AND e.number > ? AND e.path IS NOT NULL AND COALESCE(p.finished, 0) = 0
+		ORDER BY e.number LIMIT 1`, userID, workID, after).Scan(&e.ID, &e.Number, &e.Title)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return &e, err
+}
+
+// Work returns a work with every episode and userID's progress.
+func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, error) {
+	var d WorkDetail
+	row := s.db.QueryRowContext(ctx, `SELECT `+cardColumns+`, w.original_title, w.summary FROM works w WHERE w.id = ?`, id)
+	err := row.Scan(&d.ID, &d.Title, &d.AirDate, &d.HasPoster, &d.Total, &d.Available, &d.OriginalTitle, &d.Summary)
+	if key, label := season(d.AirDate); key != "" {
+		d.Season = label
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrWorkNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, e.title, e.air_date, e.duration_seconds,
+		e.path, e.size_bytes, p.position_seconds, p.duration_seconds, p.finished, p.updated_at
+		FROM episodes e LEFT JOIN watch_progress p ON p.episode_id = e.id AND p.user_id = ?
+		WHERE e.work_id = ? ORDER BY e.number`, userID, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var (
+		latestAt  int64
+		latestIdx = -1
+	)
+	for rows.Next() {
+		var (
+			e        Episode
+			path     sql.NullString
+			pos, dur sql.NullFloat64
+			finished sql.NullBool
+			updated  sql.NullInt64
+		)
+		if err := rows.Scan(&e.ID, &e.Number, &e.Title, &e.AirDate, &e.DurationSeconds,
+			&path, &e.SizeBytes, &pos, &dur, &finished, &updated); err != nil {
+			return nil, err
+		}
+		if path.Valid {
+			e.Available = true
+			e.Format = strings.TrimPrefix(strings.ToLower(filepath.Ext(path.String)), ".")
+		}
+		e.Position, e.Duration, e.Finished = pos.Float64, dur.Float64, finished.Bool
+		if updated.Valid && updated.Int64 >= latestAt {
+			latestAt, latestIdx = updated.Int64, len(d.Episodes)
+		}
+		d.Episodes = append(d.Episodes, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Pick up after the episode watched most recently; with no history,
+	// start at the first episode that has a file.
+	start := 0
+	if latestIdx >= 0 {
+		start = latestIdx
+		if d.Episodes[latestIdx].Finished {
+			start++
+		}
+		d.Resume = true
+	}
+	for i := start; i < len(d.Episodes); i++ {
+		if e := d.Episodes[i]; e.Available && !(i > start && e.Finished) {
+			d.Next = &EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title}
+			break
+		}
+	}
+	if d.Next == nil {
+		d.Resume = false
+		for _, e := range d.Episodes {
+			if e.Available {
+				d.Next = &EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title}
+				break
+			}
+		}
+	}
+	return &d, nil
+}
+
+// EpisodeFile returns the absolute path of an episode's video, checking
+// that it is still there.
+func (s *Service) EpisodeFile(ctx context.Context, episodeID int64) (string, error) {
+	var path sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT path FROM episodes WHERE id = ?`, episodeID).Scan(&path)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !path.Valid) {
+		return "", ErrEpisodeNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	root, err := s.animeRoot(ctx)
+	if err != nil {
+		return "", err
+	}
+	abs := filepath.Join(root, filepath.FromSlash(path.String))
+	if _, err := os.Stat(abs); err != nil {
+		return "", ErrFileMissing
+	}
+	return abs, nil
+}
+
+// SaveProgress records how far userID got. An episode counts as finished
+// in its last 90 seconds (its last tenth, if that is shorter), where the
+// ending credits usually are.
+func (s *Service) SaveProgress(ctx context.Context, userID, episodeID int64, position, duration float64) error {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM episodes WHERE id = ? AND path IS NOT NULL)`,
+		episodeID).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrEpisodeNotFound
+	}
+	position = max(0, min(position, duration))
+	finished := duration > 0 && duration-position <= min(duration*0.1, 90)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO watch_progress
+		(user_id, episode_id, position_seconds, duration_seconds, finished, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (user_id, episode_id) DO UPDATE SET position_seconds = excluded.position_seconds,
+			duration_seconds = excluded.duration_seconds, finished = excluded.finished, updated_at = excluded.updated_at`,
+		userID, episodeID, position, duration, finished, time.Now().UnixMilli())
+	return err
+}

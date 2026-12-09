@@ -1,0 +1,327 @@
+package anime
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/bangumi"
+	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/library"
+)
+
+type fixture struct {
+	svc    *Service
+	db     *sql.DB
+	runner *jobs.Runner
+	root   string // library root
+	src    string // where the admin's downloads are
+	user   int64
+}
+
+// fakeBangumi serves subject 400602 with 4 episodes and a poster.
+func fakeBangumi(t *testing.T) *bangumi.Client {
+	t.Helper()
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v0/subjects/400602":
+			fmt.Fprintf(w, `{"id":400602,"name":"葬送のフリーレン","name_cn":"葬送的芙莉莲","summary":"旅途",
+				"date":"2023-09-29","eps":4,"images":{"medium":%q}}`, srv.URL+"/poster.jpg")
+		case "/v0/episodes":
+			var data []map[string]any
+			for i := 1; i <= 4; i++ {
+				data = append(data, map[string]any{"id": i, "ep": i, "sort": i + 12, "name_cn": fmt.Sprintf("第%d話", i), "duration_seconds": 1440})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": data, "total": 4})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	c := bangumi.New("test")
+	c.BaseURL = srv.URL
+	return c
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	dir := t.TempDir()
+	conn, err := db.Open(filepath.Join(dir, "hako.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	lib := library.NewService(conn)
+	root := filepath.Join(dir, "Library")
+	if _, err := lib.SetRoot(context.Background(), root); err != nil {
+		t.Fatal(err)
+	}
+	res, err := conn.Exec(`INSERT INTO users (username, display_name, password_hash, role, can_watch_anime, created_at)
+		VALUES ('ming', '小明', 'x', 'friend', 1, 0)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, _ := res.LastInsertId()
+	runner := jobs.New(conn)
+	svc := NewService(conn, lib, fakeBangumi(t), runner, filepath.Join(dir, "cache", "posters"))
+	return &fixture{svc: svc, db: conn, runner: runner, root: root, src: filepath.Join(dir, "Downloads"), user: user}
+}
+
+func (f *fixture) runJobs(t *testing.T, id int64) *jobs.Job {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = f.runner.Run(ctx) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		j, err := f.runner.Get(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if j.Status == jobs.Done || j.Status == jobs.Failed {
+			return j
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("job did not finish")
+	return nil
+}
+
+func TestPreviewRecognisesEpisodes(t *testing.T) {
+	f := newFixture(t)
+	writeFile(t, filepath.Join(f.src, "[Group] Frieren - 01 [1080p].mp4"), "one")
+	writeFile(t, filepath.Join(f.src, "[Group] Frieren - 01 [1080p].tc.ass"), "sub-tc")
+	writeFile(t, filepath.Join(f.src, "[Group] Frieren - 01 [1080p].sc.ass"), "sub-sc")
+	writeFile(t, filepath.Join(f.src, "[Group] Frieren - 14 [1080p].mkv"), "two") // sort 14 = ep 2
+	writeFile(t, filepath.Join(f.src, "[Group] Frieren - 02v2 [1080p].mkv"), "two again")
+	writeFile(t, filepath.Join(f.src, "[Group] Frieren [NCOP].mkv"), "op")
+	writeFile(t, filepath.Join(f.src, "notes.txt"), "not a video")
+
+	p, err := f.svc.Preview(context.Background(), f.src, 400602, "葬送的芙莉蓮")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Folder != "葬送的芙莉蓮 (2023)" || p.Episodes != 4 || p.LastMode != ModeLink || !p.SameVolume {
+		t.Fatalf("preview: %+v", p)
+	}
+	got := map[string]PreviewFile{}
+	for _, file := range p.Files {
+		got[filepath.Base(file.Source)] = file
+	}
+	if len(got) != 4 {
+		t.Fatalf("found %d videos", len(got))
+	}
+	one := got["[Group] Frieren - 01 [1080p].mp4"]
+	if one.Number != 1 || one.Skip || filepath.Base(one.Subtitle) != "[Group] Frieren - 01 [1080p].tc.ass" ||
+		one.Target != "葬送的芙莉蓮 (2023)/Season 01/葬送的芙莉蓮 - S01E01.mp4" {
+		t.Errorf("episode 1: %+v", one)
+	}
+	// Files are sorted by name, so "02v2" comes before "14".
+	if two := got["[Group] Frieren - 02v2 [1080p].mkv"]; two.Number != 2 || two.Skip {
+		t.Errorf("episode 2: %+v", two)
+	}
+	if dup := got["[Group] Frieren - 14 [1080p].mkv"]; dup.Number != 2 || !dup.Skip || dup.Reason != reasonDuplicate {
+		t.Errorf("running-number duplicate: %+v", dup)
+	}
+	if op := got["[Group] Frieren [NCOP].mkv"]; !op.Skip || op.Reason != reasonExtra {
+		t.Errorf("opening: %+v", op)
+	}
+	if p.TotalBytes != int64(len("one")+len("two again")) {
+		t.Errorf("total bytes = %d", p.TotalBytes)
+	}
+
+	if _, err := f.svc.Preview(context.Background(), "relative/path", 400602, ""); !errors.Is(err, ErrSourceNotAbsolute) {
+		t.Errorf("relative source: %v", err)
+	}
+	if _, err := f.svc.Preview(context.Background(), filepath.Join(f.src, "nope"), 400602, ""); !errors.Is(err, ErrSourceNotFound) {
+		t.Errorf("missing source: %v", err)
+	}
+}
+
+func TestImportThenWatch(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ep1 := filepath.Join(f.src, "Frieren - 01.mp4")
+	ep2 := filepath.Join(f.src, "Frieren - 02.mp4")
+	sub1 := filepath.Join(f.src, "Frieren - 01.tc.ass")
+	writeFile(t, ep1, "episode one")
+	writeFile(t, ep2, "episode two")
+	writeFile(t, sub1, "subtitle")
+
+	workID, jobID, err := f.svc.StartImport(ctx, ImportRequest{
+		SubjectID: 400602, Title: "葬送的芙莉蓮", Source: f.src, Mode: ModeCopy,
+		Items: []ImportItem{{Source: ep1, Number: 1, Subtitle: sub1}, {Source: ep2, Number: 2}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := f.runJobs(t, jobID); j.Status != jobs.Done || j.DoneUnits != j.TotalUnits || j.TotalUnits != 22 {
+		t.Fatalf("job: %+v", j)
+	}
+	dir := filepath.Join(f.root, "anime", "葬送的芙莉蓮 (2023)", "Season 01")
+	if readFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E01.mp4")) != "episode one" ||
+		readFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E01.tc.ass")) != "subtitle" {
+		t.Fatal("files not in the library")
+	}
+	if readFile(t, ep1) != "episode one" {
+		t.Fatal("copy removed the source")
+	}
+	if f.svc.lastMode(ctx) != ModeCopy {
+		t.Error("mode not remembered")
+	}
+
+	// Importing again offers only what is missing.
+	p, err := f.svc.Preview(ctx, f.src, 400602, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range p.Files {
+		if !file.Skip || file.Reason != reasonAlreadyHave {
+			t.Errorf("re-import: %+v", file)
+		}
+	}
+	if p.WorkID != workID || p.Folder != "葬送的芙莉蓮 (2023)" {
+		t.Errorf("re-import work: %d %q", p.WorkID, p.Folder)
+	}
+
+	home, err := f.svc.Home(ctx, f.user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(home.Shelves) != 1 || home.Shelves[0].Label != "2023 秋季" || home.Shelves[0].Works[0].Available != 2 ||
+		home.Shelves[0].Works[0].Total != 4 || len(home.Continue) != 0 {
+		t.Fatalf("home: %+v", home)
+	}
+
+	w, err := f.svc.Work(ctx, workID, f.user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Episodes) != 4 || !w.Episodes[0].Available || w.Episodes[2].Available || w.Episodes[0].Format != "mp4" ||
+		w.Episodes[0].Title != "第1話" || w.Next == nil || w.Next.Number != 1 || w.Resume {
+		t.Fatalf("work: %+v", w)
+	}
+	ep1ID, ep2ID := w.Episodes[0].ID, w.Episodes[1].ID
+
+	path, err := f.svc.EpisodeFile(ctx, ep1ID)
+	if err != nil || readFile(t, path) != "episode one" {
+		t.Fatalf("episode file: %q %v", path, err)
+	}
+	if _, err := f.svc.EpisodeFile(ctx, w.Episodes[2].ID); !errors.Is(err, ErrEpisodeNotFound) {
+		t.Errorf("episode without file: %v", err)
+	}
+
+	// Half-way through episode 1: resume it.
+	if err := f.svc.SaveProgress(ctx, f.user, ep1ID, 700, 1440); err != nil {
+		t.Fatal(err)
+	}
+	home, _ = f.svc.Home(ctx, f.user)
+	if len(home.Continue) != 1 || home.Continue[0].Episode.ID != ep1ID || home.Continue[0].Position != 700 {
+		t.Fatalf("continue after half: %+v", home.Continue)
+	}
+	w, _ = f.svc.Work(ctx, workID, f.user)
+	if w.Next.ID != ep1ID || !w.Resume {
+		t.Fatalf("next after half: %+v resume=%v", w.Next, w.Resume)
+	}
+
+	// Into the credits: finished, so episode 2 is next.
+	time.Sleep(2 * time.Millisecond)
+	if err := f.svc.SaveProgress(ctx, f.user, ep1ID, 1400, 1440); err != nil {
+		t.Fatal(err)
+	}
+	home, _ = f.svc.Home(ctx, f.user)
+	if len(home.Continue) != 1 || home.Continue[0].Episode.ID != ep2ID {
+		t.Fatalf("continue after finishing: %+v", home.Continue)
+	}
+	w, _ = f.svc.Work(ctx, workID, f.user)
+	if !w.Episodes[0].Finished || w.Next.ID != ep2ID {
+		t.Fatalf("work after finishing: %+v", w)
+	}
+
+	// Finished the last episode with a file: nothing to continue.
+	time.Sleep(2 * time.Millisecond)
+	_ = f.svc.SaveProgress(ctx, f.user, ep2ID, 1440, 1440)
+	home, _ = f.svc.Home(ctx, f.user)
+	if len(home.Continue) != 0 {
+		t.Fatalf("continue after the last episode: %+v", home.Continue)
+	}
+
+	// The file vanishes (a link whose source was deleted).
+	if err := os.Remove(filepath.Join(dir, "葬送的芙莉蓮 - S01E01.mp4")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.EpisodeFile(ctx, ep1ID); !errors.Is(err, ErrFileMissing) {
+		t.Errorf("missing file: %v", err)
+	}
+}
+
+func TestStartImportValidates(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	video := filepath.Join(f.src, "a - 01.mp4")
+	writeFile(t, video, "x")
+	cases := []struct {
+		req  ImportRequest
+		want error
+	}{
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: "zip", Items: []ImportItem{{Source: video, Number: 1}}}, ErrInvalidMode},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink}, ErrNothingToImport},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink, Items: []ImportItem{{Source: video, Number: 0}}}, ErrBadEpisodeNumber},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink, Items: []ImportItem{{Source: video, Number: 1}, {Source: video, Number: 1}}}, ErrBadEpisodeNumber},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink, Items: []ImportItem{{Source: filepath.Join(f.root, "x.mp4"), Number: 1}}}, ErrOutsideSource},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink, Items: []ImportItem{{Source: filepath.Join(f.src, "..", "x.mp4"), Number: 1}}}, ErrOutsideSource},
+	}
+	for i, c := range cases {
+		if _, _, err := f.svc.StartImport(ctx, c.req); !errors.Is(err, c.want) {
+			t.Errorf("case %d: got %v, want %v", i, err, c.want)
+		}
+	}
+}
+
+func TestImportReportsFailedFiles(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	good := filepath.Join(f.src, "a - 01.mp4")
+	gone := filepath.Join(f.src, "a - 02.mp4")
+	writeFile(t, good, "x")
+	_, jobID, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink,
+		Items: []ImportItem{{Source: good, Number: 1}, {Source: gone, Number: 2}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := f.runJobs(t, jobID)
+	if j.Status != jobs.Failed || j.Error == "" {
+		t.Fatalf("job: %+v", j)
+	}
+	var n int
+	_ = f.db.QueryRow(`SELECT COUNT(*) FROM episodes WHERE path IS NOT NULL`).Scan(&n)
+	if n != 1 {
+		t.Errorf("%d episodes have files, want 1", n)
+	}
+}
+
+func TestSeason(t *testing.T) {
+	cases := map[string]string{
+		"2023-09-29": "2023 秋季",
+		"2023-10-06": "2023 秋季",
+		"2024-01-05": "2024 冬季",
+		"2023-12-28": "2024 冬季",
+		"2024-05-01": "2024 春季",
+		"":           "其他",
+	}
+	for date, want := range cases {
+		if _, got := season(date); got != want {
+			t.Errorf("season(%q) = %q, want %q", date, got, want)
+		}
+	}
+}

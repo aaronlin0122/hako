@@ -42,3 +42,29 @@ export const inviteQuery = (token: string) =>
     queryFn: () => unwrap(api.GET('/invites/{token}', { params: { path: { token } } })),
     retry: false,
   });
+
+export const animeHomeQuery = queryOptions({
+  queryKey: ['anime', 'home'],
+  queryFn: () => unwrap(api.GET('/anime/home')),
+});
+
+export const workQuery = (id: number) =>
+  queryOptions({
+    queryKey: ['anime', 'work', id],
+    queryFn: () => unwrap(api.GET('/anime/works/{id}', { params: { path: { id } } })),
+  });
+
+export const bangumiSearchQuery = (q: string) =>
+  queryOptions({
+    queryKey: ['admin', 'bangumi', q],
+    queryFn: () => unwrap(api.GET('/admin/anime/search', { params: { query: { q } } })),
+    enabled: q.length > 0,
+    staleTime: 5 * 60_000,
+  });
+
+export const jobQuery = (id: number) =>
+  queryOptions({
+    queryKey: ['admin', 'job', id],
+    queryFn: () => unwrap(api.GET('/admin/jobs/{id}', { params: { path: { id } } })),
+    refetchInterval: (q) => (q.state.data?.status === 'done' || q.state.data?.status === 'failed' ? false : 1000),
+  });

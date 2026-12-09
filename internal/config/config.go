@@ -28,6 +28,9 @@ func Default() Config {
 // DBPath is the SQLite database file.
 func (c Config) DBPath() string { return filepath.Join(c.DataDir, "hako.db") }
 
+// PosterDir caches work posters downloaded from Bangumi.
+func (c Config) PosterDir() string { return filepath.Join(c.DataDir, "cache", "posters") }
+
 // LogDir holds hako's own log files.
 func (c Config) LogDir() string { return filepath.Join(c.DataDir, "logs") }
 

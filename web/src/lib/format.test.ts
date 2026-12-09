@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { daysUntil, formatBytes, formatWhen } from './format';
+import { daysUntil, formatBytes, formatClock, formatMinutes, formatMonth, formatWhen } from './format';
 
 describe('formatBytes', () => {
   it('picks a readable unit', () => {
@@ -26,5 +26,27 @@ describe('daysUntil', () => {
     expect(daysUntil(new Date(2026, 11, 15, 12, 0).toISOString(), now)).toBe(7);
     expect(daysUntil(new Date(2026, 11, 8, 13, 0).toISOString(), now)).toBe(1);
     expect(daysUntil(new Date(2026, 11, 1).toISOString(), now)).toBe(0);
+  });
+});
+
+describe('formatClock', () => {
+  it('pads minutes and seconds, adds hours when needed', () => {
+    expect(formatClock(0)).toBe('00:00');
+    expect(formatClock(552.9)).toBe('09:12');
+    expect(formatClock(3723)).toBe('1:02:03');
+  });
+});
+
+describe('formatMinutes', () => {
+  it('rounds to minutes', () => {
+    expect(formatMinutes(900)).toBe('15 分鐘');
+    expect(formatMinutes(20)).toBe('不到 1 分鐘');
+  });
+});
+
+describe('formatMonth', () => {
+  it('reads the year and month', () => {
+    expect(formatMonth('2023-09-29')).toBe('2023 年 9 月');
+    expect(formatMonth('')).toBe('');
   });
 });

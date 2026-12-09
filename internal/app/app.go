@@ -13,10 +13,13 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/api"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/bangumi"
 	"github.com/aaronlin0122/hako/internal/config"
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/web"
 )
@@ -49,11 +52,25 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	defer conn.Close()
 
+	lib := library.NewService(conn)
+	runner := jobs.New(conn)
 	handler := Handler(api.Deps{
 		Auth:    auth.NewService(conn),
-		Library: library.NewService(conn),
+		Library: lib,
+		Anime:   anime.NewService(conn, lib, bangumi.New(version), runner, cfg.PosterDir()),
+		Jobs:    runner,
 		Version: version,
 	})
+	jobsCtx, stopJobs := context.WithCancel(ctx)
+	jobsDone := make(chan struct{})
+	go func() {
+		defer close(jobsDone)
+		if err := runner.Run(jobsCtx); err != nil {
+			slog.Error("job runner stopped", "err", err)
+		}
+	}()
+	// An interrupted job is left running and resumes on the next start.
+	defer func() { stopJobs(); <-jobsDone }()
 
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {

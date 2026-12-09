@@ -1,5 +1,19 @@
-// Package disk reports free space on the volume that holds a path.
+// Package disk answers questions about the volumes paths live on.
 package disk
 
 // Free returns the bytes available to hako on the volume containing path.
 func Free(path string) (uint64, error) { return free(path) }
+
+// SameVolume reports whether a and b, which must exist, are on the same
+// volume, so a hard link or a rename between them works.
+func SameVolume(a, b string) (bool, error) {
+	va, err := volumeID(a)
+	if err != nil {
+		return false, err
+	}
+	vb, err := volumeID(b)
+	if err != nil {
+		return false, err
+	}
+	return va == vb, nil
+}

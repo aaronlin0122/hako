@@ -1,0 +1,183 @@
+package anime
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/aaronlin0122/hako/internal/disk"
+)
+
+// Mode is how a file on this computer gets into the library.
+type Mode string
+
+// The three import modes the admin chooses between.
+const (
+	ModeLink Mode = "link"
+	ModeCopy Mode = "copy"
+	ModeMove Mode = "move"
+)
+
+// Valid reports whether m is one of the three modes.
+func (m Mode) Valid() bool { return m == ModeLink || m == ModeCopy || m == ModeMove }
+
+// Storage records how a placed file ended up in the library.
+type Storage string
+
+// Values stored in episodes.storage.
+const (
+	StorageHardlink Storage = "hardlink"
+	StorageSymlink  Storage = "symlink"
+	StorageCopy     Storage = "copy"
+	StorageMove     Storage = "move"
+)
+
+// ErrNotEnoughSpace is returned before copying when the library's volume is
+// too full.
+var ErrNotEnoughSpace = errors.New("媒體庫那顆硬碟的空間不夠")
+
+// rename is os.Rename; tests replace it to act as if the volumes differ.
+var rename = os.Rename
+
+// place puts src at dst using mode. dst's folder must exist. It is safe to
+// call again after an interruption: a dst that is already the same file, or
+// a finished copy of it, is left as it is. copied reports bytes as a copy
+// proceeds.
+func place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)) (Storage, error) {
+	srcInfo, err := os.Stat(src)
+	if err != nil {
+		return "", err
+	}
+	if dstInfo, err := os.Stat(dst); err == nil {
+		if os.SameFile(srcInfo, dstInfo) {
+			return linkKind(dst), nil
+		}
+		if dstInfo.Size() == srcInfo.Size() {
+			// Finished on an earlier run: a copy, or a move that had not yet
+			// removed its source.
+			if mode == ModeMove {
+				return StorageMove, os.Remove(src)
+			}
+			return StorageCopy, nil
+		}
+		return "", fmt.Errorf("%s 已經有別的檔案", filepath.Base(dst))
+	}
+	if _, err := os.Lstat(dst); err == nil {
+		// A symbolic link whose target is gone: replace it.
+		if err := os.Remove(dst); err != nil {
+			return "", err
+		}
+	}
+
+	switch mode {
+	case ModeLink:
+		if err := os.Link(src, dst); err == nil {
+			return StorageHardlink, nil
+		}
+		// Another volume, or a file system without hard links.
+		abs, err := filepath.Abs(src)
+		if err != nil {
+			return "", err
+		}
+		return StorageSymlink, os.Symlink(abs, dst)
+	case ModeCopy:
+		_, err := copyFile(ctx, src, dst, srcInfo.Size(), copied)
+		return StorageCopy, err
+	case ModeMove:
+		if err := rename(src, dst); err == nil {
+			return StorageMove, nil
+		}
+		// Another volume: copy, check, then delete the source.
+		sum, err := copyFile(ctx, src, dst, srcInfo.Size(), copied)
+		if err != nil {
+			return "", err
+		}
+		check, err := hashFile(ctx, dst)
+		if err != nil {
+			return "", err
+		}
+		if !bytes.Equal(sum, check) {
+			_ = os.Remove(dst)
+			return "", fmt.Errorf("%s 複製後內容不符，原檔沒有刪除", filepath.Base(src))
+		}
+		return StorageMove, os.Remove(src)
+	}
+	return "", fmt.Errorf("unknown mode %q", mode)
+}
+
+func linkKind(dst string) Storage {
+	if fi, err := os.Lstat(dst); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return StorageSymlink
+	}
+	return StorageHardlink
+}
+
+// copyFile copies through a temporary name, so a half-copied file never
+// sits at dst, and returns the SHA-256 of what it read.
+func copyFile(ctx context.Context, src, dst string, size int64, copied func(n int64)) ([]byte, error) {
+	if free, err := disk.Free(filepath.Dir(dst)); err == nil && uint64(size) > free {
+		return nil, ErrNotEnoughSpace
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return nil, err
+	}
+	defer in.Close()
+	tmp := dst + ".hako-part"
+	out, err := os.Create(tmp)
+	if err != nil {
+		return nil, err
+	}
+	h := sha256.New()
+	_, err = io.Copy(out, &progressReader{ctx: ctx, r: io.TeeReader(in, h), report: copied})
+	if err == nil {
+		err = out.Sync()
+	}
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, dst)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return nil, err
+	}
+	return h.Sum(nil), nil
+}
+
+func hashFile(ctx context.Context, path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, &progressReader{ctx: ctx, r: f}); err != nil {
+		return nil, err
+	}
+	return h.Sum(nil), nil
+}
+
+// progressReader reports bytes read and stops when ctx is cancelled.
+type progressReader struct {
+	ctx    context.Context
+	r      io.Reader
+	report func(n int64)
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	if err := p.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := p.r.Read(b)
+	if n > 0 && p.report != nil {
+		p.report(int64(n))
+	}
+	return n, err
+}

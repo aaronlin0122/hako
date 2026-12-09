@@ -1,15 +1,9 @@
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
-import { meQuery, statusQuery } from '@/api/queries';
+import { createFileRoute, Outlet } from '@tanstack/react-router';
+import { requireLogin } from '@/features/auth/guard';
 import { AppHeader } from '@/features/shell/AppHeader';
 
 export const Route = createFileRoute('/_app')({
-  beforeLoad: async ({ context, location }) => {
-    const status = await context.queryClient.ensureQueryData(statusQuery);
-    if (status.setupRequired) throw redirect({ to: '/setup' });
-    const user = await context.queryClient.ensureQueryData(meQuery);
-    if (!user) throw redirect({ to: '/login', search: { redirect: location.href } });
-    return { user, origin: status.origin };
-  },
+  beforeLoad: ({ context, location }) => requireLogin(context.queryClient, location.href),
   component: function AppShell() {
     const { user } = Route.useRouteContext();
     return (

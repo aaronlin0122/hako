@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/api"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 )
 
@@ -73,7 +75,16 @@ func newHandler(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	return Handler(api.Deps{Auth: auth.NewService(conn), Library: library.NewService(conn), Version: "test"})
+	lib := library.NewService(conn)
+	runner := jobs.New(conn)
+	go func() { _ = runner.Run(t.Context()) }()
+	return Handler(api.Deps{
+		Auth:    auth.NewService(conn),
+		Library: lib,
+		Anime:   anime.NewService(conn, lib, fakeBangumi(t), runner, filepath.Join(t.TempDir(), "posters")),
+		Jobs:    runner,
+		Version: "test",
+	})
 }
 
 const pw = "correct horse battery"

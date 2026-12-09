@@ -1,0 +1,210 @@
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
+import { api, errorMessage, unwrap, type BangumiSubject, type PreviewFile } from '@/api/client';
+import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
+import { formatBytes, formatMonth } from '@/lib/format';
+import { ModePicker, type Mode } from './ModePicker';
+
+type Row = PreviewFile & { include: boolean; numberText: string };
+
+type ChooseFilesProps = {
+  subject: BangumiSubject;
+  onBack: () => void;
+  onStarted: (workId: number, jobId: number, title: string) => void;
+};
+
+/** The base name of a Windows or POSIX path. */
+const baseName = (p: string) => p.slice(Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')) + 1);
+
+/** Step 2: read a folder, check what each file is, choose how to bring it in. */
+export function ChooseFiles({ subject, onBack, onStarted }: ChooseFilesProps) {
+  const [title, setTitle] = useState(subject.title);
+  const [source, setSource] = useState('');
+  const [rows, setRows] = useState<Row[]>([]);
+  const [mode, setMode] = useState<Mode>('link');
+
+  const preview = useMutation({
+    mutationFn: () =>
+      unwrap(api.POST('/admin/anime/preview', { body: { source: source.trim(), subjectId: subject.id, title } })),
+    onSuccess: (p) => {
+      setRows(p.files.map((f) => ({ ...f, include: !f.skip, numberText: f.number > 0 ? String(f.number) : '' })));
+      setMode(p.lastMode);
+    },
+  });
+
+  const chosen = rows.filter((r) => r.include);
+  const numbers = chosen.map((r) => Number(r.numberText));
+  const badNumber = numbers.some((n) => !(n > 0)) || new Set(numbers).size !== numbers.length;
+  const totalBytes = chosen.reduce((sum, r) => sum + r.size, 0);
+
+  const start = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST('/admin/anime/import', {
+          body: {
+            subjectId: subject.id,
+            title: title.trim(),
+            source: source.trim(),
+            mode,
+            items: chosen.map((r) => ({ source: r.source, number: Number(r.numberText), subtitle: r.subtitle })),
+          },
+        }),
+      ),
+    onSuccess: (r) => onStarted(r.workId, r.jobId, title.trim() || subject.title),
+  });
+
+  const update = (i: number, patch: Partial<Row>) =>
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  const p = preview.data;
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex items-center gap-4 rounded-lg bg-surface p-4">
+        <div className="h-[72px] w-12 shrink-0 overflow-hidden rounded bg-hover">
+          {subject.imageUrl && (
+            <img src={subject.imageUrl} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-semibold">{subject.title}</span>
+          <span className="text-[13px] text-fg-subtle">
+            {[
+              formatMonth(subject.airDate),
+              subject.episodes > 0 ? `${subject.episodes} 集` : '',
+              '海報與簡介會從 Bangumi 帶入',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onBack}>
+          更換作品
+        </Button>
+      </div>
+
+      <form
+        className="grid max-w-[880px] gap-4 md:grid-cols-[1fr_2fr_auto] md:items-start"
+        onSubmit={(e) => {
+          e.preventDefault();
+          preview.mutate();
+        }}
+      >
+        <Field
+          label="在 hako 顯示的名稱"
+          hint="Bangumi 多半是簡體，可以改成繁體。"
+          value={title}
+          onValueChange={setTitle}
+        />
+        <Field
+          label="來源資料夾（這台電腦上的路徑）"
+          hint="資料夾或單一影片都可以，子資料夾也會找。"
+          mono
+          placeholder="E:\Downloads\[字幕組] 作品名 [1080p]"
+          value={source}
+          onValueChange={setSource}
+          error={preview.isError ? errorMessage(preview.error) : undefined}
+        />
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={!source.trim() || preview.isPending}
+          className="h-11 md:mt-[27px]"
+        >
+          {preview.isPending ? '讀取中…' : p ? '重新讀取' : '讀取'}
+        </Button>
+      </form>
+
+      {p && (
+        <>
+          <section className="flex flex-col gap-3">
+            <div className="flex items-baseline gap-3">
+              <h2 className="font-semibold">辨識結果</h2>
+              <span className="text-fg-subtle">
+                {rows.length} 個影片：{chosen.length} 個要加入，{rows.length - chosen.length} 個略過
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-line text-[13px] text-fg-subtle">
+                    <th className="w-10 py-2.5 font-medium">
+                      <span className="sr-only">加入</span>
+                    </th>
+                    <th className="py-2.5 font-medium">原始檔名</th>
+                    <th className="w-28 py-2.5 font-medium">第幾集</th>
+                    <th className="py-2.5 font-medium">字幕</th>
+                    <th className="w-24 py-2.5 text-right font-medium">大小</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={r.source} className={cn('border-b border-line-soft', !r.include && 'text-fg-subtle')}>
+                      <td className="py-2.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`加入 ${baseName(r.source)}`}
+                          checked={r.include}
+                          onChange={(e) => update(i, { include: e.target.checked })}
+                          className="size-4 accent-primary"
+                        />
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <div className="flex flex-col">
+                          <span className="font-mono text-[13px] break-all">{baseName(r.source)}</span>
+                          {r.reason && <span className="text-[12.5px] text-accent">{r.reason}</span>}
+                        </div>
+                      </td>
+                      <td className="py-2.5">
+                        <input
+                          inputMode="decimal"
+                          aria-label={`${baseName(r.source)} 是第幾集`}
+                          value={r.numberText}
+                          placeholder="—"
+                          onChange={(e) => update(i, { numberText: e.target.value, include: true })}
+                          className="h-8 w-20 rounded-md border border-line bg-bg px-2 tabular-nums outline-none focus:border-fg"
+                        />
+                      </td>
+                      <td className="py-2.5 pr-4 text-[13px]">{r.subtitle ? baseName(r.subtitle) : '—'}</td>
+                      <td className="py-2.5 text-right text-[13px] tabular-nums">{formatBytes(r.size)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {badNumber && chosen.length > 0 && (
+              <p role="alert" className="text-accent">
+                每個要加入的檔案都要填集數，而且不能重複。
+              </p>
+            )}
+          </section>
+
+          <ModePicker
+            mode={mode}
+            onChange={setMode}
+            sameVolume={p.sameVolume}
+            totalBytes={totalBytes}
+            freeBytes={p.freeBytes}
+            fileCount={chosen.length}
+            target={`${p.folder}/Season 01`}
+          />
+
+          {start.isError && (
+            <p role="alert" className="text-accent">
+              {errorMessage(start.error)}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={onBack}>
+              上一步
+            </Button>
+            <Button disabled={chosen.length === 0 || badNumber || start.isPending} onClick={() => start.mutate()}>
+              {start.isPending ? '準備中…' : `匯入 ${chosen.length} 集`}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

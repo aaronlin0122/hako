@@ -5,6 +5,11 @@ export type User = components['schemas']['User'];
 export type AdminUser = components['schemas']['AdminUser'];
 export type Invite = components['schemas']['Invite'];
 export type Permissions = components['schemas']['Permissions'];
+export type WorkCard = components['schemas']['WorkCard'];
+export type ContinueItem = components['schemas']['ContinueItem'];
+export type Episode = components['schemas']['Episode'];
+export type BangumiSubject = components['schemas']['BangumiSubject'];
+export type PreviewFile = components['schemas']['PreviewFile'];
 
 /** Typed client for the Go API; types come from `vp run gen:api`. */
 export const api = createClient<paths>({ baseUrl: '/api', credentials: 'same-origin' });

@@ -22,6 +22,12 @@
   --c-avatar: #e9e1d6;
   --c-on-avatar: #6b5b45;
   --c-danger-bg: #f9ece7;
+  /* The player is dark in both themes. */
+  --c-player-bg: #0f0f0f;
+  --c-player-panel: #191919;
+  --c-player-fg: #ededec;
+  --c-player-muted: #a3a3a0;
+  --c-player-line: #333333;
   color-scheme: light;
 }
 
@@ -67,6 +73,11 @@
   --color-avatar: var(--c-avatar);
   --color-on-avatar: var(--c-on-avatar);
   --color-danger-bg: var(--c-danger-bg);
+  --color-player-bg: var(--c-player-bg);
+  --color-player-panel: var(--c-player-panel);
+  --color-player-fg: var(--c-player-fg);
+  --color-player-muted: var(--c-player-muted);
+  --color-player-line: var(--c-player-line);
 }
 
 @layer base {

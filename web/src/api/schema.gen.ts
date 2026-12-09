@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+  '/admin/anime/import': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add the work now and queue its files */
+    post: operations['startImport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/anime/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** What importing a folder would do */
+    post: operations['previewImport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/anime/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Search Bangumi for a work */
+    get: operations['searchBangumi'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/invites': {
     parameters: {
       query?: never;
@@ -34,6 +85,23 @@ export interface paths {
     post?: never;
     /** Make a pending invite unusable */
     delete: operations['revokeInvite'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/jobs/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A background job's progress */
+    get: operations['getJob'];
+    put?: never;
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -102,6 +170,91 @@ export interface paths {
     put?: never;
     /** Turn a friend's account back on */
     post: operations['enableUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/episodes/{id}/progress': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Record how far the user got */
+    put: operations['saveProgress'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/episodes/{id}/video': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The episode's video file, with Range support */
+    get: operations['animeVideo'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/home': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Continue watching and the season shelves */
+    get: operations['animeHome'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/works/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A work with its episodes and the user's progress */
+    get: operations['animeWork'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/works/{id}/poster': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The work's poster image */
+    get: operations['animePoster'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -261,6 +414,28 @@ export interface components {
       uploadQuotaBytes: number;
       username: string;
     };
+    BangumiSubject: {
+      airDate: string;
+      /** Format: int64 */
+      episodes: number;
+      /** Format: int64 */
+      id: number;
+      imageUrl: string;
+      originalTitle: string;
+      platform: string;
+      title: string;
+    };
+    ContinueItem: {
+      /** Format: double */
+      duration: number;
+      episode: components['schemas']['EpisodeRef'];
+      /**
+       * Format: double
+       * @description Seconds already watched; 0 to start the episode
+       */
+      position: number;
+      work: components['schemas']['WorkCard'];
+    };
     CreateInviteInputBody: {
       /** @description Only the admin sees this */
       note: string;
@@ -270,6 +445,33 @@ export interface components {
       invite: components['schemas']['Invite'];
       /** @description Goes into the invite link; shown only once */
       token: string;
+    };
+    Episode: {
+      airDate: string;
+      available: boolean;
+      /** Format: double */
+      duration: number;
+      /** Format: int64 */
+      durationSeconds: number;
+      finished: boolean;
+      /** @description File extension, e.g. mp4; empty without a file */
+      format: string;
+      /** Format: int64 */
+      id: number;
+      /** Format: double */
+      number: number;
+      /** Format: double */
+      position: number;
+      /** Format: int64 */
+      sizeBytes: number;
+      title: string;
+    };
+    EpisodeRef: {
+      /** Format: int64 */
+      id: number;
+      /** Format: double */
+      number: number;
+      title: string;
     };
     ErrorDetail: {
       /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -312,6 +514,31 @@ export interface components {
        */
       type: string;
     };
+    HomeOutputBody: {
+      continue: components['schemas']['ContinueItem'][];
+      shelves: components['schemas']['Shelf'][];
+    };
+    ImportInputBody: {
+      items: components['schemas']['ImportItem'][];
+      /** @enum {string} */
+      mode: 'link' | 'copy' | 'move';
+      source: string;
+      /** Format: int64 */
+      subjectId: number;
+      title: string;
+    };
+    ImportItem: {
+      /** Format: double */
+      number: number;
+      source: string;
+      subtitle?: string;
+    };
+    ImportOutputBody: {
+      /** Format: int64 */
+      jobId: number;
+      /** Format: int64 */
+      workId: number;
+    };
     Invite: {
       /** Format: date-time */
       createdAt: string;
@@ -328,6 +555,22 @@ export interface components {
       expiresAt: string;
       invitedBy: string;
       permissions: components['schemas']['Permissions'];
+    };
+    Job: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: int64 */
+      doneUnits: number;
+      error: string;
+      /** Format: date-time */
+      finishedAt?: string;
+      /** Format: int64 */
+      id: number;
+      /** @enum {string} */
+      status: 'queued' | 'running' | 'done' | 'failed';
+      title: string;
+      /** Format: int64 */
+      totalUnits: number;
     };
     Library: {
       animeDir: string;
@@ -353,6 +596,56 @@ export interface components {
        */
       uploadQuotaBytes: number;
     };
+    PreviewFile: {
+      /**
+       * Format: double
+       * @description Recognised episode, 0 if none
+       */
+      number: number;
+      reason: string;
+      /** Format: int64 */
+      size: number;
+      skip: boolean;
+      source: string;
+      subtitle: string;
+      /** @description Path it would get under <library>/anime */
+      target: string;
+    };
+    PreviewInputBody: {
+      /** @description A folder or video on this computer */
+      source: string;
+      /** Format: int64 */
+      subjectId: number;
+      /** @description Replaces the Bangumi title */
+      title?: string;
+    };
+    PreviewOutputBody: {
+      airDate: string;
+      /** Format: int64 */
+      episodes: number;
+      files: components['schemas']['PreviewFile'][];
+      folder: string;
+      /** Format: int64 */
+      freeBytes: number;
+      /** @enum {string} */
+      lastMode: 'link' | 'copy' | 'move';
+      originalTitle: string;
+      sameVolume: boolean;
+      title: string;
+      /** Format: int64 */
+      totalBytes: number;
+      /**
+       * Format: int64
+       * @description Set when the work is already in the library
+       */
+      workId: number;
+    };
+    ProgressInputBody: {
+      /** Format: double */
+      duration: number;
+      /** Format: double */
+      position: number;
+    };
     SetLibraryInputBody: {
       /** @description Absolute path, e.g. D:\Library */
       root: string;
@@ -363,6 +656,11 @@ export interface components {
       libraryRoot: string;
       password: string;
       username: string;
+    };
+    Shelf: {
+      key: string;
+      label: string;
+      works: components['schemas']['WorkCard'][];
     };
     StatusOutputBody: {
       /**
@@ -394,6 +692,53 @@ export interface components {
       uploadQuotaBytes: number;
       username: string;
     };
+    WorkCard: {
+      /** @description YYYY-MM-DD, or empty */
+      airDate: string;
+      /**
+       * Format: int64
+       * @description Episodes with a file
+       */
+      available: number;
+      hasPoster: boolean;
+      /** Format: int64 */
+      id: number;
+      /** @description Broadcast season, e.g. 2023 秋季; empty if unknown */
+      season: string;
+      title: string;
+      /**
+       * Format: int64
+       * @description Episodes Bangumi lists
+       */
+      total: number;
+    };
+    WorkDetail: {
+      /** @description YYYY-MM-DD, or empty */
+      airDate: string;
+      /**
+       * Format: int64
+       * @description Episodes with a file
+       */
+      available: number;
+      episodes: components['schemas']['Episode'][];
+      hasPoster: boolean;
+      /** Format: int64 */
+      id: number;
+      /** @description The episode the play button starts */
+      next?: components['schemas']['EpisodeRef'];
+      originalTitle: string;
+      /** @description True when the user has watched some of the work */
+      resume: boolean;
+      /** @description Broadcast season, e.g. 2023 秋季; empty if unknown */
+      season: string;
+      summary: string;
+      title: string;
+      /**
+       * Format: int64
+       * @description Episodes Bangumi lists
+       */
+      total: number;
+    };
   };
   responses: never;
   parameters: never;
@@ -403,6 +748,103 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  startImport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ImportInputBody'];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ImportOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  previewImport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PreviewInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PreviewOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  searchBangumi: {
+    parameters: {
+      query?: {
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BangumiSubject'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
   listInvites: {
     parameters: {
       query?: never;
@@ -482,6 +924,37 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  getJob: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Job'];
+        };
       };
       /** @description Error */
       default: {
@@ -631,6 +1104,161 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  saveProgress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProgressInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animeVideo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'video/mp4': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animeHome: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HomeOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animeWork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animePoster: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
       };
       /** @description Error */
       default: {

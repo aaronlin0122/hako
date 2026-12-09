@@ -12,7 +12,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
+	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 )
@@ -21,6 +23,8 @@ import (
 type Deps struct {
 	Auth    *auth.Service
 	Library *library.Service
+	Anime   *anime.Service
+	Jobs    *jobs.Runner
 	Version string
 }
 
@@ -51,6 +55,8 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerSystem()
 	s.registerAuth()
 	s.registerAdmin()
+	s.registerAnime()
+	s.registerAnimeAdmin()
 	return s.api
 }
 
@@ -118,6 +124,9 @@ func (s *server) requireAdmin(ctx huma.Context, next func(huma.Context)) {
 // toHTTP turns a service error into an HTTP error. Unexpected errors are
 // logged and reported without detail.
 func toHTTP(err error) error {
+	if mapped, ok := animeHTTPError(err); ok {
+		return mapped
+	}
 	switch {
 	case err == nil:
 		return nil
@@ -138,4 +147,14 @@ func toHTTP(err error) error {
 		slog.Error("request failed", "err", err)
 		return huma.Error500InternalServerError("伺服器發生錯誤，詳情請看紀錄檔")
 	}
+}
+
+// errorsIs reports whether err matches any of targets.
+func errorsIs(err error, targets ...error) bool {
+	for _, t := range targets {
+		if errors.Is(err, t) {
+			return true
+		}
+	}
+	return false
 }

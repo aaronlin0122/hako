@@ -27,7 +27,9 @@ func Run(fn func(ctx context.Context) error) error {
 	return svc.Run(Name, &handler{fn: fn})
 }
 
-type handler struct{ fn func(ctx context.Context) error }
+type handler struct {
+	fn func(ctx context.Context) error
+}
 
 func (h *handler) Execute(_ []string, reqs <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	status <- svc.Status{State: svc.StartPending}

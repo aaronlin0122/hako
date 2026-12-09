@@ -133,7 +133,7 @@ func icon(c color.RGBA) []byte {
 	png.Encode(&pngBuf, img)
 	var ico bytes.Buffer
 	binary.Write(&ico, binary.LittleEndian, []uint16{0, 1, 1}) // reserved, type=icon, count
-	ico.Write([]byte{size, size, 0, 0})                         // width, height, colours, reserved
+	ico.Write([]byte{size, size, 0, 0})                        // width, height, colours, reserved
 	binary.Write(&ico, binary.LittleEndian, []uint16{1, 32})   // planes, bits per pixel
 	binary.Write(&ico, binary.LittleEndian, []uint32{uint32(pngBuf.Len()), 6 + 16})
 	ico.Write(pngBuf.Bytes())

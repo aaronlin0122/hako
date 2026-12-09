@@ -18,6 +18,7 @@ A home media server that runs as a Windows service on one always-on PC: an anime
 Backend, from the repo root:
 
 ```
+gofmt -l .               # must print nothing
 go vet ./... && GOOS=windows go vet ./...
 go test ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o hako.exe ./cmd/hako

@@ -1,0 +1,118 @@
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import type { Episode } from '@/api/client';
+import { workQuery } from '@/api/queries';
+import { cn } from '@/lib/cn';
+import { formatBytes, formatClock, formatEpisode } from '@/lib/format';
+import { Poster } from './Poster';
+import { ProgressBar } from './ProgressBar';
+import { episodeSummary } from './progress';
+
+/** Poster and play buttons on the left, details and episodes on the right. */
+export function WorkPage({ workId }: { workId: number }) {
+  const { data: work } = useSuspenseQuery(workQuery(workId));
+  const finished = work.episodes.filter((e) => e.finished).length;
+  const first = work.episodes.find((e) => e.available);
+  const params = (e: { id: number }) => ({ workId: work.id, episodeId: e.id });
+
+  return (
+    <main className="mx-auto flex max-w-[1240px] flex-wrap items-start gap-14 px-6 pt-6 pb-24 md:px-12">
+      <aside className="flex w-full flex-col gap-4 md:sticky md:top-6 md:w-[300px] md:flex-none">
+        <Poster workId={work.id} title={work.title} hasPoster={work.hasPoster} className="w-[180px] md:w-full" />
+        {work.next && (
+          <Link
+            to="/watch/$workId/$episodeId"
+            params={params(work.next)}
+            className="flex items-center justify-center gap-2 rounded-lg bg-primary p-3 font-medium text-on-primary hover:opacity-90"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+              <path d="M7 4l13 8-13 8z" />
+            </svg>
+            {work.resume ? `繼續觀看${formatEpisode(work.next.number)}` : '開始觀看'}
+          </Link>
+        )}
+        {work.resume && first && (
+          <Link
+            to="/watch/$workId/$episodeId"
+            params={params(first)}
+            search={{ from: 'start' }}
+            className="rounded-lg border border-line p-2.5 text-center hover:bg-hover"
+          >
+            從頭播放
+          </Link>
+        )}
+      </aside>
+
+      <article className="flex min-w-0 flex-[1_1_520px] flex-col gap-7">
+        <div className="flex flex-col gap-3">
+          <h1 className="text-[44px] leading-[1.15] font-bold tracking-[-0.01em]">{work.title}</h1>
+          <span className="text-[15px] text-fg-muted">
+            {[work.season, episodeSummary(work), work.originalTitle].filter(Boolean).join(' · ')}
+          </span>
+        </div>
+        {finished > 0 && (
+          <div className="flex items-center gap-3.5">
+            <ProgressBar value={finished / Math.max(work.total, work.episodes.length)} className="flex-[0_1_280px]" />
+            <span className="text-fg-muted">
+              看完 {finished} 集，共 {Math.max(work.total, work.episodes.length)} 集
+            </span>
+          </div>
+        )}
+        {work.summary && (
+          <p className="max-w-[640px] text-[15px] leading-[1.8] whitespace-pre-line text-fg-muted">{work.summary}</p>
+        )}
+
+        <section className="flex flex-col">
+          <div className="mb-1 flex items-baseline gap-4 border-b border-line pb-2.5">
+            <h2 className="text-xl font-semibold">集數</h2>
+          </div>
+          {work.episodes.map((e) => (
+            <EpisodeRow key={e.id} episode={e} current={e.id === work.next?.id && work.resume} params={params(e)} />
+          ))}
+        </section>
+      </article>
+    </main>
+  );
+}
+
+type EpisodeRowProps = {
+  episode: Episode;
+  current: boolean;
+  params: { workId: number; episodeId: number };
+};
+
+function EpisodeRow({ episode: e, current, params }: EpisodeRowProps) {
+  const number = (
+    <span
+      className={cn('w-10 text-lg tabular-nums', current ? 'text-accent' : 'text-fg-faint')}
+      aria-label={formatEpisode(e.number)}
+    >
+      {Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : e.number}
+    </span>
+  );
+  const info = e.available
+    ? [e.durationSeconds > 0 ? formatClock(e.durationSeconds) : '', e.format, formatBytes(e.sizeBytes)]
+        .filter(Boolean)
+        .join(' · ')
+    : '還沒有檔案';
+  const state = e.finished ? '已看完' : e.position > 0 ? `看到 ${formatClock(e.position)}` : '';
+  const body = (
+    <>
+      {number}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={cn('font-medium', !e.available && 'text-fg-subtle')}>
+          {e.title || formatEpisode(e.number)}
+        </span>
+        <span className="text-[13px] text-fg-subtle">{info}</span>
+      </span>
+      <span className={cn('w-24 text-right text-[13px]', current ? 'text-accent' : 'text-fg-subtle')}>{state}</span>
+    </>
+  );
+  const row = cn('flex items-center gap-5 rounded-md border-b border-line-soft px-3 py-3.5', current && 'bg-surface');
+  if (!e.available) return <div className={row}>{body}</div>;
+  return (
+    <Link to="/watch/$workId/$episodeId" params={params} className={cn(row, 'hover:bg-hover')}>
+      {body}
+    </Link>
+  );
+}
