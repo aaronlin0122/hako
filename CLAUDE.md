@@ -41,10 +41,18 @@ CI runs all of these, plus `staticcheck` and `deadcode` for both GOOS values. A 
 
 - **A revision replaces; it does not add.** When behaviour changes, change or delete the old code. No `FooV2`, no `legacy/`, no flag that keeps the old path alive, no commented-out code. Git has the history.
 - Delete what becomes unused in the same change. `deadcode` and `knip` fail CI on leftovers.
-- A pull request lists every file it deletes, so the deletion is reviewed on purpose.
+- A commit that deletes files lists them in its message, so the deletion is on purpose.
 - Front-end code is grouped by feature, not by kind. A component used by one feature lives in that feature's folder.
 - Styles use the design tokens in `web/src/styles.css` (`bg`, `surface`, `fg`, `fg-muted`, `line`, `primary`, `accent`, …). No raw colours in components.
 - User-facing text is Traditional Chinese. Code, comments, identifiers and commit messages are English.
 - Every API input is validated by huma's schema; the server never trusts the client's checks.
 - Admin endpoints require the admin role **and** a non-public origin (loopback, LAN or Tailscale). Keep both checks when adding one.
 - Secrets (passwords, session and invite tokens) are stored only as hashes.
+
+## GitHub
+
+The owner has handed GitHub work to Claude (decided 2026-12-09). It is a one-person project, so there are no pull requests:
+
+- Commit straight to `main` and push. Before every push, run every check in the Commands section above; CI runs the same set again on the push.
+- If CI on `main` goes red, the next push fixes it, before any other work.
+- Releases: when a phase is finished and CI on that commit is green, Claude tags `vX.Y.Z`, which builds `hako.exe`, and tells the owner. The PC only offers the update; the owner still clicks to install it.
