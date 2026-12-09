@@ -51,7 +51,7 @@ CI runs all of these, plus `staticcheck` and `deadcode` for both GOOS values. A 
 
 ## GitHub
 
-The owner has handed GitHub work to Claude (decided 2026-12-09). It is a one-person project, so there are no pull requests:
+Claude is the only one working in this repo (decided 2026-12-09). The owner does not touch it: no reviews, no merges, no repo chores. Never hand a repo task back to the owner; if a session cannot do something, leave it and note it. There are no pull requests:
 
 - Commit straight to `main` and push. Before every push, run every check in the Commands section above; CI runs the same set again on the push.
 - If CI on `main` goes red, the next push fixes it, before any other work.
