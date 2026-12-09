@@ -48,3 +48,12 @@ CI runs all of these, plus `staticcheck` and `deadcode` for both GOOS values. A 
 - Every API input is validated by huma's schema; the server never trusts the client's checks.
 - Admin endpoints require the admin role **and** a non-public origin (loopback, LAN or Tailscale). Keep both checks when adding one.
 - Secrets (passwords, session and invite tokens) are stored only as hashes.
+
+## GitHub
+
+The owner has handed GitHub work to Claude, merging included (decided 2026-12-09).
+
+- Every change goes on its own `claude/<topic>` branch and through a pull request into `main`; nothing is pushed to `main` directly.
+- The PR body says what changed and why, and lists deleted files (or "Deleted files: none").
+- Claude merges its own PR (squash) only once CI is green, then deletes the branch. A red CI is fixed on the branch, never merged around. The private repo has no branch protection, so this rule is the only guard: keep it.
+- Releases: when a phase is finished, Claude tags `vX.Y.Z` on `main`, which builds `hako.exe`, and tells the owner. The PC only offers the update; the owner still clicks to install it.
