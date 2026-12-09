@@ -55,5 +55,5 @@ The owner has handed GitHub work to Claude, merging included (decided 2026-12-09
 
 - Every change goes on its own `claude/<topic>` branch and through a pull request into `main`; nothing is pushed to `main` directly.
 - The PR body says what changed and why, and lists deleted files (or "Deleted files: none").
-- Claude merges its own PR (squash) only once CI is green, then deletes the branch. A red CI is fixed on the branch, never merged around. The private repo has no branch protection, so this rule is the only guard: keep it.
+- Claude merges its own PR (squash) only once CI is green. Claude's sessions cannot delete remote branches; GitHub's "Automatically delete head branches" setting removes them. A red CI is fixed on the branch, never merged around. The private repo has no branch protection, so this rule is the only guard: keep it.
 - Releases: when a phase is finished, Claude tags `vX.Y.Z` on `main`, which builds `hako.exe`, and tells the owner. The PC only offers the update; the owner still clicks to install it.
