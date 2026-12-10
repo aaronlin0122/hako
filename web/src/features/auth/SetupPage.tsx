@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod';
-import { api, errorMessage, unwrap } from '@/api/client';
+import { $api, errorMessage } from '@/api/client';
 import { meQuery, statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -23,6 +23,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [submitError, setSubmitError] = useState<string>();
+  const setup = $api.useMutation('post', '/setup');
 
   const form = useForm({
     defaultValues: { username: '', displayName: '', password: '', libraryRoot: 'D:\\Library' },
@@ -30,7 +31,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
     onSubmit: async ({ value }) => {
       setSubmitError(undefined);
       try {
-        const user = await unwrap(api.POST('/setup', { body: value }));
+        const user = await setup.mutateAsync({ body: value });
         queryClient.setQueryData(meQuery.queryKey, user);
         queryClient.setQueryData(statusQuery.queryKey, (s) => s && { ...s, setupRequired: false });
         await navigate({ to: '/' });

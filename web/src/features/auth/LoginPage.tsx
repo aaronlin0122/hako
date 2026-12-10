@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod';
-import { api, errorMessage, unwrap } from '@/api/client';
+import { $api, errorMessage } from '@/api/client';
 import { meQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -19,6 +19,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [submitError, setSubmitError] = useState<string>();
+  const login = $api.useMutation('post', '/auth/login');
 
   const form = useForm({
     defaultValues: { username: '', password: '' },
@@ -26,7 +27,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
     onSubmit: async ({ value }) => {
       setSubmitError(undefined);
       try {
-        const user = await unwrap(api.POST('/auth/login', { body: value }));
+        const user = await login.mutateAsync({ body: value });
         queryClient.setQueryData(meQuery.queryKey, user);
         await navigate({ href: safeRedirect(redirect) });
       } catch (err) {

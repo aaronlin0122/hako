@@ -1,8 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { api, errorMessage, unwrap } from '@/api/client';
-import { meQuery, passwordResetQuery } from '@/api/queries';
+import { $api, errorMessage } from '@/api/client';
+import { meQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AuthLayout } from './AuthLayout';
@@ -11,12 +11,17 @@ import { firstError, passwordSchema } from './schemas';
 
 /** Set a new password through the one-time link the admin made. */
 export function ResetPage({ token }: { token: string }) {
-  const reset = useQuery(passwordResetQuery(token));
+  const reset = $api.useQuery('get', '/password-resets/{token}', { params: { path: { token } } });
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string>();
-  const [pending, setPending] = useState(false);
+  const [invalid, setInvalid] = useState<string>();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const submit = $api.useMutation('post', '/password-resets/{token}', {
+    onSuccess: async (user) => {
+      queryClient.setQueryData(meQuery.queryKey, user);
+      await navigate({ to: '/' });
+    },
+  });
 
   if (reset.isPending) return <AuthLayout title="讀取中…">{null}</AuthLayout>;
   if (reset.isError) {
@@ -41,18 +46,11 @@ export function ResetPage({ token }: { token: string }) {
           e.preventDefault();
           const checked = passwordSchema.safeParse(password);
           if (!checked.success) {
-            setError(firstError(checked.error.issues));
+            setInvalid(firstError(checked.error.issues));
             return;
           }
-          setError(undefined);
-          setPending(true);
-          unwrap(api.POST('/password-resets/{token}', { params: { path: { token } }, body: { password } }))
-            .then(async (user) => {
-              queryClient.setQueryData(meQuery.queryKey, user);
-              await navigate({ to: '/' });
-            })
-            .catch((err: unknown) => setError(errorMessage(err)))
-            .finally(() => setPending(false));
+          setInvalid(undefined);
+          submit.mutate({ params: { path: { token } }, body: { password } });
         }}
       >
         <input type="text" autoComplete="username" value={reset.data.username} readOnly hidden />
@@ -63,11 +61,11 @@ export function ResetPage({ token }: { token: string }) {
           autoFocus
           value={password}
           onValueChange={setPassword}
-          error={error}
+          error={invalid ?? (submit.isError ? errorMessage(submit.error) : undefined)}
           hint={<PasswordStrength password={password} />}
         />
-        <Button type="submit" disabled={pending} className="h-11">
-          {pending ? '設定中…' : '設定密碼並登入'}
+        <Button type="submit" disabled={submit.isPending} className="h-11">
+          {submit.isPending ? '設定中…' : '設定密碼並登入'}
         </Button>
       </form>
     </AuthLayout>

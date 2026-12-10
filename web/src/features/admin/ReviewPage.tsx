@@ -1,8 +1,8 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { api, errorMessage, unwrap, type ResourceCard, type ReviewItem } from '@/api/client';
-import { reviewsQuery } from '@/api/queries';
+import { $api, errorMessage, type ResourceCard, type ReviewItem } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes, formatWhen } from '@/lib/format';
@@ -10,7 +10,7 @@ import { categoryLabel } from '@/features/resources/categories';
 
 /** Friends' uploads waiting for the admin, and the decisions just made. */
 export function ReviewPage() {
-  const { data } = useSuspenseQuery(reviewsQuery);
+  const { data } = useSuspenseQuery($api.queryOptions('get', '/admin/reviews'));
   return (
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-4">
@@ -48,27 +48,18 @@ export function ReviewPage() {
   );
 }
 
-function useReviewAction(path: '/admin/reviews/{id}/approve' | '/admin/reviews/{id}/undo', id: number) {
+/** After a decision: the review page changes, and so may the resource area. */
+function useAfterDecision() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => unwrap(api.POST(path, { params: { path: { id } } })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin', 'reviews'] }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['resources'] }),
-  });
+  return { onSettled: () => invalidatePaths(queryClient, '/admin/reviews', '/resources') };
 }
 
 function Pending({ r }: { r: ReviewItem }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
-  const queryClient = useQueryClient();
-  const approve = useReviewAction('/admin/reviews/{id}/approve', r.id);
-  const reject = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.POST('/admin/reviews/{id}/reject', { params: { path: { id: r.id } }, body: { reason: reason.trim() } }),
-      ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin', 'reviews'] }),
-  });
+  const after = useAfterDecision();
+  const approve = $api.useMutation('post', '/admin/reviews/{id}/approve', after);
+  const reject = $api.useMutation('post', '/admin/reviews/{id}/reject', after);
   const error = approve.error ?? reject.error;
 
   return (
@@ -105,7 +96,7 @@ function Pending({ r }: { r: ReviewItem }) {
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            reject.mutate();
+            reject.mutate({ params: { path: { id: r.id } }, body: { reason: reason.trim() } });
           }}
         >
           <Field
@@ -130,7 +121,7 @@ function Pending({ r }: { r: ReviewItem }) {
           <Button variant="danger" onClick={() => setRejecting(true)}>
             拒絕
           </Button>
-          <Button disabled={approve.isPending} onClick={() => approve.mutate()}>
+          <Button disabled={approve.isPending} onClick={() => approve.mutate({ params: { path: { id: r.id } } })}>
             {approve.isPending ? '核准中…' : '核准'}
           </Button>
         </div>
@@ -145,7 +136,7 @@ function Pending({ r }: { r: ReviewItem }) {
 }
 
 function Decided({ r }: { r: ResourceCard }) {
-  const undo = useReviewAction('/admin/reviews/{id}/undo', r.id);
+  const undo = $api.useMutation('post', '/admin/reviews/{id}/undo', useAfterDecision());
   return (
     <li className="flex items-center gap-4 border-b border-line-soft py-3">
       <span className="min-w-0 flex-1 truncate">
@@ -156,7 +147,12 @@ function Decided({ r }: { r: ResourceCard }) {
         {r.status === 'rejected' ? `已拒絕${r.rejectReason ? `：${r.rejectReason}` : ''}` : '已核准'}
       </span>
       {r.reviewedAt && <span className="text-fg-subtle">{formatWhen(r.reviewedAt)}</span>}
-      <Button size="sm" variant="ghost" disabled={undo.isPending} onClick={() => undo.mutate()}>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={undo.isPending}
+        onClick={() => undo.mutate({ params: { path: { id: r.id } } })}
+      >
         復原
       </Button>
       {undo.isError && (

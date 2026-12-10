@@ -2,14 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ApiError } from './api/client';
+import { errorStatus } from './api/client';
 import { routeTree } from './routeTree.gen';
 import './styles.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
+      // A 4xx will not change by asking again.
+      retry: (count, err) => (errorStatus(err) ?? 500) >= 500 && count < 2,
     },
   },
 });

@@ -1,4 +1,5 @@
 import createClient from 'openapi-fetch';
+import createQueryClient from 'openapi-react-query';
 import type { components, paths } from './schema.gen';
 
 export type User = components['schemas']['User'];
@@ -18,35 +19,41 @@ export type ReviewItem = components['schemas']['ReviewItem'];
 export type ShareLink = components['schemas']['ShareLink'];
 export type Category = ResourceCard['category'];
 
-/** Typed client for the Go API; types come from `vp run gen:api`. */
+/** Typed fetch client for the Go API; types come from `vp run gen:api`. */
 export const api = createClient<paths>({ baseUrl: '/api', credentials: 'same-origin' });
 
-/** An error response from the API, with the server's human-readable detail. */
-export class ApiError extends Error {
-  readonly status: number;
-  constructor(status: number, detail: string) {
-    super(detail);
-    this.status = status;
-  }
+// Every failed response becomes the API's problem JSON, even when something
+// in between (a proxy, an unknown path) answered with plain text, so errors
+// always carry a status and a detail.
+api.use({
+  async onResponse({ response }) {
+    if (response.ok || response.headers.get('Content-Type')?.includes('json')) return undefined;
+    const body: ApiProblem = { type: 'about:blank', status: response.status, detail: `連線失敗（${response.status}）` };
+    return new Response(JSON.stringify(body), {
+      status: response.status,
+      headers: { 'Content-Type': 'application/problem+json' },
+    });
+  },
+});
+
+/** TanStack Query hooks and query options for every API operation, keyed by method, path and parameters. */
+export const $api = createQueryClient(api);
+
+/** What a failed request throws: the server's problem JSON. */
+type ApiProblem = components['schemas']['ErrorModel'];
+
+function isProblem(err: unknown): err is ApiProblem {
+  return typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number';
 }
 
-type Result<T> = { data?: T; error?: unknown; response: Response };
-
-/** Returns data or throws ApiError, so callers can use it with TanStack Query. */
-export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {
-  const { data, error, response } = await request;
-  if (!response.ok) {
-    const detail =
-      typeof error === 'object' && error !== null && 'detail' in error && typeof error.detail === 'string'
-        ? error.detail
-        : `連線失敗（${response.status}）`;
-    throw new ApiError(response.status, detail);
-  }
-  return data as T;
+/** The HTTP status of a failed request; undefined when the server was not reached. */
+export function errorStatus(err: unknown): number | undefined {
+  return isProblem(err) ? err.status : undefined;
 }
 
 /** The message to show for any thrown error. */
 export function errorMessage(err: unknown): string {
-  if (err instanceof ApiError) return err.message;
+  if (isProblem(err) && err.detail) return err.detail;
+  if (err instanceof Error && !(err instanceof TypeError)) return err.message;
   return '連不上 hako，請確認它還在執行';
 }

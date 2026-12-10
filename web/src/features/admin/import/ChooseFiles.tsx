@@ -1,6 +1,5 @@
-import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, errorMessage, unwrap, type BangumiSubject, type PreviewFile } from '@/api/client';
+import { $api, errorMessage, type BangumiSubject, type PreviewFile } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
@@ -25,9 +24,7 @@ export function ChooseFiles({ subject, onBack, onStarted }: ChooseFilesProps) {
   const [rows, setRows] = useState<Row[]>([]);
   const [mode, setMode] = useState<Mode>('link');
 
-  const preview = useMutation({
-    mutationFn: () =>
-      unwrap(api.POST('/admin/anime/preview', { body: { source: source.trim(), subjectId: subject.id, title } })),
+  const preview = $api.useMutation('post', '/admin/anime/preview', {
     onSuccess: (p) => {
       setRows(p.files.map((f) => ({ ...f, include: !f.skip, numberText: f.number > 0 ? String(f.number) : '' })));
       setMode(p.lastMode);
@@ -39,19 +36,7 @@ export function ChooseFiles({ subject, onBack, onStarted }: ChooseFilesProps) {
   const badNumber = numbers.some((n) => !(n > 0)) || new Set(numbers).size !== numbers.length;
   const totalBytes = chosen.reduce((sum, r) => sum + r.size, 0);
 
-  const start = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.POST('/admin/anime/import', {
-          body: {
-            subjectId: subject.id,
-            title: title.trim(),
-            source: source.trim(),
-            mode,
-            items: chosen.map((r) => ({ source: r.source, number: Number(r.numberText), subtitle: r.subtitle })),
-          },
-        }),
-      ),
+  const start = $api.useMutation('post', '/admin/anime/import', {
     onSuccess: (r) => onStarted(r.workId, r.jobId, title.trim() || subject.title),
   });
 
@@ -88,7 +73,7 @@ export function ChooseFiles({ subject, onBack, onStarted }: ChooseFilesProps) {
         className="grid max-w-[880px] gap-4 md:grid-cols-[1fr_2fr_auto] md:items-start"
         onSubmit={(e) => {
           e.preventDefault();
-          preview.mutate();
+          preview.mutate({ body: { source: source.trim(), subjectId: subject.id, title } });
         }}
       >
         <Field
@@ -199,7 +184,24 @@ export function ChooseFiles({ subject, onBack, onStarted }: ChooseFilesProps) {
             <Button variant="ghost" onClick={onBack}>
               上一步
             </Button>
-            <Button disabled={chosen.length === 0 || badNumber || start.isPending} onClick={() => start.mutate()}>
+            <Button
+              disabled={chosen.length === 0 || badNumber || start.isPending}
+              onClick={() =>
+                start.mutate({
+                  body: {
+                    subjectId: subject.id,
+                    title: title.trim(),
+                    source: source.trim(),
+                    mode,
+                    items: chosen.map((r) => ({
+                      source: r.source,
+                      number: Number(r.numberText),
+                      subtitle: r.subtitle,
+                    })),
+                  },
+                })
+              }
+            >
               {start.isPending ? '準備中…' : `匯入 ${chosen.length} 集`}
             </Button>
           </div>

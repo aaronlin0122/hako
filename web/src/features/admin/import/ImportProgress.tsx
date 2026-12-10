@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { jobQuery } from '@/api/queries';
+import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { formatBytes } from '@/lib/format';
@@ -15,7 +15,7 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
   const status = job.data?.status;
 
   useEffect(() => {
-    if (status === 'done' || status === 'failed') void queryClient.invalidateQueries({ queryKey: ['anime'] });
+    if (status === 'done' || status === 'failed') void invalidatePaths(queryClient, '/anime');
   }, [status, queryClient]);
 
   const done = job.data?.doneUnits ?? 0;

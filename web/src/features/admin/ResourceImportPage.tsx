@@ -1,7 +1,7 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { api, errorMessage, unwrap } from '@/api/client';
+import { $api, errorMessage } from '@/api/client';
 import { jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -14,17 +14,8 @@ import { ModePicker, type Mode } from './ModePicker';
 export function ResourceImportPage() {
   const [source, setSource] = useState('');
   const [mode, setMode] = useState<Mode>('link');
-  const preview = useMutation({
-    mutationFn: () => unwrap(api.POST('/admin/resources/preview', { body: { source: source.trim() } })),
-  });
-  const start = useMutation({
-    mutationFn: (fields: ResourceFields) =>
-      unwrap(
-        api.POST('/admin/resources/import', {
-          body: { source: source.trim(), mode, ...fields },
-        }),
-      ),
-  });
+  const preview = $api.useMutation('post', '/admin/resources/preview');
+  const start = $api.useMutation('post', '/admin/resources/import');
 
   if (start.data) {
     return (
@@ -51,7 +42,7 @@ export function ResourceImportPage() {
         className="flex items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          preview.mutate();
+          preview.mutate({ body: { source: source.trim() } });
         }}
       >
         <Field
@@ -90,7 +81,9 @@ export function ResourceImportPage() {
             withNote={false}
             submitLabel="加入資源區"
             pendingLabel="加入中…"
-            onSubmit={(fields) => start.mutateAsync(fields)}
+            onSubmit={(fields: ResourceFields) =>
+              start.mutateAsync({ body: { source: source.trim(), mode, ...fields } })
+            }
           />
         </>
       )}

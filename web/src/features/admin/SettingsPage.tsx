@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, errorMessage, unwrap } from '@/api/client';
-import { libraryQuery, statusQuery } from '@/api/queries';
+import { $api, errorMessage } from '@/api/client';
+import { statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes } from '@/lib/format';
@@ -23,11 +23,11 @@ export function SettingsPage() {
 }
 
 function LibrarySection() {
+  const libraryQuery = $api.queryOptions('get', '/admin/library');
   const { data: library } = useSuspenseQuery(libraryQuery);
   const [root, setRoot] = useState(library.root);
   const queryClient = useQueryClient();
-  const save = useMutation({
-    mutationFn: () => unwrap(api.PUT('/admin/library', { body: { root: root.trim() } })),
+  const save = $api.useMutation('put', '/admin/library', {
     onSuccess: (data) => {
       queryClient.setQueryData(libraryQuery.queryKey, data);
       setRoot(data.root);
@@ -45,7 +45,7 @@ function LibrarySection() {
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate();
+          save.mutate({ body: { root: root.trim() } });
         }}
       >
         <Field

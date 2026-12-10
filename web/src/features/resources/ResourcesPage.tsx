@@ -1,8 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
-import type { Category, ResourceCard, User } from '@/api/client';
-import { resourcesQuery } from '@/api/queries';
+import { $api, type Category, type ResourceCard, type User } from '@/api/client';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categories, categoryLabel } from './categories';
@@ -20,7 +18,12 @@ const tab = 'flex items-baseline gap-1.5 -mb-px border-b-2 pt-2.5 pb-3';
 /** The card wall: every published resource, by category, with a search box. */
 export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProps) {
   const deferredQ = useDeferredValue(q);
-  const list = useQuery(resourcesQuery(category, deferredQ.trim()));
+  const list = $api.useQuery(
+    'get',
+    '/resources',
+    { params: { query: { category, q: deferredQ.trim() || undefined } } },
+    { placeholderData: (prev) => prev },
+  );
   const counts = list.data?.counts;
   const total = counts ? counts.software + counts.book + counts.music + counts.other : undefined;
   const canUpload = user.role === 'admin' || user.canUpload;

@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { api, unwrap, type User } from '@/api/client';
+import { $api, type User } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { ResourceForm } from './ResourceForm';
 
 /** Step 1 of adding a resource: what it is. Files come next, on its page. */
 export function NewResourcePage({ user }: { user: User }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const create = $api.useMutation('post', '/resources');
   const admin = user.role === 'admin';
   return (
     <main className="mx-auto flex max-w-[640px] flex-col gap-7 px-6 pt-4 pb-24">
@@ -22,8 +24,8 @@ export function NewResourcePage({ user }: { user: User }) {
         submitLabel="下一步：放檔案"
         pendingLabel="建立中…"
         onSubmit={async (fields) => {
-          const r = await unwrap(api.POST('/resources', { body: fields }));
-          await queryClient.invalidateQueries({ queryKey: ['resources'] });
+          const r = await create.mutateAsync({ body: fields });
+          await invalidatePaths(queryClient, '/resources');
           await navigate({ to: '/resources/$id', params: { id: r.id } });
         }}
       />

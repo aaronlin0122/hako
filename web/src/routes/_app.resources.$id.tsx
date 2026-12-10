@@ -1,10 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { resourceQuery } from '@/api/queries';
+import { $api } from '@/api/client';
 import { ResourcePage } from '@/features/resources/ResourcePage';
 
 export const Route = createFileRoute('/_app/resources/$id')({
   params: { parse: (p) => ({ id: Number(p.id) }), stringify: (p) => ({ id: String(p.id) }) },
-  loader: ({ context, params }) => context.queryClient.ensureQueryData(resourceQuery(params.id)),
+  loader: ({ context, params }) =>
+    context.queryClient.ensureQueryData(
+      $api.queryOptions('get', '/resources/{id}', { params: { path: { id: params.id } } }),
+    ),
   component: function Resource() {
     const { id } = Route.useParams();
     const { user } = Route.useRouteContext();

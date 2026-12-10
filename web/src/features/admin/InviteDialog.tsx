@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, errorMessage, unwrap } from '@/api/client';
-import { invitesQuery } from '@/api/queries';
+import { $api, errorMessage } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog } from '@/components/ui/dialog';
@@ -20,17 +20,8 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
 
-  const create = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.POST('/admin/invites', {
-          body: {
-            note: note.trim(),
-            permissions: { canWatchAnime, canUpload, uploadQuotaBytes: canUpload ? quota : 0 },
-          },
-        }),
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: invitesQuery.queryKey }),
+  const create = $api.useMutation('post', '/admin/invites', {
+    onSuccess: () => invalidatePaths(queryClient, '/admin/invites'),
   });
 
   const close = () => {
@@ -74,7 +65,12 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
           className="flex flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();
-            create.mutate();
+            create.mutate({
+              body: {
+                note: note.trim(),
+                permissions: { canWatchAnime, canUpload, uploadQuotaBytes: canUpload ? quota : 0 },
+              },
+            });
           }}
         >
           <Field

@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
-import { workQuery } from '@/api/queries';
+import { $api } from '@/api/client';
 import { PlayerPage } from '@/features/anime/PlayerPage';
 import { canWatchAnime, requireLogin } from '@/features/auth/guard';
 
@@ -14,7 +14,10 @@ export const Route = createFileRoute('/watch/$workId/$episodeId')({
     const { user } = await requireLogin(context.queryClient, location.href);
     if (!canWatchAnime(user)) throw redirect({ to: '/' });
   },
-  loader: ({ context, params }) => context.queryClient.ensureQueryData(workQuery(params.workId)),
+  loader: ({ context, params }) =>
+    context.queryClient.ensureQueryData(
+      $api.queryOptions('get', '/anime/works/{id}', { params: { path: { id: params.workId } } }),
+    ),
   component: function Watch() {
     const { workId, episodeId } = Route.useParams();
     const { from } = Route.useSearch();

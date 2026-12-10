@@ -1,7 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, type BangumiSubject } from '@/api/client';
-import { bangumiSearchQuery } from '@/api/queries';
+import { $api, errorMessage, type BangumiSubject } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatMonth } from '@/lib/format';
@@ -10,7 +8,12 @@ import { formatMonth } from '@/lib/format';
 export function ChooseWork({ onChoose }: { onChoose: (subject: BangumiSubject) => void }) {
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
-  const results = useQuery(bangumiSearchQuery(query));
+  const results = $api.useQuery(
+    'get',
+    '/admin/anime/search',
+    { params: { query: { q: query } } },
+    { enabled: query.length > 0, staleTime: 5 * 60_000 },
+  );
 
   return (
     <div className="flex max-w-[720px] flex-col gap-5">

@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, errorMessage, unwrap, type AdminUser, type Invite } from '@/api/client';
-import { invitesQuery, usersQuery } from '@/api/queries';
+import { $api, errorMessage, type AdminUser, type Invite } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { daysUntil, formatBytes, formatWhen } from '@/lib/format';
 import { initial } from '@/lib/text';
@@ -37,16 +37,14 @@ function permissionSummary(u: AdminUser): string {
 }
 
 function UserTable() {
-  const { data: users } = useSuspenseQuery(usersQuery);
+  const { data: users } = useSuspenseQuery($api.queryOptions('get', '/admin/users'));
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<AdminUser>();
-  const toggle = useMutation({
-    mutationFn: (u: AdminUser) => {
-      const path = u.disabled ? '/admin/users/{id}/enable' : '/admin/users/{id}/disable';
-      return unwrap(api.POST(path, { params: { path: { id: u.id } } }));
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: usersQuery.queryKey }),
-  });
+  const onSettled = () => invalidatePaths(queryClient, '/admin/users');
+  const disable = $api.useMutation('post', '/admin/users/{id}/disable', { onSettled });
+  const enable = $api.useMutation('post', '/admin/users/{id}/enable', { onSettled });
+  const busy = disable.isPending ? disable.variables : enable.isPending ? enable.variables : undefined;
+  const toggleError = disable.error ?? enable.error;
 
   return (
     <div className="overflow-x-auto">
@@ -87,8 +85,8 @@ function UserTable() {
                   <Button
                     size="sm"
                     variant={u.disabled ? 'outline' : 'danger'}
-                    disabled={toggle.isPending && toggle.variables.id === u.id}
-                    onClick={() => toggle.mutate(u)}
+                    disabled={busy?.params.path.id === u.id}
+                    onClick={() => (u.disabled ? enable : disable).mutate({ params: { path: { id: u.id } } })}
                   >
                     {u.disabled ? '重新啟用' : '停用'}
                   </Button>
@@ -99,9 +97,9 @@ function UserTable() {
         </tbody>
       </table>
       {editing && <UserDialog user={editing} onClose={() => setEditing(undefined)} />}
-      {toggle.isError && (
+      {toggleError && (
         <p role="alert" className="pt-3 text-accent">
-          {errorMessage(toggle.error)}
+          {errorMessage(toggleError)}
         </p>
       )}
     </div>
@@ -109,7 +107,7 @@ function UserTable() {
 }
 
 function PendingInvites() {
-  const { data: invites } = useSuspenseQuery(invitesQuery);
+  const { data: invites } = useSuspenseQuery($api.queryOptions('get', '/admin/invites'));
   if (invites.length === 0) return null;
   return (
     <section className="flex flex-col gap-3">
@@ -125,15 +123,19 @@ function PendingInvites() {
 
 function PendingInvite({ invite }: { invite: Invite }) {
   const queryClient = useQueryClient();
-  const revoke = useMutation({
-    mutationFn: () => unwrap(api.DELETE('/admin/invites/{id}', { params: { path: { id: invite.id } } })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: invitesQuery.queryKey }),
+  const revoke = $api.useMutation('delete', '/admin/invites/{id}', {
+    onSettled: () => invalidatePaths(queryClient, '/admin/invites'),
   });
   return (
     <li className="flex items-center gap-4 border-b border-line-soft py-3">
       <span className="flex-1">{invite.note || '沒有備註'}</span>
       <span className="text-fg-subtle">{daysUntil(invite.expiresAt)} 天後失效</span>
-      <Button size="sm" variant="danger" disabled={revoke.isPending} onClick={() => revoke.mutate()}>
+      <Button
+        size="sm"
+        variant="danger"
+        disabled={revoke.isPending}
+        onClick={() => revoke.mutate({ params: { path: { id: invite.id } } })}
+      >
         作廢
       </Button>
     </li>

@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
-import { api, errorMessage, unwrap, type ResourceDetail, type User } from '@/api/client';
-import { resourceQuery } from '@/api/queries';
+import { $api, errorMessage, type ResourceDetail, type User } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { formatBytes, formatWhen } from '@/lib/format';
@@ -12,9 +12,11 @@ import { Description, Facts, FileList, ZipLink } from './ResourceInfo';
 import { ResourceForm } from './ResourceForm';
 import { ShareDialog } from './ShareDialog';
 
+const detailQuery = (id: number) => $api.queryOptions('get', '/resources/{id}', { params: { path: { id } } });
+
 /** One resource: cover, facts, downloads, and for its uploader the files and status. */
 export function ResourcePage({ id, user }: { id: number; user: User }) {
-  const { data: r } = useSuspenseQuery(resourceQuery(id));
+  const { data: r } = useSuspenseQuery(detailQuery(id));
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
   const base = `/api/resources/${r.id}`;
@@ -87,11 +89,10 @@ function StatusNote({ r }: { r: ResourceDetail }) {
 
 function SubmitBar({ r, user }: { r: ResourceDetail; user: User }) {
   const queryClient = useQueryClient();
-  const submit = useMutation({
-    mutationFn: () => unwrap(api.POST('/resources/{id}/submit', { params: { path: { id: r.id } } })),
+  const submit = $api.useMutation('post', '/resources/{id}/submit', {
     onSuccess: (detail) => {
-      queryClient.setQueryData(resourceQuery(r.id).queryKey, detail);
-      void queryClient.invalidateQueries({ queryKey: ['resources'] });
+      queryClient.setQueryData(detailQuery(r.id).queryKey, detail);
+      void invalidatePaths(queryClient, '/resources');
     },
   });
   const admin = user.role === 'admin';
@@ -105,7 +106,10 @@ function SubmitBar({ r, user }: { r: ResourceDetail; user: User }) {
           {errorMessage(submit.error)}
         </span>
       )}
-      <Button disabled={submit.isPending || r.fileCount === 0} onClick={() => submit.mutate()}>
+      <Button
+        disabled={submit.isPending || r.fileCount === 0}
+        onClick={() => submit.mutate({ params: { path: { id: r.id } } })}
+      >
         {admin ? '發布' : '送出審核'}
       </Button>
     </div>
@@ -114,6 +118,7 @@ function SubmitBar({ r, user }: { r: ResourceDetail; user: User }) {
 
 function EditForm({ r, user, onDone }: { r: ResourceDetail; user: User; onDone: () => void }) {
   const queryClient = useQueryClient();
+  const update = $api.useMutation('put', '/resources/{id}');
   return (
     <ResourceForm
       initial={{ title: r.title, category: r.category, description: r.description, note: r.note }}
@@ -122,9 +127,9 @@ function EditForm({ r, user, onDone }: { r: ResourceDetail; user: User; onDone: 
       pendingLabel="儲存中…"
       onCancel={onDone}
       onSubmit={async (fields) => {
-        const detail = await unwrap(api.PUT('/resources/{id}', { params: { path: { id: r.id } }, body: fields }));
-        queryClient.setQueryData(resourceQuery(r.id).queryKey, detail);
-        void queryClient.invalidateQueries({ queryKey: ['resources'] });
+        const detail = await update.mutateAsync({ params: { path: { id: r.id } }, body: fields });
+        queryClient.setQueryData(detailQuery(r.id).queryKey, detail);
+        void invalidatePaths(queryClient, '/resources');
         onDone();
       }}
     />
@@ -135,11 +140,10 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
   const [confirming, setConfirming] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const remove = useMutation({
-    mutationFn: () => unwrap(api.DELETE('/resources/{id}', { params: { path: { id: r.id } } })),
+  const remove = $api.useMutation('delete', '/resources/{id}', {
     onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: resourceQuery(r.id).queryKey });
-      await queryClient.invalidateQueries({ queryKey: ['resources'] });
+      queryClient.removeQueries({ queryKey: detailQuery(r.id).queryKey });
+      await invalidatePaths(queryClient, '/resources');
       await navigate({ to: r.status === 'published' ? '/resources' : '/resources/mine' });
     },
   });
@@ -148,7 +152,7 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
       <Button
         variant="danger"
         disabled={remove.isPending}
-        onClick={() => (confirming ? remove.mutate() : setConfirming(true))}
+        onClick={() => (confirming ? remove.mutate({ params: { path: { id: r.id } } }) : setConfirming(true))}
         onBlur={() => setConfirming(false)}
       >
         {confirming ? '確定刪除？' : '刪除'}
@@ -164,13 +168,16 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
 
 function RemoveFile({ resourceId, fileId }: { resourceId: number; fileId: number }) {
   const queryClient = useQueryClient();
-  const remove = useMutation({
-    mutationFn: () =>
-      unwrap(api.DELETE('/resources/{id}/files/{fileId}', { params: { path: { id: resourceId, fileId } } })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['resources'] }),
+  const remove = $api.useMutation('delete', '/resources/{id}/files/{fileId}', {
+    onSettled: () => invalidatePaths(queryClient, '/resources'),
   });
   return (
-    <Button size="sm" variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+    <Button
+      size="sm"
+      variant="danger"
+      disabled={remove.isPending}
+      onClick={() => remove.mutate({ params: { path: { id: resourceId, fileId } } })}
+    >
       刪除
     </Button>
   );
@@ -187,7 +194,7 @@ function CoverPicker({ id }: { id: number }) {
         throw new Error(body.detail ?? `上傳失敗（${res.status}）`);
       }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['resources'] }),
+    onSuccess: () => invalidatePaths(queryClient, '/resources'),
   });
   return (
     <div className="flex items-center gap-3">

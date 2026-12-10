@@ -1,10 +1,10 @@
 import { useForm } from '@tanstack/react-form';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod';
-import { api, errorMessage, unwrap, type Permissions } from '@/api/client';
-import { inviteQuery, meQuery } from '@/api/queries';
+import { $api, errorMessage, type Permissions } from '@/api/client';
+import { meQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes, formatDate } from '@/lib/format';
@@ -30,7 +30,8 @@ function describePermissions(p: Permissions): string {
 }
 
 export function InvitePage({ token }: { token: string }) {
-  const invite = useQuery(inviteQuery(token));
+  const invite = $api.useQuery('get', '/invites/{token}', { params: { path: { token } } });
+  const accept = $api.useMutation('post', '/invites/{token}/accept');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [submitError, setSubmitError] = useState<string>();
@@ -41,7 +42,7 @@ export function InvitePage({ token }: { token: string }) {
     onSubmit: async ({ value }) => {
       setSubmitError(undefined);
       try {
-        const user = await unwrap(api.POST('/invites/{token}/accept', { params: { path: { token } }, body: value }));
+        const user = await accept.mutateAsync({ params: { path: { token } }, body: value });
         queryClient.setQueryData(meQuery.queryKey, user);
         await navigate({ to: '/' });
       } catch (err) {

@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { workQuery } from '@/api/queries';
+import { $api } from '@/api/client';
 import { WorkPage } from '@/features/anime/WorkPage';
 import { canWatchAnime } from '@/features/auth/guard';
 
@@ -8,7 +8,10 @@ export const Route = createFileRoute('/_app/works/$workId')({
   beforeLoad: ({ context }) => {
     if (!canWatchAnime(context.user)) throw redirect({ to: '/' });
   },
-  loader: ({ context, params }) => context.queryClient.ensureQueryData(workQuery(params.workId)),
+  loader: ({ context, params }) =>
+    context.queryClient.ensureQueryData(
+      $api.queryOptions('get', '/anime/works/{id}', { params: { path: { id: params.workId } } }),
+    ),
   component: function Work() {
     const { workId } = Route.useParams();
     return <WorkPage workId={workId} />;

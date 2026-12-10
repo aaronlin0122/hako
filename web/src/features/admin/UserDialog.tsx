@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, errorMessage, unwrap, type AdminUser } from '@/api/client';
-import { usersQuery } from '@/api/queries';
+import { $api, errorMessage, type AdminUser } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog } from '@/components/ui/dialog';
@@ -20,22 +20,13 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
 
-  const save = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.PUT('/admin/users/{id}/permissions', {
-          params: { path: { id: user.id } },
-          body: { canWatchAnime, canUpload, uploadQuotaBytes: canUpload ? quota : 0 },
-        }),
-      ),
+  const save = $api.useMutation('put', '/admin/users/{id}/permissions', {
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: usersQuery.queryKey });
+      await invalidatePaths(queryClient, '/admin/users');
       onClose();
     },
   });
-  const reset = useMutation({
-    mutationFn: () => unwrap(api.POST('/admin/users/{id}/password-reset', { params: { path: { id: user.id } } })),
-  });
+  const reset = $api.useMutation('post', '/admin/users/{id}/password-reset');
   const resetLink = reset.data ? `${window.location.origin}/reset/${reset.data.token}` : '';
 
   return (
@@ -44,7 +35,10 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
         className="flex flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate();
+          save.mutate({
+            params: { path: { id: user.id } },
+            body: { canWatchAnime, canUpload, uploadQuotaBytes: canUpload ? quota : 0 },
+          });
         }}
       >
         <fieldset className="flex flex-col gap-3">
@@ -107,7 +101,11 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
         ) : (
           <div className="flex items-center gap-3">
             <span className="flex-1 text-fg-muted">產生一個 24 小時內有效的重設密碼連結。</span>
-            <Button variant="outline" disabled={reset.isPending} onClick={() => reset.mutate()}>
+            <Button
+              variant="outline"
+              disabled={reset.isPending}
+              onClick={() => reset.mutate({ params: { path: { id: user.id } } })}
+            >
               產生連結
             </Button>
           </div>

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { invalidatePaths } from '@/api/queries';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
@@ -36,7 +37,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
     uploadFile(resourceId, items[index]!.file, (sent) => update({ sent }), abort.current.signal)
       .then(() => {
         update({ state: 'done' });
-        void queryClient.invalidateQueries({ queryKey: ['resources'] });
+        void invalidatePaths(queryClient, '/resources');
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;

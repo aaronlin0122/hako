@@ -1,15 +1,13 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { animeHomeQuery } from '@/api/queries';
-import type { ContinueItem, User } from '@/api/client';
+import { $api, type ContinueItem, type User } from '@/api/client';
 import { Poster } from './Poster';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { continueLabel, episodeSummary, watchedFraction } from './progress';
 
 /** The bookshelf: where you left off, then one shelf per broadcast season. */
 export function HomePage({ user }: { user: User }) {
-  const { data } = useSuspenseQuery(animeHomeQuery);
+  const { data } = $api.useSuspenseQuery('get', '/anime/home');
 
   if (data.shelves.length === 0) {
     return (

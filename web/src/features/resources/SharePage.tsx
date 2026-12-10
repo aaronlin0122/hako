@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { api, errorMessage, unwrap } from '@/api/client';
-import { shareQuery } from '@/api/queries';
+import { $api, errorMessage } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
@@ -10,7 +10,7 @@ import { Description, Facts, FileList, ZipLink } from './ResourceInfo';
 
 /** What someone without an account sees through a share link. */
 export function SharePage({ token }: { token: string }) {
-  const share = useQuery(shareQuery(token));
+  const share = $api.useQuery('get', '/s/{token}', { params: { path: { token } } });
   const base = `/api/s/${encodeURIComponent(token)}`;
 
   if (share.isPending) return <Shell>{null}</Shell>;
@@ -70,16 +70,15 @@ function Shell({ children }: { children: ReactNode }) {
 function Unlock({ token }: { token: string }) {
   const [password, setPassword] = useState('');
   const queryClient = useQueryClient();
-  const unlock = useMutation({
-    mutationFn: () => unwrap(api.POST('/s/{token}/unlock', { params: { path: { token } }, body: { password } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: shareQuery(token).queryKey }),
+  const unlock = $api.useMutation('post', '/s/{token}/unlock', {
+    onSuccess: () => invalidatePaths(queryClient, '/s/'),
   });
   return (
     <form
       className="flex w-[380px] max-w-full flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        unlock.mutate();
+        unlock.mutate({ params: { path: { token } }, body: { password } });
       }}
     >
       <div className="flex flex-col gap-2">

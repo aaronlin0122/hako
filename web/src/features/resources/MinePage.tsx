@@ -1,7 +1,5 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { ResourceCard } from '@/api/client';
-import { myResourcesQuery } from '@/api/queries';
+import { $api, type ResourceCard } from '@/api/client';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatWhen } from '@/lib/format';
@@ -11,7 +9,7 @@ const statusLabel = { draft: '草稿', pending: '待審核', published: '已公�
 
 /** The viewer's own uploads with their review status and the quota they use. */
 export function MinePage() {
-  const { data } = useSuspenseQuery(myResourcesQuery);
+  const { data } = $api.useSuspenseQuery('get', '/resources/mine');
   return (
     <main className="mx-auto flex max-w-[880px] flex-col gap-7 px-6 pt-4 pb-24">
       <Link to="/resources" className="self-start text-fg-subtle hover:text-fg">

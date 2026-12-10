@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, errorMessage, unwrap, type ShareLink } from '@/api/client';
-import { sharesQuery } from '@/api/queries';
+import { $api, errorMessage, type ShareLink } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -25,17 +25,15 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
   const [password, setPassword] = useState('');
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
-  const links = useQuery({ ...sharesQuery(resourceId), enabled: open });
+  const links = $api.useQuery(
+    'get',
+    '/resources/{id}/shares',
+    { params: { path: { id: resourceId } } },
+    { enabled: open },
+  );
 
-  const create = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.POST('/resources/{id}/shares', {
-          params: { path: { id: resourceId } },
-          body: { expires, password: password || undefined },
-        }),
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: sharesQuery(resourceId).queryKey }),
+  const create = $api.useMutation('post', '/resources/{id}/shares', {
+    onSuccess: () => invalidatePaths(queryClient, '/resources'),
   });
 
   const close = () => {
@@ -81,7 +79,10 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
           className="flex flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();
-            create.mutate();
+            create.mutate({
+              params: { path: { id: resourceId } },
+              body: { expires, password: password || undefined },
+            });
           }}
         >
           <div className="flex flex-col gap-2">
@@ -117,7 +118,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
           <h3 className="font-medium">還能用的連結</h3>
           <ul className="flex flex-col">
             {links.data.map((l) => (
-              <LiveLink key={l.id} link={l} resourceId={resourceId} />
+              <LiveLink key={l.id} link={l} />
             ))}
           </ul>
         </section>
@@ -126,11 +127,10 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
   );
 }
 
-function LiveLink({ link, resourceId }: { link: ShareLink; resourceId: number }) {
+function LiveLink({ link }: { link: ShareLink }) {
   const queryClient = useQueryClient();
-  const revoke = useMutation({
-    mutationFn: () => unwrap(api.DELETE('/shares/{id}', { params: { path: { id: link.id } } })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: sharesQuery(resourceId).queryKey }),
+  const revoke = $api.useMutation('delete', '/shares/{id}', {
+    onSettled: () => invalidatePaths(queryClient, '/resources'),
   });
   return (
     <li className="flex items-center gap-3 border-b border-line-soft py-2 text-fg-muted last:border-b-0">
@@ -138,7 +138,12 @@ function LiveLink({ link, resourceId }: { link: ShareLink; resourceId: number })
         {formatDate(link.createdAt)}建立 · {link.expiresAt ? `${formatDate(link.expiresAt)}到期` : '永久'}
         {link.hasPassword ? ' · 有密碼' : ''}
       </span>
-      <Button size="sm" variant="danger" disabled={revoke.isPending} onClick={() => revoke.mutate()}>
+      <Button
+        size="sm"
+        variant="danger"
+        disabled={revoke.isPending}
+        onClick={() => revoke.mutate({ params: { path: { id: link.id } } })}
+      >
         停用
       </Button>
     </li>

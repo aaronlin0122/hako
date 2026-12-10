@@ -1,7 +1,5 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { Episode } from '@/api/client';
-import { workQuery } from '@/api/queries';
+import { $api, type Episode } from '@/api/client';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatClock, formatEpisode } from '@/lib/format';
 import { Poster } from './Poster';
@@ -10,7 +8,7 @@ import { episodeSummary } from './progress';
 
 /** Poster and play buttons on the left, details and episodes on the right. */
 export function WorkPage({ workId }: { workId: number }) {
-  const { data: work } = useSuspenseQuery(workQuery(workId));
+  const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
   const finished = work.episodes.filter((e) => e.finished).length;
   const first = work.episodes.find((e) => e.available);
   const params = (e: { id: number }) => ({ workId: work.id, episodeId: e.id });

@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { libraryQuery } from '@/api/queries';
+import { $api } from '@/api/client';
 import { SettingsPage } from '@/features/admin/SettingsPage';
 
 export const Route = createFileRoute('/_app/admin/settings')({
-  loader: ({ context }) => context.queryClient.ensureQueryData(libraryQuery),
+  loader: ({ context }) => context.queryClient.ensureQueryData($api.queryOptions('get', '/admin/library')),
   component: SettingsPage,
 });

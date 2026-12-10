@@ -1,8 +1,8 @@
-import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { api, errorMessage } from '@/api/client';
-import { playbackQuery, workQuery } from '@/api/queries';
+import { $api, api, errorMessage } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { cn } from '@/lib/cn';
 import { formatEpisode } from '@/lib/format';
 import { PlayerStage } from './player/PlayerStage';
@@ -13,14 +13,14 @@ const SAVE_EVERY_MS = 10_000;
 
 /** Full-page dark player with the episode list beside it. */
 export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
-  const { data: work } = useSuspenseQuery(workQuery(workId));
+  const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const episode = work.episodes.find((e) => e.id === episodeId);
   const playable = work.episodes.filter((e) => e.available);
   const next = playable[playable.findIndex((e) => e.id === episodeId) + 1];
 
-  const playback = useQuery(playbackQuery(episodeId));
+  const playback = $api.useQuery('get', '/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } });
   const [panel, setPanel] = useState(true);
   const playing = useRef(false);
 
@@ -57,7 +57,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
       window.clearInterval(timer);
       window.removeEventListener('pagehide', onHide);
       save(true);
-      void queryClient.invalidateQueries({ queryKey: ['anime'] });
+      void invalidatePaths(queryClient, '/anime');
     };
   }, [save, queryClient]);
 
