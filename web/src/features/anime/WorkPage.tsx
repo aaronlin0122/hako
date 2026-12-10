@@ -5,7 +5,7 @@ import { workQuery } from '@/api/queries';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatClock, formatEpisode } from '@/lib/format';
 import { Poster } from './Poster';
-import { ProgressBar } from './ProgressBar';
+import { ProgressBar } from '@/components/ui/progress-bar';
 import { episodeSummary } from './progress';
 
 /** Poster and play buttons on the left, details and episodes on the right. */

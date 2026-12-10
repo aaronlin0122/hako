@@ -1,0 +1,123 @@
+package share
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/db"
+)
+
+func newTestService(t *testing.T) (*Service, *time.Time) {
+	t.Helper()
+	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	if _, err := conn.Exec(`INSERT INTO users (id, username, display_name, password_hash, role, created_at)
+		VALUES (1, 'aaron', 'Aaron', 'x', 'admin', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(conn)
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	return s, &now
+}
+
+var target = Target{Kind: KindResource, ID: 7}
+
+func TestLinkExpiresAndRevokes(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+
+	if _, _, err := s.Create(ctx, 1, target, "2d", ""); !errors.Is(err, ErrInvalidExpiry) {
+		t.Fatalf("bad expiry: got %v", err)
+	}
+	token, link, err := s.Create(ctx, 1, target, "1d", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l, err := s.Open(ctx, token, ""); err != nil || l.Target != target {
+		t.Fatalf("open: %+v %v", l, err)
+	}
+	if _, err := s.Open(ctx, token+"x", ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("wrong token: got %v", err)
+	}
+	if links, _ := s.List(ctx, target); len(links) != 1 || links[0].ID != link.ID {
+		t.Fatalf("list: %+v", links)
+	}
+
+	*now = now.Add(24 * time.Hour)
+	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("expired: got %v", err)
+	}
+	if links, _ := s.List(ctx, target); len(links) != 0 {
+		t.Fatalf("expired link still listed: %+v", links)
+	}
+
+	forever, link, err := s.Create(ctx, 1, target, "never", "")
+	if err != nil || link.ExpiresAt != nil {
+		t.Fatalf("never: %+v %v", link, err)
+	}
+	if err := s.Revoke(ctx, link.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, forever, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("revoked: got %v", err)
+	}
+}
+
+func TestPasswordGrant(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	token, _, err := s.Create(ctx, 1, target, "7d", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrLocked) {
+		t.Fatalf("no grant: got %v", err)
+	}
+	if _, err := s.Unlock(ctx, token, "nope", "1.2.3.4"); !errors.Is(err, ErrWrongPassword) {
+		t.Fatalf("wrong password: got %v", err)
+	}
+	g, err := s.Unlock(ctx, token, "secret", "1.2.3.4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, g); err != nil {
+		t.Fatalf("with grant: %v", err)
+	}
+	other, _, _ := s.Create(ctx, 1, target, "7d", "secret")
+	if _, err := s.Open(ctx, other, g); !errors.Is(err, ErrLocked) {
+		t.Fatalf("grant reused on another link: got %v", err)
+	}
+
+	for range maxAttempts {
+		_, _ = s.Unlock(ctx, token, "nope", "5.6.7.8")
+	}
+	if _, err := s.Unlock(ctx, token, "secret", "5.6.7.8"); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("after %d failures: got %v", maxAttempts, err)
+	}
+	if _, err := s.Unlock(ctx, token, "secret", "9.9.9.9"); err != nil {
+		t.Fatalf("other address: %v", err)
+	}
+	*now = now.Add(attemptWindow + time.Second)
+	if _, err := s.Unlock(ctx, token, "secret", "5.6.7.8"); err != nil {
+		t.Fatalf("after the window: %v", err)
+	}
+}
+
+func TestDeleteFor(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	token, _, _ := s.Create(ctx, 1, target, "7d", "")
+	if err := s.DeleteFor(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("deleted: got %v", err)
+	}
+}

@@ -1,0 +1,155 @@
+package app
+
+import (
+	"archive/zip"
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+func TestResourceUploadReviewShare(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+	friend := inviteFriend(t, h, admin, "mei", false)
+	viewer := inviteFriend(t, h, admin, "ken", false)
+
+	// Friends upload only with permission.
+	fields := map[string]any{"title": "好書", "category": "book", "description": "說明", "note": "請收"}
+	expect(t, friend.do("POST", "/api/resources", fields), http.StatusForbidden)
+	users := decode[[]struct {
+		ID       int64
+		Username string
+	}](t, admin.do("GET", "/api/admin/users", nil))
+	var meiID int64
+	for _, u := range users {
+		if u.Username == "mei" {
+			meiID = u.ID
+		}
+	}
+	admin.remote = local
+	expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", meiID), map[string]any{
+		"canWatchAnime": false, "canUpload": true, "uploadQuotaBytes": 1 << 20,
+	}), http.StatusOK)
+
+	w := friend.do("POST", "/api/resources", fields)
+	expect(t, w, http.StatusCreated)
+	id := decode[struct{ ID int64 }](t, w).ID
+	base := fmt.Sprintf("/api/resources/%d", id)
+	expect(t, friend.do("PUT", base+"/files?name="+url.QueryEscape("卷一/第1章.txt"), rawBody("hello world")), http.StatusOK)
+	expect(t, friend.do("PUT", base+"/files?name=b.txt", rawBody("second")), http.StatusOK)
+	expect(t, friend.do("PUT", base+"/files?name="+url.QueryEscape("../x"), rawBody("x")), http.StatusUnprocessableEntity)
+	expect(t, viewer.do("GET", base, nil), http.StatusNotFound)
+	expect(t, friend.do("POST", base+"/submit", nil), http.StatusOK)
+
+	w = admin.do("GET", "/api/admin/reviews", nil)
+	expect(t, w, http.StatusOK)
+	if !strings.Contains(w.Body.String(), `"title":"好書"`) {
+		t.Fatalf("reviews: %s", w.Body.String())
+	}
+	expect(t, admin.do("POST", fmt.Sprintf("/api/admin/reviews/%d/approve", id), nil), http.StatusNoContent)
+
+	detail := decode[struct {
+		Status   string
+		CanShare bool
+		Files    []struct {
+			ID   int64
+			Name string
+		}
+	}](t, viewer.do("GET", base, nil))
+	if detail.Status != "published" || detail.CanShare || len(detail.Files) != 2 {
+		t.Fatalf("viewer detail: %+v", detail)
+	}
+	fileURL := fmt.Sprintf("%s/files/%d", base, detail.Files[1].ID) // 卷一/第1章.txt sorts last
+	viewer.headers = map[string]string{"Range": "bytes=6-"}
+	w = viewer.do("GET", fileURL, nil)
+	viewer.headers = nil
+	expect(t, w, http.StatusPartialContent)
+	if w.Body.String() != "world" || !strings.Contains(w.Header().Get("Content-Disposition"), "filename*=UTF-8''%E7%AC%AC1%E7%AB%A0.txt") {
+		t.Fatalf("range download: %q %q", w.Body.String(), w.Header().Get("Content-Disposition"))
+	}
+
+	w = viewer.do("GET", base+"/zip", nil)
+	expect(t, w, http.StatusOK)
+	zr, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
+	if err != nil || len(zr.File) != 2 || zr.File[1].Name != "卷一/第1章.txt" {
+		t.Fatalf("zip: %v %+v", err, zr)
+	}
+
+	// Share with a password; the link needs no account.
+	expect(t, viewer.do("POST", base+"/shares", map[string]any{"expires": "7d"}), http.StatusForbidden)
+	w = friend.do("POST", base+"/shares", map[string]any{"expires": "7d", "password": "芝麻開門"})
+	expect(t, w, http.StatusCreated)
+	share := decode[struct {
+		Token string
+		Link  struct{ ID int64 }
+	}](t, w)
+	stranger := &client{t: t, h: h, remote: public}
+	w = stranger.do("GET", "/api/s/"+share.Token, nil)
+	expect(t, w, http.StatusOK)
+	if !strings.Contains(w.Body.String(), `"locked":true`) || strings.Contains(w.Body.String(), "好書") {
+		t.Fatalf("locked share: %s", w.Body.String())
+	}
+	expect(t, stranger.do("GET", "/api/s/"+share.Token+"/zip", nil), http.StatusForbidden)
+	expect(t, stranger.do("POST", "/api/s/"+share.Token+"/unlock", map[string]string{"password": "錯"}), http.StatusForbidden)
+	w = stranger.do("POST", "/api/s/"+share.Token+"/unlock", map[string]string{"password": "芝麻開門"})
+	expect(t, w, http.StatusNoContent)
+	ck := w.Result().Cookies()[0]
+	if ck.Path != "/api/s/"+share.Token || !ck.HttpOnly {
+		t.Fatalf("share cookie: %+v", ck)
+	}
+	stranger.headers = map[string]string{"Cookie": ck.Name + "=" + ck.Value}
+	w = stranger.do("GET", "/api/s/"+share.Token, nil)
+	expect(t, w, http.StatusOK)
+	if !strings.Contains(w.Body.String(), `"title":"好書"`) {
+		t.Fatalf("unlocked share: %s", w.Body.String())
+	}
+	w = stranger.do("GET", fmt.Sprintf("/api/s/%s/files/%d", share.Token, detail.Files[0].ID), nil)
+	expect(t, w, http.StatusOK)
+	if b, _ := io.ReadAll(w.Body); string(b) != "second" {
+		t.Fatalf("shared file: %q", b)
+	}
+	// Only files of the shared resource.
+	expect(t, stranger.do("GET", fmt.Sprintf("/api/s/%s/files/%d", share.Token, 999), nil), http.StatusNotFound)
+
+	expect(t, viewer.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNotFound)
+	expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNoContent)
+	w = stranger.do("GET", "/api/s/"+share.Token, nil)
+	expect(t, w, http.StatusNotFound)
+	if !strings.Contains(w.Body.String(), "這個連結不能用了") {
+		t.Fatalf("revoked share: %s", w.Body.String())
+	}
+	expect(t, stranger.do("GET", "/api/s/nonsense", nil), http.StatusNotFound)
+}
+
+func TestPasswordResetLink(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+	friend := inviteFriend(t, h, admin, "mei", true)
+	users := decode[[]struct{ ID int64 }](t, admin.do("GET", "/api/admin/users", nil))
+	meiID := users[1].ID
+
+	admin.remote = public
+	expect(t, admin.do("POST", fmt.Sprintf("/api/admin/users/%d/password-reset", meiID), nil), http.StatusForbidden)
+	admin.remote = local
+	w := admin.do("POST", fmt.Sprintf("/api/admin/users/%d/password-reset", meiID), nil)
+	expect(t, w, http.StatusCreated)
+	token := decode[struct{ Token string }](t, w).Token
+
+	other := &client{t: t, h: h, remote: public}
+	w = other.do("GET", "/api/password-resets/"+token, nil)
+	expect(t, w, http.StatusOK)
+	if !strings.Contains(w.Body.String(), `"username":"mei"`) {
+		t.Fatalf("reset info: %s", w.Body.String())
+	}
+	expect(t, other.do("POST", "/api/password-resets/"+token, map[string]string{"password": "another long password"}), http.StatusOK)
+	if other.cookie == "" {
+		t.Fatal("reset should log in")
+	}
+	expect(t, friend.do("GET", "/api/auth/me", nil), http.StatusUnauthorized)
+	expect(t, other.do("GET", "/api/auth/me", nil), http.StatusOK)
+	expect(t, other.do("GET", "/api/password-resets/"+token, nil), http.StatusGone)
+}

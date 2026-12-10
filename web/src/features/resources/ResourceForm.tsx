@@ -1,0 +1,89 @@
+import { useId, useState } from 'react';
+import { errorMessage, type Category } from '@/api/client';
+import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { Pills } from '@/components/ui/pills';
+import { categories } from './categories';
+
+export type ResourceFields = { title: string; category: Category; description: string; note: string };
+
+type ResourceFormProps = {
+  initial: ResourceFields;
+  /** Friends write a note to the admin; the admin does not. */
+  withNote: boolean;
+  submitLabel: string;
+  pendingLabel: string;
+  onSubmit: (fields: ResourceFields) => Promise<unknown>;
+  onCancel?: () => void;
+};
+
+/** Name, category, description and the note to the admin. */
+export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onSubmit, onCancel }: ResourceFormProps) {
+  const [fields, setFields] = useState(initial);
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const descId = useId();
+  const set = (patch: Partial<ResourceFields>) => setFields((f) => ({ ...f, ...patch }));
+
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!fields.title.trim()) {
+          setError('請填名稱');
+          return;
+        }
+        setError(undefined);
+        setPending(true);
+        onSubmit({ ...fields, title: fields.title.trim() })
+          .catch((err: unknown) => setError(errorMessage(err)))
+          .finally(() => setPending(false));
+      }}
+    >
+      <Field label="名稱" maxLength={100} value={fields.title} onValueChange={(title) => set({ title })} autoFocus />
+      <div className="flex flex-col gap-2">
+        <span className="font-medium">分類</span>
+        <Pills label="分類" options={categories} value={fields.category} onChange={(category) => set({ category })} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={descId} className="font-medium">
+          說明
+        </label>
+        <textarea
+          id={descId}
+          rows={5}
+          maxLength={5000}
+          value={fields.description}
+          onChange={(e) => set({ description: e.target.value })}
+          className="rounded-lg border border-line bg-bg px-3 py-2.5 outline-none focus:border-fg"
+        />
+      </div>
+      {withNote && (
+        <Field
+          label="給管理員的話"
+          hint="只有管理員審核時看得到。"
+          maxLength={200}
+          value={fields.note}
+          onValueChange={(note) => set({ note })}
+        />
+      )}
+      {error && (
+        <p role="alert" className="text-accent">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        {onCancel && (
+          <Button variant="outline" onClick={onCancel}>
+            取消
+          </Button>
+        )}
+        <Button type="submit" disabled={pending}>
+          {pending ? pendingLabel : submitLabel}
+        </Button>
+      </div>
+    </form>
+  );
+}

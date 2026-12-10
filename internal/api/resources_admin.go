@@ -1,0 +1,169 @@
+package api
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/aaronlin0122/hako/internal/place"
+	"github.com/aaronlin0122/hako/internal/resources"
+)
+
+// ReviewItem is an upload waiting for the admin, with its files.
+type ReviewItem struct {
+	ResourceCard
+	Description string         `json:"description"`
+	Files       []ResourceFile `json:"files"`
+}
+
+type reviewsOutput struct {
+	Body struct {
+		Pending      []ReviewItem   `json:"pending"`
+		Recent       []ResourceCard `json:"recent" doc:"Recent decisions, newest first"`
+		StagingBytes int64          `json:"stagingBytes" doc:"Space unpublished uploads take"`
+		FreeBytes    uint64         `json:"freeBytes"`
+	}
+}
+
+type rejectInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Reason string `json:"reason" maxLength:"200" doc:"Shown to the uploader"`
+	}
+}
+
+type resourcePreviewInput struct {
+	Body struct {
+		Source string `json:"source" minLength:"1" doc:"A file or folder on this computer"`
+	}
+}
+
+type resourcePreviewOutput struct {
+	Body struct {
+		Title      string `json:"title" doc:"The source's own name"`
+		FileCount  int    `json:"fileCount"`
+		TotalBytes int64  `json:"totalBytes"`
+		SameVolume bool   `json:"sameVolume"`
+		FreeBytes  uint64 `json:"freeBytes"`
+	}
+}
+
+type resourceImportInput struct {
+	Body struct {
+		Source string `json:"source" minLength:"1" doc:"A file or folder on this computer"`
+		Mode   string `json:"mode" enum:"link,copy,move"`
+		ResourceFields
+	}
+}
+
+type resourceImportOutput struct {
+	Body struct {
+		ResourceID int64 `json:"resourceId"`
+		JobID      int64 `json:"jobId"`
+	}
+}
+
+func (s *server) registerResourcesAdmin() {
+	admin := huma.Middlewares{s.requireAdmin}
+	tags := []string{"admin"}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "listReviews",
+		Method:      http.MethodGet,
+		Path:        "/admin/reviews",
+		Summary:     "Uploads waiting for review and recent decisions",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, _ *struct{}) (*reviewsOutput, error) {
+		rev, err := s.deps.Resources.Reviews(ctx)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &reviewsOutput{}
+		out.Body.Pending = make([]ReviewItem, 0, len(rev.Pending))
+		for i := range rev.Pending {
+			r := &rev.Pending[i]
+			out.Body.Pending = append(out.Body.Pending, ReviewItem{
+				ResourceCard: toResourceCard(r), Description: r.Description, Files: toResourceFiles(r.Files),
+			})
+		}
+		out.Body.Recent = toResourceCards(rev.Recent)
+		out.Body.StagingBytes, out.Body.FreeBytes = rev.StagingBytes, rev.FreeBytes
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "approveResource",
+		Method:        http.MethodPost,
+		Path:          "/admin/reviews/{id}/approve",
+		Summary:       "Publish an upload",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *resourceIDInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Resources.Approve(ctx, currentUser(ctx), in.ID))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "rejectResource",
+		Method:        http.MethodPost,
+		Path:          "/admin/reviews/{id}/reject",
+		Summary:       "Turn an upload down; it is deleted after 7 days",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *rejectInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Resources.Reject(ctx, currentUser(ctx), in.ID, in.Body.Reason))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "undoReview",
+		Method:        http.MethodPost,
+		Path:          "/admin/reviews/{id}/undo",
+		Summary:       "Put a decision from the last 7 days back in review",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *resourceIDInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Resources.Undo(ctx, in.ID))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "previewResourceImport",
+		Method:      http.MethodPost,
+		Path:        "/admin/resources/preview",
+		Summary:     "What importing a file or folder as a resource would take",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *resourcePreviewInput) (*resourcePreviewOutput, error) {
+		p, err := s.deps.Resources.PreviewImport(ctx, in.Body.Source)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &resourcePreviewOutput{}
+		b := &out.Body
+		b.Title, b.FileCount, b.TotalBytes, b.SameVolume, b.FreeBytes = p.Title, p.FileCount, p.TotalBytes, p.SameVolume, p.FreeBytes
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "importResource",
+		Method:        http.MethodPost,
+		Path:          "/admin/resources/import",
+		Summary:       "Publish a file or folder on this computer as a resource",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusAccepted,
+	}, func(ctx context.Context, in *resourceImportInput) (*resourceImportOutput, error) {
+		id, job, err := s.deps.Resources.StartImport(ctx, currentUser(ctx), resources.ImportRequest{
+			Source: in.Body.Source, Mode: place.Mode(in.Body.Mode), Details: in.Body.details(),
+		})
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &resourceImportOutput{}
+		out.Body.ResourceID, out.Body.JobID = id, job
+		return out, nil
+	})
+}

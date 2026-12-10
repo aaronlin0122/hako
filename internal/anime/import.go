@@ -16,6 +16,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/place"
 )
 
 const (
@@ -71,7 +72,7 @@ type Preview struct {
 	// rename; false means a symbolic link, or copy then delete.
 	SameVolume bool
 	FreeBytes  uint64
-	LastMode   Mode
+	LastMode   place.Mode
 }
 
 // Preview scans source (a folder or one video) for episodes of a Bangumi
@@ -181,13 +182,13 @@ func (s *Service) episodesWithFiles(ctx context.Context, workID int64) (map[floa
 	return have, rows.Err()
 }
 
-func (s *Service) lastMode(ctx context.Context) Mode {
+func (s *Service) lastMode(ctx context.Context) place.Mode {
 	var v string
 	_ = s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, modeSetting).Scan(&v)
-	if m := Mode(v); m.Valid() {
+	if m := place.Mode(v); m.Valid() {
 		return m
 	}
-	return ModeLink
+	return place.ModeLink
 }
 
 type foundFile struct {
@@ -324,13 +325,13 @@ type ImportRequest struct {
 	SubjectID int64
 	Title     string
 	Source    string
-	Mode      Mode
+	Mode      place.Mode
 	Items     []ImportItem
 }
 
 type importPayload struct {
 	WorkID int64        `json:"workId"`
-	Mode   Mode         `json:"mode"`
+	Mode   place.Mode   `json:"mode"`
 	Items  []ImportItem `json:"items"`
 }
 
@@ -458,7 +459,7 @@ func sumUpTo(sizes []int64, n int) int64 {
 	return t
 }
 
-func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, mode Mode, it ImportItem, copied func(int64)) error {
+func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, mode place.Mode, it ImportItem, copied func(int64)) error {
 	rel := targetPath(w.folder, w.title, it.Number, it.Source)
 	dst := filepath.Join(animeRoot, filepath.FromSlash(rel))
 
@@ -473,7 +474,7 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 		return errors.New("找不到原本的檔案")
 	}
 
-	storage, err := place(ctx, it.Source, dst, mode, copied)
+	storage, err := place.Place(ctx, it.Source, dst, mode, copied)
 	if err != nil {
 		return err
 	}
@@ -484,7 +485,7 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 	var subRel sql.NullString
 	if it.Subtitle != "" {
 		r := subtitleTarget(rel, it.Source, it.Subtitle)
-		if _, err := place(ctx, it.Subtitle, filepath.Join(animeRoot, filepath.FromSlash(r)), mode, nil); err == nil {
+		if _, err := place.Place(ctx, it.Subtitle, filepath.Join(animeRoot, filepath.FromSlash(r)), mode, nil); err == nil {
 			subRel = sql.NullString{String: r, Valid: true}
 		}
 	}

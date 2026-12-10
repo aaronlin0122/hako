@@ -16,4 +16,6 @@ var (
 	ErrInviteInvalid      = errors.New("這個連結不能用了")
 	ErrUserNotFound       = errors.New("找不到這個使用者")
 	ErrCannotDisableAdmin = errors.New("不能停用管理員")
+	ErrCannotChangeAdmin  = errors.New("管理員的權限不能改")
+	ErrResetInvalid       = errors.New("這個重設密碼連結不能用了")
 )

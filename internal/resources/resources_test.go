@@ -1,0 +1,250 @@
+package resources
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/place"
+	"github.com/aaronlin0122/hako/internal/share"
+)
+
+type fixture struct {
+	s      *Service
+	shares *share.Service
+	jobs   *jobs.Runner
+	root   string
+	now    *time.Time
+	admin  *auth.User
+	friend *auth.User
+	viewer *auth.User
+}
+
+func setup(t *testing.T) *fixture {
+	t.Helper()
+	dir := t.TempDir()
+	conn, err := db.Open(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	for _, q := range []string{
+		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (1, 'aaron', 'Aaron', 'x', 'admin', 0)`,
+		`INSERT INTO users (id, username, display_name, password_hash, role, can_upload, upload_quota_bytes, created_at)
+			VALUES (2, 'ben', 'Ben', 'x', 'friend', 1, 10, 0)`,
+		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (3, 'cat', 'Cat', 'x', 'friend', 0)`,
+	} {
+		if _, err := conn.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lib := library.NewService(conn)
+	root := filepath.Join(dir, "lib")
+	if _, err := lib.SetRoot(context.Background(), root); err != nil {
+		t.Fatal(err)
+	}
+	f := &fixture{shares: share.NewService(conn), jobs: jobs.New(conn), root: root,
+		admin:  &auth.User{ID: 1, Role: auth.RoleAdmin},
+		friend: &auth.User{ID: 2, Role: auth.RoleFriend, CanUpload: true, UploadQuotaBytes: 10},
+		viewer: &auth.User{ID: 3, Role: auth.RoleFriend}}
+	f.s = NewService(conn, Options{Library: lib, Jobs: f.jobs, Shares: f.shares, CoverDir: filepath.Join(dir, "covers")})
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	f.now = &now
+	f.s.now = func() time.Time { return *f.now }
+	return f
+}
+
+func (f *fixture) upload(t *testing.T, u *auth.User, id int64, name, body string) {
+	t.Helper()
+	if _, err := f.s.Upload(context.Background(), u, id, name, int64(len(body)), strings.NewReader(body)); err != nil {
+		t.Fatalf("upload %s: %v", name, err)
+	}
+}
+
+func exists(path string) bool { _, err := os.Stat(path); return err == nil }
+
+func TestFriendUploadReviewFlow(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	if _, err := f.s.Create(ctx, f.viewer, Details{Title: "x", Category: Book}); !errors.Is(err, ErrCannotUpload) {
+		t.Fatalf("viewer without upload: got %v", err)
+	}
+	r, err := f.s.Create(ctx, f.friend, Details{Title: " 好書: 上 ", Category: Book, Note: "請看"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Submit(ctx, f.friend, r.ID); !errors.Is(err, ErrNoFiles) {
+		t.Fatalf("empty submit: got %v", err)
+	}
+	f.upload(t, f.friend, r.ID, "書/第一冊.txt", "hello")
+	f.upload(t, f.friend, r.ID, "書/第一冊.TXT", "hey") // same file on Windows: replaced
+	if _, err := f.s.Upload(ctx, f.friend, r.ID, "big.bin", 8, strings.NewReader("12345678")); !errors.Is(err, ErrQuotaExceeded) {
+		t.Fatalf("over quota: got %v", err)
+	}
+	if _, err := f.s.Upload(ctx, f.friend, r.ID, "short.bin", 4, strings.NewReader("12")); !errors.Is(err, ErrIncomplete) {
+		t.Fatalf("short body: got %v", err)
+	}
+	for _, bad := range []string{"../x", ".hidden", "a//b", ""} {
+		if _, err := f.s.Upload(ctx, f.friend, r.ID, bad, 1, strings.NewReader("x")); !errors.Is(err, ErrInvalidFileName) {
+			t.Fatalf("name %q: got %v", bad, err)
+		}
+	}
+	if _, err := f.s.Get(ctx, f.viewer, r.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("draft seen by others: got %v", err)
+	}
+	r, err = f.s.Submit(ctx, f.friend, r.ID)
+	if err != nil || r.Status != Pending || r.FileCount != 1 || r.SizeBytes != 3 {
+		t.Fatalf("submit: %+v %v", r, err)
+	}
+	if _, err := f.s.Upload(ctx, f.friend, r.ID, "more.txt", 1, strings.NewReader("x")); !errors.Is(err, ErrNotDraft) {
+		t.Fatalf("upload after submit: got %v", err)
+	}
+	staged := filepath.Join(f.root, ".hako", "uploads", "1", "書", "第一冊.txt")
+	if !exists(staged) {
+		t.Fatal("staged file missing")
+	}
+
+	rev, err := f.s.Reviews(ctx)
+	if err != nil || len(rev.Pending) != 1 || rev.StagingBytes != 3 || len(rev.Pending[0].Files) != 1 {
+		t.Fatalf("reviews: %+v %v", rev, err)
+	}
+	if err := f.s.Approve(ctx, f.admin, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	published := filepath.Join(f.root, "files", "電子書", "好書： 上", "書", "第一冊.txt")
+	if !exists(published) || exists(staged) {
+		t.Fatalf("approve did not move the folder")
+	}
+	got, err := f.s.Get(ctx, f.viewer, r.ID)
+	if err != nil || got.Status != Published {
+		t.Fatalf("viewer after approve: %+v %v", got, err)
+	}
+	if p, _, err := f.s.FilePath(ctx, got, got.Files[0].ID); err != nil || p != published {
+		t.Fatalf("file path %q %v", p, err)
+	}
+	if _, err := f.s.Update(ctx, f.friend, r.ID, Details{Title: "y", Category: Book}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("friend edits published: got %v", err)
+	}
+
+	token, _, _ := f.shares.Create(ctx, 1, share.Target{Kind: share.KindResource, ID: r.ID}, "7d", "")
+	if err := f.s.Undo(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(staged) || exists(published) {
+		t.Fatal("undo did not move the folder back")
+	}
+	if _, err := f.shares.Open(ctx, token, ""); !errors.Is(err, share.ErrInvalid) {
+		t.Fatalf("share after undo: got %v", err)
+	}
+
+	if err := f.s.Reject(ctx, f.admin, r.ID, "重複了"); err != nil {
+		t.Fatal(err)
+	}
+	mine, used, err := f.s.Mine(ctx, f.friend)
+	if err != nil || len(mine) != 1 || mine[0].RejectReason != "重複了" || used != 0 {
+		t.Fatalf("mine: %+v %d %v", mine, used, err)
+	}
+	*f.now = f.now.Add(rejectedTTL + time.Hour)
+	if err := f.s.Cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Get(ctx, f.admin, r.ID); !errors.Is(err, ErrNotFound) || exists(staged) {
+		t.Fatalf("rejected upload not cleaned up: %v", err)
+	}
+}
+
+func TestAdminPublishRenameDelete(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	mk := func(title string) *Resource {
+		r, err := f.s.Create(ctx, f.admin, Details{Title: title, Category: Software})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.upload(t, f.admin, r.ID, "setup.exe", "MZ")
+		if r, err = f.s.Submit(ctx, f.admin, r.ID); err != nil || r.Status != Published {
+			t.Fatalf("admin submit: %+v %v", r, err)
+		}
+		return r
+	}
+	a, b := mk("工具"), mk("工具")
+	if !exists(filepath.Join(f.root, "files", "軟體", "工具", "setup.exe")) ||
+		!exists(filepath.Join(f.root, "files", "軟體", "工具 (2)", "setup.exe")) {
+		t.Fatal("published folders not numbered")
+	}
+	if _, err := f.s.Update(ctx, f.admin, b.ID, Details{Title: "新工具", Category: Music}); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(filepath.Join(f.root, "files", "音樂", "新工具", "setup.exe")) {
+		t.Fatal("rename did not move the folder")
+	}
+	wall, err := f.s.List(ctx, f.viewer, "", "新")
+	if err != nil || len(wall.Resources) != 1 || wall.Counts[Software] != 1 || wall.Counts[Music] != 1 {
+		t.Fatalf("list: %+v %v", wall, err)
+	}
+	if err := f.s.Delete(ctx, f.admin, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	trash, _ := os.ReadDir(filepath.Join(f.root, ".hako", "trash"))
+	if len(trash) != 1 || exists(filepath.Join(f.root, "files", "軟體", "工具")) {
+		t.Fatalf("delete did not go to the trash: %v", trash)
+	}
+	*f.now = f.now.Add(trashTTL + time.Hour)
+	if err := f.s.Cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if trash, _ := os.ReadDir(filepath.Join(f.root, ".hako", "trash")); len(trash) != 0 {
+		t.Fatal("old trash kept")
+	}
+}
+
+func TestImportFolder(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	src := filepath.Join(t.TempDir(), "相簿")
+	for name, body := range map[string]string{"01.flac": "a", "disc2/02.flac": "bb", ".DS_Store": "x"} {
+		p := filepath.Join(src, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id, _, err := f.s.StartImport(ctx, f.admin, ImportRequest{Source: src, Mode: place.ModeCopy,
+		Details: Details{Category: Music}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { _ = f.jobs.Run(runCtx); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		r, err := f.s.Get(ctx, f.viewer, id)
+		if err == nil && r.FileCount == 2 {
+			if r.Title != "相簿" || r.SizeBytes != 3 || r.Files[1].Name != "disc2/02.flac" {
+				t.Fatalf("imported: %+v", r)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("import did not finish: %+v %v", r, err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if !exists(filepath.Join(f.root, "files", "音樂", "相簿", "disc2", "02.flac")) {
+		t.Fatal("file not placed")
+	}
+}

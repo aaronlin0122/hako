@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn';
 
-/** A thin bar showing how much has been watched (0–1). */
+/** A thin bar showing how far something has got (0–1). */
 export function ProgressBar({ value, className }: { value: number; className?: string }) {
   return (
     <div

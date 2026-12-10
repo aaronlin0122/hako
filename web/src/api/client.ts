@@ -11,6 +11,12 @@ export type Episode = components['schemas']['Episode'];
 export type BangumiSubject = components['schemas']['BangumiSubject'];
 export type PreviewFile = components['schemas']['PreviewFile'];
 export type Playback = components['schemas']['Playback'];
+export type ResourceCard = components['schemas']['ResourceCard'];
+export type ResourceDetail = components['schemas']['ResourceDetail'];
+export type ResourceFile = components['schemas']['ResourceFile'];
+export type ReviewItem = components['schemas']['ReviewItem'];
+export type ShareLink = components['schemas']['ShareLink'];
+export type Category = ResourceCard['category'];
 
 /** Typed client for the Go API; types come from `vp run gen:api`. */
 export const api = createClient<paths>({ baseUrl: '/api', credentials: 'same-origin' });

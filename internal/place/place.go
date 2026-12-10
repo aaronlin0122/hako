@@ -1,4 +1,6 @@
-package anime
+// Package place puts a file from this computer into the library: as a
+// link, a copy, or by moving it.
+package place
 
 import (
 	"bytes"
@@ -29,7 +31,7 @@ func (m Mode) Valid() bool { return m == ModeLink || m == ModeCopy || m == ModeM
 // Storage records how a placed file ended up in the library.
 type Storage string
 
-// Values stored in episodes.storage.
+// Values stored with each placed file.
 const (
 	StorageHardlink Storage = "hardlink"
 	StorageSymlink  Storage = "symlink"
@@ -44,11 +46,11 @@ var ErrNotEnoughSpace = errors.New("媒體庫那顆硬碟的空間不夠")
 // rename is os.Rename; tests replace it to act as if the volumes differ.
 var rename = os.Rename
 
-// place puts src at dst using mode. dst's folder must exist. It is safe to
+// Place puts src at dst using mode. dst's folder must exist. It is safe to
 // call again after an interruption: a dst that is already the same file, or
 // a finished copy of it, is left as it is. copied reports bytes as a copy
 // proceeds.
-func place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)) (Storage, error) {
+func Place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)) (Storage, error) {
 	srcInfo, err := os.Stat(src)
 	if err != nil {
 		return "", err

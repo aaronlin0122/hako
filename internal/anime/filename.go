@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/aaronlin0122/hako/internal/place"
 )
 
 // Video and subtitle extensions hako imports, lower case.
@@ -89,30 +91,9 @@ func pad2(n int) string {
 	return strconv.Itoa(n)
 }
 
-var unsafeChars = strings.NewReplacer(
-	`<`, "＜", `>`, "＞", `:`, "：", `"`, "＂", `/`, "／", `\`, "＼", `|`, "｜", `?`, "？", `*`, "＊",
-)
-
-// SafeName makes s usable as a Windows file or folder name, replacing
-// reserved characters with their full-width forms.
-func SafeName(s string) string {
-	s = unsafeChars.Replace(strings.TrimSpace(s))
-	s = strings.Map(func(r rune) rune {
-		if r < 32 {
-			return -1
-		}
-		return r
-	}, s)
-	s = strings.TrimRight(s, ". ")
-	if s == "" {
-		return "未命名"
-	}
-	return s
-}
-
 // FolderName is the work's folder under anime: "Title (2023)".
 func FolderName(title, airDate string) string {
-	name := SafeName(title)
+	name := place.SafeName(title)
 	if len(airDate) >= 4 {
 		name += " (" + airDate[:4] + ")"
 	}
@@ -122,5 +103,5 @@ func FolderName(title, airDate string) string {
 // EpisodeBase is an episode's file name without extension:
 // "Title - S01E05". Subtitles add a language tag and their own extension.
 func EpisodeBase(title string, number float64) string {
-	return SafeName(title) + " - S01E" + FormatNumber(number)
+	return place.SafeName(title) + " - S01E" + FormatNumber(number)
 }

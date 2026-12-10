@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -21,6 +22,18 @@ type usersOutput struct {
 
 type userIDInput struct {
 	ID int64 `path:"id"`
+}
+
+type setPermissionsInput struct {
+	ID   int64 `path:"id"`
+	Body Permissions
+}
+
+type passwordResetOutput struct {
+	Body struct {
+		Token     string    `json:"token" doc:"Goes into the link /reset/<token>; shown only once"`
+		ExpiresAt time.Time `json:"expiresAt"`
+	}
 }
 
 type invitesOutput struct {
@@ -97,6 +110,42 @@ func (s *server) registerAdmin() {
 			return nil, toHTTP(s.deps.Auth.SetDisabled(ctx, in.ID, op.disabled))
 		})
 	}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "setPermissions",
+		Method:      http.MethodPut,
+		Path:        "/admin/users/{id}/permissions",
+		Summary:     "Change what a friend may do and their upload quota",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *setPermissionsInput) (*userOutput, error) {
+		p := in.Body
+		u, err := s.deps.Auth.SetPermissions(ctx, in.ID, auth.Permissions{
+			CanWatchAnime: p.CanWatchAnime, CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes,
+		})
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &userOutput{Body: toUser(u)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "createPasswordReset",
+		Method:        http.MethodPost,
+		Path:          "/admin/users/{id}/password-reset",
+		Summary:       "Make a one-time link, valid for 24 hours, to set a new password",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusCreated,
+	}, func(ctx context.Context, in *userIDInput) (*passwordResetOutput, error) {
+		token, expires, err := s.deps.Auth.CreatePasswordReset(ctx, currentUser(ctx).ID, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &passwordResetOutput{}
+		out.Body.Token, out.Body.ExpiresAt = token, expires
+		return out, nil
+	})
 
 	huma.Register(s.api, huma.Operation{
 		OperationID: "listInvites",

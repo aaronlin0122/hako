@@ -1,0 +1,292 @@
+// Package share makes share links: unguessable URLs that let someone without
+// an account open one thing, optionally until a date and behind a password.
+// Any module can share what it owns; the link only says what it opens.
+package share
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/aaronlin0122/hako/internal/secret"
+)
+
+// Errors shown to the user.
+var (
+	// ErrInvalid covers unknown, expired and revoked links alike, so a
+	// visitor learns nothing about links that are not theirs.
+	ErrInvalid         = errors.New("這個連結不能用了")
+	ErrLocked          = errors.New("這個連結需要密碼")
+	ErrWrongPassword   = errors.New("密碼不對")
+	ErrTooManyAttempts = errors.New("密碼錯太多次，請過 10 分鐘再試")
+	ErrPasswordTooLong = errors.New("密碼最多 64 個字")
+	ErrInvalidExpiry   = errors.New("請選 1 天、7 天、30 天或永久")
+	ErrLinkNotFound    = errors.New("找不到這個分享連結")
+	errUnknownKind     = errors.New("unknown share target kind")
+)
+
+// Kind is what sort of thing a link opens.
+type Kind string
+
+// KindResource opens one resource in the resource area.
+const KindResource Kind = "resource"
+
+// Target is the thing a link opens.
+type Target struct {
+	Kind Kind
+	ID   int64
+}
+
+// Expiries offered when creating a link; 0 means it never expires.
+var Expiries = map[string]time.Duration{
+	"1d":    24 * time.Hour,
+	"7d":    7 * 24 * time.Hour,
+	"30d":   30 * 24 * time.Hour,
+	"never": 0,
+}
+
+// Link is a share link without its token, which only its creator ever saw.
+type Link struct {
+	ID          int64
+	Target      Target
+	HasPassword bool
+	CreatedBy   int64
+	CreatedAt   time.Time
+	ExpiresAt   *time.Time
+}
+
+// Password attempts allowed per link and address in attemptWindow.
+const (
+	maxAttempts   = 5
+	attemptWindow = 10 * time.Minute
+)
+
+// Service stores share links.
+type Service struct {
+	db  *sql.DB
+	now func() time.Time
+
+	mu       sync.Mutex
+	failures map[failureKey][]time.Time
+}
+
+type failureKey struct {
+	link int64
+	ip   string
+}
+
+// NewService returns a Service using db.
+func NewService(db *sql.DB) *Service {
+	return &Service{db: db, now: time.Now, failures: map[failureKey][]time.Time{}}
+}
+
+// Create makes a link to t that lasts expiry (a key of Expiries), with an
+// optional password. The token goes into the URL and is not kept.
+func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry, password string) (string, *Link, error) {
+	if t.Kind != KindResource {
+		return "", nil, errUnknownKind
+	}
+	d, ok := Expiries[expiry]
+	if !ok {
+		return "", nil, ErrInvalidExpiry
+	}
+	if utf8.RuneCountInString(password) > 64 {
+		return "", nil, ErrPasswordTooLong
+	}
+	var pwHash sql.NullString
+	if password != "" {
+		h, err := secret.HashPassword(password)
+		if err != nil {
+			return "", nil, err
+		}
+		pwHash = sql.NullString{String: h, Valid: true}
+	}
+	token, hash, err := secret.NewToken()
+	if err != nil {
+		return "", nil, err
+	}
+	now := s.now()
+	var expires sql.NullInt64
+	if d > 0 {
+		expires = sql.NullInt64{Int64: now.Add(d).Unix(), Valid: true}
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO share_links
+		(token_hash, target_kind, target_id, password_hash, created_by, created_at, expires_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, hash, t.Kind, t.ID, pwHash, createdBy, now.Unix(), expires)
+	if err != nil {
+		return "", nil, err
+	}
+	id, _ := res.LastInsertId()
+	l := &Link{ID: id, Target: t, HasPassword: pwHash.Valid, CreatedBy: createdBy, CreatedAt: time.Unix(now.Unix(), 0)}
+	if expires.Valid {
+		e := time.Unix(expires.Int64, 0)
+		l.ExpiresAt = &e
+	}
+	return token, l, nil
+}
+
+type row struct {
+	Link
+	passwordHash string
+}
+
+func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
+	if token == "" || len(token) > 64 {
+		return nil, ErrInvalid
+	}
+	r := &row{}
+	var (
+		pw              sql.NullString
+		created         int64
+		expires, revoke sql.NullInt64
+	)
+	err := s.db.QueryRowContext(ctx, `SELECT id, target_kind, target_id, password_hash, created_by, created_at,
+			expires_at, revoked_at
+		FROM share_links WHERE token_hash = ?`, secret.HashToken(token)).
+		Scan(&r.ID, &r.Target.Kind, &r.Target.ID, &pw, &r.CreatedBy, &created, &expires, &revoke)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrInvalid
+	}
+	if err != nil {
+		return nil, err
+	}
+	if revoke.Valid || (expires.Valid && s.now().Unix() >= expires.Int64) {
+		return nil, ErrInvalid
+	}
+	r.CreatedAt = time.Unix(created, 0)
+	if expires.Valid {
+		e := time.Unix(expires.Int64, 0)
+		r.ExpiresAt = &e
+	}
+	r.HasPassword = pw.Valid
+	r.passwordHash = pw.String
+	return r, nil
+}
+
+// grant is what the browser keeps after the password was right: derived
+// from the stored password hash, so it cannot be made without the password
+// and stops working if the link is replaced.
+func grant(token, passwordHash string) string {
+	sum := sha256.Sum256([]byte("hako share grant\x00" + token + "\x00" + passwordHash))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// Open returns the live link for token. A link with a password also needs
+// the grant that Unlock handed out, or it fails with ErrLocked.
+func (s *Service) Open(ctx context.Context, token, grantValue string) (*Link, error) {
+	r, err := s.byToken(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	if r.HasPassword && subtle.ConstantTimeCompare([]byte(grantValue), []byte(grant(token, r.passwordHash))) != 1 {
+		return &r.Link, ErrLocked
+	}
+	return &r.Link, nil
+}
+
+// Unlock checks a link's password and returns the grant to keep in a cookie.
+// Each address gets a few tries per link before it has to wait.
+func (s *Service) Unlock(ctx context.Context, token, password, ip string) (string, error) {
+	r, err := s.byToken(ctx, token)
+	if err != nil {
+		return "", err
+	}
+	if !r.HasPassword {
+		return "", nil
+	}
+	key := failureKey{r.ID, ip}
+	if s.recentFailures(key) >= maxAttempts {
+		return "", ErrTooManyAttempts
+	}
+	ok, err := secret.VerifyPassword(password, r.passwordHash)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		s.mu.Lock()
+		s.failures[key] = append(s.failures[key], s.now())
+		s.mu.Unlock()
+		return "", ErrWrongPassword
+	}
+	return grant(token, r.passwordHash), nil
+}
+
+func (s *Service) recentFailures(key failureKey) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cutoff := s.now().Add(-attemptWindow)
+	kept := s.failures[key][:0]
+	for _, t := range s.failures[key] {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) == 0 {
+		delete(s.failures, key)
+	} else {
+		s.failures[key] = kept
+	}
+	return len(kept)
+}
+
+// List returns the live links to t, newest first.
+func (s *Service) List(ctx context.Context, t Target) ([]Link, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, password_hash IS NOT NULL, created_by, created_at, expires_at
+		FROM share_links
+		WHERE target_kind = ? AND target_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
+		ORDER BY created_at DESC, id DESC`, t.Kind, t.ID, s.now().Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	links := []Link{}
+	for rows.Next() {
+		l := Link{Target: t}
+		var (
+			created int64
+			expires sql.NullInt64
+		)
+		if err := rows.Scan(&l.ID, &l.HasPassword, &l.CreatedBy, &created, &expires); err != nil {
+			return nil, err
+		}
+		l.CreatedAt = time.Unix(created, 0)
+		if expires.Valid {
+			e := time.Unix(expires.Int64, 0)
+			l.ExpiresAt = &e
+		}
+		links = append(links, l)
+	}
+	return links, rows.Err()
+}
+
+// Get returns a link by id, live or not, for checking who may revoke it.
+func (s *Service) Get(ctx context.Context, id int64) (*Link, error) {
+	l := &Link{ID: id}
+	var created int64
+	err := s.db.QueryRowContext(ctx, `SELECT target_kind, target_id, password_hash IS NOT NULL, created_by, created_at
+		FROM share_links WHERE id = ?`, id).Scan(&l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CreatedBy, &created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrLinkNotFound
+	}
+	l.CreatedAt = time.Unix(created, 0)
+	return l, err
+}
+
+// Revoke ends a link at once.
+func (s *Service) Revoke(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE share_links SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`,
+		s.now().Unix(), id)
+	return err
+}
+
+// DeleteFor removes every link to t, for when t itself is deleted.
+func (s *Service) DeleteFor(ctx context.Context, t Target) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM share_links WHERE target_kind = ? AND target_id = ?`, t.Kind, t.ID)
+	return err
+}

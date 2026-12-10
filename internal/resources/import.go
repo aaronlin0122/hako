@@ -1,0 +1,222 @@
+package resources
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/disk"
+	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/place"
+)
+
+const importJobKind = "resource.import"
+
+// ImportRequest adds a file or folder on this computer as a published
+// resource.
+type ImportRequest struct {
+	Source string
+	Mode   place.Mode
+	Details
+}
+
+type importPayload struct {
+	ResourceID int64      `json:"resourceId"`
+	Source     string     `json:"source"`
+	Mode       place.Mode `json:"mode"`
+}
+
+// sourceFile is one file found at an import source.
+type sourceFile struct {
+	path string
+	name string // inside the resource, '/'-separated
+	size int64
+}
+
+// scan lists the files at source: the file itself, or everything under the
+// folder except hidden files.
+func scan(source string) ([]sourceFile, error) {
+	fi, err := os.Stat(source)
+	if err != nil {
+		return nil, ErrSourceNotFound
+	}
+	if !fi.IsDir() {
+		return []sourceFile{{path: source, name: filepath.Base(source), size: fi.Size()}}, nil
+	}
+	var out []sourceFile
+	err = filepath.WalkDir(source, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if p != source && strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(source, p)
+		if err != nil {
+			return err
+		}
+		out = append(out, sourceFile{path: p, name: filepath.ToSlash(rel), size: info.Size()})
+		return nil
+	})
+	return out, err
+}
+
+// ImportPreview is what importing a source would do.
+type ImportPreview struct {
+	// Title is the source's own name, the default resource name.
+	Title      string
+	FileCount  int
+	TotalBytes int64
+	// SameVolume is true when a link would be a hard link and a move a
+	// rename.
+	SameVolume bool
+	FreeBytes  uint64
+}
+
+// PreviewImport scans source for the admin to choose how to import it.
+func (s *Service) PreviewImport(ctx context.Context, source string) (*ImportPreview, error) {
+	source = filepath.Clean(strings.TrimSpace(source))
+	if !filepath.IsAbs(source) {
+		return nil, ErrSourceNotAbsolute
+	}
+	root, err := s.root(ctx)
+	if err != nil {
+		return nil, err
+	}
+	files, err := scan(source)
+	if err != nil {
+		return nil, err
+	}
+	p := &ImportPreview{Title: filepath.Base(source), FileCount: len(files)}
+	for _, f := range files {
+		p.TotalBytes += f.size
+	}
+	srcDir := source
+	if fi, err := os.Stat(source); err == nil && !fi.IsDir() {
+		srcDir = filepath.Dir(source)
+	}
+	p.SameVolume, _ = disk.SameVolume(srcDir, root)
+	p.FreeBytes, _ = disk.Free(root)
+	return p, nil
+}
+
+// StartImport publishes the resource now, empty, and queues placing its
+// files.
+func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportRequest) (resourceID, jobID int64, err error) {
+	if !req.Mode.Valid() {
+		return 0, 0, ErrInvalidMode
+	}
+	source := filepath.Clean(strings.TrimSpace(req.Source))
+	if !filepath.IsAbs(source) {
+		return 0, 0, ErrSourceNotAbsolute
+	}
+	if req.Title == "" {
+		req.Title = filepath.Base(source)
+	}
+	if err := req.clean(); err != nil {
+		return 0, 0, err
+	}
+	files, err := scan(source)
+	if err != nil {
+		return 0, 0, err
+	}
+	if len(files) == 0 {
+		return 0, 0, ErrNoFiles
+	}
+	root, err := s.root(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	s.moveMu.Lock()
+	folder, err := s.publishedFolder(ctx, root, req.Category, req.Title, 0)
+	if err == nil {
+		resourceID, err = s.insert(ctx, admin.ID, req.Details, Published, folder)
+	}
+	s.moveMu.Unlock()
+	if err != nil {
+		return 0, 0, err
+	}
+	jobID, err = s.jobs.Enqueue(ctx, importJobKind, "加入資源 "+req.Title,
+		importPayload{ResourceID: resourceID, Source: source, Mode: req.Mode})
+	return resourceID, jobID, err
+}
+
+// runImport places each file and records it. It is safe to run again: a
+// file already in place is left as it is.
+func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Progress) error {
+	var p importPayload
+	if err := json.Unmarshal(job.Payload, &p); err != nil {
+		return err
+	}
+	r, err := s.byID(ctx, p.ResourceID)
+	if errors.Is(err, ErrNotFound) {
+		return nil // deleted while queued
+	}
+	if err != nil {
+		return err
+	}
+	root, err := s.root(ctx)
+	if err != nil {
+		return err
+	}
+	files, err := scan(p.Source)
+	if errors.Is(err, ErrSourceNotFound) && p.Mode == place.ModeMove {
+		return nil // a move finished on an earlier run took the source along
+	}
+	if err != nil {
+		return err
+	}
+	var total, done int64
+	for _, f := range files {
+		total += f.size
+	}
+	progress(0, int(total))
+
+	var failed []string
+	for _, f := range files {
+		name, err := cleanName(f.name)
+		if err == nil {
+			dst := abs(root, r.folder+"/"+name)
+			if err = os.MkdirAll(filepath.Dir(dst), 0o755); err == nil {
+				var storage place.Storage
+				start := done
+				storage, err = place.Place(ctx, f.path, dst, p.Mode, func(n int64) {
+					done += n
+					progress(int(done), int(total))
+				})
+				done = start + f.size
+				if err == nil {
+					_, err = s.recordFile(ctx, r.ID, name, f.size, string(storage), f.path)
+				}
+			}
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			failed = append(failed, fmt.Sprintf("%s：%v", f.name, err))
+		}
+		progress(int(done), int(total))
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("%d 個檔案沒有加入：%s", len(failed), strings.Join(failed, "；"))
+	}
+	return nil
+}

@@ -10,8 +10,9 @@ import (
 
 // Config is resolved once at start-up from flags and environment variables.
 type Config struct {
-	// DataDir holds the database, cache, upload staging area and logs.
-	// It is kept apart from the media library.
+	// DataDir holds the database, covers, cache and logs. It is kept apart
+	// from the media library; uploads waiting for review stay on the
+	// library's volume so publishing them is a rename.
 	DataDir string
 	// Addr is the HTTP listen address, e.g. ":8080".
 	Addr string
@@ -38,6 +39,9 @@ func (c Config) MediaDir() string { return filepath.Join(c.DataDir, "cache", "me
 // StreamDir holds HLS segments while they are being watched. It is emptied
 // on every start.
 func (c Config) StreamDir() string { return filepath.Join(c.DataDir, "cache", "stream") }
+
+// CoverDir holds the cover images of resources.
+func (c Config) CoverDir() string { return filepath.Join(c.DataDir, "covers") }
 
 // LogDir holds hako's own log files.
 func (c Config) LogDir() string { return filepath.Join(c.DataDir, "logs") }

@@ -125,6 +125,108 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/resources/import': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publish a file or folder on this computer as a resource */
+    post: operations['importResource'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/resources/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** What importing a file or folder as a resource would take */
+    post: operations['previewResourceImport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/reviews': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Uploads waiting for review and recent decisions */
+    get: operations['listReviews'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/reviews/{id}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publish an upload */
+    post: operations['approveResource'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/reviews/{id}/reject': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Turn an upload down; it is deleted after 7 days */
+    post: operations['rejectResource'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/reviews/{id}/undo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Put a decision from the last 7 days back in review */
+    post: operations['undoReview'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/users': {
     parameters: {
       query?: never;
@@ -170,6 +272,40 @@ export interface paths {
     put?: never;
     /** Turn a friend's account back on */
     post: operations['enableUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/users/{id}/password-reset': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Make a one-time link, valid for 24 hours, to set a new password */
+    post: operations['createPasswordReset'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/users/{id}/permissions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change what a friend may do and their upload quota */
+    put: operations['setPermissions'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -482,6 +618,268 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/password-resets/{token}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whose password a reset link sets, if it is still usable */
+    get: operations['getPasswordReset'];
+    put?: never;
+    /** Set a new password through a reset link, log out other devices and log in here */
+    post: operations['resetPassword'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Published resources, newest first */
+    get: operations['listResources'];
+    put?: never;
+    /** Start a draft to upload files to */
+    post: operations['createResource'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/mine': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The viewer's own resources and upload quota */
+    get: operations['myResources'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A resource with its files */
+    get: operations['getResource'];
+    /** Change a resource's name, category, description or note */
+    put: operations['updateResource'];
+    post?: never;
+    /** Delete a resource; its folder is kept in the trash for 30 days */
+    delete: operations['deleteResource'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/{id}/cover': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The resource's cover image */
+    get: operations['resourceCover'];
+    /** Replace the cover with a JPEG, PNG or WebP image up to 10 MB */
+    put: operations['setResourceCover'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/{id}/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Upload one file, replacing a file of the same name */
+    put: operations['uploadResourceFile'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/{id}/files/{fileId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download one file, with Range support for resuming */
+    get: operations['downloadResourceFile'];
+    put?: never;
+    post?: never;
+    /** Delete one file of a resource */
+    delete: operations['deleteResourceFile'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/{id}/shares': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Live share links to a resource */
+    get: operations['listShares'];
+    put?: never;
+    /** Make a share link that opens this resource without an account */
+    post: operations['createShare'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/{id}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Finish a draft: published at once for the admin, sent for review otherwise */
+    post: operations['submitResource'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/{id}/zip': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every file of a resource in one ZIP */
+    get: operations['downloadResourceZip'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What a share link opens, or that it needs a password */
+    get: operations['openShare'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/cover': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The cover through a share link */
+    get: operations['shareCover'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/files/{fileId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download one file through a share link, with Range support */
+    get: operations['shareFile'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/unlock': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Check a share link's password and remember it in this browser */
+    post: operations['unlockShare'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/zip': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every file through a share link, in one ZIP */
+    get: operations['shareZip'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/setup': {
     parameters: {
       query?: never;
@@ -494,6 +892,23 @@ export interface paths {
     /** Create the admin account and choose the library root (this computer only, once) */
     post: operations['setup'];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/shares/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Stop a share link from working */
+    delete: operations['revokeShare'];
     options?: never;
     head?: never;
     patch?: never;
@@ -566,6 +981,16 @@ export interface components {
       platform: string;
       title: string;
     };
+    CategoryCounts: {
+      /** Format: int64 */
+      book: number;
+      /** Format: int64 */
+      music: number;
+      /** Format: int64 */
+      other: number;
+      /** Format: int64 */
+      software: number;
+    };
     ContinueItem: {
       /** Format: double */
       duration: number;
@@ -585,6 +1010,17 @@ export interface components {
     CreateInviteOutputBody: {
       invite: components['schemas']['Invite'];
       /** @description Goes into the invite link; shown only once */
+      token: string;
+    };
+    CreateShareInputBody: {
+      /** @enum {string} */
+      expires: '1d' | '7d' | '30d' | 'never';
+      /** @description Empty for no password */
+      password?: string;
+    };
+    CreateShareOutputBody: {
+      link: components['schemas']['ShareLink'];
+      /** @description Goes into the link /s/<token>; shown only once */
       token: string;
     };
     Episode: {
@@ -727,9 +1163,46 @@ export interface components {
       freeBytes: number;
       root: string;
     };
+    ListResourcesOutputBody: {
+      counts: components['schemas']['CategoryCounts'];
+      /**
+       * Format: int64
+       * @description The viewer's uploads waiting for review
+       */
+      myPending: number;
+      resources: components['schemas']['ResourceCard'][];
+    };
     LoginInputBody: {
       password: string;
       username: string;
+    };
+    MyResourcesOutputBody: {
+      /**
+       * Format: int64
+       * @description 0 means no limit
+       */
+      quotaBytes: number;
+      resources: components['schemas']['ResourceCard'][];
+      /** Format: int64 */
+      usedBytes: number;
+    };
+    OpenShareOutputBody: {
+      /** Format: date-time */
+      expiresAt?: string;
+      /** @description A password is needed first */
+      locked: boolean;
+      /** @description Absent while locked */
+      resource?: components['schemas']['SharedResource'];
+    };
+    PasswordResetInfoOutputBody: {
+      displayName: string;
+      username: string;
+    };
+    PasswordResetOutputBody: {
+      /** Format: date-time */
+      expiresAt: string;
+      /** @description Goes into the link /reset/<token>; shown only once */
+      token: string;
     };
     Permissions: {
       canUpload: boolean;
@@ -810,6 +1283,161 @@ export interface components {
       /** Format: double */
       position: number;
     };
+    RejectInputBody: {
+      /** @description Shown to the uploader */
+      reason: string;
+    };
+    ResetPasswordInputBody: {
+      password: string;
+    };
+    ResourceCard: {
+      /** @enum {string} */
+      category: 'software' | 'book' | 'music' | 'other';
+      /** Format: date-time */
+      createdAt: string;
+      creatorName: string;
+      /** Format: int64 */
+      fileCount: number;
+      hasCover: boolean;
+      /** Format: int64 */
+      id: number;
+      /** @description The uploader's note to the admin */
+      note: string;
+      /** Format: date-time */
+      publishedAt?: string;
+      rejectReason: string;
+      /** Format: date-time */
+      reviewedAt?: string;
+      /** Format: int64 */
+      sizeBytes: number;
+      /** @enum {string} */
+      status: 'draft' | 'pending' | 'published' | 'rejected';
+      title: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ResourceDetail: {
+      canEdit: boolean;
+      canEditFiles: boolean;
+      canShare: boolean;
+      /** @enum {string} */
+      category: 'software' | 'book' | 'music' | 'other';
+      /** Format: date-time */
+      createdAt: string;
+      creatorName: string;
+      description: string;
+      /** Format: int64 */
+      fileCount: number;
+      files: components['schemas']['ResourceFile'][];
+      hasCover: boolean;
+      /** Format: int64 */
+      id: number;
+      /** @description The uploader's note to the admin */
+      note: string;
+      /** Format: date-time */
+      publishedAt?: string;
+      rejectReason: string;
+      /** Format: date-time */
+      reviewedAt?: string;
+      /** Format: int64 */
+      sizeBytes: number;
+      /** @enum {string} */
+      status: 'draft' | 'pending' | 'published' | 'rejected';
+      title: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ResourceFields: {
+      /** @enum {string} */
+      category: 'software' | 'book' | 'music' | 'other';
+      description: string;
+      /** @description Shown to the admin when reviewing */
+      note: string;
+      title: string;
+    };
+    ResourceFile: {
+      /** Format: date-time */
+      addedAt: string;
+      /** Format: int64 */
+      id: number;
+      /** @description Path inside the resource, '/'-separated */
+      name: string;
+      /** Format: int64 */
+      size: number;
+    };
+    ResourceImportInputBody: {
+      /** @enum {string} */
+      category: 'software' | 'book' | 'music' | 'other';
+      description: string;
+      /** @enum {string} */
+      mode: 'link' | 'copy' | 'move';
+      /** @description Shown to the admin when reviewing */
+      note: string;
+      /** @description A file or folder on this computer */
+      source: string;
+      title: string;
+    };
+    ResourceImportOutputBody: {
+      /** Format: int64 */
+      jobId: number;
+      /** Format: int64 */
+      resourceId: number;
+    };
+    ResourcePreviewInputBody: {
+      /** @description A file or folder on this computer */
+      source: string;
+    };
+    ResourcePreviewOutputBody: {
+      /** Format: int64 */
+      fileCount: number;
+      /** Format: int64 */
+      freeBytes: number;
+      sameVolume: boolean;
+      /** @description The source's own name */
+      title: string;
+      /** Format: int64 */
+      totalBytes: number;
+    };
+    ReviewItem: {
+      /** @enum {string} */
+      category: 'software' | 'book' | 'music' | 'other';
+      /** Format: date-time */
+      createdAt: string;
+      creatorName: string;
+      description: string;
+      /** Format: int64 */
+      fileCount: number;
+      files: components['schemas']['ResourceFile'][];
+      hasCover: boolean;
+      /** Format: int64 */
+      id: number;
+      /** @description The uploader's note to the admin */
+      note: string;
+      /** Format: date-time */
+      publishedAt?: string;
+      rejectReason: string;
+      /** Format: date-time */
+      reviewedAt?: string;
+      /** Format: int64 */
+      sizeBytes: number;
+      /** @enum {string} */
+      status: 'draft' | 'pending' | 'published' | 'rejected';
+      title: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ReviewsOutputBody: {
+      /** Format: int64 */
+      freeBytes: number;
+      pending: components['schemas']['ReviewItem'][];
+      /** @description Recent decisions, newest first */
+      recent: components['schemas']['ResourceCard'][];
+      /**
+       * Format: int64
+       * @description Space unpublished uploads take
+       */
+      stagingBytes: number;
+    };
     SetLibraryInputBody: {
       /** @description Absolute path, e.g. D:\Library */
       root: string;
@@ -820,6 +1448,31 @@ export interface components {
       libraryRoot: string;
       password: string;
       username: string;
+    };
+    ShareLink: {
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @description Absent when it never expires
+       */
+      expiresAt?: string;
+      hasPassword: boolean;
+      /** Format: int64 */
+      id: number;
+    };
+    SharedResource: {
+      /** @enum {string} */
+      category: 'software' | 'book' | 'music' | 'other';
+      creatorName: string;
+      description: string;
+      files: components['schemas']['ResourceFile'][];
+      hasCover: boolean;
+      /** Format: date-time */
+      publishedAt?: string;
+      /** Format: int64 */
+      sizeBytes: number;
+      title: string;
     };
     Shelf: {
       key: string;
@@ -841,6 +1494,9 @@ export interface components {
       /** @description file, or s<stream index> */
       id: string;
       label: string;
+    };
+    UnlockShareInputBody: {
+      password: string;
     };
     User: {
       canUpload: boolean;
@@ -1199,6 +1855,192 @@ export interface operations {
       };
     };
   };
+  importResource: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResourceImportInputBody'];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceImportOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  previewResourceImport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResourcePreviewInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourcePreviewOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  listReviews: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReviewsOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  approveResource: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  rejectResource: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RejectInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  undoReview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
   listUsers: {
     parameters: {
       query?: never;
@@ -1274,6 +2116,72 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  createPasswordReset: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PasswordResetOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  setPermissions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Permissions'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['User'];
+        };
       };
       /** @description Error */
       default: {
@@ -1867,6 +2775,724 @@ export interface operations {
       };
     };
   };
+  getPasswordReset: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PasswordResetInfoOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  resetPassword: {
+    parameters: {
+      query?: never;
+      header?: {
+        'User-Agent'?: string;
+      };
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResetPasswordInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          'Set-Cookie'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['User'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  listResources: {
+    parameters: {
+      query?: {
+        /** @description Empty for every category */
+        category?: 'software' | 'book' | 'music' | 'other';
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ListResourcesOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  createResource: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResourceFields'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  myResources: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MyResourcesOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  getResource: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  updateResource: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResourceFields'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  deleteResource: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  resourceCover: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  setResourceCover: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'image/*': string;
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  uploadResourceFile: {
+    parameters: {
+      query: {
+        /** @description Path inside the resource, '/'-separated */
+        name: string;
+      };
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/octet-stream': string;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceFile'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  downloadResourceFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        fileId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  deleteResourceFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        fileId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  listShares: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShareLink'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  createShare: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateShareInputBody'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreateShareOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  submitResource: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  downloadResourceZip: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/zip': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  openShare: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenShareOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  shareCover: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  shareFile: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        fileId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  unlockShare: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UnlockShareInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          'Set-Cookie'?: string;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  shareZip: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/zip': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
   setup: {
     parameters: {
       query?: never;
@@ -1891,6 +3517,35 @@ export interface operations {
         content: {
           'application/json': components['schemas']['User'];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  revokeShare: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { daysUntil, formatBytes, formatWhen } from '@/lib/format';
 import { initial } from '@/lib/text';
 import { InviteDialog } from './InviteDialog';
+import { UserDialog } from './UserDialog';
 
 export function UsersPage() {
   const [inviting, setInviting] = useState(false);
@@ -38,6 +39,7 @@ function permissionSummary(u: AdminUser): string {
 function UserTable() {
   const { data: users } = useSuspenseQuery(usersQuery);
   const queryClient = useQueryClient();
+  const [editing, setEditing] = useState<AdminUser>();
   const toggle = useMutation({
     mutationFn: (u: AdminUser) => {
       const path = u.disabled ? '/admin/users/{id}/enable' : '/admin/users/{id}/disable';
@@ -77,6 +79,11 @@ function UserTable() {
               <td className="py-3.5 text-fg-muted">{u.activeSessions}</td>
               <td className="py-3.5 text-right">
                 {u.role === 'friend' && (
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>
+                    編輯
+                  </Button>
+                )}
+                {u.role === 'friend' && (
                   <Button
                     size="sm"
                     variant={u.disabled ? 'outline' : 'danger'}
@@ -91,6 +98,7 @@ function UserTable() {
           ))}
         </tbody>
       </table>
+      {editing && <UserDialog user={editing} onClose={() => setEditing(undefined)} />}
       {toggle.isError && (
         <p role="alert" className="pt-3 text-accent">
           {errorMessage(toggle.error)}

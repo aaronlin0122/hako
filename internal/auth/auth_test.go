@@ -209,18 +209,56 @@ func TestDisableEndsSessions(t *testing.T) {
 	}
 }
 
-func TestPasswordHashRoundTrip(t *testing.T) {
-	h, err := hashPassword(goodPassword)
+func TestPermissionsAndPasswordReset(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	admin, _ := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	token, _, _ := s.CreateInvite(ctx, admin.ID, "", Permissions{})
+	friend, err := s.AcceptInvite(ctx, token, "mei", "Mei", goodPassword)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := verifyPassword(goodPassword, h); !ok || err != nil {
-		t.Fatalf("verify good = %v, %v", ok, err)
+
+	if _, err := s.SetPermissions(ctx, admin.ID, Permissions{}); !errors.Is(err, ErrCannotChangeAdmin) {
+		t.Fatalf("change admin: %v", err)
 	}
-	if ok, _ := verifyPassword("something else", h); ok {
-		t.Fatal("wrong password verified")
+	u, err := s.SetPermissions(ctx, friend.ID, Permissions{CanUpload: true, UploadQuotaBytes: 5 << 30})
+	if err != nil || !u.CanUpload || u.CanWatchAnime || u.UploadQuotaBytes != 5<<30 {
+		t.Fatalf("SetPermissions = %+v, %v", u, err)
 	}
-	if _, err := verifyPassword(goodPassword, "$bcrypt$nope"); err == nil {
-		t.Fatal("malformed hash accepted")
+
+	session, _ := s.StartSession(ctx, friend.ID, "ua", "ip")
+	old, _, _ := s.CreatePasswordReset(ctx, admin.ID, friend.ID)
+	reset, expires, err := s.CreatePasswordReset(ctx, admin.ID, friend.ID)
+	if err != nil || !expires.Equal(now.Add(24*time.Hour)) {
+		t.Fatalf("CreatePasswordReset: %v %v", expires, err)
+	}
+	if _, err := s.LookupPasswordReset(ctx, old); !errors.Is(err, ErrResetInvalid) {
+		t.Fatalf("older link still works: %v", err)
+	}
+	if u, err := s.LookupPasswordReset(ctx, reset); err != nil || u.ID != friend.ID {
+		t.Fatalf("lookup: %+v %v", u, err)
+	}
+	if _, err := s.ResetPassword(ctx, reset, "short"); !errors.Is(err, ErrPasswordTooShort) {
+		t.Fatalf("weak password: %v", err)
+	}
+	const newPassword = "a brand new passphrase"
+	if _, err := s.ResetPassword(ctx, reset, newPassword); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Authenticate(ctx, session); !errors.Is(err, ErrNotAuthenticated) {
+		t.Fatalf("old session after reset: %v", err)
+	}
+	if _, _, err := s.Login(ctx, "mei", newPassword, "ua", "ip"); err != nil {
+		t.Fatalf("login with new password: %v", err)
+	}
+	if _, err := s.ResetPassword(ctx, reset, newPassword); !errors.Is(err, ErrResetInvalid) {
+		t.Fatalf("link reused: %v", err)
+	}
+
+	again, _, _ := s.CreatePasswordReset(ctx, admin.ID, friend.ID)
+	*now = now.Add(24 * time.Hour)
+	if _, err := s.LookupPasswordReset(ctx, again); !errors.Is(err, ErrResetInvalid) {
+		t.Fatalf("expired link: %v", err)
 	}
 }

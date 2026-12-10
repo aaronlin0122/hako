@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { animeHomeQuery } from '@/api/queries';
 import type { ContinueItem, User } from '@/api/client';
 import { Poster } from './Poster';
-import { ProgressBar } from './ProgressBar';
+import { ProgressBar } from '@/components/ui/progress-bar';
 import { continueLabel, episodeSummary, watchedFraction } from './progress';
 
 /** The bookshelf: where you left off, then one shelf per broadcast season. */

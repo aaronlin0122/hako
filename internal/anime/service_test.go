@@ -17,6 +17,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/place"
 )
 
 type fixture struct {
@@ -112,7 +113,7 @@ func TestPreviewRecognisesEpisodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Folder != "葬送的芙莉蓮 (2023)" || p.Episodes != 4 || p.LastMode != ModeLink || !p.SameVolume {
+	if p.Folder != "葬送的芙莉蓮 (2023)" || p.Episodes != 4 || p.LastMode != place.ModeLink || !p.SameVolume {
 		t.Fatalf("preview: %+v", p)
 	}
 	got := map[string]PreviewFile{}
@@ -160,7 +161,7 @@ func TestImportThenWatch(t *testing.T) {
 	writeFile(t, sub1, "subtitle")
 
 	workID, jobID, err := f.svc.StartImport(ctx, ImportRequest{
-		SubjectID: 400602, Title: "葬送的芙莉蓮", Source: f.src, Mode: ModeCopy,
+		SubjectID: 400602, Title: "葬送的芙莉蓮", Source: f.src, Mode: place.ModeCopy,
 		Items: []ImportItem{{Source: ep1, Number: 1, Subtitle: sub1}, {Source: ep2, Number: 2}},
 	})
 	if err != nil {
@@ -177,7 +178,7 @@ func TestImportThenWatch(t *testing.T) {
 	if readFile(t, ep1) != "episode one" {
 		t.Fatal("copy removed the source")
 	}
-	if f.svc.lastMode(ctx) != ModeCopy {
+	if f.svc.lastMode(ctx) != place.ModeCopy {
 		t.Error("mode not remembered")
 	}
 
@@ -276,11 +277,11 @@ func TestStartImportValidates(t *testing.T) {
 		want error
 	}{
 		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: "zip", Items: []ImportItem{{Source: video, Number: 1}}}, ErrInvalidMode},
-		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink}, ErrNothingToImport},
-		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink, Items: []ImportItem{{Source: video, Number: 0}}}, ErrBadEpisodeNumber},
-		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink, Items: []ImportItem{{Source: video, Number: 1}, {Source: video, Number: 1}}}, ErrBadEpisodeNumber},
-		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink, Items: []ImportItem{{Source: filepath.Join(f.root, "x.mp4"), Number: 1}}}, ErrOutsideSource},
-		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink, Items: []ImportItem{{Source: filepath.Join(f.src, "..", "x.mp4"), Number: 1}}}, ErrOutsideSource},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink}, ErrNothingToImport},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: video, Number: 0}}}, ErrBadEpisodeNumber},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: video, Number: 1}, {Source: video, Number: 1}}}, ErrBadEpisodeNumber},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: filepath.Join(f.root, "x.mp4"), Number: 1}}}, ErrOutsideSource},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: filepath.Join(f.src, "..", "x.mp4"), Number: 1}}}, ErrOutsideSource},
 	}
 	for i, c := range cases {
 		if _, _, err := f.svc.StartImport(ctx, c.req); !errors.Is(err, c.want) {
@@ -295,7 +296,7 @@ func TestImportReportsFailedFiles(t *testing.T) {
 	good := filepath.Join(f.src, "a - 01.mp4")
 	gone := filepath.Join(f.src, "a - 02.mp4")
 	writeFile(t, good, "x")
-	_, jobID, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: ModeLink,
+	_, jobID, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink,
 		Items: []ImportItem{{Source: good, Number: 1}, {Source: gone, Number: 2}}})
 	if err != nil {
 		t.Fatal(err)
@@ -325,4 +326,23 @@ func TestSeason(t *testing.T) {
 			t.Errorf("season(%q) = %q, want %q", date, got, want)
 		}
 	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

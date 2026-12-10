@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/aaronlin0122/hako/internal/secret"
 )
 
 // Roles.
@@ -29,6 +31,7 @@ const (
 	friendSessionTTL = 30 * 24 * time.Hour
 	renewInterval    = 24 * time.Hour
 	inviteTTL        = 7 * 24 * time.Hour
+	resetTTL         = 24 * time.Hour
 )
 
 // User is an account as the rest of hako sees it.
@@ -120,7 +123,7 @@ func (s *Service) Setup(ctx context.Context, username, displayName, password str
 	if err := checkPasswordStrength(password); err != nil {
 		return nil, err
 	}
-	hash, err := hashPassword(password)
+	hash, err := secret.HashPassword(password)
 	if err != nil {
 		return nil, err
 	}
@@ -162,13 +165,13 @@ func (s *Service) Login(ctx context.Context, username, password, userAgent, ip s
 		`SELECT id, password_hash, disabled_at FROM users WHERE username = ?`, username,
 	).Scan(&id, &hash, &disabled)
 	if errors.Is(err, sql.ErrNoRows) {
-		verifyPassword(password, s.dummy())
+		secret.VerifyPassword(password, s.dummy())
 		return "", nil, ErrInvalidCredentials
 	}
 	if err != nil {
 		return "", nil, err
 	}
-	ok, err := verifyPassword(password, hash)
+	ok, err := secret.VerifyPassword(password, hash)
 	if err != nil {
 		return "", nil, err
 	}
@@ -185,7 +188,7 @@ func (s *Service) Login(ctx context.Context, username, password, userAgent, ip s
 
 func (s *Service) dummy() string {
 	s.dummyOnce.Do(func() {
-		s.dummyHash, _ = hashPassword("hako-dummy-password-for-timing")
+		s.dummyHash, _ = secret.HashPassword("hako-dummy-password-for-timing")
 	})
 	return s.dummyHash
 }
@@ -197,7 +200,7 @@ func (s *Service) StartSession(ctx context.Context, userID int64, userAgent, ip 
 	if err := s.db.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, userID).Scan(&role); err != nil {
 		return "", err
 	}
-	token, hash, err := newToken()
+	token, hash, err := secret.NewToken()
 	if err != nil {
 		return "", err
 	}
@@ -230,7 +233,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*User, error)
 	if token == "" {
 		return nil, ErrNotAuthenticated
 	}
-	hash := hashToken(token)
+	hash := secret.HashToken(token)
 	var (
 		sessionID, userID, lastSeen, expires int64
 		role                                 string
@@ -270,7 +273,7 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	if token == "" {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, hashToken(token))
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, secret.HashToken(token))
 	return err
 }
 
@@ -284,7 +287,7 @@ func (s *Service) CreateInvite(ctx context.Context, createdBy int64, note string
 	if p.UploadQuotaBytes < 0 {
 		p.UploadQuotaBytes = 0
 	}
-	token, hash, err := newToken()
+	token, hash, err := secret.NewToken()
 	if err != nil {
 		return "", nil, err
 	}
@@ -338,7 +341,7 @@ func (s *Service) RevokeInvite(ctx context.Context, id int64) error {
 func (s *Service) LookupInvite(ctx context.Context, token string) (*Invite, error) {
 	inv, err := s.inviteWhere(ctx,
 		`i.token_hash = ? AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ?`,
-		hashToken(token), s.now().Unix())
+		secret.HashToken(token), s.now().Unix())
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInviteInvalid
 	}
@@ -358,7 +361,7 @@ func (s *Service) AcceptInvite(ctx context.Context, token, username, displayName
 	if err := checkPasswordStrength(password); err != nil {
 		return nil, err
 	}
-	hash, err := hashPassword(password)
+	hash, err := secret.HashPassword(password)
 	if err != nil {
 		return nil, err
 	}
@@ -377,7 +380,7 @@ func (s *Service) AcceptInvite(ctx context.Context, token, username, displayName
 	err = tx.QueryRowContext(ctx,
 		`SELECT id, can_watch_anime, can_upload, upload_quota_bytes FROM invites
 		 WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
-		hashToken(token), now.Unix(),
+		secret.HashToken(token), now.Unix(),
 	).Scan(&inviteID, &p.CanWatchAnime, &p.CanUpload, &p.UploadQuotaBytes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInviteInvalid
@@ -525,4 +528,111 @@ func scanInvite(r scanner) (*Invite, error) {
 
 func (s *Service) inviteWhere(ctx context.Context, where string, args ...any) (*Invite, error) {
 	return scanInvite(s.db.QueryRowContext(ctx, inviteSelect+` WHERE `+where, args...))
+}
+
+// SetPermissions changes what a friend may do. The admin keeps every
+// permission.
+func (s *Service) SetPermissions(ctx context.Context, userID int64, p Permissions) (*User, error) {
+	u, err := s.userByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if u.IsAdmin() {
+		return nil, ErrCannotChangeAdmin
+	}
+	if p.UploadQuotaBytes < 0 {
+		p.UploadQuotaBytes = 0
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE users SET can_watch_anime = ?, can_upload = ?, upload_quota_bytes = ?
+		WHERE id = ?`, p.CanWatchAnime, p.CanUpload, p.UploadQuotaBytes, userID); err != nil {
+		return nil, err
+	}
+	return s.userByID(ctx, userID)
+}
+
+// CreatePasswordReset makes a one-time link, valid for a day, that lets a
+// user choose a new password. Earlier unused links for the user stop
+// working. It returns the token that goes into the link.
+func (s *Service) CreatePasswordReset(ctx context.Context, createdBy, userID int64) (string, time.Time, error) {
+	if _, err := s.userByID(ctx, userID); err != nil {
+		return "", time.Time{}, err
+	}
+	token, hash, err := secret.NewToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	now := s.now()
+	expires := now.Add(resetTTL)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL`,
+		now.Unix(), userID); err != nil {
+		return "", time.Time{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO password_resets (token_hash, user_id, created_by, created_at, expires_at)
+		VALUES (?, ?, ?, ?, ?)`, hash, userID, createdBy, now.Unix(), expires.Unix()); err != nil {
+		return "", time.Time{}, err
+	}
+	return token, time.Unix(expires.Unix(), 0), tx.Commit()
+}
+
+// LookupPasswordReset returns the user a usable reset link is for, or
+// ErrResetInvalid without saying why it is not usable.
+func (s *Service) LookupPasswordReset(ctx context.Context, token string) (*User, error) {
+	var userID int64
+	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM password_resets
+		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`, secret.HashToken(token), s.now().Unix()).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrResetInvalid
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.userByID(ctx, userID)
+}
+
+// ResetPassword sets a new password through a reset link, uses the link up
+// and logs the user out everywhere. A disabled account stays disabled.
+func (s *Service) ResetPassword(ctx context.Context, token, password string) (*User, error) {
+	if err := checkPasswordStrength(password); err != nil {
+		return nil, err
+	}
+	hash, err := secret.HashPassword(password)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	now := s.now().Unix()
+	var resetID, userID int64
+	err = tx.QueryRowContext(ctx, `SELECT id, user_id FROM password_resets
+		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`, secret.HashToken(token), now).Scan(&resetID, &userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrResetInvalid
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE password_resets SET used_at = ? WHERE id = ?`, []any{now, resetID}},
+		{`UPDATE users SET password_hash = ? WHERE id = ?`, []any{hash, userID}},
+		{`DELETE FROM sessions WHERE user_id = ?`, []any{userID}},
+	} {
+		if _, err := tx.ExecContext(ctx, q.sql, q.args...); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return s.userByID(ctx, userID)
 }

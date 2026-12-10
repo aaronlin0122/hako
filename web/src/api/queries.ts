@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { ApiError, api, unwrap, type User } from './client';
+import { ApiError, api, unwrap, type Category, type User } from './client';
 
 export const statusQuery = queryOptions({
   queryKey: ['system', 'status'],
@@ -73,5 +73,48 @@ export const playbackQuery = (episodeId: number) =>
   queryOptions({
     queryKey: ['anime', 'playback', episodeId],
     queryFn: () => unwrap(api.GET('/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } })),
+    retry: false,
+  });
+
+export const resourcesQuery = (category: Category | undefined, q: string) =>
+  queryOptions({
+    queryKey: ['resources', 'list', category ?? 'all', q],
+    queryFn: () => unwrap(api.GET('/resources', { params: { query: { category, q: q || undefined } } })),
+    placeholderData: (prev) => prev,
+  });
+
+export const myResourcesQuery = queryOptions({
+  queryKey: ['resources', 'mine'],
+  queryFn: () => unwrap(api.GET('/resources/mine')),
+});
+
+export const resourceQuery = (id: number) =>
+  queryOptions({
+    queryKey: ['resources', 'detail', id],
+    queryFn: () => unwrap(api.GET('/resources/{id}', { params: { path: { id } } })),
+  });
+
+export const sharesQuery = (id: number) =>
+  queryOptions({
+    queryKey: ['resources', 'shares', id],
+    queryFn: () => unwrap(api.GET('/resources/{id}/shares', { params: { path: { id } } })),
+  });
+
+export const reviewsQuery = queryOptions({
+  queryKey: ['admin', 'reviews'],
+  queryFn: () => unwrap(api.GET('/admin/reviews')),
+});
+
+export const shareQuery = (token: string) =>
+  queryOptions({
+    queryKey: ['share', token],
+    queryFn: () => unwrap(api.GET('/s/{token}', { params: { path: { token } } })),
+    retry: false,
+  });
+
+export const passwordResetQuery = (token: string) =>
+  queryOptions({
+    queryKey: ['password-reset', token],
+    queryFn: () => unwrap(api.GET('/password-resets/{token}', { params: { path: { token } } })),
     retry: false,
   });

@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { ProgressBar } from '@/features/anime/ProgressBar';
+import { ProgressBar } from '@/components/ui/progress-bar';
 import { formatBytes } from '@/lib/format';
 
 type ImportProgressProps = { workId: number; jobId: number; title: string; onAgain: () => void };

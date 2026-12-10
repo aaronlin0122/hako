@@ -10,6 +10,7 @@ type ModePickerProps = {
   totalBytes: number;
   freeBytes: number;
   fileCount: number;
+  /** Where the files go, relative to the library root. */
   target: string;
 };
 
@@ -50,9 +51,9 @@ export function ModePicker({ mode, onChange, sameVolume, totalBytes, freeBytes, 
   }[mode];
 
   const afterDelete = {
-    link: '之後在 hako 刪除這部作品：只移除連結，原檔不動。',
-    copy: '之後在 hako 刪除這部作品：刪掉媒體庫裡的複本（先放 hako 回收區 30 天），原檔不動。',
-    move: '之後在 hako 刪除這部作品：檔案先放 hako 回收區 30 天，之後真的刪除。',
+    link: '之後在 hako 刪除它：只移除連結，原檔不動。',
+    copy: '之後在 hako 刪除它：刪掉媒體庫裡的複本（先放 hako 回收區 30 天），原檔不動。',
+    move: '之後在 hako 刪除它：檔案先放 hako 回收區 30 天，之後真的刪除。',
   }[mode];
 
   return (
@@ -91,7 +92,7 @@ export function ModePicker({ mode, onChange, sameVolume, totalBytes, freeBytes, 
         })}
       </div>
       <div className="flex flex-col gap-1 text-[13px] text-fg-muted">
-        <span className="font-mono text-fg">→ anime/{target}/</span>
+        <span className="font-mono text-fg">→ {target}/</span>
         <span className={cn(mode === 'copy' && !enough && 'text-accent')}>{note}</span>
         <span>{afterDelete}</span>
       </div>

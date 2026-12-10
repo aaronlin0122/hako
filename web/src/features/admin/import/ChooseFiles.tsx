@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatMonth } from '@/lib/format';
-import { ModePicker, type Mode } from './ModePicker';
+import { ModePicker, type Mode } from '../ModePicker';
 
 type Row = PreviewFile & { include: boolean; numberText: string };
 
@@ -187,7 +187,7 @@ export function ChooseFiles({ subject, onBack, onStarted }: ChooseFilesProps) {
             totalBytes={totalBytes}
             freeBytes={p.freeBytes}
             fileCount={chosen.length}
-            target={`${p.folder}/Season 01`}
+            target={`anime/${p.folder}/Season 01`}
           />
 
           {start.isError && (

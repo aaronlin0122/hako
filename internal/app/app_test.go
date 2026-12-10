@@ -15,6 +15,8 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/resources"
+	"github.com/aaronlin0122/hako/internal/share"
 )
 
 const (
@@ -34,7 +36,10 @@ type client struct {
 func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 	c.t.Helper()
 	var r *http.Request
-	if body != nil {
+	if raw, ok := body.(rawBody); ok {
+		r = httptest.NewRequest(method, path, strings.NewReader(string(raw)))
+		r.Header.Set("Content-Type", "application/octet-stream")
+	} else if body != nil {
 		b, _ := json.Marshal(body)
 		r = httptest.NewRequest(method, path, strings.NewReader(string(b)))
 		r.Header.Set("Content-Type", "application/json")
@@ -61,6 +66,9 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 	}
 	return w
 }
+
+// rawBody is sent as it is instead of as JSON.
+type rawBody string
 
 func expect(t *testing.T, w *httptest.ResponseRecorder, status int) {
 	t.Helper()
@@ -92,11 +100,15 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 		go st.Run(t.Context())
 		opts.Tools, opts.Streamer = tools, st
 	}
+	shares := share.NewService(conn)
 	return Handler(api.Deps{
 		Auth:    auth.NewService(conn),
 		Library: lib,
 		Anime:   anime.NewService(conn, opts),
 		Jobs:    runner,
+		Resources: resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
+			CoverDir: filepath.Join(cache, "covers")}),
+		Shares:  shares,
 		Version: "test",
 	})
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api, type User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
+import { canWatchAnime } from '@/features/auth/guard';
 import { cn } from '@/lib/cn';
 import { initial } from '@/lib/text';
 
@@ -22,12 +23,17 @@ export function AppHeader({ user }: { user: User }) {
 
   return (
     <header className="mx-auto flex h-[72px] max-w-[1240px] items-center gap-9 px-6 md:px-12">
-      <Link to="/" className="text-xl font-bold tracking-tight">
+      <Link to={canWatchAnime(user) ? '/' : '/resources'} className="text-xl font-bold tracking-tight">
         hako
       </Link>
       <nav aria-label="主選單" className="flex flex-1 gap-6">
-        <Link to="/" activeOptions={{ exact: true }} className={navLink}>
-          動漫
+        {canWatchAnime(user) && (
+          <Link to="/" activeOptions={{ exact: true }} className={navLink}>
+            動漫
+          </Link>
+        )}
+        <Link to="/resources" className={navLink}>
+          資源
         </Link>
         {showAdmin && (
           <Link to="/admin" className={navLink}>

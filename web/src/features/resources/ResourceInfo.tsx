@@ -1,0 +1,74 @@
+import type { ReactNode } from 'react';
+import type { ResourceFile } from '@/api/client';
+import { formatBytes } from '@/lib/format';
+
+/** The facts next to the cover: 大小, 檔案, 分享者, 新增. */
+export function Facts({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-fg-subtle">{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+type FileListProps = {
+  files: ResourceFile[];
+  /** Where a file downloads from. */
+  href: (f: ResourceFile) => string;
+  /** Extra controls per file, e.g. delete. */
+  actions?: (f: ResourceFile) => ReactNode;
+};
+
+/** Each file with its own download, which browsers can resume. */
+export function FileList({ files, href, actions }: FileListProps) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="font-semibold">檔案</h2>
+      {files.length === 0 ? (
+        <p className="text-fg-subtle">還沒有檔案。</p>
+      ) : (
+        <ul className="flex flex-col">
+          {files.map((f) => (
+            <li key={f.id} className="flex items-center gap-4 border-b border-line-soft py-2.5">
+              <span className="min-w-0 flex-1 break-all">{f.name}</span>
+              <span className="text-[13px] text-fg-subtle tabular-nums">{formatBytes(f.size)}</span>
+              <a href={href(f)} download className="text-[13px] font-medium hover:underline">
+                下載
+              </a>
+              {actions?.(f)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function Description({ text }: { text: string }) {
+  if (!text) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="font-semibold">說明</h2>
+      <p className="whitespace-pre-wrap text-fg-muted">{text}</p>
+    </section>
+  );
+}
+
+/** The link that saves every file as one ZIP. */
+export function ZipLink({ href, disabled }: { href: string; disabled: boolean }) {
+  if (disabled) return null;
+  return (
+    <a
+      href={href}
+      download
+      className="inline-flex h-10 items-center rounded-lg bg-primary px-4 font-medium text-on-primary hover:opacity-90"
+    >
+      全部下載
+    </a>
+  );
+}

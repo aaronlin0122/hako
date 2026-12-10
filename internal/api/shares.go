@@ -1,0 +1,295 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/aaronlin0122/hako/internal/resources"
+	"github.com/aaronlin0122/hako/internal/share"
+)
+
+// ShareLink is a live share link, without its token.
+type ShareLink struct {
+	ID          int64      `json:"id"`
+	HasPassword bool       `json:"hasPassword"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	ExpiresAt   *time.Time `json:"expiresAt,omitempty" doc:"Absent when it never expires"`
+}
+
+func toShareLink(l *share.Link) ShareLink {
+	return ShareLink{ID: l.ID, HasPassword: l.HasPassword, CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt}
+}
+
+// SharedResource is what someone with a share link sees.
+type SharedResource struct {
+	Title       string         `json:"title"`
+	Category    string         `json:"category" enum:"software,book,music,other"`
+	Description string         `json:"description"`
+	HasCover    bool           `json:"hasCover"`
+	SizeBytes   int64          `json:"sizeBytes"`
+	CreatorName string         `json:"creatorName"`
+	PublishedAt *time.Time     `json:"publishedAt,omitempty"`
+	Files       []ResourceFile `json:"files"`
+}
+
+type sharesOutput struct {
+	Body []ShareLink
+}
+
+type createShareInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Expires  string `json:"expires" enum:"1d,7d,30d,never"`
+		Password string `json:"password,omitempty" maxLength:"64" doc:"Empty for no password"`
+	}
+}
+
+type createShareOutput struct {
+	Body struct {
+		Token string    `json:"token" doc:"Goes into the link /s/<token>; shown only once"`
+		Link  ShareLink `json:"link"`
+	}
+}
+
+type shareIDInput struct {
+	ID int64 `path:"id"`
+}
+
+const shareCookie = "hako_share"
+
+type shareTokenInput struct {
+	Token  string `path:"token" maxLength:"64"`
+	Cookie string `header:"Cookie"`
+}
+
+type shareFileInput struct {
+	Token  string `path:"token" maxLength:"64"`
+	Cookie string `header:"Cookie"`
+	FileID int64  `path:"fileId"`
+}
+
+type openShareOutput struct {
+	Body struct {
+		Locked    bool            `json:"locked" doc:"A password is needed first"`
+		ExpiresAt *time.Time      `json:"expiresAt,omitempty"`
+		Resource  *SharedResource `json:"resource,omitempty" doc:"Absent while locked"`
+	}
+}
+
+type unlockShareInput struct {
+	Token string `path:"token" maxLength:"64"`
+	Body  struct {
+		Password string `json:"password" maxLength:"64"`
+	}
+}
+
+type unlockShareOutput struct {
+	SetCookie http.Cookie `header:"Set-Cookie"`
+}
+
+func shareGrant(cookieHeader string) string {
+	cookies, err := http.ParseCookie(cookieHeader)
+	if err != nil {
+		return ""
+	}
+	for _, c := range cookies {
+		if c.Name == shareCookie {
+			return c.Value
+		}
+	}
+	return ""
+}
+
+// openShare returns the published resource a share link opens. A deleted or
+// unpublished resource fails like any other dead link.
+func (s *server) openShare(ctx context.Context, in *shareTokenInput) (*share.Link, *resources.Resource, error) {
+	l, err := s.deps.Shares.Open(ctx, in.Token, shareGrant(in.Cookie))
+	if err != nil {
+		return l, nil, err
+	}
+	r, err := s.deps.Resources.Published(ctx, l.Target.ID)
+	if errors.Is(err, resources.ErrNotFound) {
+		return nil, nil, share.ErrInvalid
+	}
+	return l, r, err
+}
+
+// sharedResource loads a resource the viewer may share.
+func (s *server) sharedResource(ctx context.Context, id int64) (*resources.Resource, error) {
+	r, err := s.deps.Resources.Get(ctx, currentUser(ctx), id)
+	if err != nil {
+		return nil, err
+	}
+	if !resources.CanShare(currentUser(ctx), r) {
+		return nil, resources.ErrForbidden
+	}
+	return r, nil
+}
+
+func (s *server) registerShares() {
+	user := huma.Middlewares{s.requireUser}
+	tags := []string{"shares"}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "listShares",
+		Method:      http.MethodGet,
+		Path:        "/resources/{id}/shares",
+		Summary:     "Live share links to a resource",
+		Tags:        tags,
+		Middlewares: user,
+	}, func(ctx context.Context, in *resourceIDInput) (*sharesOutput, error) {
+		if _, err := s.sharedResource(ctx, in.ID); err != nil {
+			return nil, toHTTP(err)
+		}
+		links, err := s.deps.Shares.List(ctx, share.Target{Kind: share.KindResource, ID: in.ID})
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &sharesOutput{Body: make([]ShareLink, 0, len(links))}
+		for i := range links {
+			out.Body = append(out.Body, toShareLink(&links[i]))
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "createShare",
+		Method:        http.MethodPost,
+		Path:          "/resources/{id}/shares",
+		Summary:       "Make a share link that opens this resource without an account",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusCreated,
+	}, func(ctx context.Context, in *createShareInput) (*createShareOutput, error) {
+		if _, err := s.sharedResource(ctx, in.ID); err != nil {
+			return nil, toHTTP(err)
+		}
+		token, l, err := s.deps.Shares.Create(ctx, currentUser(ctx).ID,
+			share.Target{Kind: share.KindResource, ID: in.ID}, in.Body.Expires, in.Body.Password)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &createShareOutput{}
+		out.Body.Token, out.Body.Link = token, toShareLink(l)
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "revokeShare",
+		Method:        http.MethodDelete,
+		Path:          "/shares/{id}",
+		Summary:       "Stop a share link from working",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *shareIDInput) (*struct{}, error) {
+		l, err := s.deps.Shares.Get(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		if _, err := s.sharedResource(ctx, l.Target.ID); err != nil && !currentUser(ctx).IsAdmin() {
+			return nil, toHTTP(share.ErrLinkNotFound)
+		}
+		return nil, toHTTP(s.deps.Shares.Revoke(ctx, in.ID))
+	})
+
+	// What follows needs no account: the link is the permission.
+	public := []string{"public"}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "openShare",
+		Method:      http.MethodGet,
+		Path:        "/s/{token}",
+		Summary:     "What a share link opens, or that it needs a password",
+		Tags:        public,
+	}, func(ctx context.Context, in *shareTokenInput) (*openShareOutput, error) {
+		l, r, err := s.openShare(ctx, in)
+		out := &openShareOutput{}
+		if errors.Is(err, share.ErrLocked) {
+			out.Body.Locked, out.Body.ExpiresAt = true, l.ExpiresAt
+			return out, nil
+		}
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out.Body.ExpiresAt = l.ExpiresAt
+		out.Body.Resource = &SharedResource{
+			Title: r.Title, Category: string(r.Category), Description: r.Description, HasCover: r.HasCover,
+			SizeBytes: r.SizeBytes, CreatorName: r.CreatorName, PublishedAt: r.PublishedAt, Files: toResourceFiles(r.Files),
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "unlockShare",
+		Method:        http.MethodPost,
+		Path:          "/s/{token}/unlock",
+		Summary:       "Check a share link's password and remember it in this browser",
+		Tags:          public,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *unlockShareInput) (*unlockShareOutput, error) {
+		info := reqInfo(ctx)
+		ip, _, err := net.SplitHostPort(info.remoteAddr)
+		if err != nil {
+			ip = info.remoteAddr
+		}
+		g, err := s.deps.Shares.Unlock(ctx, in.Token, in.Body.Password, ip)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &unlockShareOutput{SetCookie: http.Cookie{
+			Name: shareCookie, Value: g, Path: Prefix + "/s/" + in.Token, HttpOnly: true, Secure: info.tls,
+			SameSite: http.SameSiteLaxMode,
+		}}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "shareFile",
+		Method:      http.MethodGet,
+		Path:        "/s/{token}/files/{fileId}",
+		Summary:     "Download one file through a share link, with Range support",
+		Tags:        public,
+		Responses:   binaryResponse("application/octet-stream"),
+	}, func(ctx context.Context, in *shareFileInput) (*huma.StreamResponse, error) {
+		_, r, err := s.openShare(ctx, &shareTokenInput{Token: in.Token, Cookie: in.Cookie})
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return s.downloadFile(ctx, r, in.FileID)
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "shareZip",
+		Method:      http.MethodGet,
+		Path:        "/s/{token}/zip",
+		Summary:     "Every file through a share link, in one ZIP",
+		Tags:        public,
+		Responses:   binaryResponse("application/zip"),
+	}, func(ctx context.Context, in *shareTokenInput) (*huma.StreamResponse, error) {
+		_, r, err := s.openShare(ctx, in)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return s.zipResource(ctx, r)
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "shareCover",
+		Method:      http.MethodGet,
+		Path:        "/s/{token}/cover",
+		Summary:     "The cover through a share link",
+		Tags:        public,
+		Responses:   binaryResponse("image/jpeg"),
+	}, func(ctx context.Context, in *shareTokenInput) (*huma.StreamResponse, error) {
+		_, r, err := s.openShare(ctx, in)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return s.cover(r)
+	})
+}

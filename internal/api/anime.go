@@ -14,6 +14,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/bangumi"
 	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/place"
 )
 
 // WorkCard is a work on the shelf.
@@ -394,7 +395,7 @@ func (s *server) registerAnimeAdmin() {
 		}
 		workID, jobID, err := s.deps.Anime.StartImport(ctx, anime.ImportRequest{
 			SubjectID: in.Body.SubjectID, Title: in.Body.Title, Source: in.Body.Source,
-			Mode: anime.Mode(in.Body.Mode), Items: items,
+			Mode: place.Mode(in.Body.Mode), Items: items,
 		})
 		if err != nil {
 			return nil, toHTTP(err)
@@ -471,7 +472,7 @@ func animeHTTPError(err error) (error, bool) {
 	case errorsIs(err, anime.ErrLibraryNotSet):
 		return huma.Error409Conflict(err.Error()), true
 	case errorsIs(err, anime.ErrSourceNotAbsolute, anime.ErrSourceNotFound, anime.ErrNoVideos, anime.ErrInvalidMode,
-		anime.ErrNothingToImport, anime.ErrBadEpisodeNumber, anime.ErrOutsideSource, anime.ErrNotEnoughSpace):
+		anime.ErrNothingToImport, anime.ErrBadEpisodeNumber, anime.ErrOutsideSource, place.ErrNotEnoughSpace):
 		return huma.Error422UnprocessableEntity(err.Error()), true
 	case errorsIs(err, bangumi.ErrUnavailable):
 		return huma.Error502BadGateway(bangumi.ErrUnavailable.Error()), true

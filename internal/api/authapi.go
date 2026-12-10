@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/aaronlin0122/hako/internal/auth"
 )
 
 type loginInput struct {
@@ -47,6 +49,25 @@ type acceptInviteInput struct {
 		Username    string `json:"username"`
 		DisplayName string `json:"displayName"`
 		Password    string `json:"password"`
+	}
+}
+
+type resetTokenInput struct {
+	Token string `path:"token" maxLength:"64"`
+}
+
+type passwordResetInfoOutput struct {
+	Body struct {
+		Username    string `json:"username"`
+		DisplayName string `json:"displayName"`
+	}
+}
+
+type resetPasswordInput struct {
+	Token     string `path:"token" maxLength:"64"`
+	UserAgent string `header:"User-Agent"`
+	Body      struct {
+		Password string `json:"password"`
 	}
 }
 
@@ -120,6 +141,44 @@ func (s *server) registerAuth() {
 		u, err := s.deps.Auth.AcceptInvite(ctx, in.Token, in.Body.Username, in.Body.DisplayName, in.Body.Password)
 		if err != nil {
 			return nil, toHTTP(err)
+		}
+		token, err := s.deps.Auth.StartSession(ctx, u.ID, in.UserAgent, info.remoteAddr)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "getPasswordReset",
+		Method:      http.MethodGet,
+		Path:        "/password-resets/{token}",
+		Summary:     "Whose password a reset link sets, if it is still usable",
+		Tags:        []string{"auth"},
+	}, func(ctx context.Context, in *resetTokenInput) (*passwordResetInfoOutput, error) {
+		u, err := s.deps.Auth.LookupPasswordReset(ctx, in.Token)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &passwordResetInfoOutput{}
+		out.Body.Username, out.Body.DisplayName = u.Username, u.DisplayName
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "resetPassword",
+		Method:      http.MethodPost,
+		Path:        "/password-resets/{token}",
+		Summary:     "Set a new password through a reset link, log out other devices and log in here",
+		Tags:        []string{"auth"},
+	}, func(ctx context.Context, in *resetPasswordInput) (*userWithCookieOutput, error) {
+		info := reqInfo(ctx)
+		u, err := s.deps.Auth.ResetPassword(ctx, in.Token, in.Body.Password)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		if u.Disabled {
+			return nil, toHTTP(auth.ErrInvalidCredentials)
 		}
 		token, err := s.deps.Auth.StartSession(ctx, u.ID, in.UserAgent, info.remoteAddr)
 		if err != nil {

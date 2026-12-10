@@ -17,15 +17,19 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
+	"github.com/aaronlin0122/hako/internal/resources"
+	"github.com/aaronlin0122/hako/internal/share"
 )
 
 // Deps are the services the API calls into.
 type Deps struct {
-	Auth    *auth.Service
-	Library *library.Service
-	Anime   *anime.Service
-	Jobs    *jobs.Runner
-	Version string
+	Auth      *auth.Service
+	Library   *library.Service
+	Anime     *anime.Service
+	Jobs      *jobs.Runner
+	Resources *resources.Service
+	Shares    *share.Service
+	Version   string
 }
 
 // Prefix is where the API is mounted.
@@ -58,6 +62,9 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerAnime()
 	s.registerPlayback()
 	s.registerAnimeAdmin()
+	s.registerResources()
+	s.registerShares()
+	s.registerResourcesAdmin()
 	return s.api
 }
 
@@ -131,19 +138,22 @@ func toHTTP(err error) error {
 	if mapped, ok := animeHTTPError(err); ok {
 		return mapped
 	}
+	if mapped, ok := resourcesHTTPError(err); ok {
+		return mapped
+	}
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrNotAuthenticated):
 		return huma.Error401Unauthorized(err.Error())
 	case errors.Is(err, auth.ErrAlreadySetUp), errors.Is(err, auth.ErrUsernameTaken),
-		errors.Is(err, auth.ErrCannotDisableAdmin):
+		errors.Is(err, auth.ErrCannotDisableAdmin), errors.Is(err, auth.ErrCannotChangeAdmin):
 		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, auth.ErrInvalidUsername), errors.Is(err, auth.ErrInvalidDisplayName),
 		errors.Is(err, auth.ErrPasswordTooShort), errors.Is(err, auth.ErrPasswordTooLong),
 		errors.Is(err, auth.ErrInvalidNote), errors.Is(err, library.ErrRootNotAbsolute):
 		return huma.Error422UnprocessableEntity(err.Error())
-	case errors.Is(err, auth.ErrInviteInvalid):
+	case errors.Is(err, auth.ErrInviteInvalid), errors.Is(err, auth.ErrResetInvalid):
 		return huma.Error410Gone(err.Error())
 	case errors.Is(err, auth.ErrUserNotFound):
 		return huma.Error404NotFound(err.Error())

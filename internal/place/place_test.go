@@ -1,4 +1,4 @@
-package anime
+package place
 
 import (
 	"context"
@@ -34,11 +34,11 @@ func TestPlace(t *testing.T) {
 		src, dst := filepath.Join(dir, "a.mp4"), filepath.Join(dir, "lib", "a.mp4")
 		writeFile(t, src, "video-a")
 		_ = os.MkdirAll(filepath.Dir(dst), 0o755)
-		got, err := place(ctx, src, dst, ModeLink, nil)
+		got, err := Place(ctx, src, dst, ModeLink, nil)
 		if err != nil || got != StorageHardlink {
 			t.Fatalf("place = %v, %v", got, err)
 		}
-		if again, err := place(ctx, src, dst, ModeLink, nil); err != nil || again != StorageHardlink {
+		if again, err := Place(ctx, src, dst, ModeLink, nil); err != nil || again != StorageHardlink {
 			t.Fatalf("second place = %v, %v", again, err)
 		}
 		_ = os.Remove(src)
@@ -51,7 +51,7 @@ func TestPlace(t *testing.T) {
 		src, dst := filepath.Join(dir, "b.mp4"), filepath.Join(dir, "lib", "b.mp4")
 		writeFile(t, src, "video-b")
 		var n int64
-		got, err := place(ctx, src, dst, ModeCopy, func(k int64) { n += k })
+		got, err := Place(ctx, src, dst, ModeCopy, func(k int64) { n += k })
 		if err != nil || got != StorageCopy || n != 7 {
 			t.Fatalf("place = %v, %v, %d bytes", got, err, n)
 		}
@@ -66,7 +66,7 @@ func TestPlace(t *testing.T) {
 	t.Run("move removes the source", func(t *testing.T) {
 		src, dst := filepath.Join(dir, "c.mp4"), filepath.Join(dir, "lib", "c.mp4")
 		writeFile(t, src, "video-c")
-		got, err := place(ctx, src, dst, ModeMove, nil)
+		got, err := Place(ctx, src, dst, ModeMove, nil)
 		if err != nil || got != StorageMove {
 			t.Fatalf("place = %v, %v", got, err)
 		}
@@ -83,7 +83,7 @@ func TestPlace(t *testing.T) {
 		defer func() { rename = os.Rename }()
 		src, dst := filepath.Join(dir, "g.mp4"), filepath.Join(dir, "lib", "g.mp4")
 		writeFile(t, src, "video-g")
-		got, err := place(ctx, src, dst, ModeMove, nil)
+		got, err := Place(ctx, src, dst, ModeMove, nil)
 		if err != nil || got != StorageMove {
 			t.Fatalf("place = %v, %v", got, err)
 		}
@@ -99,7 +99,7 @@ func TestPlace(t *testing.T) {
 		src, dst := filepath.Join(dir, "d.mp4"), filepath.Join(dir, "lib", "d.mp4")
 		writeFile(t, src, "video-d")
 		writeFile(t, dst, "something else")
-		if _, err := place(ctx, src, dst, ModeCopy, nil); err == nil {
+		if _, err := Place(ctx, src, dst, ModeCopy, nil); err == nil {
 			t.Fatal("overwrote another file")
 		}
 		if readFile(t, dst) != "something else" {
@@ -113,7 +113,7 @@ func TestPlace(t *testing.T) {
 		if err := os.Symlink(filepath.Join(dir, "gone.mp4"), dst); err != nil {
 			t.Skip("symlinks not available:", err)
 		}
-		if _, err := place(ctx, src, dst, ModeLink, nil); err != nil {
+		if _, err := Place(ctx, src, dst, ModeLink, nil); err != nil {
 			t.Fatal(err)
 		}
 		if readFile(t, dst) != "video-e" {
@@ -126,7 +126,7 @@ func TestPlace(t *testing.T) {
 		writeFile(t, src, "video-f")
 		cctx, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, err := place(cctx, src, dst, ModeCopy, nil); err == nil {
+		if _, err := Place(cctx, src, dst, ModeCopy, nil); err == nil {
 			t.Fatal("cancelled copy succeeded")
 		}
 		for _, p := range []string{dst, dst + ".hako-part"} {

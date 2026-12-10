@@ -23,6 +23,8 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/resources"
+	"github.com/aaronlin0122/hako/internal/share"
 	"github.com/aaronlin0122/hako/web"
 )
 
@@ -68,12 +70,17 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		opts.Tools = tools
 	}
 	animeSvc := anime.NewService(conn, opts)
+	shares := share.NewService(conn)
+	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
+		CoverDir: cfg.CoverDir()})
 	handler := Handler(api.Deps{
-		Auth:    auth.NewService(conn),
-		Library: lib,
-		Anime:   animeSvc,
-		Jobs:    runner,
-		Version: version,
+		Auth:      auth.NewService(conn),
+		Library:   lib,
+		Anime:     animeSvc,
+		Jobs:      runner,
+		Resources: resourceSvc,
+		Shares:    shares,
+		Version:   version,
 	})
 
 	// Background work stops before the database closes.
@@ -86,6 +93,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 			slog.Error("job runner stopped", "err", err)
 		}
 	})
+	background.Go(func() { resourceSvc.RunCleanup(bgCtx) })
 	if opts.Streamer != nil {
 		background.Go(func() { opts.Streamer.Run(bgCtx) })
 	}

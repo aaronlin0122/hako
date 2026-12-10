@@ -1,0 +1,79 @@
+package resources
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// How long things are kept before Cleanup deletes them.
+const (
+	draftTTL    = 2 * 24 * time.Hour
+	rejectedTTL = 7 * 24 * time.Hour
+	trashTTL    = 30 * 24 * time.Hour
+)
+
+// Cleanup deletes drafts nobody added to for two days, uploads rejected a
+// week ago and trash older than 30 days.
+func (s *Service) Cleanup(ctx context.Context) error {
+	now := s.now()
+	stale, err := s.query(ctx, `WHERE (r.status = 'draft' AND r.updated_at < ?)
+		OR (r.status = 'rejected' AND r.reviewed_at < ?)`, now.Add(-draftTTL).Unix(), now.Add(-rejectedTTL).Unix())
+	if err != nil {
+		return err
+	}
+	for i := range stale {
+		if err := s.remove(ctx, &stale[i], false); err != nil {
+			return err
+		}
+	}
+
+	root, err := s.root(ctx)
+	if errors.Is(err, ErrLibraryNotSet) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	dir := abs(root, trashFolder)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		// Named <unix time deleted>-<id>.
+		stamp, _, _ := strings.Cut(e.Name(), "-")
+		at, err := strconv.ParseInt(stamp, 10, 64)
+		if err != nil || now.Sub(time.Unix(at, 0)) < trashTTL {
+			continue
+		}
+		if err := os.RemoveAll(abs(root, trashFolder+"/"+e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RunCleanup calls Cleanup now and then every hour until ctx ends.
+func (s *Service) RunCleanup(ctx context.Context) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if err := s.Cleanup(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("resource cleanup", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
