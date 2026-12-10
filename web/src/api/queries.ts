@@ -68,3 +68,10 @@ export const jobQuery = (id: number) =>
     queryFn: () => unwrap(api.GET('/admin/jobs/{id}', { params: { path: { id } } })),
     refetchInterval: (q) => (q.state.data?.status === 'done' || q.state.data?.status === 'failed' ? false : 1000),
   });
+
+export const playbackQuery = (episodeId: number) =>
+  queryOptions({
+    queryKey: ['anime', 'playback', episodeId],
+    queryFn: () => unwrap(api.GET('/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } })),
+    retry: false,
+  });

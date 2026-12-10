@@ -1,0 +1,353 @@
+package media
+
+import (
+	"context"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
+	"golang.org/x/text/encoding/traditionalchinese"
+	"golang.org/x/text/encoding/unicode"
+)
+
+const testASS = `[Script Info]
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Noto Sans TC,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,30,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:05.00,Default,,0,0,0,,{\fad(300,300)}第一句字幕
+`
+
+var (
+	fixtureOnce sync.Once
+	fixtureDir  string
+	fixtureErr  error
+)
+
+// fixtures builds, once per test run, a 30-second H.264 mkv with irregular
+// keyframes, a FLAC track, an ASS track and an attached font, and an HEVC
+// 10-bit mkv the browser cannot decode.
+func fixtures(t *testing.T) (*Tools, string) {
+	t.Helper()
+	tools, err := FindTools(t.Context())
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	fixtureOnce.Do(func() {
+		fixtureDir, fixtureErr = os.MkdirTemp("", "hako-media-*")
+		if fixtureErr != nil {
+			return
+		}
+		dir := fixtureDir
+		ass := filepath.Join(dir, "sub.ass")
+		font := filepath.Join(dir, "Test Font.ttf")
+		if fixtureErr = os.WriteFile(ass, []byte(testASS), 0o644); fixtureErr != nil {
+			return
+		}
+		if fixtureErr = os.WriteFile(font, []byte("not really a font"), 0o644); fixtureErr != nil {
+			return
+		}
+		run := func(args ...string) error {
+			out, err := exec.Command(tools.FFmpeg, append([]string{"-v", "error", "-y"}, args...)...).CombinedOutput()
+			if err != nil {
+				return &exec.ExitError{Stderr: out}
+			}
+			return nil
+		}
+		fixtureErr = run("-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24000/1001:duration=30",
+			"-f", "lavfi", "-i", "sine=f=440:duration=30", "-i", ass,
+			"-map", "0:v", "-map", "1:a", "-map", "2:s",
+			"-c:v", "libx264", "-preset", "ultrafast", "-g", "300", "-sc_threshold", "0",
+			"-force_key_frames", "0,2.3,4.1,9.7,13,15.5,21,22.2,27", "-pix_fmt", "yuv420p",
+			"-c:a", "flac", "-c:s", "ass", "-metadata:s:a:0", "language=jpn",
+			"-metadata:s:s:0", "language=chi", "-metadata:s:s:0", "title=繁中",
+			"-attach", font, "-metadata:s:t", "mimetype=font/ttf",
+			filepath.Join(dir, "h264.mkv"))
+		if fixtureErr != nil {
+			return
+		}
+		fixtureErr = run("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=20",
+			"-f", "lavfi", "-i", "sine=f=330:duration=20",
+			"-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le", "-x265-params", "log-level=error",
+			"-c:a", "ac3", filepath.Join(dir, "hevc.mkv"))
+	})
+	if fixtureErr != nil {
+		t.Fatalf("fixtures: %v", fixtureErr)
+	}
+	return tools, fixtureDir
+}
+
+func TestProbe(t *testing.T) {
+	tools, dir := fixtures(t)
+	info, err := tools.Probe(t.Context(), filepath.Join(dir, "h264.mkv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(info.Duration-30) > 0.5 || info.Video.Codec != "h264" || info.Video.Width != 320 {
+		t.Errorf("info = %+v", info)
+	}
+	if !info.CanCopyVideo() || info.CanPlayDirectly() {
+		t.Errorf("h264 mkv: copy %v direct %v, want true false", info.CanCopyVideo(), info.CanPlayDirectly())
+	}
+	if len(info.Audio) != 1 || info.Audio[0].Codec != "flac" || info.Audio[0].Language != "jpn" {
+		t.Errorf("audio = %+v", info.Audio)
+	}
+	if len(info.Subtitles) != 1 || info.Subtitles[0].Title != "繁中" {
+		t.Errorf("subtitles = %+v", info.Subtitles)
+	}
+	if len(info.Fonts) != 1 || info.Fonts[0].Filename != "Test Font.ttf" {
+		t.Errorf("fonts = %+v", info.Fonts)
+	}
+	want := []float64{0, 2.3, 4.1, 9.7, 13, 15.5, 21, 22.2, 27}
+	if len(info.Keyframes) != len(want) {
+		t.Fatalf("keyframes = %v", info.Keyframes)
+	}
+	for i, k := range info.Keyframes {
+		if math.Abs(k-want[i]) > 0.05 {
+			t.Errorf("keyframe %d = %v, want about %v", i, k, want[i])
+		}
+	}
+
+	hevc, err := tools.Probe(t.Context(), filepath.Join(dir, "hevc.mkv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hevc.CanCopyVideo() {
+		t.Error("10-bit HEVC must be encoded")
+	}
+}
+
+func TestLadderAndBoundaries(t *testing.T) {
+	info := &Info{Duration: 30, Bitrate: 2_000_000, Video: Video{Codec: "h264", PixFmt: "yuv420p", Width: 1920, Height: 1080},
+		Keyframes: []float64{0, 2.3, 4.1, 9.7, 13, 15.5, 21, 22.2, 27, 29.8}}
+	var names []string
+	for _, v := range Ladder(info) {
+		names = append(names, v.Name+":"+strconv.Itoa(v.Width))
+	}
+	if got := strings.Join(names, " "); got != "src:1920 720:1280 480:854" {
+		t.Errorf("ladder = %s", got)
+	}
+	src, _ := FindVariant(info, "src")
+	if got := Boundaries(info, src); !equalish(got, []float64{0, 4.1, 9.7, 13.0 + 2.5, 21, 27}) {
+		t.Errorf("copy boundaries = %v", got)
+	}
+	enc, _ := FindVariant(info, "720")
+	if got := Boundaries(info, enc); !equalish(got, []float64{0, 6, 12, 18, 24}) {
+		t.Errorf("encode boundaries = %v", got)
+	}
+
+	info.Video.Codec = "hevc"
+	names = nil
+	for _, v := range Ladder(info) {
+		names = append(names, v.Name)
+	}
+	if got := strings.Join(names, " "); got != "1080 720 480" {
+		t.Errorf("hevc ladder = %s", got)
+	}
+	pl := MediaPlaylist(info, Ladder(info)[0], "?audio=1")
+	if !strings.Contains(pl, "#EXTINF:6.000,\n0.ts?audio=1\n") || !strings.HasSuffix(pl, "4.ts?audio=1\n#EXT-X-ENDLIST\n") {
+		t.Errorf("playlist:\n%s", pl)
+	}
+}
+
+func equalish(a, b []float64) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if math.Abs(a[i]-b[i]) > 0.01 {
+			return false
+		}
+	}
+	return true
+}
+
+// TestStreamSeek plays the start of each rendition, then seeks: segments
+// from the restarted ffmpeg must start where the playlist says, decode
+// cleanly, and keep the file's clock.
+// A session dropped for being idle deletes its folder a moment later; a
+// new session for the same stream must not lose its segments to that.
+func TestStreamReopenAfterDrop(t *testing.T) {
+	tools, dir := fixtures(t)
+	src := filepath.Join(dir, "h264.mkv")
+	info, err := tools.Probe(t.Context(), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := NewStreamer(tools, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := StreamSource{Key: "k", Path: src, Info: info, Variant: Ladder(info)[0], Audio: info.Audio[0].Index}
+	if _, err := st.Segment(t.Context(), source, 0); err != nil {
+		t.Fatal(err)
+	}
+	st.mu.Lock()
+	for key, ss := range st.sessions {
+		st.drop(key, ss)
+	}
+	st.mu.Unlock()
+	path, err := st.Segment(t.Context(), source, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2500 * time.Millisecond)
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("segment of the reopened session is gone: %v", err)
+	}
+}
+
+func TestStreamSeek(t *testing.T) {
+	tools, dir := fixtures(t)
+	tools.Encoder = "libx264"
+	for _, file := range []string{"h264.mkv", "hevc.mkv"} {
+		src := filepath.Join(dir, file)
+		info, err := tools.Probe(t.Context(), src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st, err := NewStreamer(tools, t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := Ladder(info)[0]
+		bs := Boundaries(info, v)
+		source := StreamSource{Key: file, Path: src, Info: info, Variant: v, Audio: info.Audio[0].Index}
+		for _, i := range []int{0, 1, len(bs) - 2, len(bs) - 1, 2} {
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+			path, err := st.Segment(ctx, source, i)
+			cancel()
+			if err != nil {
+				t.Fatalf("%s segment %d: %v", file, i, err)
+			}
+			first := firstVideoPTS(t, tools, path)
+			// mpegts adds 1.4 s; encoders may shift the first frame by a frame or two.
+			if got := first - 1.4; math.Abs(got-bs[i]) > 0.15 {
+				t.Errorf("%s %s segment %d starts at %.3f, want %.3f", file, v.Name, i, got, bs[i])
+			}
+			if out, err := exec.Command(tools.FFmpeg, "-v", "error", "-i", path, "-f", "null", "-").CombinedOutput(); err != nil || len(out) > 0 {
+				t.Errorf("%s segment %d does not decode cleanly: %v %s", file, i, err, out)
+			}
+		}
+		if _, err := st.Segment(t.Context(), source, len(bs)); err != ErrSegmentRange {
+			t.Errorf("past the end: %v", err)
+		}
+	}
+}
+
+func firstVideoPTS(t *testing.T, tools *Tools, path string) float64 {
+	t.Helper()
+	out, err := exec.Command(tools.FFprobe, "-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time",
+		"-of", "csv=p=0", path).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := math.Inf(1)
+	for _, l := range strings.Fields(string(out)) {
+		if v, err := strconv.ParseFloat(strings.TrimSuffix(l, ","), 64); err == nil {
+			first = min(first, v)
+		}
+	}
+	return first
+}
+
+func TestExtract(t *testing.T) {
+	tools, dir := fixtures(t)
+	src := filepath.Join(dir, "h264.mkv")
+	info, err := tools.Probe(t.Context(), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+
+	sub := filepath.Join(out, "s.ass")
+	if err := tools.SubtitleFromStream(t.Context(), src, info.Subtitles[0].Index, sub); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(sub); !strings.Contains(string(b), "第一句字幕") {
+		t.Errorf("embedded subtitle:\n%s", b)
+	}
+
+	srt := filepath.Join(out, "ext.srt")
+	big5, _ := traditionalchinese.Big5.NewEncoder().String("1\n00:00:01,000 --> 00:00:02,000\n繁體中文字幕\n")
+	os.WriteFile(srt, []byte(big5), 0o644)
+	if err := tools.SubtitleFromSRT(t.Context(), srt, filepath.Join(out, "ext.ass")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "ext.ass")); !strings.Contains(string(b), "繁體中文字幕") {
+		t.Errorf("Big5 srt:\n%s", b)
+	}
+
+	gbk, _ := simplifiedchinese.GBK.NewEncoder().String(testASS)
+	os.WriteFile(filepath.Join(out, "gbk.ass"), []byte(gbk), 0o644)
+	if err := ASSFromFile(filepath.Join(out, "gbk.ass"), filepath.Join(out, "gbk.utf8.ass")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "gbk.utf8.ass")); !strings.Contains(string(b), "第一句字幕") {
+		t.Errorf("GBK ass:\n%s", b)
+	}
+
+	if err := tools.ExtractFonts(t.Context(), src, info.Fonts, filepath.Join(out, "fonts")); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(out, "fonts", FontFileName(info.Fonts[0]))); err != nil || string(b) != "not really a font" {
+		t.Errorf("font: %q %v", b, err)
+	}
+
+	if err := tools.Thumbnail(t.Context(), src, info, 160, filepath.Join(out, "thumb.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	sb := filepath.Join(out, "storyboard")
+	if err := tools.Storyboard(t.Context(), src, info, sb, func(n string) string { return "sb/" + n }); err != nil {
+		t.Fatal(err)
+	}
+	vtt, _ := os.ReadFile(filepath.Join(sb, "storyboard.vtt"))
+	if !strings.Contains(string(vtt), "00:00:20.000 --> 00:00:30.000\nsb/0.jpg#xywh=320,0,160,90") {
+		t.Errorf("storyboard.vtt:\n%s", vtt)
+	}
+	if _, err := os.Stat(filepath.Join(sb, "0.jpg")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestToUTF8(t *testing.T) {
+	want := "對話：這是字幕"
+	gbk, _ := simplifiedchinese.GBK.NewEncoder().String("对话：这是字幕")
+	big5, _ := traditionalchinese.Big5.NewEncoder().String(want)
+	u16, _ := unicode.UTF16(unicode.LittleEndian, unicode.UseBOM).NewEncoder().String(want)
+	for name, tc := range map[string]struct{ in, want string }{
+		"utf8":     {want, want},
+		"utf8 bom": {"\xEF\xBB\xBF" + want, want},
+		"utf16":    {u16, want},
+		"gbk":      {gbk, "对话：这是字幕"},
+		"big5":     {big5, want},
+	} {
+		if got := string(ToUTF8([]byte(tc.in))); got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestFontFileName(t *testing.T) {
+	for in, want := range map[string]string{
+		"A.ttf":           "3-A.ttf",
+		"../../evil.ttf":  "3-evil.ttf",
+		`C:\fonts\b?.otf`: "3-b_.otf",
+		"":                "3-font",
+	} {
+		if got := FontFileName(Font{Index: 3, Filename: in}); got != want {
+			t.Errorf("%q → %q, want %q", in, got, want)
+		}
+	}
+}

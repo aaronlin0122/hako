@@ -1,0 +1,181 @@
+import {
+  BufferingIndicator,
+  Container,
+  Controls,
+  FullscreenButton,
+  Hotkey,
+  I18nProvider,
+  PlayButton,
+  Slider,
+  Time,
+  TimeSlider,
+} from '@videojs/react';
+import '@videojs/react/i18n/locales/zh-TW/register';
+import { HlsJsVideo } from '@videojs/react/media/hlsjs-video';
+import { Video, VideoPlayer } from '@videojs/react/video';
+import { useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import type { Playback } from '@/api/client';
+import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
+import { SubtitleLayer } from './SubtitleLayer';
+
+type PlayerStageProps = {
+  episodeId: number;
+  playback: Playback;
+  /** Where to start, in seconds. */
+  startAt: number;
+  /** A control placed after the play button, such as a link to the next episode. */
+  nextButton?: ReactNode;
+  onProgress: (video: HTMLVideoElement) => void;
+  onPause: () => void;
+  onEnded: () => void;
+};
+
+// hls.js assumes 500 kbps until it has measured; friends watch over the LAN
+// or Tailscale, so start high and let it step down when the link is slow.
+const START_ESTIMATE = 8_000_000;
+
+const button = 'grid size-10 cursor-pointer place-items-center rounded-md hover:bg-white/10';
+
+/** The video with its subtitles and controls. Mount one per episode. */
+export function PlayerStage({
+  episodeId,
+  playback,
+  startAt,
+  nextButton,
+  onProgress,
+  onPause,
+  onEnded,
+}: PlayerStageProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [subtitle, setSubtitle] = useState(() => playback.subtitles.find((s) => s.default)?.id ?? SUBTITLES_OFF);
+  const [audio, setAudio] = useState(playback.defaultAudio);
+  // Switching audio reloads the stream: resume where it was.
+  const seekTo = useRef(startAt);
+  const [error, setError] = useState<string>();
+
+  const base = `/api/anime/episodes/${episodeId}`;
+  const source = useMemo(
+    () => ({
+      src: `${base}/hls/master.m3u8?audio=${audio}`,
+      engine: { hlsJs: { abrEwmaDefaultEstimate: START_ESTIMATE } },
+    }),
+    [base, audio],
+  );
+  const media = {
+    ref: videoRef,
+    autoPlay: true,
+    playsInline: true,
+    className: 'size-full',
+    onLoadedMetadata: (e: SyntheticEvent<HTMLVideoElement>) => {
+      if (seekTo.current > 0) e.currentTarget.currentTime = seekTo.current;
+      seekTo.current = 0;
+      onProgress(e.currentTarget);
+    },
+    onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => onProgress(e.currentTarget),
+    onPause,
+    onEnded: (e: SyntheticEvent<HTMLVideoElement>) => {
+      onProgress(e.currentTarget);
+      onEnded();
+    },
+    onError: () => setError('影片讀不到，檔案可能被移走或刪掉了。'),
+  };
+  const storyboard = playback.storyboard && (
+    <track kind="metadata" label="thumbnails" src={`${base}/storyboard/storyboard.vtt`} default />
+  );
+
+  return (
+    <I18nProvider locale="zh-TW">
+      <VideoPlayer>
+        <Container className="group/player relative aspect-video overflow-hidden rounded-lg bg-black data-[user-active=false]:cursor-none">
+          {playback.mode === 'hls' ? (
+            <HlsJsVideo {...media} source={source}>
+              {storyboard}
+            </HlsJsVideo>
+          ) : (
+            <Video {...media} src={`${base}/video`}>
+              {storyboard}
+            </Video>
+          )}
+          <SubtitleLayer
+            video={videoRef}
+            episodeId={episodeId}
+            track={subtitle === SUBTITLES_OFF ? null : subtitle}
+            fonts={playback.fonts}
+          />
+          <BufferingIndicator className="pointer-events-none absolute inset-0 hidden place-items-center data-[visible]:grid">
+            <span className="size-10 animate-spin rounded-full border-4 border-white/25 border-t-player-fg" />
+          </BufferingIndicator>
+          {error && (
+            <div className="absolute inset-0 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">
+              {error}
+            </div>
+          )}
+
+          <Controls.Root>
+            <Controls.Content className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/75 to-transparent px-4 pt-7 pb-3 text-player-fg transition-opacity data-[visible=false]:pointer-events-none data-[visible=false]:opacity-0">
+              <TimeSlider.Root className="group/slider relative flex h-4 cursor-pointer items-center">
+                <TimeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-[height] group-hover/slider:h-1.5">
+                  <TimeSlider.Buffer className="absolute inset-y-0 left-0 w-(--media-slider-buffer) bg-white/30" />
+                  <TimeSlider.Fill className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-accent" />
+                </TimeSlider.Track>
+                <TimeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-accent opacity-0 group-hover/slider:opacity-100" />
+                {playback.storyboard && (
+                  <Slider.Thumbnail.Root className="pointer-events-none absolute bottom-6 left-(--media-slider-pointer) hidden -translate-x-1/2 overflow-hidden rounded border border-white/20 group-hover/slider:block">
+                    <Slider.Thumbnail.Image />
+                  </Slider.Thumbnail.Root>
+                )}
+              </TimeSlider.Root>
+              <Controls.Group className="flex items-center gap-1.5">
+                <PlayButton
+                  className={button}
+                  render={(props, state) => (
+                    <button {...props} aria-label={state.paused ? '播放' : '暫停'}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                        {state.paused ? <path d="M7 4l13 8-13 8z" /> : <path d="M7 5h3v14H7zM14 5h3v14h-3z" />}
+                      </svg>
+                    </button>
+                  )}
+                />
+                {nextButton}
+                <span className="ml-1 tabular-nums">
+                  <Time.Value type="current" /> / <Time.Value type="duration" />
+                </span>
+                <span className="flex-1" />
+                <SettingsMenu
+                  subtitles={playback.subtitles.map((s) => ({ value: s.id, label: s.label }))}
+                  subtitle={subtitle}
+                  onSubtitle={setSubtitle}
+                  audio={playback.audio.map((a) => ({ value: String(a.index), label: a.label }))}
+                  audioValue={String(audio)}
+                  onAudio={(value) => {
+                    seekTo.current = videoRef.current?.currentTime ?? 0;
+                    setAudio(Number(value));
+                  }}
+                />
+                <FullscreenButton className={button} aria-label="全螢幕">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden
+                  >
+                    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+                  </svg>
+                </FullscreenButton>
+              </Controls.Group>
+            </Controls.Content>
+          </Controls.Root>
+
+          <Hotkey keys="Space" action="togglePaused" target="document" />
+          <Hotkey keys="k" action="togglePaused" target="document" />
+          <Hotkey keys="ArrowLeft" action="seekStep" value={-10} target="document" />
+          <Hotkey keys="ArrowRight" action="seekStep" value={10} target="document" />
+          <Hotkey keys="f" action="toggleFullscreen" target="document" />
+        </Container>
+      </VideoPlayer>
+    </I18nProvider>
+  );
+}

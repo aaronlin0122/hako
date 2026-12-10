@@ -36,13 +36,14 @@ func toWorkCard(c anime.WorkCard) WorkCard {
 
 // EpisodeRef names an episode briefly.
 type EpisodeRef struct {
-	ID     int64   `json:"id"`
-	Number float64 `json:"number"`
-	Title  string  `json:"title"`
+	ID        int64   `json:"id"`
+	Number    float64 `json:"number"`
+	Title     string  `json:"title"`
+	Thumbnail bool    `json:"thumbnail" doc:"A still is ready at /anime/episodes/{id}/thumbnail"`
 }
 
 func toEpisodeRef(e anime.EpisodeRef) EpisodeRef {
-	return EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title}
+	return EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title, Thumbnail: e.Thumbnail}
 }
 
 // ContinueItem is a place to pick up from.
@@ -77,6 +78,7 @@ type Episode struct {
 	Available       bool    `json:"available"`
 	Format          string  `json:"format" doc:"File extension, e.g. mp4; empty without a file"`
 	SizeBytes       int64   `json:"sizeBytes"`
+	Thumbnail       bool    `json:"thumbnail"`
 	Position        float64 `json:"position"`
 	Duration        float64 `json:"duration"`
 	Finished        bool    `json:"finished"`
@@ -266,7 +268,7 @@ func (s *server) registerAnime() {
 		for _, e := range w.Episodes {
 			d.Episodes = append(d.Episodes, Episode{
 				ID: e.ID, Number: e.Number, Title: e.Title, AirDate: e.AirDate, DurationSeconds: e.DurationSeconds,
-				Available: e.Available, Format: e.Format, SizeBytes: e.SizeBytes,
+				Available: e.Available, Format: e.Format, SizeBytes: e.SizeBytes, Thumbnail: e.Thumbnail,
 				Position: e.Position, Duration: e.Duration, Finished: e.Finished,
 			})
 		}

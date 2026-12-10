@@ -73,7 +73,8 @@ func newFixture(t *testing.T) *fixture {
 	}
 	user, _ := res.LastInsertId()
 	runner := jobs.New(conn)
-	svc := NewService(conn, lib, fakeBangumi(t), runner, filepath.Join(dir, "cache", "posters"))
+	svc := NewService(conn, Options{Library: lib, Bangumi: fakeBangumi(t), Jobs: runner,
+		PosterDir: filepath.Join(dir, "cache", "posters"), MediaDir: filepath.Join(dir, "cache", "media")})
 	return &fixture{svc: svc, db: conn, runner: runner, root: root, src: filepath.Join(dir, "Downloads"), user: user}
 }
 

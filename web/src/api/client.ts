@@ -10,6 +10,7 @@ export type ContinueItem = components['schemas']['ContinueItem'];
 export type Episode = components['schemas']['Episode'];
 export type BangumiSubject = components['schemas']['BangumiSubject'];
 export type PreviewFile = components['schemas']['PreviewFile'];
+export type Playback = components['schemas']['Playback'];
 
 /** Typed client for the Go API; types come from `vp run gen:api`. */
 export const api = createClient<paths>({ baseUrl: '/api', credentials: 'same-origin' });

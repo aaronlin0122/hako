@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -439,6 +440,9 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		// Links and renames report nothing while placing: count the file now.
 		done = sumUpTo(sizes, i+1)
 		progress(int(done), int(total))
+	}
+	if err := s.EnqueueAnalysis(ctx, w.id); err != nil {
+		slog.Warn("analysis not queued", "work", w.id, "err", err)
 	}
 	if len(failed) > 0 {
 		return fmt.Errorf("%d 個檔案沒有加入：%s", len(failed), strings.Join(failed, "；"))

@@ -12,7 +12,9 @@ func securityHeaders(next http.Handler) http.Handler {
 		"img-src 'self' data: blob: https://lain.bgm.tv; " +
 		"media-src 'self' blob:; " +
 		"style-src 'self' 'unsafe-inline'; " +
-		"script-src 'self'; " +
+		// libass runs as WebAssembly; hls.js and the subtitle renderer use workers.
+		"script-src 'self' 'wasm-unsafe-eval'; " +
+		"worker-src 'self' blob:; " +
 		"connect-src 'self'; " +
 		"frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -112,7 +112,11 @@ function ContinueWatching({ items }: { items: ContinueItem[] }) {
         tabIndex={-1}
         className="grid aspect-video flex-[1.6_1_480px] place-items-center overflow-hidden rounded-xl bg-surface"
       >
-        <Poster workId={item.work.id} title={item.work.title} hasPoster={item.work.hasPoster} className="h-[86%]" />
+        {item.episode.thumbnail ? (
+          <img src={`/api/anime/episodes/${item.episode.id}/thumbnail`} alt="" className="size-full object-cover" />
+        ) : (
+          <Poster workId={item.work.id} title={item.work.title} hasPoster={item.work.hasPoster} className="h-[86%]" />
+        )}
       </Link>
     </section>
   );

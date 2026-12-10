@@ -56,6 +56,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerAuth()
 	s.registerAdmin()
 	s.registerAnime()
+	s.registerPlayback()
 	s.registerAnimeAdmin()
 	return s.api
 }
@@ -124,6 +125,9 @@ func (s *server) requireAdmin(ctx huma.Context, next func(huma.Context)) {
 // toHTTP turns a service error into an HTTP error. Unexpected errors are
 // logged and reported without detail.
 func toHTTP(err error) error {
+	if mapped, ok := playbackHTTPError(err); ok {
+		return mapped
+	}
 	if mapped, ok := animeHTTPError(err); ok {
 		return mapped
 	}

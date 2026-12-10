@@ -1,0 +1,581 @@
+package anime
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/media"
+)
+
+// Errors shown to the user.
+var (
+	ErrNoSuchTrack   = errors.New("找不到這個音軌或字幕")
+	ErrNoSuchVariant = errors.New("找不到這個畫質")
+	ErrNotReady      = errors.New("預覽圖還在產生中")
+)
+
+const analyzeJobKind = "media.analyze"
+
+// Playback is how the player plays an episode.
+type Playback struct {
+	// HLS is true when the episode streams through ffmpeg; false means the
+	// browser plays the file itself (only without ffmpeg).
+	HLS      bool
+	Duration float64
+	Audio    []AudioTrack
+	// DefaultAudio is the stream index played first, -1 for none.
+	DefaultAudio int
+	Subtitles    []SubtitleTrack
+	// Fonts are the file names of the fonts attached to the video.
+	Fonts      []string
+	Storyboard bool
+}
+
+// AudioTrack is an audio stream the user can switch to.
+type AudioTrack struct {
+	Index int
+	Label string
+}
+
+// SubtitleTrack is a subtitle the player renders: "file" for the
+// subtitle file next to the video, "s<n>" for stream n inside it.
+type SubtitleTrack struct {
+	ID      string
+	Label   string
+	Default bool
+}
+
+// episodeFile is an episode's video and subtitle on disk.
+type episodeFile struct {
+	id       int64
+	video    string
+	subtitle string
+	size     int64
+	mtime    int64
+}
+
+func (s *Service) episodeFile(ctx context.Context, id int64) (*episodeFile, error) {
+	var path, sub sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT path, subtitle_path FROM episodes WHERE id = ?`, id).Scan(&path, &sub)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !path.Valid) {
+		return nil, ErrEpisodeNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	root, err := s.animeRoot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	f := &episodeFile{id: id, video: filepath.Join(root, filepath.FromSlash(path.String))}
+	fi, err := os.Stat(f.video)
+	if err != nil {
+		return nil, ErrFileMissing
+	}
+	f.size, f.mtime = fi.Size(), fi.ModTime().UnixNano()
+	if sub.Valid {
+		f.subtitle = filepath.Join(root, filepath.FromSlash(sub.String))
+	}
+	return f, nil
+}
+
+// cacheDir holds what is made from one episode's file: subtitles as ASS,
+// attached fonts, the thumbnail and the storyboard.
+func (s *Service) cacheDir(id int64) string {
+	return filepath.Join(s.mediaDir, strconv.FormatInt(id, 10))
+}
+
+func (s *Service) lock(id int64) func() {
+	m, _ := s.locks.LoadOrStore(id, &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+// mediaInfo returns what the episode's file holds, probing it the first
+// time and whenever the file has changed. A new probe clears the cache.
+func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, error) {
+	defer s.lock(f.id)()
+	var (
+		size, mtime int64
+		raw         string
+	)
+	err := s.db.QueryRowContext(ctx, `SELECT file_size, file_mtime, info FROM episode_media WHERE episode_id = ?`, f.id).
+		Scan(&size, &mtime, &raw)
+	if err == nil && size == f.size && mtime == f.mtime {
+		var info media.Info
+		if err := json.Unmarshal([]byte(raw), &info); err == nil {
+			return &info, nil
+		}
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	if s.tools == nil {
+		return nil, media.ErrNoFFmpeg
+	}
+	info, err := s.tools.Probe(ctx, f.video)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(info)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.RemoveAll(s.cacheDir(f.id)); err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO episode_media (episode_id, file_size, file_mtime, info, analyzed_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (episode_id) DO UPDATE SET file_size = excluded.file_size, file_mtime = excluded.file_mtime,
+			info = excluded.info, has_thumbnail = 0, has_storyboard = 0, analyzed_at = excluded.analyzed_at`,
+		f.id, f.size, f.mtime, string(data), time.Now().Unix())
+	return info, err
+}
+
+// Playback describes how to play an episode.
+func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
+	f, err := s.episodeFile(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	p := &Playback{DefaultAudio: -1}
+	if f.subtitle != "" && (isASS(f.subtitle) || s.tools != nil) {
+		p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "file", Label: subtitleFileLabel(f.subtitle)})
+	}
+	if s.tools == nil {
+		// Without ffmpeg only files the browser plays on its own work.
+		if ext := strings.ToLower(filepath.Ext(f.video)); ext != ".mp4" && ext != ".m4v" && ext != ".webm" {
+			return nil, media.ErrNoFFmpeg
+		}
+		markDefaultSubtitle(p.Subtitles)
+		return p, nil
+	}
+	info, err := s.mediaInfo(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	p.HLS = true
+	p.Duration = info.Duration
+	for i, a := range info.Audio {
+		p.Audio = append(p.Audio, AudioTrack{Index: a.Index, Label: trackLabel(a, "音軌 "+strconv.Itoa(i+1))})
+	}
+	p.DefaultAudio = defaultAudio(info)
+	for i, t := range info.Subtitles {
+		p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "s" + strconv.Itoa(t.Index),
+			Label: trackLabel(t, "內嵌字幕 "+strconv.Itoa(i+1)), Default: t.Default})
+	}
+	markDefaultSubtitle(p.Subtitles)
+	for _, font := range info.Fonts {
+		p.Fonts = append(p.Fonts, media.FontFileName(font))
+	}
+	err = s.db.QueryRowContext(ctx, `SELECT has_storyboard FROM episode_media WHERE episode_id = ?`, id).Scan(&p.Storyboard)
+	return p, err
+}
+
+func isASS(path string) bool {
+	ext := strings.ToLower(filepath.Ext(path))
+	return ext == ".ass" || ext == ".ssa"
+}
+
+var (
+	traditionalHint = regexp.MustCompile(`(?i)(^|[^a-z])(tc|cht|big5|zh-?hant|zh-?tw)([^a-z]|$)|繁`)
+	simplifiedHint  = regexp.MustCompile(`(?i)(^|[^a-z])(sc|chs|gb|zh-?hans|zh-?cn)([^a-z]|$)|简|簡`)
+)
+
+func subtitleFileLabel(path string) string {
+	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	switch {
+	case traditionalHint.MatchString(name):
+		return "繁中（外掛）"
+	case simplifiedHint.MatchString(name):
+		return "簡中（外掛）"
+	}
+	return "外掛字幕"
+}
+
+var languageNames = map[string]string{
+	"jpn": "日語", "ja": "日語", "chi": "中文", "zho": "中文", "zh": "中文",
+	"eng": "英語", "en": "英語", "kor": "韓語", "ko": "韓語",
+}
+
+func trackLabel(t media.Track, fallback string) string {
+	lang := languageNames[strings.ToLower(t.Language)]
+	switch {
+	case t.Title != "" && lang != "" && !strings.Contains(t.Title, lang):
+		return t.Title + "（" + lang + "）"
+	case t.Title != "":
+		return t.Title
+	case lang != "":
+		return lang
+	}
+	return fallback
+}
+
+// defaultAudio is the track marked default, else the first Japanese one,
+// else the first.
+func defaultAudio(info *media.Info) int {
+	if len(info.Audio) == 0 {
+		return -1
+	}
+	for _, a := range info.Audio {
+		if a.Default {
+			return a.Index
+		}
+	}
+	for _, a := range info.Audio {
+		if l := strings.ToLower(a.Language); l == "jpn" || l == "ja" {
+			return a.Index
+		}
+	}
+	return info.Audio[0].Index
+}
+
+// markDefaultSubtitle picks the subtitle shown first: the file next to the
+// video, else Traditional Chinese, else the one the file marks, else the
+// first.
+func markDefaultSubtitle(subs []SubtitleTrack) {
+	if len(subs) == 0 {
+		return
+	}
+	pick := -1
+	for i, t := range subs {
+		if t.ID == "file" {
+			pick = i
+			break
+		}
+	}
+	for i, t := range subs {
+		if pick < 0 && (strings.Contains(t.Label, "繁") || traditionalHint.MatchString(t.Label)) {
+			pick = i
+		}
+	}
+	for i, t := range subs {
+		if pick < 0 && t.Default {
+			pick = i
+		}
+	}
+	if pick < 0 {
+		pick = 0
+	}
+	for i := range subs {
+		subs[i].Default = i == pick
+	}
+}
+
+// SubtitleFile returns a subtitle as a UTF-8 ASS file, converting it the
+// first time.
+func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (string, error) {
+	f, err := s.episodeFile(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if track == "file" {
+		if f.subtitle == "" {
+			return "", ErrNoSuchTrack
+		}
+		// Key the cache by the subtitle's own time, so a replaced
+		// subtitle file shows up without re-probing the video.
+		fi, err := os.Stat(f.subtitle)
+		if err != nil {
+			return "", ErrFileMissing
+		}
+		dst := filepath.Join(s.cacheDir(id), "subs", "file-"+strconv.FormatInt(fi.ModTime().UnixNano(), 36)+".ass")
+		return dst, s.ensure(id, dst, func() error {
+			if isASS(f.subtitle) {
+				return media.ASSFromFile(f.subtitle, dst)
+			}
+			if s.tools == nil {
+				return media.ErrNoFFmpeg
+			}
+			return s.tools.SubtitleFromSRT(ctx, f.subtitle, dst)
+		})
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(track, "s"))
+	if err != nil || !strings.HasPrefix(track, "s") {
+		return "", ErrNoSuchTrack
+	}
+	info, err := s.mediaInfo(ctx, f)
+	if err != nil {
+		return "", err
+	}
+	if !slices.ContainsFunc(info.Subtitles, func(t media.Track) bool { return t.Index == n }) {
+		return "", ErrNoSuchTrack
+	}
+	dst := filepath.Join(s.cacheDir(id), "subs", track+".ass")
+	return dst, s.ensure(id, dst, func() error { return s.tools.SubtitleFromStream(ctx, f.video, n, dst) })
+}
+
+// FontFile returns one of the fonts attached to the episode's video.
+func (s *Service) FontFile(ctx context.Context, id int64, name string) (string, error) {
+	f, err := s.episodeFile(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	info, err := s.mediaInfo(ctx, f)
+	if err != nil {
+		return "", err
+	}
+	if !slices.ContainsFunc(info.Fonts, func(font media.Font) bool { return media.FontFileName(font) == name }) {
+		return "", ErrNoSuchTrack
+	}
+	dir := filepath.Join(s.cacheDir(id), "fonts")
+	dst := filepath.Join(dir, name)
+	return dst, s.ensure(id, dst, func() error { return s.tools.ExtractFonts(ctx, f.video, info.Fonts, dir) })
+}
+
+// ensure runs make unless dst exists, one maker per episode at a time.
+func (s *Service) ensure(id int64, dst string, make func() error) error {
+	if _, err := os.Stat(dst); err == nil {
+		return nil
+	}
+	defer s.lock(id)()
+	if _, err := os.Stat(dst); err == nil {
+		return nil
+	}
+	return make()
+}
+
+// HLS stream ----------------------------------------------------------------
+
+type hlsSource struct {
+	file *episodeFile
+	info *media.Info
+}
+
+func (s *Service) hlsSource(ctx context.Context, id int64) (*hlsSource, error) {
+	if s.tools == nil {
+		return nil, media.ErrNoFFmpeg
+	}
+	f, err := s.episodeFile(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	info, err := s.mediaInfo(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	return &hlsSource{file: f, info: info}, nil
+}
+
+// audio checks a requested audio stream; -1 picks the default.
+func (h *hlsSource) audio(index int) (int, error) {
+	if index < 0 {
+		return defaultAudio(h.info), nil
+	}
+	if !slices.ContainsFunc(h.info.Audio, func(t media.Track) bool { return t.Index == index }) {
+		return 0, ErrNoSuchTrack
+	}
+	return index, nil
+}
+
+func audioQuery(index int) string { return "?audio=" + strconv.Itoa(index) }
+
+// HLSMaster is the episode's master playlist with audio stream audio.
+func (s *Service) HLSMaster(ctx context.Context, id int64, audio int) (string, error) {
+	h, err := s.hlsSource(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	a, err := h.audio(audio)
+	if err != nil {
+		return "", err
+	}
+	return media.MasterPlaylist(h.info, audioQuery(a)), nil
+}
+
+// HLSPlaylist lists one rendition's segments.
+func (s *Service) HLSPlaylist(ctx context.Context, id int64, variant string, audio int) (string, error) {
+	h, err := s.hlsSource(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	a, err := h.audio(audio)
+	if err != nil {
+		return "", err
+	}
+	v, ok := media.FindVariant(h.info, variant)
+	if !ok {
+		return "", ErrNoSuchVariant
+	}
+	return media.MediaPlaylist(h.info, v, audioQuery(a)), nil
+}
+
+// HLSSegment returns a segment's file once ffmpeg has written it.
+func (s *Service) HLSSegment(ctx context.Context, id int64, variant string, audio, index int) (string, error) {
+	h, err := s.hlsSource(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	a, err := h.audio(audio)
+	if err != nil {
+		return "", err
+	}
+	v, ok := media.FindVariant(h.info, variant)
+	if !ok {
+		return "", ErrNoSuchVariant
+	}
+	return s.streamer.Segment(ctx, media.StreamSource{
+		Key:  fmt.Sprintf("e%d-%x", id, h.file.mtime),
+		Path: h.file.video, Info: h.info, Variant: v, Audio: a,
+	}, index)
+}
+
+// Preview images --------------------------------------------------------------
+
+// ThumbnailFile returns the episode's still image.
+func (s *Service) ThumbnailFile(ctx context.Context, id int64) (string, error) {
+	var has bool
+	err := s.db.QueryRowContext(ctx, `SELECT has_thumbnail FROM episode_media WHERE episode_id = ?`, id).Scan(&has)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !has) {
+		return "", ErrNotReady
+	}
+	return filepath.Join(s.cacheDir(id), "thumbnail.jpg"), err
+}
+
+var storyboardFile = regexp.MustCompile(`^(storyboard\.vtt|\d{1,4}\.jpg)$`)
+
+// StoryboardFile returns the storyboard's VTT index or one of its sheets.
+func (s *Service) StoryboardFile(ctx context.Context, id int64, name string) (string, error) {
+	if !storyboardFile.MatchString(name) {
+		return "", ErrNotReady
+	}
+	var has bool
+	err := s.db.QueryRowContext(ctx, `SELECT has_storyboard FROM episode_media WHERE episode_id = ?`, id).Scan(&has)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !has) {
+		return "", ErrNotReady
+	}
+	return filepath.Join(s.cacheDir(id), "storyboard", name), err
+}
+
+// Analysis job --------------------------------------------------------------
+
+type analyzePayload struct {
+	// WorkID limits the job to one work; 0 means every episode.
+	WorkID int64 `json:"workId,omitempty"`
+}
+
+// EnqueueAnalysis queues the background job that reads each episode's
+// file and makes its thumbnail and storyboard, unless one is already
+// waiting. workID 0 covers the whole library.
+func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
+	if s.tools == nil {
+		return nil
+	}
+	var pending bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status = ?)`,
+		analyzeJobKind, jobs.Queued).Scan(&pending); err != nil {
+		return err
+	}
+	if pending && workID == 0 {
+		return nil
+	}
+	_, err := s.jobs.Enqueue(ctx, analyzeJobKind, "產生預覽圖", analyzePayload{WorkID: workID})
+	return err
+}
+
+func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.Progress) error {
+	var p analyzePayload
+	if err := json.Unmarshal(job.Payload, &p); err != nil {
+		return err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM episodes WHERE path IS NOT NULL AND (? = 0 OR work_id = ?)
+		ORDER BY work_id, number`, p.WorkID, p.WorkID)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	progress(0, len(ids))
+	var failed int
+	for i, id := range ids {
+		if err := s.analyzeOne(ctx, id); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			failed++
+			slog.Warn("episode analysis failed", "episode", id, "err", err)
+		}
+		progress(i+1, len(ids))
+	}
+	if failed > 0 {
+		return fmt.Errorf("%d 集的檔案讀取失敗，詳情在 hako.log", failed)
+	}
+	return nil
+}
+
+// analyzeOne probes an episode and makes what is still missing.
+func (s *Service) analyzeOne(ctx context.Context, id int64) error {
+	f, err := s.episodeFile(ctx, id)
+	if errors.Is(err, ErrFileMissing) {
+		return nil // nothing to analyze; the work page shows the file as missing
+	}
+	if err != nil {
+		return err
+	}
+	info, err := s.mediaInfo(ctx, f)
+	if err != nil {
+		return err
+	}
+	var thumb, board bool
+	if err := s.db.QueryRowContext(ctx, `SELECT has_thumbnail, has_storyboard FROM episode_media WHERE episode_id = ?`, id).
+		Scan(&thumb, &board); err != nil {
+		return err
+	}
+	dir := s.cacheDir(id)
+	if !thumb {
+		if err := s.tools.Thumbnail(ctx, f.video, info, 640, filepath.Join(dir, "thumbnail.jpg")); err != nil {
+			return err
+		}
+		if _, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_thumbnail = 1 WHERE episode_id = ?`, id); err != nil {
+			return err
+		}
+	}
+	if !board {
+		sheet := func(name string) string {
+			return "/api/anime/episodes/" + strconv.FormatInt(id, 10) + "/storyboard/" + name
+		}
+		if err := s.tools.Storyboard(ctx, f.video, info, filepath.Join(dir, "storyboard"), sheet); err != nil {
+			return err
+		}
+		if _, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_storyboard = 1 WHERE episode_id = ?`, id); err != nil {
+			return err
+		}
+	}
+	// Subtitles and fonts are made on first play otherwise; doing it now
+	// makes that first play start sooner.
+	if len(info.Fonts) > 0 {
+		dst := filepath.Join(dir, "fonts", media.FontFileName(info.Fonts[0]))
+		if _, err := os.Stat(dst); err == nil {
+			return nil
+		}
+		if err := s.tools.ExtractFonts(ctx, f.video, info.Fonts, filepath.Join(dir, "fonts")); err != nil {
+			return err
+		}
+	}
+	return nil
+}

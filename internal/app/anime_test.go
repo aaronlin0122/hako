@@ -60,7 +60,7 @@ func inviteFriend(t *testing.T, h http.Handler, admin *client, username string, 
 }
 
 func TestImportAndWatch(t *testing.T) {
-	h := newHandler(t)
+	h := newHandler(t, nil)
 	admin := setupAdmin(t, h)
 	src := t.TempDir()
 	video := filepath.Join(src, "[Sub] Test - 01 [1080p].mp4")
@@ -137,6 +137,13 @@ func TestImportAndWatch(t *testing.T) {
 		t.Fatalf("range: %q %s", w.Body.String(), w.Header().Get("Content-Type"))
 	}
 	expect(t, friend.do("GET", fmt.Sprintf("/api/anime/episodes/%d/video", work.Episodes[1].ID), nil), http.StatusNotFound)
+	// Without ffmpeg an mp4 plays as it is.
+	w = friend.do("GET", fmt.Sprintf("/api/anime/episodes/%d/playback", ep), nil)
+	expect(t, w, http.StatusOK)
+	if !strings.Contains(w.Body.String(), `"mode":"direct"`) {
+		t.Fatalf("playback: %s", w.Body.String())
+	}
+	expect(t, friend.do("GET", fmt.Sprintf("/api/anime/episodes/%d/hls/master.m3u8", ep), nil), http.StatusServiceUnavailable)
 
 	expect(t, friend.do("PUT", fmt.Sprintf("/api/anime/episodes/%d/progress", ep),
 		map[string]any{"position": 5, "duration": 1440}), http.StatusNoContent)
@@ -158,7 +165,7 @@ func TestImportAndWatch(t *testing.T) {
 }
 
 func TestImportErrorsAreReadable(t *testing.T) {
-	h := newHandler(t)
+	h := newHandler(t, nil)
 	admin := setupAdmin(t, h)
 	w := admin.do("POST", "/api/admin/anime/preview", map[string]any{"source": "not/absolute", "subjectId": 1})
 	expect(t, w, http.StatusUnprocessableEntity)

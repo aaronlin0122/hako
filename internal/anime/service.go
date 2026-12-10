@@ -10,11 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/bangumi"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/media"
 )
 
 // Errors shown to the user.
@@ -32,13 +34,33 @@ type Service struct {
 	bgm       *bangumi.Client
 	jobs      *jobs.Runner
 	posterDir string
+	mediaDir  string
+	// tools is nil when ffmpeg is missing: only browser-ready files play.
+	tools    *media.Tools
+	streamer *media.Streamer
+	locks    sync.Map // episode ID → *sync.Mutex
 }
 
-// NewService returns a Service and registers its import job with runner.
-// Posters are cached in posterDir, outside the media library.
-func NewService(db *sql.DB, lib *library.Service, bgm *bangumi.Client, runner *jobs.Runner, posterDir string) *Service {
-	s := &Service{db: db, lib: lib, bgm: bgm, jobs: runner, posterDir: posterDir}
-	runner.Handle(importJobKind, s.runImport)
+// Options are what a Service needs besides the database.
+type Options struct {
+	Library *library.Service
+	Bangumi *bangumi.Client
+	Jobs    *jobs.Runner
+	// PosterDir caches work posters; MediaDir caches what is made from
+	// episode files. Both lie outside the media library.
+	PosterDir string
+	MediaDir  string
+	// Tools and Streamer are nil when ffmpeg is missing.
+	Tools    *media.Tools
+	Streamer *media.Streamer
+}
+
+// NewService returns a Service and registers its jobs with opts.Jobs.
+func NewService(db *sql.DB, opts Options) *Service {
+	s := &Service{db: db, lib: opts.Library, bgm: opts.Bangumi, jobs: opts.Jobs, posterDir: opts.PosterDir,
+		mediaDir: opts.MediaDir, tools: opts.Tools, streamer: opts.Streamer}
+	s.jobs.Handle(importJobKind, s.runImport)
+	s.jobs.Handle(analyzeJobKind, s.runAnalyze)
 	return s
 }
 

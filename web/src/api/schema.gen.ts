@@ -176,6 +176,91 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/anime/episodes/{id}/fonts/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A font attached to the video */
+    get: operations['animeFont'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/episodes/{id}/hls/master.m3u8': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** HLS master playlist: the original video when it can be remuxed, and smaller encodes */
+    get: operations['animeHLSMaster'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/episodes/{id}/hls/{variant}/index.m3u8': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One rendition's segments */
+    get: operations['animeHLSPlaylist'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/episodes/{id}/hls/{variant}/{segment}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One MPEG-TS segment, made by ffmpeg on demand */
+    get: operations['animeHLSSegment'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/episodes/{id}/playback': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How to play an episode: stream mode, audio tracks, subtitles and fonts */
+    get: operations['animePlayback'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/anime/episodes/{id}/progress': {
     parameters: {
       query?: never;
@@ -186,6 +271,57 @@ export interface paths {
     get?: never;
     /** Record how far the user got */
     put: operations['saveProgress'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/episodes/{id}/storyboard/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Scrubbing previews: storyboard.vtt and its image sheets */
+    get: operations['animeStoryboard'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/episodes/{id}/subtitles/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A subtitle as UTF-8 ASS */
+    get: operations['animeSubtitle'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/episodes/{id}/thumbnail': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A still from the episode */
+    get: operations['animeThumbnail'];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -414,6 +550,11 @@ export interface components {
       uploadQuotaBytes: number;
       username: string;
     };
+    AudioTrack: {
+      /** Format: int64 */
+      index: number;
+      label: string;
+    };
     BangumiSubject: {
       airDate: string;
       /** Format: int64 */
@@ -464,6 +605,7 @@ export interface components {
       position: number;
       /** Format: int64 */
       sizeBytes: number;
+      thumbnail: boolean;
       title: string;
     };
     EpisodeRef: {
@@ -471,6 +613,8 @@ export interface components {
       id: number;
       /** Format: double */
       number: number;
+      /** @description A still is ready at /anime/episodes/{id}/thumbnail */
+      thumbnail: boolean;
       title: string;
     };
     ErrorDetail: {
@@ -596,6 +740,26 @@ export interface components {
        */
       uploadQuotaBytes: number;
     };
+    Playback: {
+      audio: components['schemas']['AudioTrack'][];
+      /**
+       * Format: int64
+       * @description Stream index played first; -1 when there is no audio
+       */
+      defaultAudio: number;
+      /** Format: double */
+      duration: number;
+      /** @description Fonts attached to the video, under fonts/ */
+      fonts: string[];
+      /**
+       * @description hls: stream from hls/master.m3u8; direct: play the file itself
+       * @enum {string}
+       */
+      mode: 'hls' | 'direct';
+      /** @description Scrubbing previews are ready at storyboard/storyboard.vtt */
+      storyboard: boolean;
+      subtitles: components['schemas']['SubtitleTrack'][];
+    };
     PreviewFile: {
       /**
        * Format: double
@@ -671,6 +835,12 @@ export interface components {
       /** @description No account exists yet */
       setupRequired: boolean;
       version: string;
+    };
+    SubtitleTrack: {
+      default: boolean;
+      /** @description file, or s<stream index> */
+      id: string;
+      label: string;
     };
     User: {
       canUpload: boolean;
@@ -1116,6 +1286,173 @@ export interface operations {
       };
     };
   };
+  animeFont: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'font/ttf': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animeHLSMaster: {
+    parameters: {
+      query?: {
+        /** @description Audio stream index; -1 for the default */
+        audio?: number;
+      };
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/vnd.apple.mpegurl': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animeHLSPlaylist: {
+    parameters: {
+      query?: {
+        audio?: number;
+      };
+      header?: never;
+      path: {
+        id: number;
+        variant: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/vnd.apple.mpegurl': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animeHLSSegment: {
+    parameters: {
+      query?: {
+        audio?: number;
+      };
+      header?: never;
+      path: {
+        id: number;
+        variant: string;
+        /** @description <n>.ts */
+        segment: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'video/mp2t': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animePlayback: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Playback'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
   saveProgress: {
     parameters: {
       query?: never;
@@ -1137,6 +1474,101 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animeStoryboard: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animeSubtitle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/x-ssa': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  animeThumbnail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
       };
       /** @description Error */
       default: {

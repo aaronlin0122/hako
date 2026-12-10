@@ -31,6 +31,14 @@ func (c Config) DBPath() string { return filepath.Join(c.DataDir, "hako.db") }
 // PosterDir caches work posters downloaded from Bangumi.
 func (c Config) PosterDir() string { return filepath.Join(c.DataDir, "cache", "posters") }
 
+// MediaDir caches what is made from episode files: subtitles, fonts,
+// thumbnails and storyboards.
+func (c Config) MediaDir() string { return filepath.Join(c.DataDir, "cache", "media") }
+
+// StreamDir holds HLS segments while they are being watched. It is emptied
+// on every start.
+func (c Config) StreamDir() string { return filepath.Join(c.DataDir, "cache", "stream") }
+
 // LogDir holds hako's own log files.
 func (c Config) LogDir() string { return filepath.Join(c.DataDir, "logs") }
 

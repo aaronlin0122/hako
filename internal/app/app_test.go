@@ -14,6 +14,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/media"
 )
 
 const (
@@ -68,7 +69,9 @@ func expect(t *testing.T, w *httptest.ResponseRecorder, status int) {
 	}
 }
 
-func newHandler(t *testing.T) http.Handler {
+// newHandler builds the app on a fresh database. tools nil runs it as on
+// a PC without ffmpeg.
+func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 	t.Helper()
 	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -78,10 +81,21 @@ func newHandler(t *testing.T) http.Handler {
 	lib := library.NewService(conn)
 	runner := jobs.New(conn)
 	go func() { _ = runner.Run(t.Context()) }()
+	cache := t.TempDir()
+	opts := anime.Options{Library: lib, Bangumi: fakeBangumi(t), Jobs: runner,
+		PosterDir: filepath.Join(cache, "posters"), MediaDir: filepath.Join(cache, "media")}
+	if tools != nil {
+		st, err := media.NewStreamer(tools, filepath.Join(cache, "stream"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		go st.Run(t.Context())
+		opts.Tools, opts.Streamer = tools, st
+	}
 	return Handler(api.Deps{
 		Auth:    auth.NewService(conn),
 		Library: lib,
-		Anime:   anime.NewService(conn, lib, fakeBangumi(t), runner, filepath.Join(t.TempDir(), "posters")),
+		Anime:   anime.NewService(conn, opts),
 		Jobs:    runner,
 		Version: "test",
 	})
@@ -99,7 +113,7 @@ func setupAdmin(t *testing.T, h http.Handler) *client {
 }
 
 func TestSetupOnlyFromThisComputer(t *testing.T) {
-	h := newHandler(t)
+	h := newHandler(t, nil)
 	body := map[string]string{"username": "aaron", "displayName": "Aaron", "password": pw, "libraryRoot": filepath.Join(t.TempDir(), "L")}
 
 	w := (&client{t: t, h: h, remote: lan}).do("GET", "/api/system/status", nil)
@@ -119,7 +133,7 @@ func TestSetupOnlyFromThisComputer(t *testing.T) {
 }
 
 func TestAdminOnlyFromTrustedNetworks(t *testing.T) {
-	h := newHandler(t)
+	h := newHandler(t, nil)
 	admin := setupAdmin(t, h)
 	expect(t, admin.do("GET", "/api/admin/users", nil), http.StatusOK)
 
@@ -133,7 +147,7 @@ func TestAdminOnlyFromTrustedNetworks(t *testing.T) {
 }
 
 func TestInviteFlowAndRoles(t *testing.T) {
-	h := newHandler(t)
+	h := newHandler(t, nil)
 	admin := setupAdmin(t, h)
 
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
@@ -180,7 +194,7 @@ var newInvite = map[string]any{
 }
 
 func TestCrossSiteRequestsRefused(t *testing.T) {
-	h := newHandler(t)
+	h := newHandler(t, nil)
 	admin := setupAdmin(t, h)
 	admin.headers = map[string]string{"Origin": "https://evil.example"}
 	expect(t, admin.do("POST", "/api/admin/invites", newInvite), http.StatusForbidden)
@@ -194,7 +208,7 @@ func TestCrossSiteRequestsRefused(t *testing.T) {
 }
 
 func TestSecurityHeadersAndSPAFallback(t *testing.T) {
-	h := newHandler(t)
+	h := newHandler(t, nil)
 	c := &client{t: t, h: h, remote: lan}
 	w := c.do("GET", "/admin/users", nil)
 	if w.Header().Get("Content-Security-Policy") == "" || w.Header().Get("X-Frame-Options") != "DENY" {

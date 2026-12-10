@@ -1,0 +1,89 @@
+// Package media runs ffmpeg and ffprobe: it reads what a video file holds,
+// pulls out its subtitles, fonts and preview images, and turns it into an
+// HLS stream the browser can play.
+package media
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// ErrNoFFmpeg means ffmpeg.exe and ffprobe.exe were not found.
+var ErrNoFFmpeg = errors.New("找不到 ffmpeg，無法播放這個格式；請把 ffmpeg.exe 和 ffprobe.exe 放在 hako.exe 旁邊")
+
+// Tools are the ffmpeg programs and the H.264 encoder they use.
+type Tools struct {
+	FFmpeg  string
+	FFprobe string
+	// Encoder is h264_nvenc when an NVIDIA card can encode, else libx264.
+	Encoder string
+}
+
+// FindTools looks for ffmpeg and ffprobe next to hako's own executable,
+// then on PATH, and picks the encoder. It returns ErrNoFFmpeg if either
+// program is missing.
+func FindTools(ctx context.Context) (*Tools, error) {
+	t := &Tools{FFmpeg: findProgram("ffmpeg"), FFprobe: findProgram("ffprobe")}
+	if t.FFmpeg == "" || t.FFprobe == "" {
+		return nil, ErrNoFFmpeg
+	}
+	t.Encoder = "libx264"
+	if t.canEncode(ctx, "h264_nvenc") {
+		t.Encoder = "h264_nvenc"
+	}
+	return t, nil
+}
+
+func findProgram(name string) string {
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	if exe, err := os.Executable(); err == nil {
+		p := filepath.Join(filepath.Dir(exe), name)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	if p, err := exec.LookPath(name); err == nil {
+		return p
+	}
+	return ""
+}
+
+// canEncode encodes a tenth of a second of blank video with encoder.
+func (t *Tools) canEncode(ctx context.Context, encoder string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	_, err := t.run(ctx, t.FFmpeg, "-v", "error", "-f", "lavfi", "-i", "color=s=256x256:d=0.1",
+		"-c:v", encoder, "-f", "null", "-")
+	return err == nil
+}
+
+// run runs a program and returns its standard output. A failure carries
+// the last lines ffmpeg wrote to standard error.
+func (t *Tools) run(ctx context.Context, prog string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, prog, args...)
+	hideWindow(cmd)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("%s: %w: %s", filepath.Base(prog), err, lastLines(stderr.String(), 3))
+	}
+	return stdout.Bytes(), nil
+}
+
+func lastLines(s string, n int) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, " | ")
+}

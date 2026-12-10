@@ -6,11 +6,15 @@
     "gen:api": "mkdir -p node_modules/.cache && go run ../cmd/hako openapi > node_modules/.cache/openapi.json && openapi-typescript node_modules/.cache/openapi.json -o src/api/schema.gen.ts && vp fmt src/api/schema.gen.ts"
   },
   "dependencies": {
+    "@expo-google-fonts/noto-sans-tc": "0.4.4",
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
+    "@videojs/hlsjs-video": "10.8.0",
+    "@videojs/react": "10.8.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "jassub": "2.5.38",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

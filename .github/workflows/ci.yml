@@ -29,6 +29,8 @@ jobs:
           go run golang.org/x/tools/cmd/deadcode@latest -test ./... | tee deadcode.txt
           GOOS=windows go run golang.org/x/tools/cmd/deadcode@latest -test ./... | tee -a deadcode.txt
           test ! -s deadcode.txt
+      - name: ffmpeg (for the media and streaming tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: test
         run: go test -race ./...
       - name: windows build

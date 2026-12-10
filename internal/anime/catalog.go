@@ -38,7 +38,11 @@ type EpisodeRef struct {
 	ID     int64
 	Number float64
 	Title  string
+	// Thumbnail is true once a still from the episode has been made.
+	Thumbnail bool
 }
+
+const hasThumbnail = `EXISTS (SELECT 1 FROM episode_media m WHERE m.episode_id = e.id AND m.has_thumbnail = 1)`
 
 // ContinueItem is a place a user can pick up from.
 type ContinueItem struct {
@@ -65,6 +69,7 @@ type Episode struct {
 	// Format is the file extension without the dot, e.g. "mp4".
 	Format    string
 	SizeBytes int64
+	Thumbnail bool
 	Position  float64
 	Duration  float64
 	Finished  bool
@@ -158,8 +163,8 @@ func season(airDate string) (key, label string) {
 // continueWatching takes the user's latest episode in each work: if it is
 // unfinished they resume it, otherwise they start the next one with a file.
 func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[int64]WorkCard) ([]ContinueItem, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT e.work_id, e.id, e.number, e.title, p.position_seconds,
-		p.duration_seconds, p.finished FROM watch_progress p JOIN episodes e ON e.id = p.episode_id
+	rows, err := s.db.QueryContext(ctx, `SELECT e.work_id, e.id, e.number, e.title, `+hasThumbnail+`,
+		p.position_seconds, p.duration_seconds, p.finished FROM watch_progress p JOIN episodes e ON e.id = p.episode_id
 		WHERE p.user_id = ? ORDER BY p.updated_at DESC`, userID)
 	if err != nil {
 		return nil, err
@@ -174,7 +179,7 @@ func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[
 	seen := map[int64]bool{}
 	for rows.Next() {
 		var l latest
-		if err := rows.Scan(&l.workID, &l.ep.ID, &l.ep.Number, &l.ep.Title, &l.pos, &l.dur, &l.finished); err != nil {
+		if err := rows.Scan(&l.workID, &l.ep.ID, &l.ep.Number, &l.ep.Title, &l.ep.Thumbnail, &l.pos, &l.dur, &l.finished); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -216,10 +221,10 @@ func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[
 // the user has not finished.
 func (s *Service) nextAvailable(ctx context.Context, userID, workID int64, after float64) (*EpisodeRef, error) {
 	var e EpisodeRef
-	err := s.db.QueryRowContext(ctx, `SELECT e.id, e.number, e.title FROM episodes e
+	err := s.db.QueryRowContext(ctx, `SELECT e.id, e.number, e.title, `+hasThumbnail+` FROM episodes e
 		LEFT JOIN watch_progress p ON p.episode_id = e.id AND p.user_id = ?
 		WHERE e.work_id = ? AND e.number > ? AND e.path IS NOT NULL AND COALESCE(p.finished, 0) = 0
-		ORDER BY e.number LIMIT 1`, userID, workID, after).Scan(&e.ID, &e.Number, &e.Title)
+		ORDER BY e.number LIMIT 1`, userID, workID, after).Scan(&e.ID, &e.Number, &e.Title, &e.Thumbnail)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -242,7 +247,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 	}
 
 	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, e.title, e.air_date, e.duration_seconds,
-		e.path, e.size_bytes, p.position_seconds, p.duration_seconds, p.finished, p.updated_at
+		e.path, e.size_bytes, `+hasThumbnail+`, p.position_seconds, p.duration_seconds, p.finished, p.updated_at
 		FROM episodes e LEFT JOIN watch_progress p ON p.episode_id = e.id AND p.user_id = ?
 		WHERE e.work_id = ? ORDER BY e.number`, userID, id)
 	if err != nil {
@@ -262,7 +267,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 			updated  sql.NullInt64
 		)
 		if err := rows.Scan(&e.ID, &e.Number, &e.Title, &e.AirDate, &e.DurationSeconds,
-			&path, &e.SizeBytes, &pos, &dur, &finished, &updated); err != nil {
+			&path, &e.SizeBytes, &e.Thumbnail, &pos, &dur, &finished, &updated); err != nil {
 			return nil, err
 		}
 		if path.Valid {
@@ -291,7 +296,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 	}
 	for i := start; i < len(d.Episodes); i++ {
 		if e := d.Episodes[i]; e.Available && !(i > start && e.Finished) {
-			d.Next = &EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title}
+			d.Next = &EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title, Thumbnail: e.Thumbnail}
 			break
 		}
 	}
@@ -299,7 +304,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 		d.Resume = false
 		for _, e := range d.Episodes {
 			if e.Available {
-				d.Next = &EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title}
+				d.Next = &EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title, Thumbnail: e.Thumbnail}
 				break
 			}
 		}

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/anime"
@@ -21,6 +22,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/web"
 )
 
@@ -54,23 +56,44 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 
 	lib := library.NewService(conn)
 	runner := jobs.New(conn)
+	opts := anime.Options{Library: lib, Bangumi: bangumi.New(version), Jobs: runner,
+		PosterDir: cfg.PosterDir(), MediaDir: cfg.MediaDir()}
+	if tools, err := media.FindTools(ctx); err != nil {
+		slog.Warn("ffmpeg not found: only mp4 files will play", "err", err)
+	} else {
+		slog.Info("ffmpeg found", "path", tools.FFmpeg, "encoder", tools.Encoder)
+		if opts.Streamer, err = media.NewStreamer(tools, cfg.StreamDir()); err != nil {
+			return err
+		}
+		opts.Tools = tools
+	}
+	animeSvc := anime.NewService(conn, opts)
 	handler := Handler(api.Deps{
 		Auth:    auth.NewService(conn),
 		Library: lib,
-		Anime:   anime.NewService(conn, lib, bangumi.New(version), runner, cfg.PosterDir()),
+		Anime:   animeSvc,
 		Jobs:    runner,
 		Version: version,
 	})
-	jobsCtx, stopJobs := context.WithCancel(ctx)
-	jobsDone := make(chan struct{})
-	go func() {
-		defer close(jobsDone)
-		if err := runner.Run(jobsCtx); err != nil {
+
+	// Background work stops before the database closes.
+	bgCtx, stopBackground := context.WithCancel(ctx)
+	var background sync.WaitGroup
+	defer func() { stopBackground(); background.Wait() }()
+	background.Go(func() {
+		// An interrupted job is left running and resumes on the next start.
+		if err := runner.Run(bgCtx); err != nil {
 			slog.Error("job runner stopped", "err", err)
 		}
-	}()
-	// An interrupted job is left running and resumes on the next start.
-	defer func() { stopJobs(); <-jobsDone }()
+	})
+	if opts.Streamer != nil {
+		background.Go(func() { opts.Streamer.Run(bgCtx) })
+	}
+	// Episodes imported before ffmpeg was there, or before this version,
+	// get their thumbnails and storyboards now.
+	if err := animeSvc.EnqueueAnalysis(ctx, 0); err != nil {
+		slog.Warn("analysis not queued", "err", err)
+	}
 
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {

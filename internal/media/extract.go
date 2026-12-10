@@ -1,0 +1,217 @@
+package media
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/simplifiedchinese"
+	"golang.org/x/text/encoding/traditionalchinese"
+	"golang.org/x/text/encoding/unicode"
+)
+
+// SubtitleFromStream writes stream index of src to dst as ASS.
+func (t *Tools) SubtitleFromStream(ctx context.Context, src string, index int, dst string) error {
+	return t.toASS(ctx, dst, nil, "-i", src, "-map", "0:"+strconv.Itoa(index))
+}
+
+// SubtitleFromSRT converts an external .srt file to UTF-8 ASS at dst.
+// Fansub files often come in UTF-16, GBK or Big5.
+func (t *Tools) SubtitleFromSRT(ctx context.Context, src, dst string) error {
+	raw, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return t.toASS(ctx, dst, ToUTF8(raw), "-f", "srt", "-i", "pipe:0")
+}
+
+// ASSFromFile copies an external .ass or .ssa file to dst as UTF-8. It
+// needs no ffmpeg.
+func ASSFromFile(src, dst string) error {
+	raw, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(dst, ToUTF8(raw))
+}
+
+func (t *Tools) toASS(ctx context.Context, dst string, stdin []byte, input ...string) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	tmp := dst + ".part.ass"
+	args := append([]string{"-v", "error", "-y"}, input...)
+	args = append(args, "-c:s", "ass", tmp)
+	cmd := exec.CommandContext(ctx, t.FFmpeg, args...)
+	hideWindow(cmd)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if stdin != nil {
+		cmd.Stdin = bytes.NewReader(stdin)
+	}
+	if err := cmd.Run(); err != nil {
+		os.Remove(tmp)
+		return fmt.Errorf("ffmpeg subtitle: %w: %s", err, lastLines(stderr.String(), 3))
+	}
+	return os.Rename(tmp, dst)
+}
+
+// ToUTF8 decodes subtitle text. A byte-order mark decides; text that is
+// already valid UTF-8 stays; otherwise GB18030 and Big5 are tried and the
+// one with fewer undecodable characters wins.
+func ToUTF8(raw []byte) []byte {
+	switch {
+	case bytes.HasPrefix(raw, []byte{0xEF, 0xBB, 0xBF}):
+		return raw[3:]
+	case bytes.HasPrefix(raw, []byte{0xFF, 0xFE}), bytes.HasPrefix(raw, []byte{0xFE, 0xFF}):
+		out, err := unicode.UTF16(unicode.LittleEndian, unicode.ExpectBOM).NewDecoder().Bytes(raw)
+		if err == nil {
+			return out
+		}
+	case utf8.Valid(raw):
+		return raw
+	}
+	best, bestBad := raw, math.MaxInt
+	for _, enc := range []encoding.Encoding{simplifiedchinese.GB18030, traditionalchinese.Big5} {
+		out, err := enc.NewDecoder().Bytes(raw)
+		if err != nil {
+			continue
+		}
+		if bad := bytes.Count(out, []byte("�")); bad < bestBad {
+			best, bestBad = out, bad
+		}
+	}
+	return best
+}
+
+// FontFileName is the name an attached font is saved under: its own file
+// name, made safe, after its stream index so two fonts cannot collide.
+func FontFileName(f Font) string {
+	name := filepath.Base(strings.ReplaceAll(f.Filename, "\\", "/"))
+	name = strings.Map(func(r rune) rune {
+		if r < 0x20 || strings.ContainsRune(`<>:"/\|?*`, r) {
+			return '_'
+		}
+		return r
+	}, name)
+	if name == "" || name == "." || name == ".." {
+		name = "font"
+	}
+	return strconv.Itoa(f.Index) + "-" + name
+}
+
+// ExtractFonts saves the fonts attached to src into dir.
+func (t *Tools) ExtractFonts(ctx context.Context, src string, fonts []Font, dir string) error {
+	if len(fonts) == 0 {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	args := []string{"-v", "error", "-y"}
+	for _, f := range fonts {
+		args = append(args, "-dump_attachment:"+strconv.Itoa(f.Index), filepath.Join(dir, FontFileName(f)))
+	}
+	args = append(args, "-i", src, "-t", "0", "-f", "null", "-")
+	_, err := t.run(ctx, t.FFmpeg, args...)
+	return err
+}
+
+// Thumbnail saves one frame of src, width pixels wide, as a JPEG. The frame
+// is a third of the way in, past the opening song.
+func (t *Tools) Thumbnail(ctx context.Context, src string, info *Info, width int, dst string) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	at := info.Duration / 3
+	tmp := dst + ".part.jpg"
+	_, err := t.run(ctx, t.FFmpeg, "-v", "error", "-y", "-ss", ftoa(at), "-i", src, "-frames:v", "1",
+		"-vf", fmt.Sprintf("scale=%d:-2", width), "-q:v", "3", tmp)
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, dst)
+}
+
+// Storyboard tiles.
+const (
+	StoryboardInterval = 10 // seconds between frames
+	storyboardCols     = 10
+	storyboardRows     = 10
+	storyboardWidth    = 160
+)
+
+// Storyboard writes the scrubbing previews for src into dir: sheets of
+// 10×10 frames, one every ten seconds, named 0.jpg, 1.jpg, …, and
+// storyboard.vtt pointing each ten seconds at its tile. sheetURL turns a
+// sheet's file name into the URL the player fetches.
+func (t *Tools) Storyboard(ctx context.Context, src string, info *Info, dir string, sheetURL func(string) string) error {
+	if info.Duration <= 0 || info.Video.Width <= 0 {
+		return fmt.Errorf("unknown video size or length")
+	}
+	w := storyboardWidth
+	h := int(math.Round(float64(w)*float64(info.Video.Height)/float64(info.Video.Width)/2)) * 2
+	tmp := dir + ".part"
+	if err := os.RemoveAll(tmp); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(tmp, 0o755); err != nil {
+		return err
+	}
+	// Decoding keyframes only is many times faster, and a preview a few
+	// seconds off is still a good preview.
+	_, err := t.run(ctx, t.FFmpeg, "-v", "error", "-y", "-skip_frame", "nokey", "-i", src, "-an", "-sn",
+		"-vf", fmt.Sprintf("fps=1/%d,scale=%d:%d,tile=%dx%d", StoryboardInterval, w, h, storyboardCols, storyboardRows),
+		"-fps_mode", "vfr", "-q:v", "5", "-start_number", "0", filepath.Join(tmp, "%d.jpg"))
+	if err != nil {
+		os.RemoveAll(tmp)
+		return err
+	}
+
+	var vtt strings.Builder
+	vtt.WriteString("WEBVTT\n")
+	perSheet := storyboardCols * storyboardRows
+	n := int(math.Ceil(info.Duration / StoryboardInterval))
+	for i := range n {
+		start := float64(i * StoryboardInterval)
+		end := min(start+StoryboardInterval, info.Duration)
+		tile := i % perSheet
+		fmt.Fprintf(&vtt, "\n%s --> %s\n%s#xywh=%d,%d,%d,%d\n", vttTime(start), vttTime(end),
+			sheetURL(strconv.Itoa(i/perSheet)+".jpg"), tile%storyboardCols*w, tile/storyboardCols*h, w, h)
+	}
+	if err := os.WriteFile(filepath.Join(tmp, "storyboard.vtt"), []byte(vtt.String()), 0o644); err != nil {
+		os.RemoveAll(tmp)
+		return err
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dir)
+}
+
+func vttTime(sec float64) string {
+	ms := int64(math.Round(sec * 1000))
+	return fmt.Sprintf("%02d:%02d:%02d.%03d", ms/3_600_000, ms/60_000%60, ms/1000%60, ms%1000)
+}
+
+func ftoa(f float64) string { return strconv.FormatFloat(f, 'f', 3, 64) }
+
+func writeAtomic(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := path + ".part"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}

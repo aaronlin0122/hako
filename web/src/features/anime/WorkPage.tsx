@@ -99,6 +99,14 @@ function EpisodeRow({ episode: e, current, params }: EpisodeRowProps) {
   const body = (
     <>
       {number}
+      {e.thumbnail && (
+        <img
+          src={`/api/anime/episodes/${e.id}/thumbnail`}
+          alt=""
+          loading="lazy"
+          className="hidden aspect-video w-28 shrink-0 rounded object-cover sm:block"
+        />
+      )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className={cn('font-medium', !e.available && 'text-fg-subtle')}>
           {e.title || formatEpisode(e.number)}
