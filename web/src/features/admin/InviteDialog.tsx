@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Pills } from '@/components/ui/pills';
 import { GB, quotaOptions } from './quota';
+import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
 
 type InviteDialogProps = { open: boolean; onClose: () => void };
 
@@ -34,7 +35,8 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
     setCopied(false);
   };
 
-  const link = create.data ? `${window.location.origin}/invite/${create.data.token}` : '';
+  const { base, homeOnly } = useLinkBase();
+  const link = create.data ? `${base}/invite/${create.data.token}` : '';
 
   const copy = async () => {
     await navigator.clipboard.writeText(link);
@@ -53,6 +55,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
             onFocus={(e) => e.target.select()}
             className="h-11 rounded-lg border border-line bg-surface px-3 font-mono text-[13px]"
           />
+          <HomeOnlyNote show={homeOnly} />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={close}>
               完成

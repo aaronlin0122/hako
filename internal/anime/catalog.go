@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -310,6 +311,23 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 		}
 	}
 	return &d, nil
+}
+
+// EpisodeLabel names an episode as people read it, e.g. "葬送的芙莉蓮 第 3 集".
+func (s *Service) EpisodeLabel(ctx context.Context, episodeID int64) (string, error) {
+	var (
+		title  string
+		number float64
+	)
+	err := s.db.QueryRowContext(ctx, `SELECT w.title, e.number FROM episodes e JOIN works w ON w.id = e.work_id
+		WHERE e.id = ?`, episodeID).Scan(&title, &number)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrEpisodeNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s 第 %s 集", title, strconv.FormatFloat(number, 'f', -1, 64)), nil
 }
 
 // EpisodeFile returns the absolute path of an episode's video, checking

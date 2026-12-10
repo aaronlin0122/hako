@@ -7,6 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -96,6 +100,9 @@ func Install(args, trayArgs []string) error {
 	if err := s.SetRecoveryActions([]mgr.RecoveryAction{restart, restart, restart}, uint32((24 * time.Hour).Seconds())); err != nil {
 		return err
 	}
+	if err := allowThroughFirewall(exe); err != nil {
+		return err
+	}
 
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.SET_VALUE)
 	if err != nil {
@@ -121,6 +128,7 @@ func Uninstall() error {
 	if err := s.Delete(); err != nil {
 		return err
 	}
+	removeFirewallRule()
 
 	key, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.SET_VALUE)
 	if err == nil {
@@ -161,4 +169,32 @@ func Stop() error {
 	defer s.Close()
 	_, err = s.Control(svc.Stop)
 	return err
+}
+
+const firewallRule = "hako"
+
+// allowThroughFirewall lets Windows Firewall pass incoming TCP connections
+// to hako: the home network and Tailscale on the web port, and the internet
+// on 443 once the router forwards it.
+func allowThroughFirewall(exe string) error {
+	removeFirewallRule()
+	return netsh(`advfirewall firewall add rule name="` + firewallRule + `" dir=in action=allow protocol=TCP ` +
+		`profile=any enable=yes program="` + exe + `"`)
+}
+
+// removeFirewallRule deletes the rule, if it is there.
+func removeFirewallRule() {
+	_ = netsh(`advfirewall firewall delete rule name="` + firewallRule + `"`)
+}
+
+func netsh(args string) error {
+	path := filepath.Join(os.Getenv("SystemRoot"), "System32", "netsh.exe")
+	cmd := exec.Command(path)
+	// netsh wants quotes around values only, so the command line is written
+	// out rather than escaped argument by argument.
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `"` + path + `" ` + args, HideWindow: true}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("netsh %s: %w: %s", args, err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }

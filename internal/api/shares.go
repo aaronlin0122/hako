@@ -3,12 +3,12 @@ package api
 import (
 	"context"
 	"errors"
-	"net"
 	"net/http"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
 )
@@ -174,6 +174,7 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
+		s.record(ctx, activity.ShareCreated, s.resourceTitle(ctx, in.ID))
 		out := &createShareOutput{}
 		out.Body.Token, out.Body.Link = token, toShareLink(l)
 		return out, nil
@@ -195,7 +196,11 @@ func (s *server) registerShares() {
 		if _, err := s.sharedResource(ctx, l.Target.ID); err != nil && !currentUser(ctx).IsAdmin() {
 			return nil, toHTTP(share.ErrLinkNotFound)
 		}
-		return nil, toHTTP(s.deps.Shares.Revoke(ctx, in.ID))
+		if err := s.deps.Shares.Revoke(ctx, in.ID); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.ShareRevoked, s.resourceTitle(ctx, l.Target.ID))
+		return nil, nil
 	})
 
 	// What follows needs no account: the link is the permission.
@@ -234,11 +239,7 @@ func (s *server) registerShares() {
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *unlockShareInput) (*unlockShareOutput, error) {
 		info := reqInfo(ctx)
-		ip, _, err := net.SplitHostPort(info.remoteAddr)
-		if err != nil {
-			ip = info.remoteAddr
-		}
-		g, err := s.deps.Shares.Unlock(ctx, in.Token, in.Body.Password, ip)
+		g, err := s.deps.Shares.Unlock(ctx, in.Token, in.Body.Password, info.ip)
 		if err != nil {
 			return nil, toHTTP(err)
 		}

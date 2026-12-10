@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/api"
 	"github.com/aaronlin0122/hako/internal/auth"
@@ -23,6 +24,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
 	"github.com/aaronlin0122/hako/web"
@@ -35,7 +37,7 @@ func Handler(deps api.Deps) http.Handler {
 	api.New(mux, deps)
 	mux.Handle(api.Prefix+"/", http.NotFoundHandler()) // unknown API paths are not client routes
 	mux.Handle("/", web.Handler())
-	return securityHeaders(sameOrigin(mux))
+	return httpsFromInternet(deps.Public, securityHeaders(sameOrigin(mux)))
 }
 
 // Run opens the data directory and serves until ctx is cancelled.
@@ -73,13 +75,21 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	shares := share.NewService(conn)
 	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 		CoverDir: cfg.CoverDir()})
+	public, err := publicnet.New(ctx, conn, publicnet.Options{CertDir: cfg.CertDir()})
+	if err != nil {
+		return err
+	}
+	authSvc := auth.NewService(conn)
+	log := activity.NewService(conn)
 	handler := Handler(api.Deps{
-		Auth:      auth.NewService(conn),
+		Auth:      authSvc,
+		Activity:  log,
 		Library:   lib,
 		Anime:     animeSvc,
 		Jobs:      runner,
 		Resources: resourceSvc,
 		Shares:    shares,
+		Public:    public,
 		Version:   version,
 	})
 
@@ -94,6 +104,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		}
 	})
 	background.Go(func() { resourceSvc.RunCleanup(bgCtx) })
+	background.Go(func() { forgetDaily(bgCtx, authSvc, log) })
 	if opts.Streamer != nil {
 		background.Go(func() { opts.Streamer.Run(bgCtx) })
 	}
@@ -107,15 +118,28 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
 	}
-	srv := &http.Server{
-		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-	}
+	srv := newServer(handler)
 	slog.Info("hako started", "version", version, "addr", ln.Addr().String(), "data", cfg.DataDir)
-
-	errc := make(chan error, 1)
+	errc := make(chan error, 2)
 	go func() { errc <- srv.Serve(ln) }()
+
+	// The public address. If the port cannot be opened, hako still runs
+	// at home and the settings page says why friends cannot connect.
+	tlsSrv := newServer(handler)
+	if cfg.HTTPSAddr != "" {
+		tlsSrv.TLSConfig = public.TLSConfig()
+		if tlsLn, err := net.Listen("tcp", cfg.HTTPSAddr); err != nil {
+			slog.Warn("https port not opened", "addr", cfg.HTTPSAddr, "err", err)
+			public.SetListenError(fmt.Sprintf("無法使用 %s：%v", cfg.HTTPSAddr, err))
+		} else {
+			slog.Info("https listening", "addr", tlsLn.Addr().String(), "host", public.Host())
+			go func() { errc <- tlsSrv.ServeTLS(tlsLn, "", "") }()
+			go public.Prefetch()
+		}
+	} else {
+		public.SetListenError("已關閉（啟動時 --https-addr 是空的）")
+	}
+
 	select {
 	case err := <-errc:
 		return err
@@ -123,9 +147,37 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+	for _, s := range []*http.Server{srv, tlsSrv} {
+		if err := s.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
 	}
 	slog.Info("hako stopped")
 	return nil
+}
+
+func newServer(h http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+}
+
+// forgetDaily drops old access log entries and stale login failures, once at
+// start and then every day.
+func forgetDaily(ctx context.Context, authSvc *auth.Service, log *activity.Service) {
+	for {
+		if err := log.Prune(ctx); err != nil {
+			slog.Warn("access log not pruned", "err", err)
+		}
+		if err := authSvc.ForgetOldFailures(ctx); err != nil {
+			slog.Warn("login failures not pruned", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(24 * time.Hour):
+		}
+	}
 }

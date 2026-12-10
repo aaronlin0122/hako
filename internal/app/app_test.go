@@ -1,6 +1,7 @@
 package app
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/api"
 	"github.com/aaronlin0122/hako/internal/auth"
@@ -15,6 +17,8 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/netpolicy"
+	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
 )
@@ -31,6 +35,9 @@ type client struct {
 	remote  string
 	cookie  string
 	headers map[string]string
+	// plain sends a request from the internet over HTTP instead of the
+	// HTTPS that friends use.
+	plain bool
 }
 
 func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
@@ -47,6 +54,9 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 		r = httptest.NewRequest(method, path, nil)
 	}
 	r.RemoteAddr = c.remote
+	if netpolicy.Classify(c.remote) == netpolicy.Public && !c.plain {
+		r.TLS = &tls.ConnectionState{}
+	}
 	if c.cookie != "" {
 		r.Header.Set("Cookie", c.cookie)
 	}
@@ -101,14 +111,24 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 		opts.Tools, opts.Streamer = tools, st
 	}
 	shares := share.NewService(conn)
+	public, err := publicnet.New(t.Context(), conn, publicnet.Options{
+		CertDir: filepath.Join(cache, "certs"),
+		// Nothing listens there: tests never reach Let's Encrypt.
+		Directory: "http://127.0.0.1:1/directory",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return Handler(api.Deps{
-		Auth:    auth.NewService(conn),
-		Library: lib,
-		Anime:   anime.NewService(conn, opts),
-		Jobs:    runner,
+		Auth:     auth.NewService(conn),
+		Activity: activity.NewService(conn),
+		Library:  lib,
+		Anime:    anime.NewService(conn, opts),
+		Jobs:     runner,
 		Resources: resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 			CoverDir: filepath.Join(cache, "covers")}),
 		Shares:  shares,
+		Public:  public,
 		Version: "test",
 	})
 }

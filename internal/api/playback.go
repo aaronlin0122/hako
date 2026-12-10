@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/media"
 )
@@ -79,6 +80,9 @@ func (s *server) registerPlayback() {
 		p, err := s.deps.Anime.Playback(ctx, in.ID)
 		if err != nil {
 			return nil, toHTTP(err)
+		}
+		if label, err := s.deps.Anime.EpisodeLabel(ctx, in.ID); err == nil {
+			s.record(ctx, activity.Watch, label)
 		}
 		out := Playback{Mode: "direct", Duration: p.Duration, DefaultAudio: p.DefaultAudio, Storyboard: p.Storyboard,
 			Audio: make([]AudioTrack, 0, len(p.Audio)), Subtitles: make([]SubtitleTrack, 0, len(p.Subtitles)),

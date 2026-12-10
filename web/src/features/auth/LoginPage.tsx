@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod';
-import { $api, errorMessage } from '@/api/client';
+import { $api, errorMessage, errorStatus } from '@/api/client';
 import { meQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -19,6 +19,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [submitError, setSubmitError] = useState<string>();
+  const [locked, setLocked] = useState<string>();
   const login = $api.useMutation('post', '/auth/login');
 
   const form = useForm({
@@ -31,10 +32,31 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
         queryClient.setQueryData(meQuery.queryKey, user);
         await navigate({ href: safeRedirect(redirect) });
       } catch (err) {
-        setSubmitError(errorMessage(err));
+        if (errorStatus(err) === 429) setLocked(errorMessage(err));
+        else setSubmitError(errorMessage(err));
       }
     },
   });
+
+  if (locked) {
+    return (
+      <AuthLayout title="暫時鎖住了" intro={`${locked}。為了防止有人猜密碼，錯越多次要等越久。`}>
+        <Button
+          variant="outline"
+          className="self-start"
+          onClick={() => {
+            setLocked(undefined);
+            setSubmitError(undefined);
+          }}
+        >
+          回到登入
+        </Button>
+        <AuthFootnote>
+          <span>忘記密碼的話，請管理員給你一個重設連結。</span>
+        </AuthFootnote>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout title="登入">

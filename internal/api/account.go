@@ -1,0 +1,135 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/aaronlin0122/hako/internal/activity"
+	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/netpolicy"
+)
+
+// client describes the request's sender to the auth service. Logins from
+// the internet count towards a lock.
+func client(ctx context.Context, userAgent string) auth.Client {
+	info := reqInfo(ctx)
+	return auth.Client{IP: info.ip, UserAgent: userAgent, Limited: info.origin == netpolicy.Public}
+}
+
+// record adds an access log entry for the logged-in user, or for a guest
+// when nobody is logged in.
+func (s *server) record(ctx context.Context, action activity.Action, subject string) {
+	var (
+		id    int64
+		actor string
+	)
+	if u := currentUser(ctx); u != nil {
+		id, actor = u.ID, u.DisplayName
+	}
+	s.recordAs(ctx, id, actor, action, subject)
+}
+
+// recordAs adds an access log entry for a given account, for requests made
+// before anyone is logged in.
+func (s *server) recordAs(ctx context.Context, userID int64, actor string, action activity.Action, subject string) {
+	if s.deps.Activity == nil {
+		return
+	}
+	info := reqInfo(ctx)
+	s.deps.Activity.Record(ctx, activity.Entry{UserID: userID, Actor: actor, IP: info.ip,
+		Origin: string(info.origin), Action: action, Subject: subject})
+}
+
+// Device is one place a user is logged in.
+type Device struct {
+	ID         int64     `json:"id"`
+	UserAgent  string    `json:"userAgent"`
+	IP         string    `json:"ip"`
+	CreatedAt  time.Time `json:"createdAt"`
+	LastSeenAt time.Time `json:"lastSeenAt"`
+	Current    bool      `json:"current" doc:"The device this request comes from"`
+}
+
+type devicesOutput struct {
+	Body []Device
+}
+
+type cookieInput struct {
+	Cookie string `header:"Cookie"`
+}
+
+type deviceIDInput struct {
+	ID int64 `path:"id"`
+}
+
+type changePasswordInput struct {
+	Cookie    string `header:"Cookie"`
+	UserAgent string `header:"User-Agent"`
+	Body      struct {
+		Current string `json:"current" maxLength:"256"`
+		Next    string `json:"next" maxLength:"256"`
+	}
+}
+
+func (s *server) registerAccount() {
+	user := huma.Middlewares{s.requireUser}
+	tags := []string{"account"}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "listDevices",
+		Method:      http.MethodGet,
+		Path:        "/auth/sessions",
+		Summary:     "The devices the user is logged in on",
+		Tags:        tags,
+		Middlewares: user,
+	}, func(ctx context.Context, in *cookieInput) (*devicesOutput, error) {
+		list, err := s.deps.Auth.Sessions(ctx, currentUser(ctx).ID, sessionToken(in.Cookie))
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &devicesOutput{Body: make([]Device, 0, len(list))}
+		for _, d := range list {
+			out.Body = append(out.Body, Device{ID: d.ID, UserAgent: d.UserAgent, IP: hostOnly(d.IP),
+				CreatedAt: d.CreatedAt, LastSeenAt: d.LastSeenAt, Current: d.Current})
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "endDevice",
+		Method:        http.MethodDelete,
+		Path:          "/auth/sessions/{id}",
+		Summary:       "Log one of the user's devices out",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *deviceIDInput) (*struct{}, error) {
+		if err := s.deps.Auth.EndSession(ctx, currentUser(ctx).ID, in.ID); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.SessionEnded, "")
+		return nil, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "changePassword",
+		Method:        http.MethodPut,
+		Path:          "/auth/password",
+		Summary:       "Change the password and log out every other device",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *changePasswordInput) (*struct{}, error) {
+		u := currentUser(ctx)
+		err := s.deps.Auth.ChangePassword(ctx, u.ID, in.Body.Current, in.Body.Next, sessionToken(in.Cookie),
+			client(ctx, in.UserAgent))
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.PasswordChanged, u.DisplayName)
+		return nil, nil
+	})
+}

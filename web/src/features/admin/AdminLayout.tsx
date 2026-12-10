@@ -19,6 +19,9 @@ export function AdminLayout() {
         <Link to="/admin/users" className={tab}>
           使用者
         </Link>
+        <Link to="/admin/activity" className={tab}>
+          紀錄
+        </Link>
         <Link to="/admin/settings" className={tab}>
           設定
         </Link>

@@ -7,6 +7,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Pills } from '@/components/ui/pills';
 import { formatDate } from '@/lib/format';
+import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
 
 type Expiry = '1d' | '7d' | '30d' | 'never';
 
@@ -44,7 +45,8 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
     setCopied(false);
   };
 
-  const link = create.data ? `${window.location.origin}/s/${create.data.token}` : '';
+  const { base, homeOnly } = useLinkBase();
+  const link = create.data ? `${base}/s/${create.data.token}` : '';
 
   return (
     <Dialog open={open} onClose={close} title="建立分享連結">
@@ -61,6 +63,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
             onFocus={(e) => e.target.select()}
             className="h-11 rounded-lg border border-line bg-surface px-3 font-mono text-[13px]"
           />
+          <HomeOnlyNote show={homeOnly} />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={close}>
               完成

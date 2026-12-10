@@ -1,0 +1,122 @@
+package auth
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/secret"
+)
+
+// Session is one device a user is logged in on.
+type Session struct {
+	ID         int64
+	UserAgent  string
+	IP         string
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	// Current is the session the request itself uses.
+	Current bool
+}
+
+// ErrSessionNotFound means the session does not exist or is someone else's.
+var ErrSessionNotFound = errors.New("找不到這個登入裝置")
+
+// ErrWrongPassword means the current password given to change it is wrong.
+var ErrWrongPassword = errors.New("目前的密碼不對")
+
+// Sessions lists the devices a user is logged in on: the one the request
+// comes from (currentToken) first, then the most recently used.
+func (s *Service) Sessions(ctx context.Context, userID int64, currentToken string) ([]Session, error) {
+	current := secret.HashToken(currentToken)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, token_hash, user_agent, ip, created_at, last_seen_at
+		FROM sessions WHERE user_id = ? AND expires_at > ?
+		ORDER BY token_hash = ? DESC, last_seen_at DESC, id DESC`,
+		userID, s.now().Unix(), current)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Session{}
+	for rows.Next() {
+		var (
+			ses           Session
+			hash          []byte
+			created, seen int64
+		)
+		if err := rows.Scan(&ses.ID, &hash, &ses.UserAgent, &ses.IP, &created, &seen); err != nil {
+			return nil, err
+		}
+		ses.CreatedAt, ses.LastSeenAt = time.Unix(created, 0), time.Unix(seen, 0)
+		ses.Current = bytes.Equal(hash, current)
+		out = append(out, ses)
+	}
+	return out, rows.Err()
+}
+
+// EndSession logs one of a user's devices out.
+func (s *Service) EndSession(ctx context.Context, userID, sessionID int64) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = ? AND user_id = ?`, sessionID, userID)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrSessionNotFound)
+	}
+	return nil
+}
+
+// ChangePassword sets a new password after checking the current one, and
+// logs out every other device. From the internet a wrong current password
+// counts towards the account's login lock, so a stolen session cannot be
+// used to guess the password.
+func (s *Service) ChangePassword(ctx context.Context, userID int64, current, next, currentToken string, c Client) error {
+	u, err := s.userByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	keys := lockKeys(c, u.Username)
+	if c.Limited {
+		until, err := s.lockedUntil(ctx, keys)
+		if err != nil {
+			return err
+		}
+		if !until.IsZero() {
+			return &LockedError{Until: until}
+		}
+	}
+	if _, err := s.checkPassword(ctx, u.Username, current); err != nil {
+		if !errors.Is(err, ErrInvalidCredentials) {
+			return err
+		}
+		if c.Limited {
+			if _, until, err := s.recordFailure(ctx, keys); err != nil {
+				return err
+			} else if !until.IsZero() {
+				return &LockedError{Until: until}
+			}
+		}
+		return ErrWrongPassword
+	}
+	if err := checkPasswordStrength(next); err != nil {
+		return err
+	}
+	hash, err := secret.HashPassword(next)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`,
+		userID, secret.HashToken(currentToken)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

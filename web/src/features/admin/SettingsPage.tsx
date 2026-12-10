@@ -5,12 +5,16 @@ import { statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes } from '@/lib/format';
+import { NetworkSection } from './NetworkSection';
+import { SecuritySection } from './SecuritySection';
 
 export function SettingsPage() {
   const { data: status } = useSuspenseQuery(statusQuery);
   return (
     <div className="flex max-w-[720px] flex-col gap-10">
       <LibrarySection />
+      <NetworkSection />
+      <SecuritySection />
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">系統</h2>
         <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">

@@ -80,6 +80,9 @@ function AccountMenu({ user }: { user: User }) {
         )}
       >
         <span className="px-3 py-2 text-fg-subtle">{user.displayName}</span>
+        <Link to="/account" onClick={() => setOpen(false)} className="rounded-md px-3 py-2 hover:bg-hover">
+          帳號與裝置
+        </Link>
         <button
           type="button"
           onClick={() => void logout()}

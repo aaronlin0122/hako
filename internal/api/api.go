@@ -6,17 +6,23 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
+	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
 )
@@ -24,11 +30,13 @@ import (
 // Deps are the services the API calls into.
 type Deps struct {
 	Auth      *auth.Service
+	Activity  *activity.Service
 	Library   *library.Service
 	Anime     *anime.Service
 	Jobs      *jobs.Runner
 	Resources *resources.Service
 	Shares    *share.Service
+	Public    *publicnet.Service
 	Version   string
 }
 
@@ -65,6 +73,9 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerResources()
 	s.registerShares()
 	s.registerResourcesAdmin()
+	s.registerAccount()
+	s.registerActivity()
+	s.registerNetwork()
 	return s.api
 }
 
@@ -76,16 +87,21 @@ const (
 )
 
 type requestInfo struct {
-	remoteAddr string
-	origin     netpolicy.Origin
-	tls        bool
+	// ip is the peer address without its port.
+	ip     string
+	origin netpolicy.Origin
+	tls    bool
 }
 
 func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
+	ip, _, err := net.SplitHostPort(ctx.RemoteAddr())
+	if err != nil {
+		ip = ctx.RemoteAddr()
+	}
 	info := requestInfo{
-		remoteAddr: ctx.RemoteAddr(),
-		origin:     netpolicy.Classify(ctx.RemoteAddr()),
-		tls:        ctx.TLS() != nil,
+		ip:     ip,
+		origin: netpolicy.Classify(ctx.RemoteAddr()),
+		tls:    ctx.TLS() != nil,
 	}
 	next(huma.WithValue(ctx, requestInfoKey, info))
 }
@@ -144,6 +160,13 @@ func toHTTP(err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.As(err, new(*auth.LockedError)):
+		var locked *auth.LockedError
+		errors.As(err, &locked)
+		minutes := locked.Minutes(time.Now())
+		return huma.ErrorWithHeaders(
+			huma.NewError(http.StatusTooManyRequests, fmt.Sprintf("登入失敗太多次，請 %d 分鐘後再試", minutes)),
+			http.Header{"Retry-After": {strconv.Itoa(minutes * 60)}})
 	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrNotAuthenticated):
 		return huma.Error401Unauthorized(err.Error())
 	case errors.Is(err, auth.ErrAlreadySetUp), errors.Is(err, auth.ErrUsernameTaken),
@@ -151,11 +174,12 @@ func toHTTP(err error) error {
 		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, auth.ErrInvalidUsername), errors.Is(err, auth.ErrInvalidDisplayName),
 		errors.Is(err, auth.ErrPasswordTooShort), errors.Is(err, auth.ErrPasswordTooLong),
-		errors.Is(err, auth.ErrInvalidNote), errors.Is(err, library.ErrRootNotAbsolute):
+		errors.Is(err, auth.ErrInvalidNote), errors.Is(err, library.ErrRootNotAbsolute),
+		errors.Is(err, auth.ErrWrongPassword):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, auth.ErrInviteInvalid), errors.Is(err, auth.ErrResetInvalid):
 		return huma.Error410Gone(err.Error())
-	case errors.Is(err, auth.ErrUserNotFound):
+	case errors.Is(err, auth.ErrUserNotFound), errors.Is(err, auth.ErrSessionNotFound):
 		return huma.Error404NotFound(err.Error())
 	default:
 		slog.Error("request failed", "err", err)

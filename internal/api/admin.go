@@ -7,6 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/auth"
 )
 
@@ -68,6 +69,15 @@ type setLibraryInput struct {
 	}
 }
 
+// recordUser logs an admin action on an account, naming the account.
+func (s *server) recordUser(ctx context.Context, action activity.Action, userID int64) {
+	name := ""
+	if u, err := s.deps.Auth.User(ctx, userID); err == nil {
+		name = u.DisplayName
+	}
+	s.record(ctx, action, name)
+}
+
 func (s *server) registerAdmin() {
 	admin := huma.Middlewares{s.requireAdmin}
 	tags := []string{"admin"}
@@ -107,7 +117,15 @@ func (s *server) registerAdmin() {
 			Middlewares:   admin,
 			DefaultStatus: http.StatusNoContent,
 		}, func(ctx context.Context, in *userIDInput) (*struct{}, error) {
-			return nil, toHTTP(s.deps.Auth.SetDisabled(ctx, in.ID, op.disabled))
+			if err := s.deps.Auth.SetDisabled(ctx, in.ID, op.disabled); err != nil {
+				return nil, toHTTP(err)
+			}
+			action := activity.UserEnabled
+			if op.disabled {
+				action = activity.UserDisabled
+			}
+			s.recordUser(ctx, action, in.ID)
+			return nil, nil
 		})
 	}
 
@@ -126,6 +144,7 @@ func (s *server) registerAdmin() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
+		s.record(ctx, activity.PermissionsChanged, u.DisplayName)
 		return &userOutput{Body: toUser(u)}, nil
 	})
 
@@ -142,6 +161,7 @@ func (s *server) registerAdmin() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
+		s.recordUser(ctx, activity.ResetLinkCreated, in.ID)
 		out := &passwordResetOutput{}
 		out.Body.Token, out.Body.ExpiresAt = token, expires
 		return out, nil
@@ -184,6 +204,7 @@ func (s *server) registerAdmin() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
+		s.record(ctx, activity.InviteCreated, inv.Note)
 		out := &createInviteOutput{}
 		out.Body.Token = token
 		out.Body.Invite = toInvite(inv)
@@ -199,7 +220,11 @@ func (s *server) registerAdmin() {
 		Middlewares:   admin,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *inviteIDInput) (*struct{}, error) {
-		return nil, toHTTP(s.deps.Auth.RevokeInvite(ctx, in.ID))
+		if err := s.deps.Auth.RevokeInvite(ctx, in.ID); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.InviteRevoked, "")
+		return nil, nil
 	})
 
 	huma.Register(s.api, huma.Operation{

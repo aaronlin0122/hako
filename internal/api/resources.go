@@ -14,6 +14,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/resources"
@@ -301,7 +302,12 @@ func (s *server) registerResources() {
 		Middlewares:   user,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *resourceIDInput) (*struct{}, error) {
-		return nil, toHTTP(s.deps.Resources.Delete(ctx, currentUser(ctx), in.ID))
+		title := s.resourceTitle(ctx, in.ID)
+		if err := s.deps.Resources.Delete(ctx, currentUser(ctx), in.ID); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.ResourceDeleted, title)
+		return nil, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -320,6 +326,7 @@ func (s *server) registerResources() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
+		s.record(ctx, activity.ResourceSubmitted, r.Title)
 		return &resourceOutput{Body: toResourceDetail(u, r)}, nil
 	})
 
@@ -421,6 +428,10 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID
 	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
 	inner := serveFile(path, "application/octet-stream", "private, no-cache")
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
+		// A resumed download asks for a later range: count only the start.
+		if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
+			s.record(ctx, activity.Download, r.Title+" / "+f.Name)
+		}
 		hctx.SetHeader("Content-Disposition", attachment(name))
 		inner.Body(hctx)
 	}}, nil
@@ -451,6 +462,7 @@ func (s *server) zipResource(ctx context.Context, r *resources.Resource) (*huma.
 		entries = append(entries, entry{path, f.Name})
 	}
 	title := r.Title
+	s.record(ctx, activity.Zip, title)
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		hctx.SetHeader("Content-Type", "application/zip")
 		hctx.SetHeader("Content-Disposition", attachment(title+".zip"))

@@ -2,11 +2,14 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/auth"
 )
 
@@ -79,12 +82,19 @@ func (s *server) registerAuth() {
 		Summary:     "Log in and start a session",
 		Tags:        []string{"auth"},
 	}, func(ctx context.Context, in *loginInput) (*userWithCookieOutput, error) {
-		info := reqInfo(ctx)
-		token, u, err := s.deps.Auth.Login(ctx, in.Body.Username, in.Body.Password, in.UserAgent, info.remoteAddr)
+		token, u, err := s.deps.Auth.Login(ctx, in.Body.Username, in.Body.Password, client(ctx, in.UserAgent))
 		if err != nil {
+			typed := strings.ToLower(strings.TrimSpace(in.Body.Username))
+			switch {
+			case errors.As(err, new(*auth.LockedError)):
+				s.recordAs(ctx, 0, typed, activity.LoginLocked, "")
+			case errors.Is(err, auth.ErrInvalidCredentials):
+				s.recordAs(ctx, 0, typed, activity.LoginFailed, "")
+			}
 			return nil, toHTTP(err)
 		}
-		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.Login, "")
+		return &userWithCookieOutput{SetCookie: newSessionCookie(token, reqInfo(ctx).tls), Body: toUser(u)}, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -95,7 +105,11 @@ func (s *server) registerAuth() {
 		Tags:          []string{"auth"},
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *logoutInput) (*logoutOutput, error) {
-		if err := s.deps.Auth.Logout(ctx, sessionToken(in.Cookie)); err != nil {
+		token := sessionToken(in.Cookie)
+		if u, err := s.deps.Auth.Authenticate(ctx, token); err == nil {
+			s.recordAs(ctx, u.ID, u.DisplayName, activity.Logout, "")
+		}
+		if err := s.deps.Auth.Logout(ctx, token); err != nil {
 			return nil, toHTTP(err)
 		}
 		return &logoutOutput{SetCookie: clearedSessionCookie(reqInfo(ctx).tls)}, nil
@@ -142,10 +156,11 @@ func (s *server) registerAuth() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		token, err := s.deps.Auth.StartSession(ctx, u.ID, in.UserAgent, info.remoteAddr)
+		token, err := s.deps.Auth.StartSession(ctx, u.ID, client(ctx, in.UserAgent))
 		if err != nil {
 			return nil, toHTTP(err)
 		}
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.InviteAccepted, u.Username)
 		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
 	})
 
@@ -180,7 +195,8 @@ func (s *server) registerAuth() {
 		if u.Disabled {
 			return nil, toHTTP(auth.ErrInvalidCredentials)
 		}
-		token, err := s.deps.Auth.StartSession(ctx, u.ID, in.UserAgent, info.remoteAddr)
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.PasswordReset, u.DisplayName)
+		token, err := s.deps.Auth.StartSession(ctx, u.ID, client(ctx, in.UserAgent))
 		if err != nil {
 			return nil, toHTTP(err)
 		}

@@ -14,15 +14,20 @@ type Config struct {
 	// from the media library; uploads waiting for review stay on the
 	// library's volume so publishing them is a rename.
 	DataDir string
-	// Addr is the HTTP listen address, e.g. ":8080".
+	// Addr is the HTTP listen address, e.g. ":8080", for this computer, the
+	// home network and Tailscale.
 	Addr string
+	// HTTPSAddr is where friends connect from the internet, ":443" unless
+	// changed; "" turns it off. The router forwards TCP 443 here.
+	HTTPSAddr string
 }
 
 // Default returns the settings used when no flag or environment variable is given.
 func Default() Config {
 	return Config{
-		DataDir: envOr("HAKO_DATA", defaultDataDir()),
-		Addr:    envOr("HAKO_ADDR", ":8080"),
+		DataDir:   envOr("HAKO_DATA", defaultDataDir()),
+		Addr:      envOr("HAKO_ADDR", ":8080"),
+		HTTPSAddr: envOrEmpty("HAKO_HTTPS_ADDR", ":443"),
 	}
 }
 
@@ -43,6 +48,9 @@ func (c Config) StreamDir() string { return filepath.Join(c.DataDir, "cache", "s
 // CoverDir holds the cover images of resources.
 func (c Config) CoverDir() string { return filepath.Join(c.DataDir, "covers") }
 
+// CertDir holds the HTTPS certificates for the public address.
+func (c Config) CertDir() string { return filepath.Join(c.DataDir, "certs") }
+
 // LogDir holds hako's own log files.
 func (c Config) LogDir() string { return filepath.Join(c.DataDir, "logs") }
 
@@ -56,6 +64,14 @@ func defaultDataDir() string {
 		return filepath.Join(dir, "hako")
 	}
 	return "hako-data"
+}
+
+// envOrEmpty is envOr, except that a variable set to "" means "".
+func envOrEmpty(key, fallback string) string {
+	if v, ok := os.LookupEnv(key); ok {
+		return v
+	}
+	return fallback
 }
 
 func envOr(key, fallback string) string {

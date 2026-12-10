@@ -76,12 +76,12 @@ func TestLoginAndSessions(t *testing.T) {
 	}
 
 	for _, c := range []struct{ user, pw string }{{"aaron", "wrong password!!"}, {"nobody", goodPassword}} {
-		if _, _, err := s.Login(ctx, c.user, c.pw, "ua", "127.0.0.1"); !errors.Is(err, ErrInvalidCredentials) {
+		if _, _, err := s.Login(ctx, c.user, c.pw, Client{UserAgent: "ua"}); !errors.Is(err, ErrInvalidCredentials) {
 			t.Errorf("Login(%s) = %v, want ErrInvalidCredentials", c.user, err)
 		}
 	}
 
-	token, u, err := s.Login(ctx, " AARON ", goodPassword, "ua", "127.0.0.1")
+	token, u, err := s.Login(ctx, " AARON ", goodPassword, Client{UserAgent: "ua"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestLoginAndSessions(t *testing.T) {
 		t.Fatalf("expired session: %v", err)
 	}
 
-	token, _, _ = s.Login(ctx, "aaron", goodPassword, "ua", "127.0.0.1")
+	token, _, _ = s.Login(ctx, "aaron", goodPassword, Client{UserAgent: "ua"})
 	if err := s.Logout(ctx, token); err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestDisableEndsSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := s.StartSession(ctx, friend.ID, "ua", "192.168.1.2")
+	session, err := s.StartSession(ctx, friend.ID, Client{UserAgent: "ua"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestDisableEndsSessions(t *testing.T) {
 	if _, err := s.Authenticate(ctx, session); !errors.Is(err, ErrNotAuthenticated) {
 		t.Fatalf("disabled user's session: %v", err)
 	}
-	if _, _, err := s.Login(ctx, "kobayashi", goodPassword, "ua", "ip"); !errors.Is(err, ErrInvalidCredentials) {
+	if _, _, err := s.Login(ctx, "kobayashi", goodPassword, Client{UserAgent: "ua"}); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("disabled login: %v", err)
 	}
 	users, err := s.ListUsers(ctx)
@@ -204,7 +204,7 @@ func TestDisableEndsSessions(t *testing.T) {
 	if err := s.SetDisabled(ctx, friend.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.Login(ctx, "kobayashi", goodPassword, "ua", "ip"); err != nil {
+	if _, _, err := s.Login(ctx, "kobayashi", goodPassword, Client{UserAgent: "ua"}); err != nil {
 		t.Fatalf("re-enabled login: %v", err)
 	}
 }
@@ -227,7 +227,7 @@ func TestPermissionsAndPasswordReset(t *testing.T) {
 		t.Fatalf("SetPermissions = %+v, %v", u, err)
 	}
 
-	session, _ := s.StartSession(ctx, friend.ID, "ua", "ip")
+	session, _ := s.StartSession(ctx, friend.ID, Client{UserAgent: "ua"})
 	old, _, _ := s.CreatePasswordReset(ctx, admin.ID, friend.ID)
 	reset, expires, err := s.CreatePasswordReset(ctx, admin.ID, friend.ID)
 	if err != nil || !expires.Equal(now.Add(24*time.Hour)) {
@@ -249,7 +249,7 @@ func TestPermissionsAndPasswordReset(t *testing.T) {
 	if _, err := s.Authenticate(ctx, session); !errors.Is(err, ErrNotAuthenticated) {
 		t.Fatalf("old session after reset: %v", err)
 	}
-	if _, _, err := s.Login(ctx, "mei", newPassword, "ua", "ip"); err != nil {
+	if _, _, err := s.Login(ctx, "mei", newPassword, Client{UserAgent: "ua"}); err != nil {
 		t.Fatalf("login with new password: %v", err)
 	}
 	if _, err := s.ResetPassword(ctx, reset, newPassword); !errors.Is(err, ErrResetInvalid) {

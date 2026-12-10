@@ -6,6 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 )
 
@@ -14,6 +15,7 @@ type statusOutput struct {
 		Version       string `json:"version"`
 		SetupRequired bool   `json:"setupRequired" doc:"No account exists yet"`
 		Origin        string `json:"origin" enum:"loopback,lan,tailscale,public" doc:"Where this request comes from"`
+		PublicURL     string `json:"publicUrl" doc:"The address friends use, e.g. https://hako.example.com; empty while none is set. Links made for others start with it."`
 	}
 }
 
@@ -48,6 +50,7 @@ func (s *server) registerSystem() {
 		out.Body.Version = s.deps.Version
 		out.Body.SetupRequired = required
 		out.Body.Origin = string(reqInfo(ctx).origin)
+		out.Body.PublicURL = s.publicURL()
 		return out, nil
 	})
 
@@ -76,10 +79,11 @@ func (s *server) registerSystem() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		token, err := s.deps.Auth.StartSession(ctx, u.ID, in.UserAgent, info.remoteAddr)
+		token, err := s.deps.Auth.StartSession(ctx, u.ID, client(ctx, in.UserAgent))
 		if err != nil {
 			return nil, toHTTP(err)
 		}
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.Setup, u.Username)
 		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
 	})
 }

@@ -1,0 +1,186 @@
+// Package activity keeps the access log: who did what, when and from where.
+// Logins, account changes, watching and downloading are all recorded, so the
+// owner can see how the server is used once it is open to the internet.
+package activity
+
+import (
+	"context"
+	"database/sql"
+	"log/slog"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+// Action is what happened.
+type Action string
+
+// Actions, grouped as the log page shows them.
+const (
+	// Logins.
+	Login        Action = "login"
+	LoginFailed  Action = "login_failed"
+	LoginLocked  Action = "login_locked"
+	Logout       Action = "logout"
+	SessionEnded Action = "session_ended"
+
+	// Accounts and permissions.
+	Setup              Action = "setup"
+	InviteCreated      Action = "invite_created"
+	InviteRevoked      Action = "invite_revoked"
+	InviteAccepted     Action = "invite_accepted"
+	PermissionsChanged Action = "permissions_changed"
+	UserDisabled       Action = "user_disabled"
+	UserEnabled        Action = "user_enabled"
+	ResetLinkCreated   Action = "reset_link_created"
+	PasswordReset      Action = "password_reset"
+	PasswordChanged    Action = "password_changed"
+	LockLifted         Action = "lock_lifted"
+
+	// Watching and downloading.
+	Watch    Action = "watch"
+	Download Action = "download"
+	Zip      Action = "zip"
+
+	// Resources and share links.
+	ResourceSubmitted Action = "resource_submitted"
+	ResourceApproved  Action = "resource_approved"
+	ResourceRejected  Action = "resource_rejected"
+	ReviewUndone      Action = "review_undone"
+	ResourceDeleted   Action = "resource_deleted"
+	ShareCreated      Action = "share_created"
+	ShareRevoked      Action = "share_revoked"
+)
+
+// Group is a set of actions the log can be filtered by.
+type Group string
+
+const (
+	GroupLogins    Group = "logins"
+	GroupAccounts  Group = "accounts"
+	GroupMedia     Group = "media"
+	GroupResources Group = "resources"
+)
+
+var groups = map[Group][]Action{
+	GroupLogins:   {Login, LoginFailed, LoginLocked, Logout, SessionEnded},
+	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, UserDisabled, UserEnabled, ResetLinkCreated, PasswordReset, PasswordChanged, LockLifted},
+	GroupMedia:    {Watch, Download, Zip},
+	GroupResources: {ResourceSubmitted, ResourceApproved, ResourceRejected, ReviewUndone, ResourceDeleted,
+		ShareCreated, ShareRevoked},
+}
+
+// Entries are kept for retention.
+const retention = 365 * 24 * time.Hour
+
+// Entry is one line of the log.
+type Entry struct {
+	ID int64
+	At time.Time
+	// UserID is 0 for a guest with a share link or a failed login.
+	UserID  int64
+	Actor   string
+	IP      string
+	Origin  string
+	Action  Action
+	Subject string
+}
+
+// Service writes and reads the log.
+type Service struct {
+	db  *sql.DB
+	now func() time.Time
+}
+
+// NewService returns a Service using db.
+func NewService(db *sql.DB) *Service {
+	return &Service{db: db, now: time.Now}
+}
+
+// Record adds an entry. The log never fails the request it describes, so an
+// error is only written to hako's own log.
+func (s *Service) Record(ctx context.Context, e Entry) {
+	var user any
+	if e.UserID > 0 {
+		user = e.UserID
+	}
+	_, err := s.db.ExecContext(context.WithoutCancel(ctx),
+		`INSERT INTO activity (at, user_id, actor, ip, origin, action, subject) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		s.now().Unix(), user, clip(e.Actor, 64), clip(e.IP, 64), e.Origin, e.Action, clip(e.Subject, 300))
+	if err != nil {
+		slog.Error("activity not recorded", "action", e.Action, "err", err)
+	}
+}
+
+// Filter narrows what List returns.
+type Filter struct {
+	// UserID 0 means everyone.
+	UserID int64
+	// Group "" means every action.
+	Group Group
+	// Before is the ID to page back from; 0 starts at the newest entry.
+	Before int64
+	Limit  int
+}
+
+// List returns entries newest first.
+func (s *Service) List(ctx context.Context, f Filter) ([]Entry, error) {
+	var (
+		where []string
+		args  []any
+	)
+	if f.UserID > 0 {
+		where, args = append(where, "user_id = ?"), append(args, f.UserID)
+	}
+	if actions, ok := groups[f.Group]; ok {
+		where = append(where, "action IN (?"+strings.Repeat(", ?", len(actions)-1)+")")
+		for _, a := range actions {
+			args = append(args, a)
+		}
+	}
+	if f.Before > 0 {
+		where, args = append(where, "id < ?"), append(args, f.Before)
+	}
+	q := `SELECT id, at, COALESCE(user_id, 0), actor, ip, origin, action, subject FROM activity`
+	if len(where) > 0 {
+		q += " WHERE " + strings.Join(where, " AND ")
+	}
+	if f.Limit <= 0 || f.Limit > 200 {
+		f.Limit = 200
+	}
+	rows, err := s.db.QueryContext(ctx, q+" ORDER BY id DESC LIMIT ?", append(args, f.Limit)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Entry{}
+	for rows.Next() {
+		var (
+			e  Entry
+			at int64
+		)
+		if err := rows.Scan(&e.ID, &at, &e.UserID, &e.Actor, &e.IP, &e.Origin, &e.Action, &e.Subject); err != nil {
+			return nil, err
+		}
+		e.At = time.Unix(at, 0)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// Prune drops entries older than a year.
+func (s *Service) Prune(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM activity WHERE at < ?`, s.now().Add(-retention).Unix())
+	return err
+}
+
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	s = s[:n]
+	for !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
+}

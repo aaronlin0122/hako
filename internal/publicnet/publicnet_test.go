@@ -1,0 +1,147 @@
+package publicnet
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"errors"
+	"math/big"
+	"net"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/db"
+)
+
+func newTestService(t *testing.T) (*Service, string) {
+	t.Helper()
+	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	certDir := t.TempDir()
+	s, err := New(t.Context(), conn, Options{CertDir: certDir, Directory: "http://127.0.0.1:1/directory"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, certDir
+}
+
+func TestHostNames(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	for _, bad := range []string{"https://hako.example.com", "hako.example.com/x", "localhost", "a..b.com", "1.2.3.4", "host:443"} {
+		if err := s.SetHost(ctx, bad); !errors.Is(err, ErrInvalidHost) {
+			t.Errorf("SetHost(%q) = %v", bad, err)
+		}
+	}
+	if err := s.SetHost(ctx, " Hako.Example.COM. "); err != nil {
+		t.Fatal(err)
+	}
+	if s.Host() != "hako.example.com" {
+		t.Fatalf("host = %q", s.Host())
+	}
+	if s.allowHost(ctx, "hako.example.com") != nil || s.allowHost(ctx, "other.example.com") == nil {
+		t.Fatal("host policy should allow only the public name")
+	}
+	// The name is kept across restarts.
+	again, err := New(ctx, s.db, Options{CertDir: t.TempDir()})
+	if err != nil || again.Host() != "hako.example.com" {
+		t.Fatalf("after restart: %q, %v", again.Host(), err)
+	}
+	if err := s.SetHost(ctx, ""); err != nil || s.Host() != "" {
+		t.Fatalf("clearing: %q, %v", s.Host(), err)
+	}
+}
+
+// TestServesCachedCertificate puts a certificate where autocert keeps it
+// and checks that a TLS client asking for the public name gets it, and
+// that the settings report when it expires.
+func TestServesCachedCertificate(t *testing.T) {
+	s, certDir := newTestService(t)
+	ctx := context.Background()
+	const host = "hako.example.com"
+	expires := time.Now().Add(60 * 24 * time.Hour).Truncate(time.Second)
+	writeCachedCert(t, certDir, host, expires)
+	if err := s.SetHost(ctx, host); err != nil {
+		t.Fatal(err)
+	}
+
+	st := s.Status(ctx)
+	if !st.CertExpires.Equal(expires) || st.CertIssuer != "test CA" {
+		t.Fatalf("status = %+v", st)
+	}
+
+	serverConn, clientConn := net.Pipe()
+	defer clientConn.Close()
+	go func() {
+		srv := tls.Server(serverConn, s.TLSConfig())
+		_ = srv.Handshake()
+		srv.Close()
+	}()
+	c := tls.Client(clientConn, &tls.Config{ServerName: host, InsecureSkipVerify: true})
+	if err := c.Handshake(); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.ConnectionState().PeerCertificates[0].NotAfter; !got.Equal(expires) {
+		t.Fatalf("served certificate expires %v", got)
+	}
+
+	// A stranger asking for another name gets nothing, and it is not
+	// reported as a certificate problem.
+	serverConn, clientConn = net.Pipe()
+	defer clientConn.Close()
+	go func() {
+		srv := tls.Server(serverConn, s.TLSConfig())
+		_ = srv.Handshake()
+		srv.Close()
+	}()
+	c = tls.Client(clientConn, &tls.Config{ServerName: "other.example.com", InsecureSkipVerify: true})
+	if err := c.Handshake(); err == nil {
+		t.Fatal("handshake for another name succeeded")
+	}
+	if st := s.Status(ctx); st.LastError != "" {
+		t.Fatalf("stranger recorded as error: %q", st.LastError)
+	}
+}
+
+func writeCachedCert(t *testing.T, dir, host string, notAfter time.Time) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: host},
+		Issuer:       pkix.Name{CommonName: "test CA"},
+		DNSNames:     []string{host},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     notAfter,
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	parent := *tmpl
+	parent.Subject = pkix.Name{CommonName: "test CA"}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, &parent, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
+	data = append(data, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
+	if err := os.WriteFile(filepath.Join(dir, host), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

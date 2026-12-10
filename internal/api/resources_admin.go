@@ -6,6 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/resources"
 )
@@ -64,6 +65,14 @@ type resourceImportOutput struct {
 	}
 }
 
+// resourceTitle names a resource the viewer may see, for the access log.
+func (s *server) resourceTitle(ctx context.Context, id int64) string {
+	if r, err := s.deps.Resources.Get(ctx, currentUser(ctx), id); err == nil {
+		return r.Title
+	}
+	return ""
+}
+
 func (s *server) registerResourcesAdmin() {
 	admin := huma.Middlewares{s.requireAdmin}
 	tags := []string{"admin"}
@@ -102,7 +111,12 @@ func (s *server) registerResourcesAdmin() {
 		Middlewares:   admin,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *resourceIDInput) (*struct{}, error) {
-		return nil, toHTTP(s.deps.Resources.Approve(ctx, currentUser(ctx), in.ID))
+		title := s.resourceTitle(ctx, in.ID)
+		if err := s.deps.Resources.Approve(ctx, currentUser(ctx), in.ID); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.ResourceApproved, title)
+		return nil, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -114,7 +128,12 @@ func (s *server) registerResourcesAdmin() {
 		Middlewares:   admin,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *rejectInput) (*struct{}, error) {
-		return nil, toHTTP(s.deps.Resources.Reject(ctx, currentUser(ctx), in.ID, in.Body.Reason))
+		title := s.resourceTitle(ctx, in.ID)
+		if err := s.deps.Resources.Reject(ctx, currentUser(ctx), in.ID, in.Body.Reason); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.ResourceRejected, title)
+		return nil, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -126,7 +145,12 @@ func (s *server) registerResourcesAdmin() {
 		Middlewares:   admin,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *resourceIDInput) (*struct{}, error) {
-		return nil, toHTTP(s.deps.Resources.Undo(ctx, in.ID))
+		title := s.resourceTitle(ctx, in.ID)
+		if err := s.deps.Resources.Undo(ctx, in.ID); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.ReviewUndone, title)
+		return nil, nil
 	})
 
 	huma.Register(s.api, huma.Operation{

@@ -27,8 +27,10 @@ var version = "dev"
 const usage = `hako %s
 
 用法：
-  hako [run] [--data 資料夾] [--addr 位址]   在前景執行網站
-  hako service install [--data …] [--addr …]  安裝成 Windows 服務（需系統管理員）
+  hako [run] [--data 資料夾] [--addr 位址] [--https-addr 位址]
+                                              在前景執行網站
+  hako service install [--data …] [--addr …] [--https-addr …]
+                                              安裝成 Windows 服務（需系統管理員）
   hako service uninstall|start|stop           管理 Windows 服務
   hako tray [--addr …]                        顯示系統匣圖示
   hako openapi                                輸出 API 的 OpenAPI 文件
@@ -80,7 +82,8 @@ func parseConfig(name string, args []string) (config.Config, error) {
 	cfg := config.Default()
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.StringVar(&cfg.DataDir, "data", cfg.DataDir, "資料庫、快取與紀錄檔的資料夾")
-	fs.StringVar(&cfg.Addr, "addr", cfg.Addr, "網站監聽的位址")
+	fs.StringVar(&cfg.Addr, "addr", cfg.Addr, "網站監聽的位址（這台電腦、家中網路、Tailscale）")
+	fs.StringVar(&cfg.HTTPSAddr, "https-addr", cfg.HTTPSAddr, "對外 HTTPS 監聽的位址；空字串表示不開")
 	if err := fs.Parse(args); err != nil {
 		return cfg, err
 	}
@@ -119,7 +122,7 @@ func serviceCmd(args []string) error {
 			return err
 		}
 		if err := winsvc.Install(
-			[]string{"run", "--data", cfg.DataDir, "--addr", cfg.Addr},
+			[]string{"run", "--data", cfg.DataDir, "--addr", cfg.Addr, "--https-addr", cfg.HTTPSAddr},
 			[]string{"tray", "--addr", cfg.Addr},
 		); err != nil {
 			return err

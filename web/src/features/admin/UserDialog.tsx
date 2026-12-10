@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Pills } from '@/components/ui/pills';
 import { formatWhen } from '@/lib/format';
 import { GB, quotaOptions } from './quota';
+import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
 
 type UserDialogProps = { user: AdminUser; onClose: () => void };
 
@@ -27,7 +28,8 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
     },
   });
   const reset = $api.useMutation('post', '/admin/users/{id}/password-reset');
-  const resetLink = reset.data ? `${window.location.origin}/reset/${reset.data.token}` : '';
+  const { base, homeOnly } = useLinkBase();
+  const resetLink = reset.data ? `${base}/reset/${reset.data.token}` : '';
 
   return (
     <Dialog open onClose={onClose} title={user.displayName}>
@@ -89,6 +91,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
               onFocus={(e) => e.target.select()}
               className="h-11 rounded-lg border border-line bg-surface px-3 font-mono text-[13px]"
             />
+            <HomeOnlyNote show={homeOnly} />
             <Button
               className="self-end"
               onClick={() => {

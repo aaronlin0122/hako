@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+  '/admin/activity': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The access log, newest first, 100 entries at a time */
+    get: operations['listActivity'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/anime/import': {
     parameters: {
       query?: never;
@@ -119,6 +136,75 @@ export interface paths {
     /** Change the media library root, creating anime and files under it */
     put: operations['setLibrary'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/login-locks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Addresses and account names locked after too many failed logins */
+    get: operations['listLoginLocks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/login-locks/lift': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Let an address or account name log in again */
+    post: operations['liftLoginLock'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/network': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The public address and its HTTPS certificate */
+    get: operations['getNetwork'];
+    /** Change the public host name; a certificate is requested in the background */
+    put: operations['setNetwork'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/network/test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Resolve the public name and connect to it from this computer */
+    post: operations['testNetwork'];
     delete?: never;
     options?: never;
     head?: never;
@@ -584,6 +670,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/auth/password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change the password and log out every other device */
+    put: operations['changePassword'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/sessions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The devices the user is logged in on */
+    get: operations['listDevices'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/sessions/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Log one of the user's devices out */
+    delete: operations['endDevice'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/invites/{token}': {
     parameters: {
       query?: never;
@@ -940,6 +1077,51 @@ export interface components {
       password: string;
       username: string;
     };
+    ActivityEntry: {
+      /** @enum {string} */
+      action:
+        | 'login'
+        | 'login_failed'
+        | 'login_locked'
+        | 'logout'
+        | 'session_ended'
+        | 'setup'
+        | 'invite_created'
+        | 'invite_revoked'
+        | 'invite_accepted'
+        | 'permissions_changed'
+        | 'user_disabled'
+        | 'user_enabled'
+        | 'reset_link_created'
+        | 'password_reset'
+        | 'password_changed'
+        | 'lock_lifted'
+        | 'watch'
+        | 'download'
+        | 'zip'
+        | 'resource_submitted'
+        | 'resource_approved'
+        | 'resource_rejected'
+        | 'review_undone'
+        | 'resource_deleted'
+        | 'share_created'
+        | 'share_revoked';
+      /** @description Display name at the time, the name typed at a failed login, or empty for a guest */
+      actor: string;
+      /** Format: date-time */
+      at: string;
+      /** Format: int64 */
+      id: number;
+      ip: string;
+      /** @enum {string} */
+      origin: 'loopback' | 'lan' | 'tailscale' | 'public';
+      subject: string;
+      /**
+       * Format: int64
+       * @description 0 for a guest or a failed login
+       */
+      userId: number;
+    };
     AdminUser: {
       /**
        * Format: int64
@@ -991,6 +1173,10 @@ export interface components {
       /** Format: int64 */
       software: number;
     };
+    ChangePasswordInputBody: {
+      current: string;
+      next: string;
+    };
     ContinueItem: {
       /** Format: double */
       duration: number;
@@ -1022,6 +1208,18 @@ export interface components {
       link: components['schemas']['ShareLink'];
       /** @description Goes into the link /s/<token>; shown only once */
       token: string;
+    };
+    Device: {
+      /** Format: date-time */
+      createdAt: string;
+      /** @description The device this request comes from */
+      current: boolean;
+      /** Format: int64 */
+      id: number;
+      ip: string;
+      /** Format: date-time */
+      lastSeenAt: string;
+      userAgent: string;
     };
     Episode: {
       airDate: string;
@@ -1176,6 +1374,18 @@ export interface components {
       password: string;
       username: string;
     };
+    LoginLock: {
+      /** @enum {string} */
+      kind: 'ip' | 'user';
+      /** Format: date-time */
+      until: string;
+      value: string;
+    };
+    LoginLockKey: {
+      /** @enum {string} */
+      kind: 'ip' | 'user';
+      value: string;
+    };
     MyResourcesOutputBody: {
       /**
        * Format: int64
@@ -1185,6 +1395,27 @@ export interface components {
       resources: components['schemas']['ResourceCard'][];
       /** Format: int64 */
       usedBytes: number;
+    };
+    Network: {
+      /** Format: date-time */
+      certExpires?: string;
+      certIssuer: string;
+      /** @description The public host name, e.g. the router's DDNS name; empty while none is set */
+      host: string;
+      /** @description The latest failure to get a certificate */
+      lastError: string;
+      /** Format: date-time */
+      lastErrorAt?: string;
+      /** @description Why the HTTPS port is not open; empty when it is */
+      listenError: string;
+    };
+    NetworkCheck: {
+      /** @description What the host name resolves to */
+      addresses: string[];
+      connectError: string;
+      /** @description A TLS connection with a valid certificate succeeded from this computer */
+      reached: boolean;
+      resolveError: string;
     };
     OpenShareOutputBody: {
       /** Format: date-time */
@@ -1442,6 +1673,10 @@ export interface components {
       /** @description Absolute path, e.g. D:\Library */
       root: string;
     };
+    SetNetworkInputBody: {
+      /** @description Host name only, no scheme or path; empty turns the public address off */
+      host: string;
+    };
     SetupInputBody: {
       displayName: string;
       /** @description Absolute path, e.g. D:\Library */
@@ -1485,6 +1720,8 @@ export interface components {
        * @enum {string}
        */
       origin: 'loopback' | 'lan' | 'tailscale' | 'public';
+      /** @description The address friends use, e.g. https://hako.example.com; empty while none is set. Links made for others start with it. */
+      publicUrl: string;
       /** @description No account exists yet */
       setupRequired: boolean;
       version: string;
@@ -1574,6 +1811,42 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  listActivity: {
+    parameters: {
+      query?: {
+        /** @description Only this account; 0 for everyone */
+        user?: number;
+        /** @description Only this kind of entry */
+        group?: 'logins' | 'accounts' | 'media' | 'resources';
+        /** @description Entries older than this id, to page back */
+        before?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ActivityEntry'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
   startImport: {
     parameters: {
       query?: never;
@@ -1842,6 +2115,157 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Library'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  listLoginLocks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LoginLock'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  liftLoginLock: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LoginLockKey'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  getNetwork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Network'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  setNetwork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetNetworkInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Network'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  testNetwork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NetworkCheck'];
         };
       };
       /** @description Error */
@@ -2694,6 +3118,100 @@ export interface operations {
         content: {
           'application/json': components['schemas']['User'];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  changePassword: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+        'User-Agent'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChangePasswordInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  listDevices: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Device'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  endDevice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

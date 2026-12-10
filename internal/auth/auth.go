@@ -153,9 +153,52 @@ func (s *Service) Setup(ctx context.Context, username, displayName, password str
 
 // Login checks a username and password and starts a session. It returns the
 // cookie token. Unknown, disabled and wrong-password accounts all fail with
-// ErrInvalidCredentials after the same amount of work.
-func (s *Service) Login(ctx context.Context, username, password, userAgent, ip string) (string, *User, error) {
+// ErrInvalidCredentials after the same amount of work. From the internet,
+// too many failures lock the address and the account name for a while
+// (LockedError), and a wrong password says how many tries are left
+// (WrongPasswordError).
+func (s *Service) Login(ctx context.Context, username, password string, c Client) (string, *User, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
+	keys := lockKeys(c, username)
+	if c.Limited {
+		until, err := s.lockedUntil(ctx, keys)
+		if err != nil {
+			return "", nil, err
+		}
+		if !until.IsZero() {
+			return "", nil, &LockedError{Until: until}
+		}
+	}
+	id, err := s.checkPassword(ctx, username, password)
+	if errors.Is(err, ErrInvalidCredentials) && c.Limited {
+		remaining, until, ferr := s.recordFailure(ctx, keys)
+		if ferr != nil {
+			return "", nil, ferr
+		}
+		if !until.IsZero() {
+			return "", nil, &LockedError{Until: until}
+		}
+		return "", nil, &WrongPasswordError{Remaining: remaining}
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	if c.Limited {
+		if err := s.clearFailures(ctx, keys); err != nil {
+			return "", nil, err
+		}
+	}
+	token, err := s.StartSession(ctx, id, c)
+	if err != nil {
+		return "", nil, err
+	}
+	u, err := s.userByID(ctx, id)
+	return token, u, err
+}
+
+// checkPassword returns the id of the enabled account with this username and
+// password, or ErrInvalidCredentials.
+func (s *Service) checkPassword(ctx context.Context, username, password string) (int64, error) {
 	var (
 		id       int64
 		hash     string
@@ -166,24 +209,19 @@ func (s *Service) Login(ctx context.Context, username, password, userAgent, ip s
 	).Scan(&id, &hash, &disabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		secret.VerifyPassword(password, s.dummy())
-		return "", nil, ErrInvalidCredentials
+		return 0, ErrInvalidCredentials
 	}
 	if err != nil {
-		return "", nil, err
+		return 0, err
 	}
 	ok, err := secret.VerifyPassword(password, hash)
 	if err != nil {
-		return "", nil, err
+		return 0, err
 	}
 	if !ok || disabled.Valid {
-		return "", nil, ErrInvalidCredentials
+		return 0, ErrInvalidCredentials
 	}
-	token, err := s.StartSession(ctx, id, userAgent, ip)
-	if err != nil {
-		return "", nil, err
-	}
-	u, err := s.userByID(ctx, id)
-	return token, u, err
+	return id, nil
 }
 
 func (s *Service) dummy() string {
@@ -195,7 +233,7 @@ func (s *Service) dummy() string {
 
 // StartSession opens a new session for an existing user and returns the
 // cookie token. Login, setup and accepting an invite all end here.
-func (s *Service) StartSession(ctx context.Context, userID int64, userAgent, ip string) (string, error) {
+func (s *Service) StartSession(ctx context.Context, userID int64, c Client) (string, error) {
 	var role string
 	if err := s.db.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, userID).Scan(&role); err != nil {
 		return "", err
@@ -205,13 +243,14 @@ func (s *Service) StartSession(ctx context.Context, userID int64, userAgent, ip 
 		return "", err
 	}
 	now := s.now()
+	userAgent := c.UserAgent
 	if len(userAgent) > 300 {
 		userAgent = userAgent[:300]
 	}
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		hash, userID, now.Unix(), now.Unix(), now.Add(sessionTTL(role)).Unix(), userAgent, ip)
+		hash, userID, now.Unix(), now.Unix(), now.Add(sessionTTL(role)).Unix(), userAgent, c.IP)
 	if err != nil {
 		return "", err
 	}
@@ -499,6 +538,9 @@ func scanUser(r scanner, withSessions bool) (*User, error) {
 	}
 	return &u, nil
 }
+
+// User returns one account.
+func (s *Service) User(ctx context.Context, id int64) (*User, error) { return s.userByID(ctx, id) }
 
 func (s *Service) userByID(ctx context.Context, id int64) (*User, error) {
 	u, err := scanUser(s.db.QueryRowContext(ctx, userSelect+` FROM users u WHERE u.id = ?`, id), false)
