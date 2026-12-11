@@ -20,6 +20,10 @@ func TestAcceptsGzip(t *testing.T) {
 		"gzip;q=0":                false,
 		"*":                       true,
 		"identity":                false,
+		"*;q=0, gzip":             true,
+		"gzip;foo=1;q=0":          false,
+		"gzip; q=0.000":           false,
+		"*;q=0.5":                 true,
 	} {
 		if got := acceptsGzip(header); got != want {
 			t.Errorf("acceptsGzip(%q) = %v, want %v", header, got, want)

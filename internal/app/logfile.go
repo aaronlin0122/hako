@@ -54,10 +54,9 @@ func (l *logFile) Write(p []byte) (int, error) {
 		}
 	}
 	if l.size > 0 && l.size+int64(len(p)) > l.limit {
-		// A failed set-aside keeps writing where it can: losing the log
-		// is worse than a large one.
-		if err := l.rotate(); err != nil && l.f == nil {
-			return 0, err
+		l.rotate()
+		if l.f == nil {
+			return 0, errLogClosed
 		}
 	}
 	n, err := l.f.Write(p)
@@ -65,23 +64,31 @@ func (l *logFile) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// rotate sets the current file aside. Windows will not rename onto a file
-// that exists, so the older one goes first.
-func (l *logFile) rotate() error {
-	if err := l.f.Close(); err != nil {
-		return err
-	}
+var errLogClosed = errors.New("log file could not be reopened")
+
+// rotate sets the current file aside as path.1. Windows will not rename
+// onto a file that exists, nor away from one another program holds open,
+// so the file first moves to a name of its own: if that fails nothing is
+// lost, and the next try waits until another limit's worth is written.
+func (l *logFile) rotate() {
+	_ = l.f.Close()
 	l.f = nil
-	old := l.path + ".1"
-	if err := os.Remove(old); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		_ = l.open()
-		return err
+	aside := l.path + ".1"
+	moving := l.path + ".old"
+	// Left by a set-aside that could not finish: older than path.1 is.
+	_ = os.Remove(moving)
+	moved := os.Rename(l.path, moving) == nil
+	if moved {
+		if err := os.Remove(aside); err == nil || errors.Is(err, fs.ErrNotExist) {
+			_ = os.Rename(moving, aside)
+		}
 	}
-	renamed := os.Rename(l.path, old)
 	if err := l.open(); err != nil {
-		return err
+		return
 	}
-	return renamed
+	if !moved {
+		l.size = 0
+	}
 }
 
 func (l *logFile) Close() error {

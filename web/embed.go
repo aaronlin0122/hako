@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -108,17 +109,31 @@ func serveGzip(w http.ResponseWriter, r *http.Request, root fs.FS, name string) 
 	return true
 }
 
-// acceptsGzip reads an Accept-Encoding header: gzip, or *, not refused with
-// q=0.
+// acceptsGzip reads an Accept-Encoding header: gzip with a weight above
+// zero, or, when gzip is not named, * with one.
 func acceptsGzip(header string) bool {
+	gzipQ, anyQ := -1.0, -1.0
 	for _, part := range strings.Split(header, ",") {
-		coding, params, _ := strings.Cut(strings.TrimSpace(part), ";")
-		coding = strings.ToLower(strings.TrimSpace(coding))
-		if coding != "gzip" && coding != "*" {
-			continue
+		fields := strings.Split(part, ";")
+		coding := strings.ToLower(strings.TrimSpace(fields[0]))
+		q := 1.0
+		for _, f := range fields[1:] {
+			k, v, _ := strings.Cut(strings.TrimSpace(f), "=")
+			if strings.EqualFold(strings.TrimSpace(k), "q") {
+				if n, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
+					q = n
+				}
+			}
 		}
-		q := strings.ReplaceAll(strings.ToLower(params), " ", "")
-		return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+		switch coding {
+		case "gzip":
+			gzipQ = q
+		case "*":
+			anyQ = q
+		}
 	}
-	return false
+	if gzipQ >= 0 {
+		return gzipQ > 0
+	}
+	return anyQ > 0
 }

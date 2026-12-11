@@ -47,3 +47,37 @@ func TestLogFileSetsAsideAtItsLimit(t *testing.T) {
 		t.Fatalf("current again: %q", got)
 	}
 }
+
+func TestLogFileKeepsWritingWhenItCannotSetAside(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "hako.log")
+	if err := os.WriteFile(path+".1", []byte("older\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Nothing can move onto a folder that holds something.
+	if err := os.MkdirAll(filepath.Join(path+".old", "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	l, err := openLog(path, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	for _, line := range []string{"one 123456789\n", "two 123456789\n", "three 1234567\n"} {
+		if _, err := l.Write([]byte(line)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, _ := os.ReadFile(path)
+	if string(b) != "one 123456789\ntwo 123456789\nthree 1234567\n" {
+		t.Fatalf("current: %q", b)
+	}
+	if b, _ := os.ReadFile(path + ".1"); string(b) != "older\n" {
+		t.Fatalf("older log lost: %q", b)
+	}
+	// Each failed try starts the count again, so the next waits for
+	// another limit's worth.
+	if l.size != int64(len("three 1234567\n")) {
+		t.Fatalf("size after failed set-aside: %d", l.size)
+	}
+}

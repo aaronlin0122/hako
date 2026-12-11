@@ -88,6 +88,14 @@ func (s *Service) Works(ctx context.Context) ([]WorkSummary, error) {
 	return works, nil
 }
 
+// fileGone reports whether an episode's file is not there. One that is
+// there but cannot be read, such as for its permissions, is not gone: its
+// analysis fails and counts it as unreadable.
+func fileGone(root, path string) bool {
+	_, err := os.Stat(filepath.Join(root, filepath.FromSlash(path)))
+	return errors.Is(err, fs.ErrNotExist)
+}
+
 // countFiles fills in how many of the work's episode files are there.
 func (s *Service) countFiles(ctx context.Context, root string, w *WorkSummary) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT path FROM episodes WHERE work_id = ? AND path IS NOT NULL`, w.ID)
@@ -101,12 +109,13 @@ func (s *Service) countFiles(ctx context.Context, root string, w *WorkSummary) e
 			return err
 		}
 		w.Episodes++
-		fi, err := os.Stat(filepath.Join(root, filepath.FromSlash(path)))
-		if err != nil {
+		if fileGone(root, path) {
 			w.Missing++
 			continue
 		}
-		w.SizeBytes += fi.Size()
+		if fi, err := os.Stat(filepath.Join(root, filepath.FromSlash(path))); err == nil {
+			w.SizeBytes += fi.Size()
+		}
 	}
 	return rows.Err()
 }
@@ -156,11 +165,6 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 	return s.refreshWork(ctx, id)
 }
 
-// RemoveWork takes the work out of the library: its episodes, everyone's
-// progress and what was made from its files. With deleteFiles its folder
-// moves to the library's trash, deleted for good after 30 days; otherwise
-// the folder stays and shows up to be sorted again. Files an import linked
-// from elsewhere stay where they came from.
 // checkIdle returns ErrWorkBusy while an import into the work is queued or
 // running: its files are still being placed.
 func (s *Service) checkIdle(ctx context.Context, workID int64) error {
@@ -205,16 +209,19 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 	if err != nil {
 		return 0, err
 	}
-	var gone []int64
+	type episodeFile struct {
+		id   int64
+		path string
+	}
+	var gone []episodeFile
 	for rows.Next() {
-		var id int64
-		var path string
-		if err := rows.Scan(&id, &path); err != nil {
+		var e episodeFile
+		if err := rows.Scan(&e.id, &e.path); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(path))); errors.Is(err, fs.ErrNotExist) {
-			gone = append(gone, id)
+		if fileGone(root, e.path) {
+			gone = append(gone, e)
 		}
 	}
 	rows.Close()
@@ -226,11 +233,27 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 		return 0, err
 	}
 	defer tx.Rollback()
-	for _, id := range gone {
-		if _, err := tx.ExecContext(ctx, `UPDATE episodes SET path = NULL, size_bytes = 0, storage = NULL,
-			source_path = NULL WHERE id = ?`, id); err != nil {
+	// An import may have placed a file since the look, at another path or
+	// the same one: only a path still gone, and still the episode's, is
+	// taken off.
+	var forgot []int64
+	for _, e := range gone {
+		if !fileGone(root, e.path) {
+			continue
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE episodes SET path = NULL, size_bytes = 0, storage = NULL,
+			source_path = NULL WHERE id = ? AND path = ?`, e.id, e.path)
+		if err != nil {
 			return 0, err
 		}
+		if n, err := res.RowsAffected(); err != nil {
+			return 0, err
+		} else if n == 0 {
+			continue
+		}
+		id := e.id
+		forgot = append(forgot, id)
+
 		if _, err := tx.ExecContext(ctx, `DELETE FROM episode_subtitles WHERE episode_id = ?`, id); err != nil {
 			return 0, err
 		}
@@ -245,12 +268,17 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
-	for _, id := range gone {
+	for _, id := range forgot {
 		_ = os.RemoveAll(s.cacheDir(id))
 	}
-	return len(gone), nil
+	return len(forgot), nil
 }
 
+// RemoveWork takes the work out of the library: its episodes, everyone's
+// progress and what was made from its files. With deleteFiles its folder
+// moves to the library's trash, deleted for good after 30 days; otherwise
+// the folder stays and shows up to be sorted again. Files an import linked
+// from elsewhere stay where they came from.
 func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) error {
 	root, err := s.animeRoot(ctx)
 	if err != nil {
