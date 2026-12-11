@@ -3,6 +3,9 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,7 +25,16 @@ func fakeBangumi(t *testing.T) *bangumi.Client {
 		case "/v0/search/subjects":
 			fmt.Fprint(w, `{"data":[{"id":1,"name":"Test","name_cn":"測試","date":"2024-04-05","eps":3}]}`)
 		case "/v0/subjects/1":
-			fmt.Fprint(w, `{"id":1,"name":"Test","name_cn":"測試","date":"2024-04-05","eps":3}`)
+			fmt.Fprint(w, `{"id":1,"name":"Test","name_cn":"測試","date":"2024-04-05","eps":3,
+				"images":{"large":"https://lain.bgm.tv/pic/cover/l/1.jpg"}}`)
+		case "/pic/cover/l/1.jpg":
+			img := image.NewRGBA(image.Rect(0, 0, 900, 1270))
+			for y := range 1270 {
+				for x := range 900 {
+					img.Set(x, y, color.RGBA{uint8(x), uint8(y), uint8(x ^ y), 255})
+				}
+			}
+			_ = jpeg.Encode(w, img, nil)
 		case "/v0/episodes":
 			fmt.Fprint(w, `{"data":[{"id":1,"ep":1,"sort":1},{"id":2,"ep":2,"sort":2},{"id":3,"ep":3,"sort":3}],"total":3}`)
 		default:
@@ -32,8 +44,17 @@ func fakeBangumi(t *testing.T) *bangumi.Client {
 	t.Cleanup(srv.Close)
 	c := bangumi.New("test")
 	c.BaseURL = srv.URL
+	// Images come from Bangumi's image host; send those here too.
+	c.HTTP = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		r.URL.Scheme, r.URL.Host = "http", strings.TrimPrefix(srv.URL, "http://")
+		return http.DefaultTransport.RoundTrip(r)
+	})}
 	return c
 }
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func decode[T any](t *testing.T, w *httptest.ResponseRecorder) T {
 	t.Helper()

@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"image"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,6 +34,16 @@ func TestManageWorks(t *testing.T) {
 	}](t, w)
 	if len(works) != 1 || works[0].ID != started.WorkID || works[0].Episodes != 1 || works[0].SizeBytes != 10 {
 		t.Fatalf("works: %s", w.Body.String())
+	}
+
+	// Tiles get the poster scaled down; the work page the whole one.
+	poster := fmt.Sprintf("/api/anime/works/%d/poster", started.WorkID)
+	for query, want := range map[string]int{"": 900, "?size=small": 400} {
+		w := admin.do("GET", poster+query, nil)
+		expect(t, w, http.StatusOK)
+		if cfg, _, err := image.DecodeConfig(w.Body); err != nil || cfg.Width != want {
+			t.Errorf("poster%s: %d wide, %v; want %d", query, cfg.Width, err, want)
+		}
 	}
 
 	friend := inviteFriend(t, h, admin, "ming", true)
