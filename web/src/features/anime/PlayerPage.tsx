@@ -106,7 +106,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
               }}
             />
           ) : (
-            <div className="grid aspect-video place-items-center rounded-lg bg-black p-8 text-center text-player-muted">
+            <div className="grid aspect-video place-items-center rounded-lg bg-scrim p-8 text-center text-player-muted">
               {playback.error ? errorMessage(playback.error) : m.common_preparing()}
             </div>
           )}
@@ -128,8 +128,8 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
                 to="/watch/$workId/$episodeId"
                 params={{ workId, episodeId: e.id }}
                 className={cn(
-                  'flex items-center gap-3 rounded-md px-2 py-2 hover:bg-white/5',
-                  e.id === episodeId && 'bg-white/10',
+                  'flex items-center gap-3 rounded-md px-2 py-2 hover:bg-on-scrim/5',
+                  e.id === episodeId && 'bg-on-scrim/10',
                 )}
               >
                 <span className={cn('w-8 tabular-nums', e.id === episodeId ? 'text-accent' : 'text-player-muted')}>
@@ -164,7 +164,7 @@ function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, childr
             to="/works/$workId"
             params={{ workId }}
             aria-label={m.player_back()}
-            className="grid size-9 place-items-center rounded-md hover:bg-white/10"
+            className="grid size-9 place-items-center rounded-md hover:bg-on-scrim/10"
           >
             <svg
               width="18"
@@ -186,7 +186,7 @@ function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, childr
           <button
             type="button"
             onClick={onTogglePanel}
-            className="cursor-pointer rounded-md px-3 py-2 hover:bg-white/10"
+            className="cursor-pointer rounded-md px-3 py-2 hover:bg-on-scrim/10"
           >
             {panelOpen ? m.player_hide_episodes() : m.anime_episode_list()}
           </button>

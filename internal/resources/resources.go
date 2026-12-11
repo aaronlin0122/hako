@@ -357,8 +357,6 @@ func (s *Service) Search(ctx context.Context, q string, limit int) ([]Resource, 
 	return matching(list, q, limit), nil
 }
 
-// matching keeps up to limit resources whose title or description contains
-// q, as textfold compares them; a blank q keeps them all.
 // Sort is the order of the card wall.
 type Sort string
 
@@ -375,6 +373,8 @@ var sortOrders = map[Sort]string{
 	SortTitle:   `r.title COLLATE NOCASE, r.id`,
 }
 
+// matching keeps up to limit resources whose title or description contains
+// q, as textfold compares them; a blank q keeps them all.
 func matching(list []Resource, q string, limit int) []Resource {
 	q = strings.TrimSpace(q)
 	out := list[:0]

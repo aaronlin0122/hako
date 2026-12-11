@@ -278,7 +278,8 @@ func matchSubtitles(video string, number float64, subs []string) []string {
 	base := strings.TrimSuffix(video, filepath.Ext(video))
 	var byName []string
 	for _, s := range subs {
-		if strings.HasPrefix(s, base+".") {
+		// "ep12.5.sc.ass" belongs to episode 12.5, not 12.
+		if rest, ok := strings.CutPrefix(s, base+"."); ok && rest != "" && (rest[0] < '0' || rest[0] > '9') {
 			byName = append(byName, s)
 		}
 	}
@@ -557,7 +558,9 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 		(work_id, number, path, size_bytes, storage, source_path, added_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (work_id, number) DO UPDATE SET path = excluded.path, size_bytes = excluded.size_bytes,
-			storage = excluded.storage, source_path = excluded.source_path, added_at = excluded.added_at
+			storage = excluded.storage, source_path = excluded.source_path,
+			-- A better file for an episode that had one is not a new episode.
+			added_at = CASE WHEN episodes.path IS NULL THEN excluded.added_at ELSE episodes.added_at END
 		RETURNING id`,
 		w.id, it.Number, rel, fi.Size(), string(storage), it.Source, time.Now().Unix()).Scan(&episodeID)
 	if err != nil {

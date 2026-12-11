@@ -50,7 +50,7 @@ export function SettingsMenu({
         render={
           <button
             type="button"
-            className="grid size-10 cursor-pointer place-items-center rounded-md hover:bg-white/10"
+            className="grid size-10 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10"
           />
         }
       >
@@ -122,7 +122,7 @@ type SubmenuProps = {
 };
 
 const itemClass =
-  'flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2.5 outline-none data-[highlighted]:bg-white/10';
+  'flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2.5 outline-none data-[highlighted]:bg-on-scrim/10';
 
 function Submenu({ title, value, valueLabel, choices, onChange }: SubmenuProps) {
   return (

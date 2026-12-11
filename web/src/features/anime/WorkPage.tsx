@@ -174,14 +174,14 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
           </span>
         )}
         {e.available && (
-          <span className="absolute inset-0 grid place-items-center bg-black/0 transition group-hover:bg-black/30">
-            <span className="grid size-11 place-items-center rounded-full bg-white/90 text-black opacity-0 transition group-hover:opacity-100">
+          <span className="absolute inset-0 grid place-items-center bg-scrim/0 transition group-hover:bg-scrim/30">
+            <span className="grid size-11 place-items-center rounded-full bg-on-scrim/90 text-scrim opacity-0 transition group-hover:opacity-100">
               <IconPlay size={18} />
             </span>
           </span>
         )}
         {e.finished && (
-          <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] text-white">
+          <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-scrim/65 px-2 py-0.5 text-[11px] text-on-scrim">
             <IconCheck size={12} />
             {m.anime_watched()}
           </span>
@@ -189,7 +189,7 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
         {!e.finished && e.position > 0 && (
           <ProgressBar
             value={watchedFraction(e.position, e.durationSeconds)}
-            className="absolute inset-x-0 bottom-0 rounded-none bg-black/40"
+            className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
           />
         )}
       </div>

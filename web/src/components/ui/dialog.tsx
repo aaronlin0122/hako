@@ -27,7 +27,7 @@ export function Dialog({ open, onClose, title, wide, children }: DialogProps) {
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       className={cn(
-        'm-auto max-w-[calc(100%-32px)] rounded-xl bg-bg p-0 text-fg shadow-2xl backdrop:bg-black/30',
+        'm-auto max-w-[calc(100%-32px)] rounded-xl bg-bg p-0 text-fg shadow-2xl backdrop:bg-scrim/30',
         wide ? 'w-[760px]' : 'w-[520px]',
       )}
     >

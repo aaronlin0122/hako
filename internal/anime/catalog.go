@@ -239,7 +239,11 @@ func (s *Service) recent(ctx context.Context, cards map[int64]WorkCard) ([]Recen
 		return nil, err
 	}
 	// A library that is all new has nothing to point out.
-	if len(out) == len(cards) {
+	var first sql.NullInt64
+	if err := s.db.QueryRowContext(ctx, `SELECT MIN(added_at) FROM episodes WHERE path IS NOT NULL`).Scan(&first); err != nil {
+		return nil, err
+	}
+	if !first.Valid || first.Int64 >= since {
 		return nil, nil
 	}
 	return out[:min(len(out), recentMax)], nil

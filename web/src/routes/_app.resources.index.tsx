@@ -6,7 +6,7 @@ export const Route = createFileRoute('/_app/resources/')({
   validateSearch: z.object({
     category: z.enum(['software', 'book', 'music', 'other']).optional(),
     q: z.string().optional(),
-    sort: z.enum(['popular', 'title']).optional(),
+    sort: z.enum(['newest', 'popular', 'title']).optional(),
   }),
   component: function Resources() {
     const { user } = Route.useRouteContext();

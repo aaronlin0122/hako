@@ -18,7 +18,6 @@ import (
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
-	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/tmdb"
@@ -264,13 +263,14 @@ func TestImportThenWatch(t *testing.T) {
 	}
 
 	// Subtitles put beside the videos later, or taken away, are found when
-	// the work is analysed again.
+	// the work is analysed again (Reanalyze, which needs ffmpeg).
 	writeFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E02.cht.srt"), "later")
 	writeFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E020.ass"), "another episode's")
 	if err := os.Remove(filepath.Join(dir, "葬送的芙莉蓮 - S01E01.sc.ass")); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.Reanalyze(ctx, workID); err != nil && !errors.Is(err, media.ErrNoFFmpeg) {
+	writeFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E02.5.sc.ass"), "episode 2.5's")
+	if err := f.svc.findSubtitles(ctx, workID); err != nil {
 		t.Fatal(err)
 	}
 	subsOf := func(number int) []string {
@@ -332,6 +332,15 @@ func TestImportThenWatch(t *testing.T) {
 	if home, _ = f.svc.Home(ctx, f.user); len(home.Recent) != 1 || home.Recent[0].Work.ID != workID ||
 		home.Recent[0].NewEpisodes != 2 {
 		t.Fatalf("recent: %+v", home.Recent)
+	}
+	// Every work getting episodes, as when all of them are airing, still
+	// shows them.
+	if _, err := f.db.Exec(`INSERT INTO episodes (work_id, number, path, added_at) VALUES (99, 2, '舊作/02.mp4', ?)`,
+		time.Now().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if home, _ = f.svc.Home(ctx, f.user); len(home.Recent) != 2 {
+		t.Fatalf("recent with every work airing: %+v", home.Recent)
 	}
 	if _, err := f.db.Exec(`DELETE FROM works WHERE id = 99`); err != nil {
 		t.Fatal(err)
@@ -438,6 +447,23 @@ func TestImportThenWatch(t *testing.T) {
 	}
 	if _, err := f.svc.EpisodeFile(ctx, ep1ID); !errors.Is(err, ErrFileMissing) {
 		t.Errorf("missing file: %v", err)
+	}
+
+	// A better file for an episode already there is not a new episode.
+	if _, err := f.db.Exec(`UPDATE episodes SET added_at = 5 WHERE work_id = ? AND number = 1`, workID); err != nil {
+		t.Fatal(err)
+	}
+	_, again, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeCopy,
+		Items: []ImportItem{{Source: ep1, Number: 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := f.runJobs(t, again); j.Status != jobs.Done {
+		t.Fatalf("replacing a file: %+v", j)
+	}
+	var addedAt int64
+	if err := f.db.QueryRow(`SELECT added_at FROM episodes WHERE work_id = ? AND number = 1`, workID).Scan(&addedAt); err != nil || addedAt != 5 {
+		t.Errorf("replaced episode added_at = %d, %v; want 5", addedAt, err)
 	}
 }
 

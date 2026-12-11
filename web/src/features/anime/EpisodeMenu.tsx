@@ -31,7 +31,7 @@ export function EpisodeMenu({ episode, first, className }: { episode: Episode; f
         aria-label={m.anime_episode_menu()}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="grid size-8 cursor-pointer place-items-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80"
+        className="grid size-8 cursor-pointer place-items-center rounded-full bg-scrim/60 text-on-scrim backdrop-blur hover:bg-scrim/80"
       >
         <IconMore size={18} />
       </button>

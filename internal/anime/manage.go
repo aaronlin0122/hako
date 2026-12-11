@@ -244,11 +244,11 @@ func (s *Service) Reanalyze(ctx context.Context, id int64) error {
 	if !exists {
 		return ErrWorkNotFound
 	}
-	if err := s.findSubtitles(ctx, id); err != nil {
-		return err
-	}
 	if s.tools() == nil {
 		return media.ErrNoFFmpeg
+	}
+	if err := s.findSubtitles(ctx, id); err != nil {
+		return err
 	}
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM analysis_failures
 		WHERE episode_id IN (SELECT id FROM episodes WHERE work_id = ?)`, id); err != nil {

@@ -34,6 +34,9 @@
   /* QR codes stay dark on light in both themes, so every phone can scan them. */
   --c-qr-bg: #ffffff;
   --c-qr-fg: #000000;
+  /* Shade over pictures and video, and what sits on it, in both themes. */
+  --c-scrim: #000000;
+  --c-on-scrim: #ffffff;
   color-scheme: light;
 }
 
@@ -91,6 +94,8 @@
   --color-player-line: var(--c-player-line);
   --color-qr-bg: var(--c-qr-bg);
   --color-qr-fg: var(--c-qr-fg);
+  --color-scrim: var(--c-scrim);
+  --color-on-scrim: var(--c-on-scrim);
 
   --shadow-card: 0 1px 2px rgb(var(--c-shadow) / 0.06), 0 8px 24px -12px rgb(var(--c-shadow) / 0.18);
   --shadow-lift: 0 2px 4px rgb(var(--c-shadow) / 0.08), 0 18px 40px -16px rgb(var(--c-shadow) / 0.35);

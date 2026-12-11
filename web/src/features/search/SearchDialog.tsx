@@ -88,7 +88,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-label={m.search_title()}
-      className="mx-auto mt-[12vh] w-[600px] max-w-[calc(100%-24px)] overflow-hidden rounded-2xl border border-line bg-raised p-0 text-fg shadow-lift backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+      className="mx-auto mt-[12vh] w-[600px] max-w-[calc(100%-24px)] overflow-hidden rounded-2xl border border-line bg-raised p-0 text-fg shadow-lift backdrop:bg-scrim/40 backdrop:backdrop-blur-sm"
     >
       <div className="flex items-center gap-3 border-b border-line-soft px-4">
         <IconSearch className="shrink-0 text-fg-subtle" />

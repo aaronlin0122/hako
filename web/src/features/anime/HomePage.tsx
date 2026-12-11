@@ -134,8 +134,8 @@ function Hero({ item }: { item: ContinueItem }) {
           />
         </div>
       )}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-black/90 via-black/45 to-black/10" />
-      <div aria-hidden className="absolute inset-0 -z-10 hidden bg-linear-to-r from-black/70 to-transparent md:block" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-scrim/90 via-scrim/45 to-scrim/10" />
+      <div aria-hidden className="absolute inset-0 -z-10 hidden bg-linear-to-r from-scrim/70 to-transparent md:block" />
       <div className="flex min-h-[340px] items-end gap-8 p-6 md:min-h-[420px] md:p-10">
         <Poster
           workId={item.work.id}
@@ -145,19 +145,22 @@ function Hero({ item }: { item: ContinueItem }) {
           className="hidden w-[150px] shrink-0 shadow-lift lg:block"
         />
         <div className="flex max-w-[620px] flex-col gap-3">
-          <span className="text-[12px] font-semibold tracking-[0.12em] text-white/70">{m.anime_continue()}</span>
+          <span className="text-[12px] font-semibold tracking-[0.12em] text-on-scrim/70">{m.anime_continue()}</span>
           <h1 className="text-[30px] leading-tight font-bold md:text-[42px]">{item.work.title}</h1>
-          <span className="text-[15px] text-white/80">
+          <span className="text-[15px] text-on-scrim/80">
             {continueLabel(item.episode.number, item.position, item.duration)}
           </span>
           {item.position > 0 && (
-            <ProgressBar value={watchedFraction(item.position, item.duration)} className="max-w-[300px] bg-white/25" />
+            <ProgressBar
+              value={watchedFraction(item.position, item.duration)}
+              className="max-w-[300px] bg-on-scrim/25"
+            />
           )}
           <div className="mt-2 flex flex-wrap gap-2.5">
             <Link
               to="/watch/$workId/$episodeId"
               params={watch}
-              className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 font-semibold text-black transition hover:bg-white/90"
+              className="flex items-center gap-2 rounded-full bg-on-scrim px-5 py-2.5 font-semibold text-scrim transition hover:bg-on-scrim/90"
             >
               <IconPlay size={16} />
               {item.position > 0 ? m.anime_play_resume() : m.anime_play_start()}
@@ -165,13 +168,13 @@ function Hero({ item }: { item: ContinueItem }) {
             <Link
               to="/works/$workId"
               params={{ workId: watch.workId }}
-              className="rounded-full bg-white/15 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-white/25"
+              className="rounded-full bg-on-scrim/15 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-on-scrim/25"
             >
               {m.anime_work_page()}
             </Link>
             <HideButton
               workId={item.work.id}
-              className="rounded-full px-4 py-2.5 text-[14px] text-white/70 transition hover:bg-white/10 hover:text-white"
+              className="rounded-full px-4 py-2.5 text-[14px] text-on-scrim/70 transition hover:bg-on-scrim/10 hover:text-on-scrim"
             >
               {m.anime_continue_hide()}
             </HideButton>
@@ -214,7 +217,7 @@ function ContinueCard({ item }: { item: ContinueItem }) {
       <HideButton
         workId={item.work.id}
         label={m.anime_continue_hide()}
-        className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-black/80 [@media(hover:none)]:opacity-100"
+        className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-scrim/60 text-on-scrim opacity-0 backdrop-blur transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-scrim/80 [@media(hover:none)]:opacity-100"
       >
         <IconClose size={14} />
       </HideButton>
@@ -248,15 +251,15 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
             />
           </div>
         )}
-        <span className="absolute inset-0 grid place-items-center bg-black/0 transition group-hover:bg-black/30">
-          <span className="grid size-11 place-items-center rounded-full bg-white/90 text-black opacity-0 transition group-hover:opacity-100">
+        <span className="absolute inset-0 grid place-items-center bg-scrim/0 transition group-hover:bg-scrim/30">
+          <span className="grid size-11 place-items-center rounded-full bg-on-scrim/90 text-scrim opacity-0 transition group-hover:opacity-100">
             <IconPlay size={18} />
           </span>
         </span>
         {item.position > 0 && (
           <ProgressBar
             value={watchedFraction(item.position, item.duration)}
-            className="absolute inset-x-0 bottom-0 rounded-none bg-black/40"
+            className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
           />
         )}
       </div>

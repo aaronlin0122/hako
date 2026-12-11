@@ -71,10 +71,10 @@ function typing(e: KeyboardEvent): boolean {
 // or Tailscale, so start high and let it step down when the link is slow.
 const START_ESTIMATE = 8_000_000;
 
-const button = 'grid size-10 cursor-pointer place-items-center rounded-md hover:bg-white/10';
+const button = 'grid size-10 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
 /** A button over the picture, above the controls: skip the opening, or the next episode at the ending. */
 const overlayButton =
-  'absolute right-4 bottom-24 cursor-pointer rounded-md border border-white/30 bg-black/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-black/80';
+  'absolute right-4 bottom-24 cursor-pointer rounded-md border border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80';
 
 /** The video with its subtitles and controls. Mount one per episode. */
 export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, onPause, onEnded }: PlayerStageProps) {
@@ -92,7 +92,7 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 's' || typing(e)) return;
+      if ((e.key !== 's' && e.key !== 'S') || typing(e)) return;
       e.preventDefault();
       skipOpening(videoRef.current, opening);
     };
@@ -140,7 +140,7 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
   return (
     <I18nProvider locale="zh-TW">
       <VideoPlayer>
-        <Container className="group/player relative aspect-video overflow-hidden rounded-lg bg-black data-[user-active=false]:cursor-none">
+        <Container className="group/player relative aspect-video overflow-hidden rounded-lg bg-scrim data-[user-active=false]:cursor-none">
           {playback.mode === 'hls' ? (
             <HlsJsVideo {...media} source={source}>
               {storyboard}
@@ -158,7 +158,7 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
             delay={subtitleDelay}
           />
           <BufferingIndicator className="pointer-events-none absolute inset-0 hidden place-items-center data-[visible]:grid">
-            <span className="size-10 animate-spin rounded-full border-4 border-white/25 border-t-player-fg" />
+            <span className="size-10 animate-spin rounded-full border-4 border-on-scrim/25 border-t-player-fg" />
           </BufferingIndicator>
           {inOpening && (
             <button type="button" onClick={() => skipOpening(videoRef.current, opening)} className={overlayButton}>
@@ -177,15 +177,15 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
           )}
 
           <Controls.Root>
-            <Controls.Content className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/75 to-transparent px-4 pt-7 pb-3 text-player-fg transition-opacity data-[visible=false]:pointer-events-none data-[visible=false]:opacity-0">
+            <Controls.Content className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-scrim/75 to-transparent px-4 pt-7 pb-3 text-player-fg transition-opacity data-[visible=false]:pointer-events-none data-[visible=false]:opacity-0">
               <TimeSlider.Root className="group/slider relative flex h-4 cursor-pointer items-center">
-                <TimeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-[height] group-hover/slider:h-1.5">
-                  <TimeSlider.Buffer className="absolute inset-y-0 left-0 w-(--media-slider-buffer) bg-white/30" />
+                <TimeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-on-scrim/20 transition-[height] group-hover/slider:h-1.5">
+                  <TimeSlider.Buffer className="absolute inset-y-0 left-0 w-(--media-slider-buffer) bg-on-scrim/30" />
                   <TimeSlider.Fill className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-accent" />
                 </TimeSlider.Track>
                 <TimeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-accent opacity-0 group-hover/slider:opacity-100" />
                 {playback.storyboard && (
-                  <Slider.Thumbnail.Root className="pointer-events-none absolute bottom-6 left-(--media-slider-pointer) hidden -translate-x-1/2 overflow-hidden rounded border border-white/20 group-hover/slider:block">
+                  <Slider.Thumbnail.Root className="pointer-events-none absolute bottom-6 left-(--media-slider-pointer) hidden -translate-x-1/2 overflow-hidden rounded border border-on-scrim/20 group-hover/slider:block">
                     <Slider.Thumbnail.Image />
                   </Slider.Thumbnail.Root>
                 )}
@@ -239,7 +239,7 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
                     aria-label={m.player_volume()}
                     className="relative flex h-4 w-0 cursor-pointer items-center opacity-0 transition-all group-focus-within/volume:mr-2 group-focus-within/volume:w-20 group-focus-within/volume:opacity-100 group-hover/volume:mr-2 group-hover/volume:w-20 group-hover/volume:opacity-100"
                   >
-                    <VolumeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-white/20">
+                    <VolumeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-on-scrim/20">
                       <VolumeSlider.Fill className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-player-fg" />
                     </VolumeSlider.Track>
                     <VolumeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-fg" />
@@ -252,7 +252,7 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
                 <button
                   type="button"
                   onClick={() => skipOpening(videoRef.current, opening)}
-                  className="h-8 cursor-pointer rounded-full border border-white/25 px-3 text-sm hover:bg-white/10"
+                  className="h-8 cursor-pointer rounded-full border border-on-scrim/25 px-3 text-sm hover:bg-on-scrim/10"
                   title={inOpening ? undefined : m.player_skip_opening({ seconds: SKIP_OPENING })}
                   aria-label={inOpening ? undefined : m.player_skip_opening({ seconds: SKIP_OPENING })}
                 >

@@ -2,7 +2,9 @@ package anime
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -183,7 +185,7 @@ func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, e
 		return nil, media.ErrNoFFmpeg
 	}
 	info, err := s.tools().Probe(ctx, f.video)
-	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) && ctx.Err() == nil {
 		slog.Warn("episode file unreadable", "episode", f.id, "err", err)
 		return nil, ErrUnreadable
 	}
@@ -374,7 +376,11 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 		if err != nil {
 			return "", ErrFileMissing
 		}
-		dst := filepath.Join(s.cacheDir(id), "subs", track+"-"+strconv.FormatInt(fi.ModTime().UnixNano(), 36)+".ass")
+		// Key the cache by the file, not its place in the list, which
+		// changes when files are added.
+		key := sha256.Sum256([]byte(filepath.Base(sub)))
+		dst := filepath.Join(s.cacheDir(id), "subs",
+			"file-"+hex.EncodeToString(key[:6])+"-"+strconv.FormatInt(fi.ModTime().UnixNano(), 36)+".ass")
 		return dst, s.ensure(id, dst, func() error {
 			if isASS(sub) {
 				return media.ASSFromFile(sub, dst)
