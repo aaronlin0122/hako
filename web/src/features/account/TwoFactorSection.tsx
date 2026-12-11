@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { InfoTip } from '@/components/ui/info-tip';
 import { copyText } from '@/lib/clipboard';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
@@ -23,7 +24,10 @@ export function TwoFactorSection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.twofactor_title()}</h2>
-        <p className="text-fg-subtle">{m.twofactor_intro()}</p>
+        <p className="text-fg-subtle">
+          {m.twofactor_intro()}
+          <InfoTip>{m.twofactor_more()}</InfoTip>
+        </p>
       </div>
       {codes ? (
         <RecoveryCodes

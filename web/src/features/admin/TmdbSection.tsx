@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { InfoTip } from '@/components/ui/info-tip';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,10 @@ export function TmdbSection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.tmdb_title()}</h2>
-        <p className="text-fg-subtle">{m.tmdb_intro()}</p>
+        <p className="text-fg-subtle">
+          {m.tmdb_intro()}
+          <InfoTip>{m.tmdb_more()}</InfoTip>
+        </p>
         <a
           href="https://www.themoviedb.org/settings/api"
           target="_blank"

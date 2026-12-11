@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { InfoTip } from '@/components/ui/info-tip';
 import { useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, type BackupCopy, type BackupInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -46,13 +47,17 @@ export function BackupStatus() {
             {newest
               ? m.settings_backup_last({ when: formatWhen(newest.at), count: b.copies.length })
               : m.settings_backup_none_yet()}
+            <InfoTip>{m.settings_backup_more()}</InfoTip>
           </span>
           {b.sameDisk && <p className="text-accent">{m.settings_backup_same_disk()}</p>}
           {b.lowSpace && <p className="text-accent">{m.settings_backup_low_space({ free: formatBytes(b.free) })}</p>}
           {b.lastError && <p className="text-accent">{failureMessage(b.lastError)}</p>}
         </>
       ) : (
-        <p className="text-fg">{m.settings_backup_off()}</p>
+        <p className="text-fg">
+          {m.settings_backup_off()}
+          <InfoTip>{m.settings_backup_more()}</InfoTip>
+        </p>
       )}
       {failed && <p className="text-accent">{errorMessage(failed)}</p>}
       {stopping ? (
@@ -220,6 +225,7 @@ function ResourceMirror({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupI
           : r.on && r.synced
             ? m.settings_backup_resources_synced({ when: formatWhen(r.synced) })
             : m.settings_backup_resources_hint()}
+        <InfoTip>{m.settings_backup_resources_more()}</InfoTip>
       </p>
       {r.on && r.error && <p className="pl-6.5 text-accent">{failureMessage(r.error)}</p>}
       {toggle.error && <p className="pl-6.5 text-accent">{errorMessage(toggle.error)}</p>}

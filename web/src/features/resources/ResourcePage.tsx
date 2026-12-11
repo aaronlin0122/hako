@@ -91,7 +91,7 @@ function StatusNote({ r, admin }: { r: ResourceDetail; admin: boolean }) {
   const text = {
     draft: m.resource_note_draft({ button: admin ? m.resource_publish() : m.resource_submit() }),
     pending: m.resource_note_pending(),
-    rejected: m.resource_note_rejected({ reason: r.rejectReason ? `：${r.rejectReason}` : '。' }),
+    rejected: m.resource_note_rejected({ reason: r.rejectReason ? `：${r.rejectReason}。` : '。' }),
     published: '',
   }[r.status];
   if (!text) return null;

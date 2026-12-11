@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Link } from '@tanstack/react-router';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -50,7 +51,10 @@ export function SecuritySection() {
         </dd>
         <dt>{m.security_locks()}</dt>
         <dd className="flex flex-col gap-3">
-          <span>{m.security_locks_rule()}</span>
+          <span>
+            {m.security_locks_rule()}
+            <InfoTip>{m.security_locks_more()}</InfoTip>
+          </span>
           {locks.length === 0 ? (
             <span className="text-fg-subtle">{m.security_no_locks()}</span>
           ) : (
@@ -99,7 +103,10 @@ function Lifetimes() {
 
   return (
     <div className="flex flex-col gap-3">
-      <span>{m.security_lifetime_intro()}</span>
+      <span>
+        {m.security_lifetime_intro()}
+        <InfoTip>{m.security_lifetime_more()}</InfoTip>
+      </span>
       <div className="flex flex-col gap-1.5">
         <span className="text-[13px] text-fg-subtle">{m.security_friend()}</span>
         <Pills

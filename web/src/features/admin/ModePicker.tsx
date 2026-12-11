@@ -1,4 +1,5 @@
 import { cn } from '@/lib/cn';
+import { InfoTip } from '@/components/ui/info-tip';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
@@ -116,7 +117,11 @@ export function ModePicker({
       </div>
       <div className="flex flex-col gap-1 text-[13px] text-fg-muted">
         <span className="font-mono text-fg">→ {target}/</span>
-        <span className={cn(mode === 'copy' && !enough && 'text-accent')}>{note}</span>
+        <span className={cn(mode === 'copy' && !enough && 'text-accent')}>
+          {note}
+          {mode === 'link' && <InfoTip>{m.mode_link_more()}</InfoTip>}
+          {mode === 'move' && <InfoTip>{m.mode_move_more()}</InfoTip>}
+        </span>
         <span>{afterDelete}</span>
       </div>
     </section>

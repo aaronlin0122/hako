@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { InfoTip } from '@/components/ui/info-tip';
 import { $api, errorMessage, type Accent } from '@/api/client';
 import { invalidatePaths, statusQuery } from '@/api/queries';
 import { cn } from '@/lib/cn';
@@ -24,7 +25,10 @@ export function AppearanceSection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.appearance_title()}</h2>
-        <p className="text-fg-subtle">{m.appearance_intro()}</p>
+        <p className="text-fg-subtle">
+          {m.appearance_intro()}
+          <InfoTip>{m.appearance_more()}</InfoTip>
+        </p>
       </div>
       <div role="radiogroup" aria-label={m.appearance_accent()} className="flex flex-wrap gap-3">
         {accents.map((a) => {

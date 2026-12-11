@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { InfoTip } from '@/components/ui/info-tip';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { $api, errorMessage, type AdminWork } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -93,7 +94,16 @@ function Actions({ work: w, onImages }: { work: AdminWork; onImages: () => void 
       />
       <Row
         label={m.works_analyze()}
-        hint={analyze.isSuccess ? m.works_analyze_queued() : m.works_analyze_hint()}
+        hint={
+          analyze.isSuccess ? (
+            m.works_analyze_queued()
+          ) : (
+            <>
+              {m.works_analyze_hint()}
+              <InfoTip>{m.works_analyze_more()}</InfoTip>
+            </>
+          )
+        }
         busy={analyze.isPending}
         onClick={() => analyze.mutate(params)}
       />
@@ -115,7 +125,7 @@ function Actions({ work: w, onImages }: { work: AdminWork; onImages: () => void 
   );
 }
 
-type RowProps = { label: string; hint: string; busy?: boolean; onClick: () => void };
+type RowProps = { label: string; hint: ReactNode; busy?: boolean; onClick: () => void };
 
 function Row({ label, hint, busy, onClick }: RowProps) {
   return (

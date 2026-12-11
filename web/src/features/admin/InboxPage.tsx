@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { InfoTip } from '@/components/ui/info-tip';
 import { cardList } from '@/components/ui/card';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -29,7 +30,10 @@ export function InboxPage() {
     <div className="flex max-w-[960px] flex-col gap-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{m.admin_tab_inbox()}</h1>
-        <p className="text-fg-subtle">{m.inbox_intro()}</p>
+        <p className="text-fg-subtle">
+          {m.inbox_intro()}
+          <InfoTip>{m.inbox_more()}</InfoTip>
+        </p>
       </div>
       {waiting.length === 0 ? (
         <p className="py-8 text-fg-subtle">{m.inbox_empty()}</p>

@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { InfoTip } from '@/components/ui/info-tip';
 import { useState } from 'react';
 import { $api, errorMessage, failureMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -30,7 +31,10 @@ export function NetworkSection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.network_title()}</h2>
-        <p className="text-fg-subtle">{m.network_intro()}</p>
+        <p className="text-fg-subtle">
+          {m.network_intro()}
+          <InfoTip>{m.network_more()}</InfoTip>
+        </p>
       </div>
       <form
         className="flex flex-col gap-4"

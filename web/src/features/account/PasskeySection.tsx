@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { InfoTip } from '@/components/ui/info-tip';
 import { useState, type ReactNode } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths, statusQuery } from '@/api/queries';
@@ -23,7 +24,10 @@ export function PasskeySection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.passkey_title()}</h2>
-        <p className="text-fg-subtle">{m.passkey_intro()}</p>
+        <p className="text-fg-subtle">
+          {m.passkey_intro()}
+          <InfoTip>{m.passkey_more()}</InfoTip>
+        </p>
       </div>
       {data.passkeys.length > 0 && (
         <ul className="flex flex-col">
