@@ -1,3 +1,4 @@
+import { buttonVariants } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -140,11 +141,7 @@ function Progress({ resourceId, jobId, onAgain }: { resourceId: number; jobId: n
         </p>
       )}
       <div className="flex gap-2">
-        <Link
-          to="/resources/$id"
-          params={{ id: resourceId }}
-          className="rounded-lg bg-primary px-4 py-2.5 font-medium text-on-primary hover:opacity-90"
-        >
+        <Link to="/resources/$id" params={{ id: resourceId }} className={buttonVariants()}>
           {m.resource_import_open()}
         </Link>
         <Button variant="ghost" onClick={onAgain}>

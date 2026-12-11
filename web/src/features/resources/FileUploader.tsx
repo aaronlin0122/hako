@@ -75,7 +75,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
           add(e.dataTransfer.files);
         }}
         className={cn(
-          'flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-8 text-center',
+          'flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-8 text-center',
           dragging ? 'border-fg bg-hover' : 'border-line',
         )}
       >

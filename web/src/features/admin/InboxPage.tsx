@@ -65,7 +65,7 @@ export function InboxPage() {
 }
 
 const linkButton =
-  'inline-flex h-8 items-center rounded-lg border border-line bg-bg px-3 text-[13px] font-medium text-fg hover:bg-hover';
+  'inline-flex h-8 items-center rounded-xl border border-line bg-raised px-3 text-[13px] font-medium text-fg hover:bg-hover';
 
 function Row({ e }: { e: Entry }) {
   const queryClient = useQueryClient();

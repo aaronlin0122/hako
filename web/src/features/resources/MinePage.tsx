@@ -17,13 +17,13 @@ const statusLabel = {
 export function MinePage() {
   const { data } = $api.useSuspenseQuery('get', '/resources/mine');
   return (
-    <main className="mx-auto flex max-w-[880px] flex-col gap-7 px-6 pt-4 pb-24">
-      <Link to="/resources" className="self-start text-fg-subtle hover:text-fg">
+    <main className="mx-auto flex max-w-[880px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
+      <Link to="/resources" className="self-start text-[14px] text-fg-subtle hover:text-fg">
         {m.back_to_resources()}
       </Link>
-      <h1 className="text-[28px] font-bold">{m.mine_title()}</h1>
+      <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
       {data.quotaBytes > 0 && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 rounded-2xl border border-line bg-raised p-4 shadow-card">
           <div className="flex justify-between text-fg-muted">
             <span>{m.mine_quota()}</span>
             <span className="tabular-nums">
@@ -36,7 +36,7 @@ export function MinePage() {
       {data.resources.length === 0 ? (
         <p className="py-12 text-center text-fg-subtle">{m.mine_empty()}</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className="flex flex-col divide-y divide-line-soft overflow-hidden rounded-2xl border border-line bg-raised">
           {data.resources.map((r) => (
             <Row key={r.id} r={r} />
           ))}
@@ -48,8 +48,8 @@ export function MinePage() {
 
 function Row({ r }: { r: ResourceCard }) {
   return (
-    <li className="border-b border-line-soft">
-      <Link to="/resources/$id" params={{ id: r.id }} className="flex flex-col gap-1 py-3.5 hover:bg-hover">
+    <li>
+      <Link to="/resources/$id" params={{ id: r.id }} className="flex flex-col gap-1 px-4 py-3.5 hover:bg-hover">
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1 truncate font-medium">{r.title}</span>
           <span

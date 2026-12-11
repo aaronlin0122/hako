@@ -17,9 +17,9 @@ export const devicesQuery = $api.queryOptions('get', '/auth/sessions');
 /** The viewer's own account: devices, password, passkeys and two-step verification. */
 export function AccountPage({ user }: { user: User }) {
   return (
-    <main className="mx-auto flex max-w-[720px] flex-col gap-12 px-6 pt-4 pb-24">
+    <main className="mx-auto flex max-w-[720px] flex-col gap-12 px-5 pt-6 pb-24 md:pt-8">
       <div className="flex flex-col gap-1">
-        <h1 className="text-[28px] font-bold">{m.account_title()}</h1>
+        <h1 className="text-[28px] font-bold tracking-tight">{m.account_title()}</h1>
         <p className="text-fg-muted">
           {user.displayName}（{user.username}）
         </p>
@@ -32,26 +32,38 @@ export function AccountPage({ user }: { user: User }) {
   );
 }
 
+const shownDevices = 5;
+
 function Devices() {
   const { data: devices } = useSuspenseQuery(devicesQuery);
+  const [all, setAll] = useState(false);
   const queryClient = useQueryClient();
-  const end = $api.useMutation('delete', '/auth/sessions/{id}', {
-    onSettled: () => invalidatePaths(queryClient, '/auth/sessions'),
-  });
+  const onSettled = () => invalidatePaths(queryClient, '/auth/sessions');
+  const end = $api.useMutation('delete', '/auth/sessions/{id}', { onSettled });
+  const endOthers = $api.useMutation('delete', '/auth/sessions', { onSettled });
+  const others = devices.length - 1;
+  const error = end.error ?? endOthers.error;
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{m.account_devices()}</h2>
-        <p className="text-fg-subtle">{m.account_devices_intro()}</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-1 flex-col gap-1">
+          <h2 className="text-xl font-semibold">{m.account_devices()}</h2>
+          <p className="text-fg-subtle">{m.account_devices_intro()}</p>
+        </div>
+        {others > 0 && (
+          <Button variant="outline" size="sm" disabled={endOthers.isPending} onClick={() => endOthers.mutate({})}>
+            {m.account_end_others({ count: others })}
+          </Button>
+        )}
       </div>
-      <ul className="flex flex-col">
-        {devices.map((d) => (
-          <li key={d.id} className="flex items-center gap-4 border-b border-line-soft py-3 last:border-b-0">
+      <ul className="flex flex-col divide-y divide-line-soft overflow-hidden rounded-2xl border border-line bg-raised">
+        {(all ? devices : devices.slice(0, shownDevices)).map((d) => (
+          <li key={d.id} className="flex items-center gap-4 px-4 py-3">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="font-medium">
                 {deviceName(d.userAgent)}
                 {d.current && (
-                  <span className="ml-2 rounded-full bg-surface px-2 py-0.5 text-xs font-normal text-fg-muted">
+                  <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-normal text-accent">
                     {m.account_this_device()}
                   </span>
                 )}
@@ -76,10 +88,21 @@ function Devices() {
             )}
           </li>
         ))}
+        {devices.length > shownDevices && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setAll(!all)}
+              className="w-full cursor-pointer px-4 py-3 text-center text-[14px] text-fg-muted hover:bg-hover hover:text-fg"
+            >
+              {all ? m.common_show_less() : m.account_devices_all({ count: devices.length })}
+            </button>
+          </li>
+        )}
       </ul>
-      {end.isError && (
+      {error && (
         <p role="alert" className="text-accent">
-          {errorMessage(end.error)}
+          {errorMessage(error)}
         </p>
       )}
     </section>

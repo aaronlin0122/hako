@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { meQuery } from '@/api/queries';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AuthLayout } from './AuthLayout';
 import { PasswordStrength } from './PasswordStrength';
@@ -28,7 +28,7 @@ export function ResetPage({ token }: { token: string }) {
   if (reset.isError) {
     return (
       <AuthLayout title={m.link_unusable()} intro={m.reset_unusable_intro()}>
-        <Link to="/login" className="self-start rounded-lg border border-line px-4 py-2.5 hover:bg-hover">
+        <Link to="/login" className={buttonVariants({ variant: 'outline', className: 'self-start' })}>
           {m.auth_back_to_login()}
         </Link>
       </AuthLayout>

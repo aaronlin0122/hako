@@ -64,7 +64,7 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
           value={typed}
           placeholder={m.picker_places()}
           onChange={(e) => setTyped(e.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-md border border-line bg-bg px-3 font-mono text-[13px] outline-none placeholder:text-fg-faint focus:border-fg"
+          className="h-9 min-w-0 flex-1 rounded-md border border-line bg-bg px-3 font-mono text-[13px] outline-none placeholder:text-fg-faint focus:border-accent"
         />
       </form>
 

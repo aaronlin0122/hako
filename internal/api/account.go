@@ -116,6 +116,22 @@ func (s *server) registerAccount() {
 	})
 
 	huma.Register(s.api, huma.Operation{
+		OperationID:   "endOtherDevices",
+		Method:        http.MethodDelete,
+		Path:          "/auth/sessions",
+		Summary:       "Log out every device but this one",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *cookieInput) (*struct{}, error) {
+		if err := s.deps.Auth.EndOtherSessions(ctx, currentUser(ctx).ID, sessionToken(in.Cookie)); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.SessionEnded, "")
+		return nil, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
 		OperationID:   "changePassword",
 		Method:        http.MethodPut,
 		Path:          "/auth/password",

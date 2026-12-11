@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { api, type User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
+import { Logo } from '@/components/ui/logo';
 import { IconAdmin, IconAnime, IconBox, IconLogout, IconUser } from '@/components/ui/icons';
 import { canWatchAnime } from '@/features/auth/guard';
 import { cn } from '@/lib/cn';
@@ -31,13 +32,8 @@ export function AppHeader({ user }: { user: User }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line-soft bg-bg/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-6 px-5 md:px-10">
-        <Link to={anime ? '/' : '/resources'} className="flex items-center gap-2 text-lg font-bold tracking-tight">
-          <span aria-hidden className="grid size-7 place-items-center rounded-lg bg-accent text-on-accent">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z" />
-            </svg>
-          </span>
-          hako
+        <Link to={anime ? '/' : '/resources'}>
+          <Logo />
         </Link>
         <nav aria-label={m.nav_main()} className="hidden flex-1 gap-1 md:flex">
           {anime && (

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { z } from 'zod';
 import { $api, errorMessage, type Permissions } from '@/api/client';
 import { meQuery } from '@/api/queries';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes, formatDate } from '@/lib/format';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
@@ -55,7 +55,7 @@ export function InvitePage({ token }: { token: string }) {
   if (invite.isError) {
     return (
       <AuthLayout title={m.link_unusable()} intro={m.invite_unusable_intro()}>
-        <Link to="/login" className="self-start rounded-lg border border-line px-4 py-2.5 hover:bg-hover">
+        <Link to="/login" className={buttonVariants({ variant: 'outline', className: 'self-start' })}>
           {m.auth_back_to_login()}
         </Link>
       </AuthLayout>

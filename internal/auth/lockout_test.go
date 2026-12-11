@@ -168,7 +168,19 @@ func TestDevicesAndPasswordChange(t *testing.T) {
 	if _, err := s.Authenticate(ctx, laptop); err != nil {
 		t.Fatalf("this device was logged out: %v", err)
 	}
-	if _, _, err := login(s, ctx, "aaron", next, Client{}); err != nil {
+	other, _, err := login(s, ctx, "aaron", next, Client{})
+	if err != nil {
 		t.Fatalf("new password: %v", err)
+	}
+
+	// Logging out every other device keeps only this one.
+	if err := s.EndOtherSessions(ctx, u.ID, laptop); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Authenticate(ctx, other); !errors.Is(err, ErrNotAuthenticated) {
+		t.Fatalf("other device still logged in: %v", err)
+	}
+	if devices, _ := s.Sessions(ctx, u.ID, laptop); len(devices) != 1 || !devices[0].Current {
+		t.Fatalf("devices after ending the others = %+v", devices)
 	}
 }

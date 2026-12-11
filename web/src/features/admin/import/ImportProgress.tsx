@@ -1,3 +1,4 @@
+import { buttonVariants } from '@/components/ui/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
@@ -50,11 +51,7 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
         </p>
       )}
       <div className="flex gap-2">
-        <Link
-          to="/works/$workId"
-          params={{ workId }}
-          className="rounded-lg bg-primary px-4 py-2.5 font-medium text-on-primary hover:opacity-90"
-        >
+        <Link to="/works/$workId" params={{ workId }} className={buttonVariants()}>
           {m.import_open_work()}
         </Link>
         <Button variant="ghost" onClick={onAgain}>

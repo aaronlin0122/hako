@@ -69,7 +69,7 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
           maxLength={5000}
           value={fields.description}
           onChange={(e) => set({ description: e.target.value })}
-          className="rounded-lg border border-line bg-bg px-3 py-2.5 outline-none focus:border-fg"
+          className="rounded-xl border border-line bg-raised px-3 py-2.5 outline-none focus:border-accent"
         />
       </div>
       {withNote && (

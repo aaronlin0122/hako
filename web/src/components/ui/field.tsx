@@ -23,7 +23,7 @@ export function Field({ label, hint, error, mono, className, onValueChange, ...i
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? describedBy : undefined}
         className={cn(
-          'h-11 rounded-lg border border-line bg-bg px-3 text-fg outline-none placeholder:text-fg-faint focus:border-fg',
+          'h-11 rounded-xl border border-line bg-raised px-3 text-fg outline-none placeholder:text-fg-faint focus:border-accent',
           error && 'border-accent',
           mono && 'font-mono text-[13px]',
         )}

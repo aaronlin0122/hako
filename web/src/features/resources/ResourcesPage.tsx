@@ -1,3 +1,4 @@
+import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
@@ -14,8 +15,6 @@ type ResourcesPageProps = {
   onSearch: (next: { category?: Category | undefined; q?: string }) => void;
 };
 
-const tab = 'flex items-baseline gap-1.5 -mb-px border-b-2 pt-2.5 pb-3';
-
 /** The card wall: every published resource, by category, with a search box. */
 export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProps) {
   const deferredQ = useDeferredValue(q);
@@ -30,39 +29,42 @@ export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProp
   const canUpload = user.role === 'admin' || user.canUpload;
 
   return (
-    <main className="mx-auto flex max-w-[1240px] flex-col gap-7 px-6 pt-4 pb-24 md:px-12">
+    <main className="mx-auto flex max-w-[1320px] flex-col gap-7 px-5 pt-6 pb-24 md:px-10 md:pt-8">
       <div className="flex flex-wrap items-end gap-4">
-        <h1 className="flex-1 text-[28px] font-bold">{m.resources_title()}</h1>
+        <h1 className="flex-1 text-[28px] font-bold tracking-tight">{m.resources_title()}</h1>
         <input
           type="search"
           aria-label={m.resources_search()}
           placeholder={m.resources_search_placeholder()}
           value={q}
           onChange={(e) => onSearch({ q: e.target.value })}
-          className="h-10 w-64 max-w-full rounded-lg border border-line bg-bg px-3 outline-none placeholder:text-fg-faint focus:border-fg"
+          className="h-10 w-full rounded-full sm:w-64 sm:max-w-full border border-line bg-raised px-4 outline-none placeholder:text-fg-faint focus:border-accent"
         />
         {canUpload && (
-          <Link to="/resources/mine" className="h-10 content-center rounded-lg border border-line px-4 hover:bg-hover">
+          <Link to="/resources/mine" className={buttonVariants({ variant: 'outline' })}>
             {m.mine_title()}
           </Link>
         )}
         {canUpload && (
-          <Link
-            to="/resources/new"
-            className="h-10 content-center rounded-lg bg-primary px-4 font-medium text-on-primary hover:opacity-90"
-          >
+          <Link to="/resources/new" className={buttonVariants()}>
             {user.role === 'admin' ? m.new_resource_admin() : m.new_resource_friend()}
           </Link>
         )}
       </div>
 
       {(list.data?.myPending ?? 0) > 0 && (
-        <Link to="/resources/mine" className="rounded-lg bg-surface px-4 py-3 text-fg-muted hover:bg-hover">
+        <Link
+          to="/resources/mine"
+          className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-fg hover:bg-accent/15"
+        >
           {m.resources_my_pending({ count: list.data?.myPending ?? 0 })}
         </Link>
       )}
 
-      <nav aria-label={m.resource_category()} className="flex flex-wrap gap-7 border-b border-line">
+      <nav
+        aria-label={m.resource_category()}
+        className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
+      >
         {[
           { value: undefined, label: m.resources_all(), count: total },
           ...categories.map((c) => ({ ...c, count: counts?.[c.value] })),
@@ -75,13 +77,14 @@ export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProp
               aria-current={on ? 'page' : undefined}
               onClick={() => onSearch({ category: c.value })}
               className={cn(
-                tab,
-                'cursor-pointer',
-                on ? 'border-fg font-semibold text-fg' : 'border-transparent text-fg-subtle hover:text-fg',
+                'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 transition-colors',
+                on ? 'border-fg bg-fg font-semibold text-bg' : 'border-line bg-raised text-fg-muted hover:text-fg',
               )}
             >
               {c.label}
-              {c.count !== undefined && <span className="text-[13px] text-fg-faint tabular-nums">{c.count}</span>}
+              {c.count !== undefined && (
+                <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-faint')}>{c.count}</span>
+              )}
             </button>
           );
         })}
@@ -96,7 +99,7 @@ export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProp
           {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}
         </p>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-x-6 gap-y-9">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
           {list.data?.resources.map((r) => (
             <li key={r.id}>
               <Card resource={r} />
@@ -121,9 +124,13 @@ export function metaLine(r: ResourceCard): string {
 
 function Card({ resource: r }: { resource: ResourceCard }) {
   return (
-    <Link to="/resources/$id" params={{ id: r.id }} className="group flex flex-col gap-3">
-      <Cover src={coverURL(r)} category={r.category} className="transition-opacity group-hover:opacity-90" />
-      <div className="flex flex-col gap-1">
+    <Link
+      to="/resources/$id"
+      params={{ id: r.id }}
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-raised shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
+    >
+      <Cover src={coverURL(r)} category={r.category} className="rounded-none" />
+      <div className="flex flex-col gap-1 p-4">
         <span className="line-clamp-2 font-semibold">{r.title}</span>
         <span className="text-[13px] text-fg-subtle">{metaLine(r)}</span>
       </div>

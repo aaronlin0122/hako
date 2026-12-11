@@ -1235,7 +1235,8 @@ export interface paths {
     get: operations['listDevices'];
     put?: never;
     post?: never;
-    delete?: never;
+    /** Log out every device but this one */
+    delete: operations['endOtherDevices'];
     options?: never;
     head?: never;
     patch?: never;
@@ -5713,6 +5714,35 @@ export interface operations {
         content: {
           'application/json': components['schemas']['Device'][];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  endOtherDevices: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

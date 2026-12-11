@@ -68,6 +68,14 @@ func (s *Service) EndSession(ctx context.Context, userID, sessionID int64) error
 	return nil
 }
 
+// EndOtherSessions logs out every device of a user but the one the request
+// comes from (currentToken).
+func (s *Service) EndOtherSessions(ctx context.Context, userID int64, currentToken string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`,
+		userID, secret.HashToken(currentToken))
+	return err
+}
+
 // ChangePassword sets a new password after checking the current one, and
 // logs out every other device. From the internet a wrong current password
 // counts towards the account's login lock, so a stolen session cannot be

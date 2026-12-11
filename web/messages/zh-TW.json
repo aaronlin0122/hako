@@ -97,6 +97,8 @@
   "account_devices": "登入中的裝置",
   "account_devices_intro": "手機掉了或在別人的電腦登入過，可以在這裡把它登出。",
   "account_this_device": "這台裝置",
+  "account_end_others": "登出其他 {count} 台裝置",
+  "account_devices_all": "顯示全部 {count} 台裝置",
   "account_device_detail": "{ip} · 最後使用 {lastSeen} · {since}登入",
   "account_password": "改密碼",
   "account_password_intro": "改好後，除了這台以外的裝置都會登出。",

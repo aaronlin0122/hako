@@ -1,3 +1,4 @@
+import { buttonVariants } from '@/components/ui/button';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -33,13 +34,10 @@ export function WorksPage() {
             onChange={(e) => setFilter(e.target.value)}
             placeholder={m.works_filter()}
             aria-label={m.works_filter()}
-            className="h-10 w-56 rounded-lg border border-line bg-bg px-3 outline-none focus:border-fg-muted"
+            className="h-10 w-56 rounded-xl border border-line bg-raised px-3 outline-none focus:border-accent-muted"
           />
         )}
-        <Link
-          to="/admin/anime/import"
-          className="inline-flex h-10 items-center rounded-lg bg-primary px-4 font-medium text-on-primary hover:opacity-90"
-        >
+        <Link to="/admin/anime/import" className={buttonVariants()}>
           {m.admin_import_anime()}
         </Link>
       </div>

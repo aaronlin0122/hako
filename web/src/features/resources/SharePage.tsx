@@ -1,3 +1,4 @@
+import { Logo } from '@/components/ui/logo';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { $api, errorMessage } from '@/api/client';
@@ -34,9 +35,13 @@ export function SharePage({ token }: { token: string }) {
   return (
     <Shell>
       <div className="grid gap-8 md:grid-cols-[minmax(0,440px)_1fr]">
-        <Cover src={r.hasCover ? `${base}/cover` : undefined} category={r.category} />
+        <Cover
+          src={r.hasCover ? `${base}/cover` : undefined}
+          category={r.category}
+          className="rounded-2xl shadow-card"
+        />
         <div className="flex flex-col gap-6">
-          <h1 className="text-[28px] leading-tight font-bold break-words">{r.title}</h1>
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight break-words md:text-[34px]">{r.title}</h1>
           <Facts
             rows={[
               [m.fact_size(), formatBytes(r.sizeBytes)],
@@ -51,18 +56,18 @@ export function SharePage({ token }: { token: string }) {
           {share.data.expiresAt && (
             <p className="text-[13px] text-fg-subtle">{m.share_expires({ date: formatDate(share.data.expiresAt) })}</p>
           )}
+          <Description text={r.description} />
         </div>
       </div>
       <FileList files={r.files} href={(f) => `${base}/files/${f.id}`} />
-      <Description text={r.description} />
     </Shell>
   );
 }
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto flex max-w-[1100px] flex-col gap-8 px-6 pt-8 pb-24 md:px-12">
-      <span className="text-xl font-bold tracking-tight">hako</span>
+    <main className="mx-auto flex max-w-[1100px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
+      <Logo />
       {children}
     </main>
   );

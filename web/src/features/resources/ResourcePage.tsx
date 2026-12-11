@@ -23,18 +23,18 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
   const base = `/api/resources/${r.id}`;
 
   return (
-    <main className="mx-auto flex max-w-[1240px] flex-col gap-8 px-6 pt-4 pb-24 md:px-12">
-      <Link to="/resources" className="self-start text-fg-subtle hover:text-fg">
+    <main className="mx-auto flex max-w-[1320px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
+      <Link to="/resources" className="self-start text-[14px] text-fg-subtle hover:text-fg">
         {m.back_to_resources()}
       </Link>
       <StatusNote r={r} />
       <div className="grid gap-8 md:grid-cols-[minmax(0,440px)_1fr]">
         <div className="flex flex-col gap-2">
-          <Cover src={coverURL(r)} category={r.category} />
+          <Cover src={coverURL(r)} category={r.category} className="rounded-2xl shadow-card" />
           {r.canEdit && <CoverPicker id={r.id} />}
         </div>
         <div className="flex flex-col gap-6">
-          <h1 className="text-[28px] leading-tight font-bold break-words">{r.title}</h1>
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight break-words md:text-[34px]">{r.title}</h1>
           <Facts
             rows={[
               [m.fact_size(), formatBytes(r.sizeBytes)],
@@ -57,17 +57,17 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
             )}
             {r.canEdit && <DeleteButton r={r} />}
           </div>
+          <Description text={r.description} />
         </div>
       </div>
 
-      {r.canEditFiles && <FileUploader resourceId={r.id} />}
       <FileList
         files={r.files}
         href={(f) => `${base}/files/${f.id}`}
         actions={r.canEditFiles ? (f) => <RemoveFile resourceId={r.id} fileId={f.id} /> : undefined}
       />
+      {r.canEditFiles && <FileUploader resourceId={r.id} />}
       {r.status === 'draft' && <SubmitBar r={r} user={user} />}
-      <Description text={r.description} />
 
       {r.canShare && <ShareDialog resourceId={r.id} title={r.title} open={sharing} onClose={() => setSharing(false)} />}
       <Dialog open={editing} onClose={() => setEditing(false)} title={m.common_edit()}>
@@ -85,7 +85,7 @@ function StatusNote({ r }: { r: ResourceDetail }) {
     published: '',
   }[r.status];
   if (!text) return null;
-  return <p className="rounded-lg bg-surface px-4 py-3 text-fg-muted">{text}</p>;
+  return <p className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-3">{text}</p>;
 }
 
 function SubmitBar({ r, user }: { r: ResourceDetail; user: User }) {
