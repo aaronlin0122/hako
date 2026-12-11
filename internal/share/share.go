@@ -236,24 +236,31 @@ func (s *Service) recentFailures(key failureKey) int {
 	return len(kept)
 }
 
-// List returns the live links to t, newest first.
-func (s *Service) List(ctx context.Context, t Target) ([]Link, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, password_hash IS NOT NULL, created_by, created_at, expires_at
+// List returns the live links to t, or to anything when t is nil, newest
+// first.
+func (s *Service) List(ctx context.Context, t *Target) ([]Link, error) {
+	where, args := `1`, []any{}
+	if t != nil {
+		where, args = `target_kind = ? AND target_id = ?`, []any{t.Kind, t.ID}
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, target_kind, target_id, password_hash IS NOT NULL, created_by,
+			created_at, expires_at
 		FROM share_links
-		WHERE target_kind = ? AND target_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
-		ORDER BY created_at DESC, id DESC`, t.Kind, t.ID, s.now().Unix())
+		WHERE `+where+` AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
+		ORDER BY created_at DESC, id DESC`, append(args, s.now().Unix())...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	links := []Link{}
 	for rows.Next() {
-		l := Link{Target: t}
+		var l Link
 		var (
 			created int64
 			expires sql.NullInt64
 		)
-		if err := rows.Scan(&l.ID, &l.HasPassword, &l.CreatedBy, &created, &expires); err != nil {
+		if err := rows.Scan(&l.ID, &l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CreatedBy, &created,
+			&expires); err != nil {
 			return nil, err
 		}
 		l.CreatedAt = time.Unix(created, 0)

@@ -648,6 +648,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/shares': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every live share link */
+    get: operations['listAllShares'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/tmdb': {
     parameters: {
       query?: never;
@@ -1895,6 +1912,23 @@ export interface components {
        * @description 0 for a guest or a failed login
        */
       userId: number;
+    };
+    AdminShareLink: {
+      /** Format: date-time */
+      createdAt: string;
+      /** @description Display name of who made it; empty if the account is gone */
+      createdBy: string;
+      /**
+       * Format: date-time
+       * @description Absent when it never expires
+       */
+      expiresAt?: string;
+      hasPassword: boolean;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      resourceId: number;
+      title: string;
     };
     AdminUser: {
       /**
@@ -4780,6 +4814,35 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SessionLifetimes'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listAllShares: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminShareLink'][];
         };
       };
       /** @description Error */

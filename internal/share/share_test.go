@@ -46,15 +46,21 @@ func TestLinkExpiresAndRevokes(t *testing.T) {
 	if _, err := s.Open(ctx, token+"x", ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("wrong token: got %v", err)
 	}
-	if links, _ := s.List(ctx, target); len(links) != 1 || links[0].ID != link.ID {
+	if links, _ := s.List(ctx, &target); len(links) != 1 || links[0].ID != link.ID || links[0].Target != target {
 		t.Fatalf("list: %+v", links)
+	}
+	if all, _ := s.List(ctx, nil); len(all) != 1 || all[0].Target != target {
+		t.Fatalf("every live link: %+v", all)
+	}
+	if other, _ := s.List(ctx, &Target{Kind: KindResource, ID: target.ID + 1}); len(other) != 0 {
+		t.Fatalf("links to another resource: %+v", other)
 	}
 
 	*now = now.Add(24 * time.Hour)
 	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("expired: got %v", err)
 	}
-	if links, _ := s.List(ctx, target); len(links) != 0 {
+	if links, _ := s.List(ctx, nil); len(links) != 0 {
 		t.Fatalf("expired link still listed: %+v", links)
 	}
 

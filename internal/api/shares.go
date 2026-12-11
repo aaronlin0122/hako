@@ -21,6 +21,18 @@ type ShareLink struct {
 	ExpiresAt   *time.Time `json:"expiresAt,omitempty" doc:"Absent when it never expires"`
 }
 
+// AdminShareLink is a live link with what it opens and who made it.
+type AdminShareLink struct {
+	ShareLink
+	ResourceID int64  `json:"resourceId"`
+	Title      string `json:"title"`
+	CreatedBy  string `json:"createdBy" doc:"Display name of who made it; empty if the account is gone"`
+}
+
+type adminSharesOutput struct {
+	Body []AdminShareLink
+}
+
 func toShareLink(l *share.Link) ShareLink {
 	return ShareLink{ID: l.ID, HasPassword: l.HasPassword, CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt}
 }
@@ -146,13 +158,37 @@ func (s *server) registerShares() {
 		if _, err := s.sharedResource(ctx, in.ID); err != nil {
 			return nil, toHTTP(err)
 		}
-		links, err := s.deps.Shares.List(ctx, share.Target{Kind: share.KindResource, ID: in.ID})
+		links, err := s.deps.Shares.List(ctx, &share.Target{Kind: share.KindResource, ID: in.ID})
 		if err != nil {
 			return nil, toHTTP(err)
 		}
 		out := &sharesOutput{Body: make([]ShareLink, 0, len(links))}
 		for i := range links {
 			out.Body = append(out.Body, toShareLink(&links[i]))
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "listAllShares",
+		Method:      http.MethodGet,
+		Path:        "/admin/shares",
+		Summary:     "Every live share link",
+		Tags:        []string{"admin"},
+		Middlewares: huma.Middlewares{s.requireAdmin},
+	}, func(ctx context.Context, _ *struct{}) (*adminSharesOutput, error) {
+		links, err := s.deps.Shares.List(ctx, nil)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &adminSharesOutput{Body: make([]AdminShareLink, 0, len(links))}
+		for i := range links {
+			l := &links[i]
+			a := AdminShareLink{ShareLink: toShareLink(l), ResourceID: l.Target.ID, Title: s.resourceTitle(ctx, l.Target.ID)}
+			if u, err := s.deps.Auth.User(ctx, l.CreatedBy); err == nil {
+				a.CreatedBy = u.DisplayName
+			}
+			out.Body = append(out.Body, a)
 		}
 		return out, nil
 	})

@@ -76,7 +76,7 @@ export function BackupStatus() {
       </div>
       {b.dir && <ResourceMirror b={b} onSaved={set.onSuccess} />}
       {b.restored && (
-        <p className="text-[13px] text-fg-subtle">
+        <p className="text-[13px] break-all text-fg-subtle">
           {m.settings_backup_restored({ when: formatWhen(b.restored.at), aside: b.restored.aside })}
         </p>
       )}

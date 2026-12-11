@@ -10,6 +10,7 @@ import { formatBytes, formatWhen } from '@/lib/format';
 import { BackupStatus } from './BackupStatus';
 import { NetworkSection } from './NetworkSection';
 import { SecuritySection } from './SecuritySection';
+import { SharesSection } from './SharesSection';
 import { TmdbSection } from './TmdbSection';
 import { UpdateStatus } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
@@ -21,6 +22,7 @@ const sections = [
   { id: 'tmdb', label: m.tmdb_title },
   { id: 'network', label: m.network_title },
   { id: 'security', label: m.security_title },
+  { id: 'shares', label: m.settings_shares_title },
   { id: 'system', label: m.settings_system },
 ];
 
@@ -59,9 +61,12 @@ export function SettingsPage() {
         <div id="security" className={panel}>
           <SecuritySection />
         </div>
+        <div id="shares" className={panel}>
+          <SharesSection />
+        </div>
         <section id="system" className={cn(panel, 'flex flex-col gap-2')}>
           <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
-          <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
+          <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-y-2 text-fg-muted">
             <dt>{m.settings_version()}</dt>
             <dd>
               <UpdateStatus />
@@ -180,7 +185,7 @@ function LibrarySection() {
           error={save.isError ? errorMessage(save.error) : undefined}
           hint={library.freeBytes > 0 ? m.settings_free({ size: formatBytes(library.freeBytes) }) : undefined}
         />
-        <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
+        <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-y-2 text-fg-muted">
           <dt>{m.nav_anime()}</dt>
           <dd className="font-mono text-[13px] break-all text-fg">{library.animeDir}</dd>
           <dt>{m.nav_resources()}</dt>
