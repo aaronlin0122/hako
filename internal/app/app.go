@@ -221,7 +221,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	background.Go(func() { resourceSvc.RunCleanup(bgCtx) })
 	background.Go(func() { backups.Run(bgCtx) })
 	background.Go(func() { animeSvc.RunRefresh(bgCtx) })
-	background.Go(func() { dailyUpkeep(bgCtx, conn, authSvc, log, runner) })
+	background.Go(func() { dailyUpkeep(bgCtx, conn, authSvc, log, runner, animeSvc) })
 	if opts.Streamer != nil {
 		background.Go(func() { opts.Streamer.Run(bgCtx) })
 	}
@@ -283,9 +283,10 @@ func newServer(h http.Handler) *http.Server {
 }
 
 // dailyUpkeep drops old access log entries, stale login failures, expired
-// sessions and long finished jobs, and lets SQLite tune its planner, once
+// sessions, long finished jobs and fonts no episode uses any more, and lets
+// SQLite tune its planner, once
 // at start and then every day.
-func dailyUpkeep(ctx context.Context, conn *sql.DB, authSvc *auth.Service, log *activity.Service, runner *jobs.Runner) {
+func dailyUpkeep(ctx context.Context, conn *sql.DB, authSvc *auth.Service, log *activity.Service, runner *jobs.Runner, animeSvc *anime.Service) {
 	for {
 		if err := runner.Prune(ctx); err != nil {
 			slog.Warn("finished jobs not pruned", "err", err)
@@ -295,6 +296,9 @@ func dailyUpkeep(ctx context.Context, conn *sql.DB, authSvc *auth.Service, log *
 		}
 		if err := authSvc.ForgetExpired(ctx); err != nil {
 			slog.Warn("login failures and sessions not pruned", "err", err)
+		}
+		if err := animeSvc.PruneFonts(time.Now()); err != nil {
+			slog.Warn("unused fonts not removed", "err", err)
 		}
 		if err := db.Optimize(ctx, conn); err != nil {
 			slog.Warn("database not optimized", "err", err)

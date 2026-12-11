@@ -291,3 +291,35 @@ func TestFontsAreStoredOnce(t *testing.T) {
 		}
 	}
 }
+
+// TestPruneFonts checks that only fonts no episode lists, stored over a day
+// ago, are removed.
+func TestPruneFonts(t *testing.T) {
+	f := newFixture(t)
+	if err := f.svc.PruneFonts(time.Now()); err != nil {
+		t.Fatalf("no store yet: %v", err)
+	}
+	store := filepath.Join(f.svc.mediaDir, fontsDir)
+	name := func(c string) string { return strings.Repeat(c, 64) + ".ttf" }
+	listed, orphan, fresh := name("a"), name("b"), name("c")
+	for _, n := range []string{listed, orphan, fresh, "notes.txt"} {
+		writeFile(t, filepath.Join(store, n), n)
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	for _, n := range []string{listed, orphan, "notes.txt"} {
+		if err := os.Chtimes(filepath.Join(store, n), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(t, filepath.Join(f.svc.cacheDir(7), fontIndex), `["`+listed+`"]`)
+	writeFile(t, filepath.Join(f.svc.cacheDir(8), fontIndex), `not json`)
+	if err := f.svc.PruneFonts(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for n, want := range map[string]bool{listed: true, orphan: false, fresh: true, "notes.txt": true} {
+		_, err := os.Stat(filepath.Join(store, n))
+		if (err == nil) != want {
+			t.Errorf("%s kept = %v, want %v", n, err == nil, want)
+		}
+	}
+}

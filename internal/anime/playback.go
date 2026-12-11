@@ -524,6 +524,60 @@ func (s *Service) storeFonts(ctx context.Context, f *episodeFile, info *media.In
 	return writeFileAtomic(index, data)
 }
 
+// PruneFonts removes stored fonts that no episode lists any more, as when
+// their works were removed. A font stored in the last day is kept, since an
+// episode storing it may not have written its index yet; and an episode
+// whose font went missing stores it again on its next play.
+func (s *Service) PruneFonts(now time.Time) error {
+	store := filepath.Join(s.mediaDir, fontsDir)
+	stored, err := os.ReadDir(store)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	caches, err := os.ReadDir(s.mediaDir)
+	if err != nil {
+		return err
+	}
+	used := map[string]bool{}
+	for _, c := range caches {
+		if !c.IsDir() || c.Name() == fontsDir {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(s.mediaDir, c.Name(), fontIndex))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		var names []string
+		if err := json.Unmarshal(raw, &names); err != nil {
+			// A damaged index is written again on its episode's next play;
+			// until then it keeps nothing.
+			continue
+		}
+		for _, name := range names {
+			used[name] = true
+		}
+	}
+	for _, e := range stored {
+		if used[e.Name()] || !storedFontName.MatchString(e.Name()) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || now.Sub(info.ModTime()) < 24*time.Hour {
+			continue
+		}
+		if err := os.Remove(filepath.Join(store, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
 // fontExt is the font file's extension, lower case, when it is a plain one.
 func fontExt(filename string) string {
 	ext := strings.ToLower(filepath.Ext(strings.ReplaceAll(filename, "\\", "/")))
