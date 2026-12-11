@@ -20,7 +20,7 @@ type ResourceImportPageProps = {
 /** Publish a file or folder already on this computer, without uploading it. */
 export function ResourceImportPage({ source: initialSource, category = 'software' }: ResourceImportPageProps) {
   const [source, setSource] = useState(initialSource ?? '');
-  const [picking, setPicking] = useState(!initialSource);
+  const [picking, setPicking] = useState(false);
   const [mode, setMode] = useState<Mode>('link');
   const preview = $api.useMutation('post', '/admin/resources/preview', {
     onSuccess: (p) => p.inLibrary && setMode('move'),

@@ -46,7 +46,7 @@ function AttentionAction({ item }: { item: Attention }) {
       );
     default:
       return (
-        <Link to="/admin/settings" className={cls}>
+        <Link to="/admin/settings" hash="system" className={cls}>
           {m.attention_open_settings()}
         </Link>
       );

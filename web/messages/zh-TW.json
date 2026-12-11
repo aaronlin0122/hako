@@ -556,6 +556,7 @@
   "security_admin": "管理者",
   "security_admin_lifetime": "管理者的登入有效期",
   "settings_system": "系統",
+  "settings_sections": "設定項目",
   "settings_version": "版本",
   "settings_backup": "備份",
   "settings_backup_off": "還沒選備份資料夾。選好後 hako 每天凌晨 4 點備份資料庫、HTTPS 憑證和加密金鑰，更新前也會先備份一份。最好選另一顆硬碟或外接硬碟。",

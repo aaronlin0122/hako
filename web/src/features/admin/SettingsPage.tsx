@@ -1,5 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { useLocation } from '@tanstack/react-router';
+import { type ReactNode, useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -11,30 +12,64 @@ import { TmdbSection } from './TmdbSection';
 import { UpdateStatus } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
 
+const sections = [
+  { id: 'library', label: m.settings_library },
+  { id: 'tmdb', label: m.tmdb_title },
+  { id: 'network', label: m.network_title },
+  { id: 'security', label: m.security_title },
+  { id: 'system', label: m.settings_system },
+];
+
 export function SettingsPage() {
+  // A link to one section, such as from 總覽, lands on it once it is drawn.
+  const hash = useLocation({ select: (l) => l.hash });
+  useEffect(() => {
+    if (hash) document.getElementById(hash)?.scrollIntoView();
+  }, [hash]);
   return (
-    <div className="flex max-w-[720px] flex-col gap-10">
-      <LibrarySection />
-      <TmdbSection />
-      <NetworkSection />
-      <SecuritySection />
-      <section className="flex flex-col gap-2">
-        <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
-        <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
-          <dt>{m.settings_version()}</dt>
-          <dd>
-            <UpdateStatus />
-          </dd>
-          <dt>{m.settings_backup()}</dt>
-          <dd>
-            <BackupStatus />
-          </dd>
-          <dt>{m.settings_ffmpeg()}</dt>
-          <dd>
-            <FFmpegStatus />
-          </dd>
-        </dl>
-      </section>
+    <div className="flex gap-12">
+      <nav aria-label={m.settings_sections()} className="sticky top-6 hidden w-40 shrink-0 self-start lg:block">
+        <ul className="flex flex-col gap-1">
+          {sections.map((s) => (
+            <li key={s.id}>
+              <a href={`#${s.id}`} className="block rounded-md px-3 py-1.5 text-fg-muted hover:bg-hover hover:text-fg">
+                {s.label()}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="flex max-w-[720px] min-w-0 flex-1 flex-col gap-10 [&>*]:scroll-mt-6">
+        <div id="library">
+          <LibrarySection />
+        </div>
+        <div id="tmdb">
+          <TmdbSection />
+        </div>
+        <div id="network">
+          <NetworkSection />
+        </div>
+        <div id="security">
+          <SecuritySection />
+        </div>
+        <section id="system" className="flex flex-col gap-2">
+          <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
+          <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
+            <dt>{m.settings_version()}</dt>
+            <dd>
+              <UpdateStatus />
+            </dd>
+            <dt>{m.settings_backup()}</dt>
+            <dd>
+              <BackupStatus />
+            </dd>
+            <dt>{m.settings_ffmpeg()}</dt>
+            <dd>
+              <FFmpegStatus />
+            </dd>
+          </dl>
+        </section>
+      </div>
     </div>
   );
 }
