@@ -58,7 +58,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	if err := os.MkdirAll(cfg.LogDir(), 0o755); err != nil {
 		return err
 	}
-	logFile, err := os.OpenFile(filepath.Join(cfg.LogDir(), "hako.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	logFile, err := openLog(filepath.Join(cfg.LogDir(), "hako.log"), logLimit)
 	if err != nil {
 		return err
 	}
