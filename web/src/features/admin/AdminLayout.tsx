@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useTitle } from '@/components/ui/use-title';
 import { Link, Outlet } from '@tanstack/react-router';
 import { $api } from '@/api/client';
 import { cn } from '@/lib/cn';
@@ -33,6 +34,7 @@ function Group({ label }: { label: string }) {
 }
 
 export function AdminLayout() {
+  useTitle(m.nav_admin());
   // Looked at on every admin page, so things dropped into the library and
   // what needs the admin show up wherever they are.
   const inbox = useQuery({ ...$api.queryOptions('get', '/admin/inbox'), staleTime: 30_000 });

@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useTitle } from '@/components/ui/use-title';
 import { useRouter } from '@tanstack/react-router';
 import { cardList } from '@/components/ui/card';
 import { useState } from 'react';
@@ -18,6 +19,7 @@ export const devicesQuery = $api.queryOptions('get', '/auth/sessions');
 
 /** The viewer's own account: name, devices, password, passkeys and two-step verification. */
 export function AccountPage({ user }: { user: User }) {
+  useTitle(m.nav_account());
   return (
     <main className="mx-auto flex max-w-[720px] flex-col gap-12 px-5 pt-6 pb-24 md:pt-8">
       <div className="flex flex-col gap-1">

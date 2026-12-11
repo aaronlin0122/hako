@@ -1,4 +1,5 @@
 import { buttonVariants } from '@/components/ui/button';
+import { useTitle } from '@/components/ui/use-title';
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
@@ -27,6 +28,7 @@ const sorts: { value: ResourceSort; label: () => string }[] = [
 
 /** The card wall: every published resource, by category, with a search box. */
 export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPageProps) {
+  useTitle(m.nav_resources());
   const deferredQ = useDeferredValue(q);
   const list = $api.useQuery(
     'get',

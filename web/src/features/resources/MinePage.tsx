@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { useTitle } from '@/components/ui/use-title';
 import { cardList } from '@/components/ui/card';
 import { $api, type ResourceCard } from '@/api/client';
 import { ProgressBar } from '@/components/ui/progress-bar';
@@ -16,6 +17,7 @@ const statusLabel = {
 
 /** The viewer's own uploads with their review status and the quota they use. */
 export function MinePage() {
+  useTitle(m.mine_title());
   const { data } = $api.useSuspenseQuery('get', '/resources/mine');
   return (
     <main className="mx-auto flex max-w-[880px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
