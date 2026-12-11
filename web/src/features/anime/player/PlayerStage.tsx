@@ -19,6 +19,7 @@ import { Video, VideoPlayer } from '@videojs/react/video';
 import { useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import type { Playback } from '@/api/client';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
+import { applyPreferences, savePreferences } from './preferences';
 import { SubtitleLayer } from './SubtitleLayer';
 import { m } from '@/paraglide/messages';
 import { audioLabel, subtitleLabel } from './tracks';
@@ -76,12 +77,15 @@ export function PlayerStage({
     playsInline: true,
     className: 'size-full',
     onLoadedMetadata: (e: SyntheticEvent<HTMLVideoElement>) => {
+      applyPreferences(e.currentTarget);
       if (seekTo.current > 0) e.currentTarget.currentTime = seekTo.current;
       seekTo.current = 0;
       onProgress(e.currentTarget);
     },
     onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => onProgress(e.currentTarget),
     onPause,
+    onVolumeChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
+    onRateChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
     onEnded: (e: SyntheticEvent<HTMLVideoElement>) => {
       onProgress(e.currentTarget);
       onEnded();
