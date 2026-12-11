@@ -147,6 +147,10 @@ func TestImportAndWatch(t *testing.T) {
 
 	expect(t, friend.do("PUT", fmt.Sprintf("/api/anime/episodes/%d/progress", ep),
 		map[string]any{"position": 5, "duration": 1440}), http.StatusNoContent)
+	// Someone watching holds back an update.
+	if a := decode[struct{ Active int }](t, admin.do("GET", "/api/admin/update", nil)).Active; a != 1 {
+		t.Fatalf("active after saving progress = %d, want 1", a)
+	}
 	w = friend.do("GET", "/api/anime/home", nil)
 	if !strings.Contains(w.Body.String(), `"position":5`) {
 		t.Fatalf("continue watching: %s", w.Body.String())

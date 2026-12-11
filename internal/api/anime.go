@@ -331,6 +331,7 @@ func (s *server) registerAnime() {
 		Middlewares:   watcher,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *progressInput) (*struct{}, error) {
+		s.touch(ctx, "watch")
 		err := s.deps.Anime.SaveProgress(ctx, currentUser(ctx).ID, in.ID, in.Body.Position, in.Body.Duration)
 		return nil, toHTTP(err)
 	})

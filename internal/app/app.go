@@ -29,6 +29,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/presence"
 	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/secret"
@@ -119,6 +120,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	// uses what is installed.
 	var ffmpegMgr *ffmpeg.Manager
 	var updater *update.Manager
+	present := presence.New()
 	// restartNow restarts hako as it is, for a restore to take place; nil
 	// where hako cannot restart itself.
 	var restartNow func() error
@@ -145,6 +147,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		}
 		restartNow = func() error { return restart("") }
 		updater = update.New(update.Options{Current: version, Exe: exe, DB: conn, Box: box, Restart: restart,
+			Active: present.Active,
 			Prepare: func(ctx context.Context) error {
 				// Before migrations change it; no folder, no copy.
 				if backups.Dir(ctx) == "" {
@@ -190,6 +193,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	authSvc := auth.NewService(conn, box)
 	log := activity.NewService(conn)
 	handler := Handler(api.Deps{
+		Presence:  present,
 		Auth:      authSvc,
 		Activity:  log,
 		Library:   lib,

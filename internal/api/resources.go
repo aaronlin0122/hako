@@ -401,6 +401,7 @@ func (s *server) registerResources() {
 		Middlewares: user,
 		RequestBody: binaryBody("application/octet-stream"),
 	}, func(ctx context.Context, in *chunkInput) (*uploadOutput, error) {
+		s.touch(ctx, "upload")
 		up, err := s.deps.Resources.WriteChunk(ctx, currentUser(ctx), in.ID, in.UploadID, in.Offset, in.size, in.body)
 		if err != nil {
 			return nil, toHTTP(err)

@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -22,6 +23,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
+	"github.com/aaronlin0122/hako/internal/presence"
 	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
@@ -42,6 +44,8 @@ type Deps struct {
 	Public    *publicnet.Service
 	TMDB      *tmdb.Client
 	Backup    *backup.Service
+	// Presence learns who is watching or transferring, so updates can wait.
+	Presence *presence.Tracker
 	// Restart restarts hako as it is; nil where it cannot restart itself.
 	Restart func() error
 	// FFmpeg is nil where hako does not manage ffmpeg itself.
@@ -73,7 +77,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 
 	s := &server{deps: deps}
 	s.api = humago.NewWithPrefix(mux, Prefix, cfg)
-	s.api.UseMiddleware(s.withRequestInfo)
+	s.api.UseMiddleware(s.withRequestInfo, s.trackTransfers)
 
 	s.registerSystem()
 	s.registerAuth()
@@ -132,6 +136,26 @@ func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
 		host:   ctx.Host(),
 	}
 	next(huma.WithValue(ctx, requestInfoKey, info))
+}
+
+// transferOps are downloads that may take long; while one runs an update
+// waits.
+var transferOps = map[string]bool{
+	"downloadResourceFile": true, "downloadResourceZip": true, "shareFile": true, "shareZip": true,
+}
+
+func (s *server) trackTransfers(ctx huma.Context, next func(huma.Context)) {
+	if s.deps.Presence != nil && transferOps[ctx.Operation().OperationID] {
+		defer s.deps.Presence.Begin()()
+	}
+	next(ctx)
+}
+
+// touch records that the user is watching or uploading.
+func (s *server) touch(ctx context.Context, kind string) {
+	if s.deps.Presence != nil {
+		s.deps.Presence.Touch(fmt.Sprintf("%s:%d", kind, currentUser(ctx).ID))
+	}
 }
 
 func reqInfo(ctx context.Context) requestInfo {

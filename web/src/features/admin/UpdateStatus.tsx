@@ -6,13 +6,15 @@ import { Field } from '@/components/ui/field';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
-// While an update downloads or the server restarts on it, look every second.
+// While an update downloads or the server restarts on it, look every second;
+// while it waits for people to finish, every few.
 // The server is unreachable for a moment during the restart; the last answer
 // still says restarting, so it keeps looking.
 const updateQuery = $api.queryOptions('get', '/admin/update', undefined, {
   refetchInterval: (q) => {
     const state = q.state.data?.state;
-    return state === 'downloading' || state === 'restarting' ? 1000 : false;
+    if (state === 'downloading' || state === 'restarting') return 1000;
+    return state === 'waiting' ? 5000 : false;
   },
 });
 
@@ -39,7 +41,7 @@ export function UpdateStatus() {
     return () => clearTimeout(timer);
   }, [u.state]);
 
-  const busy = u.state === 'downloading' || u.state === 'restarting';
+  const busy = u.state === 'downloading' || u.state === 'waiting' || u.state === 'restarting';
   const failed = install.error ?? check.error;
 
   return (
@@ -66,6 +68,19 @@ export function UpdateStatus() {
           )}
         </>
       )}
+      {u.state === 'waiting' && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-fg">{m.settings_update_waiting({ count: u.active })}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={install.isPending}
+            onClick={() => install.mutate({ params: { query: { now: true } } })}
+          >
+            {m.settings_update_now()}
+          </Button>
+        </div>
+      )}
       {u.state === 'restarting' && (
         <p className={slow ? 'text-accent' : 'text-fg'}>
           {slow ? m.settings_update_restart_slow() : m.settings_update_restarting()}
@@ -78,7 +93,9 @@ export function UpdateStatus() {
           <Button size="sm" disabled={install.isPending} onClick={() => install.mutate({})}>
             {m.settings_update_install()}
           </Button>
-          <p className="text-[13px] text-fg-subtle">{m.settings_update_install_hint()}</p>
+          <p className="text-[13px] text-fg-subtle">
+            {u.active > 0 ? m.settings_update_install_hint_busy({ count: u.active }) : m.settings_update_install_hint()}
+          </p>
         </>
       )}
       {u.managed && !busy && <GitHubToken update={u} onSaved={set.onSuccess} />}

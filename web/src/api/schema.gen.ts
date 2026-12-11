@@ -689,7 +689,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Download the newest release in the background, put it in place and restart on it */
+    /** Download the newest release, wait until nobody watches or transfers, then put it in place and restart */
     post: operations['installUpdate'];
     delete?: never;
     options?: never;
@@ -3057,6 +3057,11 @@ export interface components {
     };
     Update: {
       /**
+       * Format: int64
+       * @description People watching or transferring files now; an update waits for them
+       */
+      active: number;
+      /**
        * Format: date-time
        * @description When hako last looked for a newer release
        */
@@ -3075,7 +3080,7 @@ export interface components {
       /** @description hako looks for updates itself (on Windows) */
       managed: boolean;
       /** @enum {string} */
-      state: 'idle' | 'downloading' | 'restarting' | 'failed';
+      state: 'idle' | 'downloading' | 'waiting' | 'restarting' | 'failed';
       /**
        * Format: date-time
        * @description When the token stops working, if GitHub says
@@ -4700,7 +4705,10 @@ export interface operations {
   };
   installUpdate: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Go ahead without waiting for people watching or transferring; ends a wait under way */
+        now?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;

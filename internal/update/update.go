@@ -67,6 +67,7 @@ var (
 const (
 	Idle        = "idle"
 	Downloading = "downloading"
+	Waiting     = "waiting"    // downloaded; waits until nobody is watching or transferring
 	Restarting  = "restarting" // the new hako.exe is in place; the service restarts on it
 	Failed      = "failed"     // Error says why
 )
@@ -109,6 +110,9 @@ type Options struct {
 	// Prepare runs once the new file is downloaded and checked, before it
 	// is put in place (a backup of the database); an error stops the update.
 	Prepare func(ctx context.Context) error
+	// Active is how many people are watching or transferring files; an
+	// update waits until it is 0 unless told to go now. Nil never waits.
+	Active func() int
 	// Restart has hako restarted on the new file; previous is where the old
 	// one was moved, to be put back if the new one does not start.
 	Restart func(previous string) error
@@ -122,7 +126,12 @@ type Manager struct {
 	status  Status
 	busy    bool
 	release release
+	// skip, while an update waits, ends the wait when closed.
+	skip chan struct{}
 }
+
+// waitPoll is how often a waiting update looks again.
+var waitPoll = 15 * time.Second
 
 type release struct {
 	Tag string `json:"tag_name"`
@@ -346,12 +355,18 @@ func (m *Manager) get(ctx context.Context, url, token, accept string) (*http.Res
 	}
 }
 
-// Install downloads the newest release in the background, puts it in place
-// and restarts on it. The status says downloading once it returns.
-func (m *Manager) Install(ctx context.Context) error {
+// Install downloads the newest release in the background, waits until
+// nobody is watching or transferring (unless now), puts it in place and
+// restarts on it. The status says downloading once it returns. With now, an
+// update that already waits goes ahead at once.
+func (m *Manager) Install(ctx context.Context, now bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	switch {
+	case m.busy && now && m.skip != nil:
+		close(m.skip)
+		m.skip = nil
+		return nil
 	case m.busy:
 		return ErrBusy
 	case !m.status.Update:
@@ -361,19 +376,25 @@ func (m *Manager) Install(ctx context.Context) error {
 	m.status.State, m.status.Done, m.status.Total, m.status.Error = Downloading, 0, 0, nil
 	r := m.release
 	token, _ := m.token(ctx)
+	skip := make(chan struct{})
+	if now {
+		close(skip)
+	} else {
+		m.skip = skip
+	}
 	go func() {
-		if err := m.install(context.WithoutCancel(ctx), r, token); err != nil {
+		if err := m.install(context.WithoutCancel(ctx), r, token, skip); err != nil {
 			slog.Warn("update failed", "version", r.Tag, "err", err)
 		}
 	}()
 	return nil
 }
 
-func (m *Manager) install(ctx context.Context, r release, token string) (err error) {
+func (m *Manager) install(ctx context.Context, r release, token string, skip <-chan struct{}) (err error) {
 	defer func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
-		m.busy = false
+		m.busy, m.skip = false, nil
 		m.status.Done, m.status.Total = 0, 0
 		if err == nil {
 			m.status.State = Restarting
@@ -396,6 +417,7 @@ func (m *Manager) install(ctx context.Context, r release, token string) (err err
 	if err := m.download(ctx, r.asset(Asset), token, next, sum); err != nil {
 		return err
 	}
+	m.waitIdle(ctx, skip)
 	if m.opts.Prepare != nil {
 		if err := m.opts.Prepare(ctx); err != nil {
 			return err
@@ -415,6 +437,32 @@ func (m *Manager) install(ctx context.Context, r release, token string) (err err
 		return errors.Join(err, os.Rename(m.opts.Exe, next), os.Rename(previous, m.opts.Exe))
 	}
 	return nil
+}
+
+// waitIdle returns once nobody is watching or transferring, or skip closes.
+func (m *Manager) waitIdle(ctx context.Context, skip <-chan struct{}) {
+	if m.opts.Active == nil {
+		return
+	}
+	tick := time.NewTicker(waitPoll)
+	defer tick.Stop()
+	for m.opts.Active() > 0 {
+		select {
+		case <-skip:
+			return
+		default:
+		}
+		m.mu.Lock()
+		m.status.State, m.status.Done, m.status.Total = Waiting, 0, 0
+		m.mu.Unlock()
+		select {
+		case <-skip:
+			return
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 func (m *Manager) publishedChecksum(ctx context.Context, url, token string) (string, error) {

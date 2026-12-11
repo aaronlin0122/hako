@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -107,7 +108,7 @@ func TestInstall(t *testing.T) {
 	var restartedFrom string
 	m := newManager(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
 		Restart: func(previous string) error { restartedFrom = previous; return nil }})
-	if err := m.Install(ctx); !errors.Is(err, ErrNone) {
+	if err := m.Install(ctx, false); !errors.Is(err, ErrNone) {
 		t.Fatalf("install before a check = %v, want ErrNone", err)
 	}
 	// Without a token the private repository is not shown.
@@ -134,7 +135,7 @@ func TestInstall(t *testing.T) {
 		t.Error("expiry warning should start two weeks ahead")
 	}
 
-	if err := m.Install(ctx); err != nil {
+	if err := m.Install(ctx, false); err != nil {
 		t.Fatal(err)
 	}
 	waitState(t, m, Restarting)
@@ -160,6 +161,51 @@ func TestInstall(t *testing.T) {
 	}
 }
 
+func TestInstallWaitsUntilNobodyWatches(t *testing.T) {
+	ctx := context.Background()
+	defer func(d time.Duration) { waitPoll = d }(waitPoll)
+	waitPoll = 10 * time.Millisecond
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "hako.exe")
+	os.WriteFile(exe, []byte("old"), 0o755)
+	srv := fakeGitHub(t, "v1.3.0", []byte("new"), "")
+
+	var active atomic.Int32
+	active.Store(2)
+	restarted := make(chan struct{}, 2)
+	opts := Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest", Active: func() int { return int(active.Load()) },
+		Restart: func(string) error { restarted <- struct{}{}; return nil }}
+	m := withToken(t, opts)
+	if err := m.Install(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, m, Waiting)
+	if b, _ := os.ReadFile(exe); string(b) != "old" {
+		t.Fatal("replaced while people were watching")
+	}
+	active.Store(0)
+	waitState(t, m, Restarting)
+	if b, _ := os.ReadFile(exe); string(b) != "new" {
+		t.Fatalf("hako.exe = %q after the wait", b)
+	}
+
+	// "Now" ends a wait at once.
+	os.WriteFile(exe, []byte("old"), 0o755)
+	active.Store(1)
+	m = withToken(t, opts)
+	if err := m.Install(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, m, Waiting)
+	if err := m.Install(ctx, true); err != nil {
+		t.Fatalf("install now while waiting: %v", err)
+	}
+	waitState(t, m, Restarting)
+	if b, _ := os.ReadFile(exe); string(b) != "new" {
+		t.Fatalf("hako.exe = %q after going now", b)
+	}
+}
+
 func TestInstallChecksumMismatch(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -168,7 +214,7 @@ func TestInstallChecksumMismatch(t *testing.T) {
 	srv := fakeGitHub(t, "v1.3.0", []byte("tampered"), "0000")
 	m := withToken(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
 		Restart: func(string) error { t.Error("restarted on a bad download"); return nil }})
-	if err := m.Install(ctx); err != nil {
+	if err := m.Install(ctx, false); err != nil {
 		t.Fatal(err)
 	}
 	st := waitState(t, m, Failed)
@@ -190,7 +236,7 @@ func TestRestartFailurePutsOldBack(t *testing.T) {
 	srv := fakeGitHub(t, "v1.3.0", []byte("new"), "")
 	m := withToken(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
 		Restart: func(string) error { return errors.New("no service") }})
-	m.Install(context.Background())
+	m.Install(context.Background(), false)
 	waitState(t, m, Failed)
 	if b, _ := os.ReadFile(exe); string(b) != "old" {
 		t.Errorf("hako.exe = %q, want the old one back", b)
@@ -219,7 +265,7 @@ func TestNotNewer(t *testing.T) {
 	if st := m.Status(ctx); st.Update || st.Latest != "v1.2.9" {
 		t.Errorf("the same version is offered as an update: %+v", st)
 	}
-	if err := m.Install(ctx); !errors.Is(err, ErrNone) {
+	if err := m.Install(ctx, false); !errors.Is(err, ErrNone) {
 		t.Errorf("install = %v, want ErrNone", err)
 	}
 
@@ -258,7 +304,7 @@ func TestPrepareFailureStopsUpdate(t *testing.T) {
 	m := withToken(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
 		Prepare: func(context.Context) error { return stop },
 		Restart: func(string) error { t.Error("restarted after a failed backup"); return nil }})
-	m.Install(context.Background())
+	m.Install(context.Background(), false)
 	waitState(t, m, Failed)
 	if b, _ := os.ReadFile(exe); string(b) != "old" {
 		t.Errorf("hako.exe = %q, want it untouched", b)

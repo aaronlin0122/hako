@@ -16,7 +16,7 @@ var errUpdateNotManaged = apperr.New(apperr.Conflict, "update_not_managed")
 // Update is what is known about newer versions of hako.
 type Update struct {
 	Managed       bool       `json:"managed" doc:"hako looks for updates itself (on Windows)"`
-	State         string     `json:"state" enum:"idle,downloading,restarting,failed"`
+	State         string     `json:"state" enum:"idle,downloading,waiting,restarting,failed"`
 	Current       string     `json:"current" doc:"The running version"`
 	Latest        string     `json:"latest" doc:"The newest release; empty before the first check"`
 	URL           string     `json:"url" doc:"The newest release's page"`
@@ -29,6 +29,11 @@ type Update struct {
 	Total         int64      `json:"total" doc:"Size of the download; 0 when unknown"`
 	CheckedAt     *time.Time `json:"checkedAt,omitempty" doc:"When hako last looked for a newer release"`
 	Error         *Failure   `json:"error,omitempty" doc:"Why the last update failed"`
+	Active        int        `json:"active" doc:"People watching or transferring files now; an update waits for them"`
+}
+
+type installInput struct {
+	Now bool `query:"now" doc:"Go ahead without waiting for people watching or transferring; ends a wait under way"`
 }
 
 type updateOutput struct {
@@ -42,13 +47,17 @@ type tokenInput struct {
 }
 
 func (s *server) update(ctx context.Context) Update {
+	active := 0
+	if s.deps.Presence != nil {
+		active = s.deps.Presence.Active()
+	}
 	if s.deps.Update == nil {
-		return Update{State: update.Idle, Current: s.deps.Version}
+		return Update{State: update.Idle, Current: s.deps.Version, Active: active}
 	}
 	st := s.deps.Update.Status(ctx)
 	out := Update{Managed: true, State: st.State, Current: st.Current, Latest: st.Latest, URL: st.URL,
 		Update: st.Update, TokenSet: st.TokenSet, TokenNeeded: st.TokenNeeded, TokenExpiring: st.TokenExpiring(time.Now()),
-		Done: st.Done, Total: st.Total, Error: failure(st.Error)}
+		Done: st.Done, Total: st.Total, Error: failure(st.Error), Active: active}
 	if !st.CheckedAt.IsZero() {
 		out.CheckedAt = &st.CheckedAt
 	}
@@ -111,14 +120,14 @@ func (s *server) registerUpdate() {
 		OperationID: "installUpdate",
 		Method:      http.MethodPost,
 		Path:        "/admin/update/install",
-		Summary:     "Download the newest release in the background, put it in place and restart on it",
+		Summary:     "Download the newest release, wait until nobody watches or transfers, then put it in place and restart",
 		Tags:        tags,
 		Middlewares: admin,
-	}, func(ctx context.Context, _ *struct{}) (*updateOutput, error) {
+	}, func(ctx context.Context, in *installInput) (*updateOutput, error) {
 		if s.deps.Update == nil {
 			return nil, toHTTP(errUpdateNotManaged)
 		}
-		if err := s.deps.Update.Install(ctx); err != nil {
+		if err := s.deps.Update.Install(ctx, in.Now); err != nil {
 			return nil, toHTTP(err)
 		}
 		return &updateOutput{Body: s.update(ctx)}, nil

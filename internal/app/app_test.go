@@ -20,6 +20,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
+	"github.com/aaronlin0122/hako/internal/presence"
 	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/secret"
@@ -143,11 +144,12 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 		Jobs:     runner,
 		Resources: resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 			CoverDir: filepath.Join(cache, "covers")}),
-		Inbox:   inbox.NewService(conn, lib),
-		Shares:  shares,
-		Public:  public,
-		Backup:  backup.New(backup.Options{DB: conn, DataDir: cache, CertDir: filepath.Join(cache, "certs")}),
-		Version: "test",
+		Inbox:    inbox.NewService(conn, lib),
+		Shares:   shares,
+		Public:   public,
+		Backup:   backup.New(backup.Options{DB: conn, DataDir: cache, CertDir: filepath.Join(cache, "certs")}),
+		Presence: presence.New(),
+		Version:  "test",
 	})
 }
 
