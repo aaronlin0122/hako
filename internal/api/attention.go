@@ -12,9 +12,11 @@ import (
 
 // Attention is something only the admin can deal with.
 type Attention struct {
-	Kind string `json:"kind" enum:"reviews_waiting,jobs_failed,backup_off,backup_failed,backup_overdue,backup_low_space,backup_resources_failed,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
+	Kind string `json:"kind" enum:"reviews_waiting,jobs_failed,library_low_space,backup_off,backup_failed,backup_overdue,backup_low_space,backup_resources_failed,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
 	// Count is the number of uploads to review, or of failed jobs.
 	Count int `json:"count,omitempty"`
+	// FreeBytes is what is left on the library's disk, for library_low_space.
+	FreeBytes uint64 `json:"freeBytes,omitempty"`
 	// Version is the new version, for update_available.
 	Version string `json:"version,omitempty"`
 	// Date is when the token expires, or the last backup was made.
@@ -33,6 +35,10 @@ type attentionOutput struct {
 // told: a day, and some slack for a PC that was off at 4:00.
 const backupOverdue = 48 * time.Hour
 
+// libraryLowSpace is how little free space on the library's disk makes the
+// admin be told: about one season of anime, or a few large uploads.
+const libraryLowSpace = 20 << 30
+
 func (s *server) attention(ctx context.Context) ([]Attention, error) {
 	items := []Attention{}
 	waiting, err := s.deps.Resources.CountPending(ctx)
@@ -48,6 +54,14 @@ func (s *server) attention(ctx context.Context) ([]Attention, error) {
 	}
 	if failed > 0 {
 		items = append(items, Attention{Kind: "jobs_failed", Count: failed})
+	}
+
+	lib, err := s.deps.Library.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if lib.Configured && lib.FreeBytes > 0 && lib.FreeBytes < libraryLowSpace {
+		items = append(items, Attention{Kind: "library_low_space", FreeBytes: lib.FreeBytes})
 	}
 
 	b := s.deps.Backup.Status(ctx)

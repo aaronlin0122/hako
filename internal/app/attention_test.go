@@ -9,21 +9,29 @@ func TestAttentionAndJobs(t *testing.T) {
 	h := newHandler(t, nil)
 	admin := setupAdmin(t, h)
 
-	type items struct {
-		Items []struct{ Kind string }
+	// Free space depends on the machine running the test, so a low-space
+	// warning for the library is left out.
+	kinds := func() []string {
+		t.Helper()
+		w := admin.do("GET", "/api/admin/attention", nil)
+		expect(t, w, http.StatusOK)
+		var out []string
+		for _, it := range decode[struct{ Items []struct{ Kind string } }](t, w).Items {
+			if it.Kind != "library_low_space" {
+				out = append(out, it.Kind)
+			}
+		}
+		return out
 	}
-	w := admin.do("GET", "/api/admin/attention", nil)
-	expect(t, w, http.StatusOK)
-	if got := decode[items](t, w); len(got.Items) != 1 || got.Items[0].Kind != "backup_off" {
-		t.Fatalf("attention = %+v", got)
+	if got := kinds(); len(got) != 1 || got[0] != "backup_off" {
+		t.Fatalf("attention = %v", got)
 	}
 	expect(t, admin.do("PUT", "/api/admin/backup", map[string]string{"dir": t.TempDir()}), http.StatusOK)
-	w = admin.do("GET", "/api/admin/attention", nil)
-	if got := decode[items](t, w); len(got.Items) != 0 {
-		t.Fatalf("attention with backups on = %+v", got)
+	if got := kinds(); len(got) != 0 {
+		t.Fatalf("attention with backups on = %v", got)
 	}
 
-	w = admin.do("GET", "/api/admin/jobs", nil)
+	w := admin.do("GET", "/api/admin/jobs", nil)
 	expect(t, w, http.StatusOK)
 	if got := decode[struct{ Jobs []struct{ ID int64 } }](t, w); got.Jobs == nil {
 		t.Fatal("jobs should be a list")

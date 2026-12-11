@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { IconCheck } from '@/components/ui/icons';
 import { failureMessage, type Attention } from '@/api/client';
-import { formatWhen } from '@/lib/format';
+import { formatBytes, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
 function attentionText(a: Attention): ReactNode {
@@ -11,6 +11,8 @@ function attentionText(a: Attention): ReactNode {
       return m.attention_reviews_waiting({ count: a.count ?? 0 });
     case 'jobs_failed':
       return m.attention_jobs_failed({ count: a.count ?? 0 });
+    case 'library_low_space':
+      return m.attention_library_low_space({ free: formatBytes(a.freeBytes ?? 0) });
     case 'backup_off':
       return m.attention_backup_off();
     case 'backup_failed':
@@ -45,6 +47,12 @@ function AttentionAction({ item }: { item: Attention }) {
       return (
         <Link to="/admin/tasks" className={cls}>
           {m.attention_open_tasks()}
+        </Link>
+      );
+    case 'library_low_space':
+      return (
+        <Link to="/admin/settings" hash="library" className={cls}>
+          {m.attention_open_settings()}
         </Link>
       );
     default:

@@ -370,6 +370,7 @@
   "attention_backup_off": "還沒設定備份：硬碟壞了，帳號、觀看紀錄和設定都會不見。",
   "attention_backup_failed": "上次備份失敗：{reason}",
   "attention_backup_overdue": "最近一次備份是 {when}，已經超過兩天沒有備份。",
+  "attention_library_low_space": "片庫所在的硬碟只剩 {free}，再匯入或上傳可能放不下。",
   "attention_backup_low_space": "備份資料夾所在的硬碟快滿了，下一次備份可能放不下。",
   "attention_backup_resources_failed": "資源檔案沒有備份成功：{reason}",
   "attention_update_available": "有新版本 {version} 可以更新。",

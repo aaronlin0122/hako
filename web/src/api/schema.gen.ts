@@ -1951,10 +1951,13 @@ export interface components {
       /** Format: date-time */
       date?: string;
       error?: components['schemas']['Failure'];
+      /** Format: int64 */
+      freeBytes?: number;
       /** @enum {string} */
       kind:
         | 'reviews_waiting'
         | 'jobs_failed'
+        | 'library_low_space'
         | 'backup_off'
         | 'backup_failed'
         | 'backup_overdue'
