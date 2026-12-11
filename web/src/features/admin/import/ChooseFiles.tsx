@@ -19,8 +19,8 @@ type Row = PreviewFile & { include: boolean; numberText: string };
 
 type ChooseFilesProps = {
   subject: BangumiSubject;
-  /** A source to read at once, from 待整理. */
-  initialSource?: string;
+  /** The folder or video chosen in step 1. */
+  source: string;
   onBack: () => void;
   onStarted: (workId: number, jobId: number, title: string) => void;
 };
@@ -28,10 +28,9 @@ type ChooseFilesProps = {
 /** The base name of a Windows or POSIX path. */
 const baseName = (p: string) => p.slice(Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')) + 1);
 
-/** Step 2: read a folder, check what each file is, choose how to bring it in. */
-export function ChooseFiles({ subject, initialSource, onBack, onStarted }: ChooseFilesProps) {
+/** Step 3: check what each file is and choose how to bring it in. */
+export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesProps) {
   const [title, setTitle] = useState(subject.title);
-  const [source, setSource] = useState(initialSource ?? '');
   const [rows, setRows] = useState<Row[]>([]);
   const [mode, setMode] = useState<Mode>('link');
 
@@ -54,11 +53,11 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
   const update = (i: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
-  // A source handed over from 待整理 is read straight away.
+  // The files are read straight away; a new name only changes the folder.
   const { mutate } = preview;
   useEffect(() => {
-    if (initialSource) mutate({ body: { source: initialSource, subjectId: subject.id, title: subject.title } });
-  }, [initialSource, subject, mutate]);
+    mutate({ body: { source, subjectId: subject.id, title: subject.title } });
+  }, [source, subject, mutate]);
 
   const p = preview.data;
   return (
@@ -86,37 +85,25 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
         </Button>
       </div>
 
-      <form
-        className="grid max-w-[880px] gap-4 md:grid-cols-[1fr_2fr_auto] md:items-start"
-        onSubmit={(e) => {
-          e.preventDefault();
-          preview.mutate({ body: { source: source.trim(), subjectId: subject.id, title } });
-        }}
-      >
+      <div className="flex max-w-[440px] flex-col gap-4">
         <Field
           label={m.import_display_name()}
           hint={m.import_display_name_hint()}
           value={title}
           onValueChange={setTitle}
+          onBlur={() => {
+            if (p && title.trim() && title.trim() !== p.title) {
+              preview.mutate({ body: { source, subjectId: subject.id, title: title.trim() } });
+            }
+          }}
         />
-        <Field
-          label={m.import_source()}
-          hint={m.import_source_hint()}
-          mono
-          placeholder={m.import_source_placeholder()}
-          value={source}
-          onValueChange={setSource}
-          error={preview.isError ? errorMessage(preview.error) : undefined}
-        />
-        <Button
-          type="submit"
-          variant="outline"
-          disabled={!source.trim() || preview.isPending}
-          className="h-11 md:mt-[27px]"
-        >
-          {preview.isPending ? m.common_loading() : p ? m.common_reread() : m.common_read()}
-        </Button>
-      </form>
+        {preview.isPending && !p && <p className="text-fg-subtle">{m.common_loading()}</p>}
+        {preview.isError && (
+          <p role="alert" className="text-accent">
+            {errorMessage(preview.error)}
+          </p>
+        )}
+      </div>
 
       {p && (
         <>
@@ -213,7 +200,7 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
                   body: {
                     subjectId: subject.id,
                     title: title.trim(),
-                    source: source.trim(),
+                    source,
                     mode,
                     items: chosen.map((r) => ({
                       source: r.source,

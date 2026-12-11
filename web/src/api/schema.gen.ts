@@ -72,6 +72,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/browse': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List a folder on this computer, to choose what to import */
+    get: operations['browse'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/ffmpeg': {
     parameters: {
       query?: never;
@@ -1505,6 +1522,27 @@ export interface components {
       platform: string;
       title: string;
     };
+    Browse: {
+      entries: components['schemas']['BrowseEntry'][];
+      /** @description The folder above; empty at the top of a drive */
+      parent: string;
+      /** @description Empty for the list of places */
+      path: string;
+      /** @description Only when path is empty */
+      places: components['schemas']['Place'][];
+    };
+    BrowseEntry: {
+      dir: boolean;
+      name: string;
+      path: string;
+      /**
+       * Format: int64
+       * @description Bytes; 0 for a folder
+       */
+      size: number;
+      /** @description A video file the anime import takes */
+      video: boolean;
+    };
     CategoryCounts: {
       /** Format: int64 */
       book: number;
@@ -1663,6 +1701,8 @@ export interface components {
         | 'ffmpeg_not_managed'
         | 'file_missing'
         | 'files_not_imported'
+        | 'folder_not_found'
+        | 'folder_unreadable'
         | 'https_off'
         | 'https_port_unavailable'
         | 'inbox_not_listed'
@@ -1972,6 +2012,11 @@ export interface components {
        */
       uploadQuotaBytes: number;
     };
+    Place: {
+      /** @enum {string} */
+      kind: 'library' | 'drive';
+      path: string;
+    };
     Playback: {
       audio: components['schemas']['AudioTrack'][];
       /**
@@ -2071,6 +2116,8 @@ export interface components {
         | 'ffmpeg_not_managed'
         | 'file_missing'
         | 'files_not_imported'
+        | 'folder_not_found'
+        | 'folder_unreadable'
         | 'https_off'
         | 'https_port_unavailable'
         | 'inbox_not_listed'
@@ -2650,6 +2697,38 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['BangumiSubject'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  browse: {
+    parameters: {
+      query?: {
+        /** @description An absolute path; empty for the places to start from */
+        path?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Browse'];
         };
       };
       /** @description Error */

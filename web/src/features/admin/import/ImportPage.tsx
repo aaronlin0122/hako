@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { BangumiSubject } from '@/api/client';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { PathPicker } from '../PathPicker';
 import { ChooseFiles } from './ChooseFiles';
 import { ChooseWork } from './ChooseWork';
 import { ImportProgress } from './ImportProgress';
@@ -8,16 +10,20 @@ import { keywordFromPath } from './keyword';
 import { m } from '@/paraglide/messages';
 
 type Step =
-  | { at: 'work' }
-  | { at: 'files'; subject: BangumiSubject }
+  | { at: 'files' }
+  | { at: 'work'; source: string }
+  | { at: 'confirm'; source: string; subject: BangumiSubject }
   | { at: 'progress'; workId: number; jobId: number; title: string };
 
-const steps = [m.import_step_work(), m.import_step_files(), m.import_step_start()];
+const steps = [m.import_step_files(), m.import_step_work(), m.import_step_confirm(), m.import_step_start()];
 
-/** Import anime in three steps: pick the Bangumi work, the files, then watch it run. */
+/**
+ * Import anime: choose the files on this computer, the Bangumi work (searched
+ * from their name), check what each file is, then watch it run.
+ */
 export function ImportPage({ source }: { source?: string }) {
-  const [step, setStep] = useState<Step>({ at: 'work' });
-  const current = { work: 0, files: 1, progress: 2 }[step.at];
+  const [step, setStep] = useState<Step>(source ? { at: 'work', source } : { at: 'files' });
+  const current = { files: 0, work: 1, confirm: 2, progress: 3 }[step.at];
 
   return (
     <div className="flex flex-col gap-8">
@@ -36,17 +42,21 @@ export function ImportPage({ source }: { source?: string }) {
         </ol>
       </div>
 
+      {step.at === 'files' && <ChooseSource onChoose={(path) => setStep({ at: 'work', source: path })} />}
       {step.at === 'work' && (
-        <ChooseWork
-          initialKeyword={source ? keywordFromPath(source) : undefined}
-          onChoose={(subject) => setStep({ at: 'files', subject })}
-        />
+        <div className="flex flex-col gap-6">
+          <SourceLine source={step.source} onChange={() => setStep({ at: 'files' })} />
+          <ChooseWork
+            initialKeyword={keywordFromPath(step.source)}
+            onChoose={(subject) => setStep({ at: 'confirm', source: step.source, subject })}
+          />
+        </div>
       )}
-      {step.at === 'files' && (
+      {step.at === 'confirm' && (
         <ChooseFiles
           subject={step.subject}
-          initialSource={source}
-          onBack={() => setStep({ at: 'work' })}
+          source={step.source}
+          onBack={() => setStep({ at: 'work', source: step.source })}
           onStarted={(workId, jobId, title) => setStep({ at: 'progress', workId, jobId, title })}
         />
       )}
@@ -55,9 +65,39 @@ export function ImportPage({ source }: { source?: string }) {
           workId={step.workId}
           jobId={step.jobId}
           title={step.title}
-          onAgain={() => setStep({ at: 'work' })}
+          onAgain={() => setStep({ at: 'files' })}
         />
       )}
+    </div>
+  );
+}
+
+/** Step 1: a folder of episodes or a single video, chosen in a browser of this computer. */
+function ChooseSource({ onChoose }: { onChoose: (path: string) => void }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="flex max-w-[720px] flex-col items-start gap-4">
+      <p className="text-fg-muted">{m.import_source_intro()}</p>
+      <Button onClick={() => setOpen(true)}>{m.picker_browse()}</Button>
+      <PathPicker
+        open={open}
+        onClose={() => setOpen(false)}
+        onChoose={onChoose}
+        accept="video"
+        title={m.import_source_title()}
+      />
+    </div>
+  );
+}
+
+function SourceLine({ source, onChange }: { source: string; onChange: () => void }) {
+  return (
+    <div className="flex max-w-[720px] items-center gap-3">
+      <span className="text-fg-subtle">{m.import_source()}</span>
+      <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{source}</span>
+      <Button variant="ghost" size="sm" onClick={onChange}>
+        {m.import_source_change()}
+      </Button>
     </div>
   );
 }

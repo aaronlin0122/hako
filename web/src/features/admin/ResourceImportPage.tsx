@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, type Category } from '@/api/client';
 import { jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { formatBytes } from '@/lib/format';
 import { ResourceForm, type ResourceFields } from '@/features/resources/ResourceForm';
 import { ModePicker, type Mode } from './ModePicker';
+import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
 
 type ResourceImportPageProps = {
@@ -20,6 +20,7 @@ type ResourceImportPageProps = {
 /** Publish a file or folder already on this computer, without uploading it. */
 export function ResourceImportPage({ source: initialSource, category = 'software' }: ResourceImportPageProps) {
   const [source, setSource] = useState(initialSource ?? '');
+  const [picking, setPicking] = useState(!initialSource);
   const [mode, setMode] = useState<Mode>('link');
   const preview = $api.useMutation('post', '/admin/resources/preview', {
     onSuccess: (p) => p.inLibrary && setMode('move'),
@@ -39,6 +40,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
           start.reset();
           preview.reset();
           setSource('');
+          setPicking(true);
         }}
       />
     );
@@ -51,29 +53,31 @@ export function ResourceImportPage({ source: initialSource, category = 'software
         <h1 className="text-xl font-semibold">{m.admin_tab_resources()}</h1>
         <p className="text-fg-subtle">{m.resource_import_intro()}</p>
       </div>
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          preview.mutate({ body: { source: source.trim() } });
+      <div className="flex flex-col items-start gap-2">
+        <div className="flex w-full items-center gap-3">
+          <Button variant={source ? 'outline' : 'primary'} onClick={() => setPicking(true)}>
+            {source ? m.import_source_change() : m.picker_browse()}
+          </Button>
+          {source && <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{source}</span>}
+        </div>
+        {preview.isPending && <p className="text-fg-subtle">{m.common_loading()}</p>}
+        {preview.isError && (
+          <p role="alert" className="text-accent">
+            {errorMessage(preview.error)}
+          </p>
+        )}
+      </div>
+      <PathPicker
+        open={picking}
+        onClose={() => setPicking(false)}
+        onChoose={(path) => {
+          setPicking(false);
+          setSource(path);
+          preview.mutate({ body: { source: path } });
         }}
-      >
-        <Field
-          label={m.resource_import_source()}
-          mono
-          className="flex-1"
-          placeholder={m.resource_import_placeholder()}
-          value={source}
-          onValueChange={(v) => {
-            setSource(v);
-            preview.reset();
-          }}
-          error={preview.isError ? errorMessage(preview.error) : undefined}
-        />
-        <Button type="submit" variant="outline" className="h-11" disabled={!source.trim() || preview.isPending}>
-          {preview.isPending ? m.common_loading() : m.common_read()}
-        </Button>
-      </form>
+        accept="any"
+        title={m.resource_import_pick_title()}
+      />
       {p && (
         <>
           <p className="text-fg-muted">
@@ -95,9 +99,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
             withNote={false}
             submitLabel={m.resource_import_submit()}
             pendingLabel={m.resource_import_submitting()}
-            onSubmit={(fields: ResourceFields) =>
-              start.mutateAsync({ body: { source: source.trim(), mode, ...fields } })
-            }
+            onSubmit={(fields: ResourceFields) => start.mutateAsync({ body: { source, mode, ...fields } })}
           />
         </>
       )}

@@ -5,12 +5,12 @@ import { Field } from '@/components/ui/field';
 import { formatMonth } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
-/** Step 1: search Bangumi and pick the work. */
+/** Step 2: search Bangumi and pick the work. */
 export function ChooseWork({
   initialKeyword = '',
   onChoose,
 }: {
-  /** Searched at once, from the name of a folder in 待整理. */
+  /** Searched at once: made from the name of the files being imported. */
   initialKeyword?: string;
   onChoose: (subject: BangumiSubject) => void;
 }) {

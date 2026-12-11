@@ -1,15 +1,18 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 import { m } from '@/paraglide/messages';
 
 type DialogProps = {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Room for a list, such as a folder's contents. */
+  wide?: boolean;
   children: ReactNode;
 };
 
 /** A modal built on the native <dialog> element (focus trap and Esc for free). */
-export function Dialog({ open, onClose, title, children }: DialogProps) {
+export function Dialog({ open, onClose, title, wide, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -23,7 +26,10 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-auto w-[520px] max-w-[calc(100%-32px)] rounded-xl bg-bg p-0 text-fg shadow-2xl backdrop:bg-black/30"
+      className={cn(
+        'm-auto max-w-[calc(100%-32px)] rounded-xl bg-bg p-0 text-fg shadow-2xl backdrop:bg-black/30',
+        wide ? 'w-[760px]' : 'w-[520px]',
+      )}
     >
       <div className="flex flex-col gap-5 p-7">
         <div className="flex items-center">
