@@ -72,6 +72,25 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/anime/works/{id}/images': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The posters and backdrops TMDB has for a work, and which it shows */
+    get: operations['getWorkImages'];
+    /** Show another poster and backdrop, kept through refreshes */
+    put: operations['chooseWorkImages'];
+    post?: never;
+    /** Go back to the poster and backdrop hako picks */
+    delete: operations['defaultWorkImages'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/browse': {
     parameters: {
       query?: never;
@@ -715,6 +734,23 @@ export interface paths {
     };
     /** A work with its episodes and the user's progress */
     get: operations['animeWork'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/works/{id}/backdrop': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The work's backdrop image, from TMDB */
+    get: operations['animeBackdrop'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1581,6 +1617,12 @@ export interface components {
       current: string;
       next: string;
     };
+    ChooseImagesInputBody: {
+      /** @description One of backdrops, or empty for none */
+      backdrop: string;
+      /** @description One of posters, or empty for Bangumi's */
+      poster: string;
+    };
     ContinueItem: {
       /** Format: double */
       duration: number;
@@ -1723,6 +1765,7 @@ export interface components {
         | 'folder_unreadable'
         | 'https_off'
         | 'https_port_unavailable'
+        | 'image_not_offered'
         | 'inbox_not_listed'
         | 'internal'
         | 'invalid_category'
@@ -2145,6 +2188,7 @@ export interface components {
         | 'folder_unreadable'
         | 'https_off'
         | 'https_port_unavailable'
+        | 'image_not_offered'
         | 'inbox_not_listed'
         | 'internal'
         | 'invalid_category'
@@ -2514,6 +2558,16 @@ export interface components {
       /** @description An API key is set; the key itself is never sent back */
       configured: boolean;
     };
+    TMDBImage: {
+      /** @description TMDB's path, e.g. /abc.jpg */
+      file: string;
+      /** @description ISO 639-1 code of the text on it; empty for none */
+      language: string;
+      /** Format: double */
+      rating: number;
+      /** Format: int64 */
+      votes: number;
+    };
     TwoFactor: {
       /** @description Whether this account may turn it on (the admin only, for now) */
       available: boolean;
@@ -2567,6 +2621,11 @@ export interface components {
       hasPoster: boolean;
       /** Format: int64 */
       id: number;
+      /**
+       * Format: int64
+       * @description Changes when the poster or backdrop does; image URLs carry it as v
+       */
+      imageVersion: number;
       /** @description Broadcast season by its first month, e.g. 2023-10; empty if unknown */
       season: string;
       title: string;
@@ -2585,9 +2644,15 @@ export interface components {
        */
       available: number;
       episodes: components['schemas']['Episode'][];
+      hasBackdrop: boolean;
       hasPoster: boolean;
       /** Format: int64 */
       id: number;
+      /**
+       * Format: int64
+       * @description Changes when the poster or backdrop does; image URLs carry it as v
+       */
+      imageVersion: number;
       /** @description The episode the play button starts */
       next?: components['schemas']['EpisodeRef'];
       originalTitle: string;
@@ -2602,6 +2667,17 @@ export interface components {
        * @description Episodes Bangumi lists
        */
       total: number;
+    };
+    WorkImages: {
+      /** @description The backdrop shown; empty for none */
+      backdrop: string;
+      backdrops: components['schemas']['TMDBImage'][];
+      /** @description The admin chose them; refreshes keep them */
+      custom: boolean;
+      /** @description The poster shown; empty for Bangumi's */
+      poster: string;
+      /** @description Best rated first; empty without a TMDB key or match */
+      posters: components['schemas']['TMDBImage'][];
     };
   };
   responses: never;
@@ -2732,6 +2808,103 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['BangumiSubject'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getWorkImages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkImages'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  chooseWorkImages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChooseImagesInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkImages'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  defaultWorkImages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkImages'];
         };
       };
       /** @description Error */
@@ -4079,9 +4252,46 @@ export interface operations {
       };
     };
   };
+  animeBackdrop: {
+    parameters: {
+      query?: {
+        /** @description The work's imageVersion, so a new image is not hidden by the cache */
+        v?: number;
+      };
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   animePoster: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description The work's imageVersion, so a new image is not hidden by the cache */
+        v?: number;
+      };
       header?: never;
       path: {
         id: number;

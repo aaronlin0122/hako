@@ -37,6 +37,9 @@ func (c Config) DBPath() string { return filepath.Join(c.DataDir, "hako.db") }
 // PosterDir caches work posters downloaded from Bangumi.
 func (c Config) PosterDir() string { return filepath.Join(c.DataDir, "cache", "posters") }
 
+// BackdropDir caches work backdrops downloaded from TMDB.
+func (c Config) BackdropDir() string { return filepath.Join(c.DataDir, "cache", "backdrops") }
+
 // MediaDir caches what is made from episode files: subtitles, fonts,
 // thumbnails and storyboards.
 func (c Config) MediaDir() string { return filepath.Join(c.DataDir, "cache", "media") }

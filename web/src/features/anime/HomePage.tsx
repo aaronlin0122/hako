@@ -57,6 +57,7 @@ export function HomePage({ user }: { user: User }) {
                   workId={w.id}
                   title={w.title}
                   hasPoster={w.hasPoster}
+                  version={w.imageVersion}
                   className="transition-transform group-hover:-translate-y-[3px]"
                 />
                 <span className="text-[15px] font-semibold">{w.title}</span>
@@ -122,7 +123,13 @@ function ContinueWatching({ items }: { items: ContinueItem[] }) {
         {item.episode.thumbnail ? (
           <img src={`/api/anime/episodes/${item.episode.id}/thumbnail`} alt="" className="size-full object-cover" />
         ) : (
-          <Poster workId={item.work.id} title={item.work.title} hasPoster={item.work.hasPoster} className="h-[86%]" />
+          <Poster
+            workId={item.work.id}
+            title={item.work.title}
+            hasPoster={item.work.hasPoster}
+            version={item.work.imageVersion}
+            className="h-[86%]"
+          />
         )}
       </Link>
     </section>

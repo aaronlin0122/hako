@@ -74,8 +74,20 @@ func fakeTMDB(t *testing.T) string {
 			"translations": tw("葬送的芙莉蓮", "勇者一行人打倒魔王之後。")},
 		"/tv/1/season/1": map[string]any{"episodes": []map[string]any{{"episode_number": 1, "name": "冒險的結束"}},
 			"translations": tw("", "")},
+		"/tv/1/images": map[string]any{
+			"posters": []map[string]any{
+				{"file_path": "/poster-en.jpg", "iso_639_1": "en", "vote_average": 9},
+				{"file_path": "/poster-ja.jpg", "iso_639_1": "ja", "vote_average": 5},
+			},
+			"backdrops": []map[string]any{{"file_path": "/backdrop.jpg", "iso_639_1": nil, "vote_average": 5}},
+		},
+		"/tv/1/season/1/images": map[string]any{"posters": []any{}},
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if dir, file := filepath.Split(r.URL.Path); dir == "/w780/" || dir == "/w1280/" {
+			_, _ = w.Write([]byte("tmdb " + file))
+			return
+		}
 		body, ok := routes[r.URL.Path]
 		if !ok || r.URL.Query().Get("api_key") != tmdbKey {
 			http.NotFound(w, r)
@@ -85,6 +97,12 @@ func fakeTMDB(t *testing.T) string {
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL
+}
+
+func (f *fixture) imageFiles(t *testing.T, id int64) (poster, backdrop string) {
+	t.Helper()
+	b, _ := os.ReadFile(f.svc.backdropPath(id))
+	return readFile(t, f.svc.posterPath(id)), string(b)
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -113,8 +131,10 @@ func newFixture(t *testing.T) *fixture {
 	}
 	tm := tmdb.New(conn, box)
 	tm.BaseURL = fakeTMDB(t)
+	tm.ImageBaseURL = tm.BaseURL + "/"
 	svc := NewService(conn, Options{Library: lib, Bangumi: fakeBangumi(t), Jobs: runner, TMDB: tm,
-		PosterDir: filepath.Join(dir, "cache", "posters"), MediaDir: filepath.Join(dir, "cache", "media")})
+		PosterDir: filepath.Join(dir, "cache", "posters"), BackdropDir: filepath.Join(dir, "cache", "backdrops"),
+		MediaDir: filepath.Join(dir, "cache", "media")})
 	return &fixture{svc: svc, tmdb: tm, db: conn, runner: runner, root: root, src: filepath.Join(dir, "Downloads"), user: user}
 }
 

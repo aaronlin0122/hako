@@ -36,7 +36,7 @@ func httpsFromInternet(public *publicnet.Service, next http.Handler) http.Handle
 func securityHeaders(next http.Handler) http.Handler {
 	// lain.bgm.tv serves the thumbnails in the admin's Bangumi search.
 	const csp = "default-src 'self'; " +
-		"img-src 'self' data: blob: https://lain.bgm.tv; " +
+		"img-src 'self' data: blob: https://lain.bgm.tv https://image.tmdb.org; " +
 		"media-src 'self' blob:; " +
 		"style-src 'self' 'unsafe-inline'; " +
 		// libass runs as WebAssembly; hls.js and the subtitle renderer use workers.

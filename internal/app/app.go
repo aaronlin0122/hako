@@ -71,7 +71,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	runner := jobs.New(conn)
 	tmdbClient := tmdb.New(conn, box)
 	opts := anime.Options{Library: lib, Bangumi: bangumi.New(version), Jobs: runner, TMDB: tmdbClient,
-		PosterDir: cfg.PosterDir(), MediaDir: cfg.MediaDir()}
+		PosterDir: cfg.PosterDir(), BackdropDir: cfg.BackdropDir(), MediaDir: cfg.MediaDir()}
 	if tools, err := media.FindTools(ctx); err != nil {
 		slog.Warn("ffmpeg not found: only mp4 files will play until it is installed", "err", err)
 	} else {

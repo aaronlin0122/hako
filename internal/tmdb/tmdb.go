@@ -75,15 +75,17 @@ type Work struct {
 
 // Client calls the TMDB API with the key kept in the settings.
 type Client struct {
-	BaseURL string
-	HTTP    *http.Client
-	db      *sql.DB
-	box     *secret.Box
+	BaseURL      string
+	ImageBaseURL string
+	HTTP         *http.Client
+	db           *sql.DB
+	box          *secret.Box
 }
 
 // New returns a client that reads its key from db, sealed with box.
 func New(db *sql.DB, box *secret.Box) *Client {
-	return &Client{BaseURL: DefaultBaseURL, HTTP: &http.Client{Timeout: 20 * time.Second}, db: db, box: box}
+	return &Client{BaseURL: DefaultBaseURL, ImageBaseURL: ImageBaseURL, HTTP: &http.Client{Timeout: 20 * time.Second},
+		db: db, box: box}
 }
 
 func (c *Client) key(ctx context.Context) string {

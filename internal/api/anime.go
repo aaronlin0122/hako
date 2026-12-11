@@ -17,19 +17,20 @@ import (
 
 // WorkCard is a work on the shelf.
 type WorkCard struct {
-	ID        int64  `json:"id"`
-	Title     string `json:"title"`
-	AirDate   string `json:"airDate" doc:"YYYY-MM-DD, or empty"`
-	Season    string `json:"season" doc:"Broadcast season by its first month, e.g. 2023-10; empty if unknown"`
-	HasPoster bool   `json:"hasPoster"`
-	Available int    `json:"available" doc:"Episodes with a file"`
-	Total     int    `json:"total" doc:"Episodes Bangumi lists"`
+	ID           int64  `json:"id"`
+	Title        string `json:"title"`
+	AirDate      string `json:"airDate" doc:"YYYY-MM-DD, or empty"`
+	Season       string `json:"season" doc:"Broadcast season by its first month, e.g. 2023-10; empty if unknown"`
+	HasPoster    bool   `json:"hasPoster"`
+	ImageVersion int64  `json:"imageVersion" doc:"Changes when the poster or backdrop does; image URLs carry it as v"`
+	Available    int    `json:"available" doc:"Episodes with a file"`
+	Total        int    `json:"total" doc:"Episodes Bangumi lists"`
 }
 
 func toWorkCard(c anime.WorkCard) WorkCard {
 	return WorkCard{
 		ID: c.ID, Title: c.Title, AirDate: c.AirDate, Season: c.Season, HasPoster: c.HasPoster,
-		Available: c.Available, Total: c.Total,
+		ImageVersion: c.ImagesAt, Available: c.Available, Total: c.Total,
 	}
 }
 
@@ -87,10 +88,20 @@ type WorkDetail struct {
 	WorkCard
 	OriginalTitle string      `json:"originalTitle"`
 	Summary       string      `json:"summary"`
+	HasBackdrop   bool        `json:"hasBackdrop"`
 	Episodes      []Episode   `json:"episodes"`
 	Next          *EpisodeRef `json:"next,omitempty" doc:"The episode the play button starts"`
 	Resume        bool        `json:"resume" doc:"True when the user has watched some of the work"`
 }
+
+type imageInput struct {
+	ID int64 `path:"id"`
+	V  int64 `query:"v" doc:"The work's imageVersion, so a new image is not hidden by the cache"`
+}
+
+// imageCache lets browsers keep an image as long as its URL, which changes
+// with the image, stays the same.
+const imageCache = "private, max-age=2592000, immutable"
 
 type workOutput struct {
 	Body WorkDetail
@@ -263,7 +274,8 @@ func (s *server) registerAnime() {
 		}
 		d := WorkDetail{
 			WorkCard: toWorkCard(w.WorkCard), OriginalTitle: w.OriginalTitle, Summary: w.Summary,
-			Episodes: make([]Episode, 0, len(w.Episodes)), Resume: w.Resume,
+			HasBackdrop: w.HasBackdrop,
+			Episodes:    make([]Episode, 0, len(w.Episodes)), Resume: w.Resume,
 		}
 		for _, e := range w.Episodes {
 			d.Episodes = append(d.Episodes, Episode{
@@ -287,12 +299,28 @@ func (s *server) registerAnime() {
 		Tags:        tags,
 		Middlewares: watcher,
 		Responses:   binaryResponse("image/jpeg"),
-	}, func(ctx context.Context, in *idInput) (*huma.StreamResponse, error) {
+	}, func(ctx context.Context, in *imageInput) (*huma.StreamResponse, error) {
 		path, err := s.deps.Anime.PosterFile(ctx, in.ID)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return serveFile(path, "image/jpeg", "private, max-age=86400"), nil
+		return serveFile(path, "image/jpeg", imageCache), nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "animeBackdrop",
+		Method:      http.MethodGet,
+		Path:        "/anime/works/{id}/backdrop",
+		Summary:     "The work's backdrop image, from TMDB",
+		Tags:        tags,
+		Middlewares: watcher,
+		Responses:   binaryResponse("image/jpeg"),
+	}, func(ctx context.Context, in *imageInput) (*huma.StreamResponse, error) {
+		path, err := s.deps.Anime.BackdropFile(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return serveFile(path, "image/jpeg", imageCache), nil
 	})
 
 	huma.Register(s.api, huma.Operation{

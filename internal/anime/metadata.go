@@ -170,6 +170,7 @@ func (s *Service) refreshWork(ctx context.Context, id int64) error {
 	if _, err := s.saveWork(ctx, subj, eps, md, title, custom); err != nil {
 		return err
 	}
+	s.updateImages(ctx, id, subj)
 	_, err = s.db.ExecContext(ctx, `UPDATE works SET refreshed_at = ? WHERE id = ?`, time.Now().Unix(), id)
 	return err
 }

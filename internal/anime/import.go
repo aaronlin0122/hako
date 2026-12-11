@@ -406,7 +406,7 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 	if workID, err = s.saveWork(ctx, subj, eps, md, title, custom); err != nil {
 		return 0, 0, err
 	}
-	s.fetchPoster(ctx, workID, subj)
+	s.updateImages(ctx, workID, subj)
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, modeSetting, string(req.Mode)); err != nil {
 		return 0, 0, err

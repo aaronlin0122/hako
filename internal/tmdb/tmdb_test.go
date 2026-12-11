@@ -58,8 +58,30 @@ func fakeTMDB(t *testing.T) *httptest.Server {
 		"/movie/7": map[string]any{"translations": map[string]any{"translations": []map[string]any{
 			{"iso_3166_1": "TW", "iso_639_1": "zh", "data": map[string]any{"title": "劇場版 測試", "overview": "電影簡介"}},
 		}}},
+		"/tv/1/images": map[string]any{
+			"posters": []map[string]any{
+				{"file_path": "/show-ja.jpg", "iso_639_1": "ja", "vote_average": 5.5, "vote_count": 4},
+				{"file_path": "/show-en.jpg", "iso_639_1": "en", "vote_average": 9, "vote_count": 9},
+				{"file_path": "/weird.png", "iso_639_1": "ja", "vote_average": 10, "vote_count": 9},
+			},
+			"backdrops": []map[string]any{
+				{"file_path": "/logo.jpg", "iso_639_1": "ja", "vote_average": 6, "vote_count": 3},
+				{"file_path": "/plain-low.jpg", "iso_639_1": nil, "vote_average": 5.2, "vote_count": 2},
+				{"file_path": "/plain-high.jpg", "iso_639_1": nil, "vote_average": 5.2, "vote_count": 8},
+			},
+		},
+		"/tv/1/season/1/images": map[string]any{"posters": []any{}},
+		"/tv/1/season/2/images": map[string]any{"posters": []map[string]any{
+			{"file_path": "/s2-zh.jpg", "iso_639_1": "zh", "vote_average": 8, "vote_count": 1},
+			{"file_path": "/s2-ja-low.jpg", "iso_639_1": "ja", "vote_average": 5.1, "vote_count": 1},
+			{"file_path": "/s2-ja.jpg", "iso_639_1": "ja", "vote_average": 5.3, "vote_count": 2},
+		}},
 	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/w780/s2-ja.jpg" {
+			_, _ = w.Write([]byte("jpeg"))
+			return
+		}
 		if r.URL.Query().Get("api_key") != goodKey {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
@@ -88,7 +110,7 @@ func newClient(t *testing.T) *Client {
 	srv := fakeTMDB(t)
 	t.Cleanup(srv.Close)
 	c := New(conn, box)
-	c.BaseURL = srv.URL
+	c.BaseURL, c.ImageBaseURL = srv.URL, srv.URL+"/"
 	return c
 }
 

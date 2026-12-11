@@ -86,6 +86,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerFFmpeg()
 	s.registerBrowse()
 	s.registerTMDB()
+	s.registerWorkImages()
 	s.registerInbox()
 	return s.api
 }

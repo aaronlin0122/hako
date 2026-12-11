@@ -14,6 +14,7 @@ export const Route = createFileRoute('/_app/works/$workId')({
     ),
   component: function Work() {
     const { workId } = Route.useParams();
-    return <WorkPage workId={workId} />;
+    const { user, origin } = Route.useRouteContext();
+    return <WorkPage workId={workId} canEdit={user.role === 'admin' && origin !== 'public'} />;
   },
 });

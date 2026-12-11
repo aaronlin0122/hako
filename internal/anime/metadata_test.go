@@ -2,6 +2,7 @@ package anime
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -100,5 +101,53 @@ func TestTextFromTMDB(t *testing.T) {
 	f.svc.refreshDue(ctx)
 	if w := f.workText(t, workID); w.title != "葬送的芙莉蓮" || w.tmdbID != 1 || w.summary != "勇者一行人打倒魔王之後。" {
 		t.Errorf("refreshed: %+v", w)
+	}
+}
+
+func TestImagesFromTMDB(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ep1 := filepath.Join(f.src, "Frieren - 01.mp4")
+	writeFile(t, ep1, "episode one")
+	if err := f.tmdb.SetKey(ctx, tmdbKey); err != nil {
+		t.Fatal(err)
+	}
+	id, _, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeCopy,
+		Items: []ImportItem{{Source: ep1, Number: 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The Japanese poster, though the English one is rated higher.
+	if poster, backdrop := f.imageFiles(t, id); poster != "tmdb poster-ja.jpg" || backdrop != "tmdb backdrop.jpg" {
+		t.Fatalf("images: %q %q", poster, backdrop)
+	}
+	w, err := f.svc.Work(ctx, id, f.user)
+	if err != nil || !w.HasPoster || !w.HasBackdrop || w.ImagesAt == 0 {
+		t.Fatalf("work: %+v %v", w, err)
+	}
+
+	if err := f.svc.ChooseImages(ctx, id, "/elsewhere.jpg", ""); !errors.Is(err, ErrImageNotOffered) {
+		t.Errorf("unoffered poster: %v", err)
+	}
+	if err := f.svc.ChooseImages(ctx, id, "/poster-en.jpg", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.refreshWork(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if poster, backdrop := f.imageFiles(t, id); poster != "tmdb poster-en.jpg" || backdrop != "" {
+		t.Errorf("chosen, after a refresh: %q %q", poster, backdrop)
+	}
+
+	// Back to hako's picks.
+	if err := f.svc.DefaultImages(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if poster, _ := f.imageFiles(t, id); poster != "tmdb poster-ja.jpg" {
+		t.Errorf("default: %q", poster)
+	}
+	imgs, err := f.svc.Images(ctx, id)
+	if err != nil || imgs.Custom || imgs.Poster != "/poster-ja.jpg" || len(imgs.Posters) != 2 {
+		t.Errorf("images: %+v %v", imgs, err)
 	}
 }

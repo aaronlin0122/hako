@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -36,7 +35,9 @@ type Service struct {
 	bgm       *bangumi.Client
 	jobs      *jobs.Runner
 	posterDir string
-	mediaDir  string
+	// backdropDir caches TMDB backdrops.
+	backdropDir string
+	mediaDir    string
 	// ffmpeg is nil while ffmpeg is missing: only browser-ready files play.
 	ffmpeg atomic.Pointer[toolset]
 	tmdb   *tmdb.Client
@@ -57,8 +58,9 @@ type Options struct {
 	Jobs    *jobs.Runner
 	// PosterDir caches work posters; MediaDir caches what is made from
 	// episode files. Both lie outside the media library.
-	PosterDir string
-	MediaDir  string
+	PosterDir   string
+	BackdropDir string
+	MediaDir    string
 	// TMDB gives Traditional Chinese text once its key is set.
 	TMDB *tmdb.Client
 	// Tools and Streamer are nil when ffmpeg is missing.
@@ -69,7 +71,7 @@ type Options struct {
 // NewService returns a Service and registers its jobs with opts.Jobs.
 func NewService(db *sql.DB, opts Options) *Service {
 	s := &Service{db: db, lib: opts.Library, bgm: opts.Bangumi, jobs: opts.Jobs, posterDir: opts.PosterDir,
-		mediaDir: opts.MediaDir, tmdb: opts.TMDB, refreshNow: make(chan struct{}, 1)}
+		mediaDir: opts.MediaDir, backdropDir: opts.BackdropDir, tmdb: opts.TMDB, refreshNow: make(chan struct{}, 1)}
 	if opts.Tools != nil {
 		s.UseTools(opts.Tools, opts.Streamer)
 	}
@@ -208,32 +210,6 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 		}
 	}
 	return id, tx.Commit()
-}
-
-// fetchPoster caches the subject's cover the first time a work is saved.
-// A missing poster is not an error: the shelf shows the title instead.
-func (s *Service) fetchPoster(ctx context.Context, workID int64, subj *bangumi.Subject) {
-	var has bool
-	if err := s.db.QueryRowContext(ctx, `SELECT has_poster FROM works WHERE id = ?`, workID).Scan(&has); err != nil || has {
-		return
-	}
-	src := subj.Images.Medium
-	if src == "" {
-		src = subj.Images.Large
-	}
-	if src == "" {
-		return
-	}
-	data, err := s.bgm.Image(ctx, src)
-	if err == nil {
-		err = writeFileAtomic(s.posterPath(workID), data)
-	}
-	if err == nil {
-		_, err = s.db.ExecContext(ctx, `UPDATE works SET has_poster = 1 WHERE id = ?`, workID)
-	}
-	if err != nil {
-		slog.Warn("poster not saved", "work", workID, "err", err)
-	}
 }
 
 func (s *Service) posterPath(workID int64) string {
