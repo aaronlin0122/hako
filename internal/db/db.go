@@ -2,6 +2,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"fmt"
@@ -42,6 +43,14 @@ func Open(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	return conn, nil
+}
+
+// Optimize lets SQLite refresh the statistics its query planner uses,
+// where the tables have changed enough to need it. Meant to run daily on a
+// database that stays open for months.
+func Optimize(ctx context.Context, conn *sql.DB) error {
+	_, err := conn.ExecContext(ctx, `PRAGMA optimize`)
+	return err
 }
 
 // migrate applies every migrations/NNNN_name.sql file whose number is higher
