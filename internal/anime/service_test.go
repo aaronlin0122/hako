@@ -324,6 +324,25 @@ func TestImportThenWatch(t *testing.T) {
 		t.Fatalf("work after finishing: %+v", w)
 	}
 
+	// Taken out of continue watching, it stays out until watched again.
+	if err := f.svc.HideFromContinue(ctx, f.user, workID); err != nil {
+		t.Fatal(err)
+	}
+	if home, _ = f.svc.Home(ctx, f.user); len(home.Continue) != 0 {
+		t.Fatalf("continue after hiding: %+v", home.Continue)
+	}
+	if w, _ = f.svc.Work(ctx, workID, f.user); !w.Episodes[0].Finished {
+		t.Fatal("hiding lost the progress")
+	}
+	time.Sleep(2 * time.Millisecond)
+	_ = f.svc.SaveProgress(ctx, f.user, ep2ID, 10, 1440)
+	if home, _ = f.svc.Home(ctx, f.user); len(home.Continue) != 1 || home.Continue[0].Episode.ID != ep2ID {
+		t.Fatalf("continue after watching again: %+v", home.Continue)
+	}
+	if err := f.svc.HideFromContinue(ctx, f.user, 12345); !errors.Is(err, ErrWorkNotFound) {
+		t.Errorf("hiding a missing work: %v", err)
+	}
+
 	// Finished the last episode with a file: nothing to continue.
 	time.Sleep(2 * time.Millisecond)
 	_ = f.svc.SaveProgress(ctx, f.user, ep2ID, 1440, 1440)

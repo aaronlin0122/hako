@@ -356,6 +356,18 @@ func (s *server) registerAnime() {
 	})
 
 	huma.Register(s.api, huma.Operation{
+		OperationID:   "hideFromContinue",
+		Method:        http.MethodPost,
+		Path:          "/anime/works/{id}/hide-from-continue",
+		Summary:       "Take a work out of continue watching until it is watched again",
+		Tags:          tags,
+		Middlewares:   watcher,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *workIDInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Anime.HideFromContinue(ctx, currentUser(ctx).ID, in.ID))
+	})
+
+	huma.Register(s.api, huma.Operation{
 		OperationID:   "markWatched",
 		Method:        http.MethodPut,
 		Path:          "/anime/episodes/{id}/watched",

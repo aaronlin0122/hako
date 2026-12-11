@@ -1057,6 +1057,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/anime/works/{id}/hide-from-continue': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Take a work out of continue watching until it is watched again */
+    post: operations['hideFromContinue'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/anime/works/{id}/poster': {
     parameters: {
       query?: never;
@@ -5487,6 +5504,35 @@ export interface operations {
         content: {
           'image/jpeg': unknown;
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  hideFromContinue: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

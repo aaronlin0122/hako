@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { $api, type ContinueItem, type User } from '@/api/client';
-import { IconPlay } from '@/components/ui/icons';
+import { invalidatePaths } from '@/api/queries';
+import { IconClose, IconPlay } from '@/components/ui/icons';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import { m } from '@/paraglide/messages';
@@ -167,6 +169,12 @@ function Hero({ item }: { item: ContinueItem }) {
             >
               {m.anime_work_page()}
             </Link>
+            <HideButton
+              workId={item.work.id}
+              className="rounded-full px-4 py-2.5 text-[14px] text-white/70 transition hover:bg-white/10 hover:text-white"
+            >
+              {m.anime_continue_hide()}
+            </HideButton>
           </div>
         </div>
       </div>
@@ -174,14 +182,52 @@ function Hero({ item }: { item: ContinueItem }) {
   );
 }
 
+/** Takes a work out of continue watching until it is watched again. */
+type HideButtonProps = { workId: number; className: string; label?: string; children: ReactNode };
+
+function HideButton({ workId, className, label, children }: HideButtonProps) {
+  const queryClient = useQueryClient();
+  const hide = $api.useMutation('post', '/anime/works/{id}/hide-from-continue', {
+    onSuccess: () => invalidatePaths(queryClient, '/anime'),
+  });
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={m.anime_continue_hide_hint()}
+      disabled={hide.isPending}
+      onClick={() => hide.mutate({ params: { path: { id: workId } } })}
+      className={`cursor-pointer disabled:opacity-50 ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
 /** Another place to pick up from: its still, where it stops, how far along. */
 function ContinueCard({ item }: { item: ContinueItem }) {
   const image = heroImage(item);
+  // The remove button sits beside the link, not in it.
+  return (
+    <div className="group relative w-[260px] shrink-0 snap-start">
+      <ContinueLink item={item} image={image} />
+      <HideButton
+        workId={item.work.id}
+        label={m.anime_continue_hide()}
+        className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-black/80 [@media(hover:none)]:opacity-100"
+      >
+        <IconClose size={14} />
+      </HideButton>
+    </div>
+  );
+}
+
+function ContinueLink({ item, image }: { item: ContinueItem; image: string | undefined }) {
   return (
     <Link
       to="/watch/$workId/$episodeId"
       params={{ workId: item.work.id, episodeId: item.episode.id }}
-      className="group flex w-[260px] shrink-0 snap-start flex-col gap-2"
+      className="flex flex-col gap-2"
     >
       <div className="relative aspect-video overflow-hidden rounded-xl bg-surface shadow-card">
         {image ? (

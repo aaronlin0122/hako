@@ -85,3 +85,9 @@ export const IconMore = (p: IconProps) => (
     <circle cx="18.5" cy="12" r="1.7" />
   </Icon>
 );
+
+export const IconClose = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Icon>
+);

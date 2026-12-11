@@ -248,9 +248,27 @@ func (s *Service) recent(ctx context.Context, cards map[int64]WorkCard) ([]Recen
 // continueWatching takes the user's latest episode in each work: if it is
 // unfinished they resume it, otherwise they start the next one with a file.
 func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[int64]WorkCard) ([]ContinueItem, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT e.work_id, e.id, e.number, e.title, `+hasThumbnail+`,
-		p.position_seconds, p.duration_seconds, p.finished FROM watch_progress p JOIN episodes e ON e.id = p.episode_id
-		WHERE p.user_id = ? ORDER BY p.updated_at DESC`, userID)
+	hidden := map[int64]int64{}
+	rows, err := s.db.QueryContext(ctx, `SELECT work_id, hidden_at FROM continue_hidden WHERE user_id = ?`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var work, at int64
+		if err := rows.Scan(&work, &at); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		hidden[work] = at
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	rows, err = s.db.QueryContext(ctx, `SELECT e.work_id, e.id, e.number, e.title, `+hasThumbnail+`,
+		p.position_seconds, p.duration_seconds, p.finished, p.updated_at FROM watch_progress p
+		JOIN episodes e ON e.id = p.episode_id WHERE p.user_id = ? ORDER BY p.updated_at DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -259,18 +277,22 @@ func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[
 		ep       EpisodeRef
 		pos, dur float64
 		finished bool
+		at       int64
 	}
 	var order []latest
 	seen := map[int64]bool{}
 	for rows.Next() {
 		var l latest
-		if err := rows.Scan(&l.workID, &l.ep.ID, &l.ep.Number, &l.ep.Title, &l.ep.Thumbnail, &l.pos, &l.dur, &l.finished); err != nil {
+		if err := rows.Scan(&l.workID, &l.ep.ID, &l.ep.Number, &l.ep.Title, &l.ep.Thumbnail, &l.pos, &l.dur, &l.finished, &l.at); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		if !seen[l.workID] {
 			seen[l.workID] = true
-			order = append(order, l)
+			// Taken out and not watched since.
+			if at, ok := hidden[l.workID]; !ok || l.at > at {
+				order = append(order, l)
+			}
 		}
 	}
 	rows.Close()
@@ -300,6 +322,23 @@ func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[
 		}
 	}
 	return items, nil
+}
+
+// HideFromContinue takes a work out of the user's continue watching until
+// they watch it again. Their progress stays.
+func (s *Service) HideFromContinue(ctx context.Context, userID, workID int64) error {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE id = ?)`, workID).
+		Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrWorkNotFound
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO continue_hidden (user_id, work_id, hidden_at) VALUES (?, ?, ?)
+		ON CONFLICT (user_id, work_id) DO UPDATE SET hidden_at = excluded.hidden_at`,
+		userID, workID, time.Now().UnixMilli())
+	return err
 }
 
 // nextAvailable is the first episode after number that has a file and that
