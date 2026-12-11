@@ -91,14 +91,20 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
   const [inEnding, setInEnding] = useState(false);
 
   useEffect(() => {
+    // S skips the opening and N goes to the next episode.
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key !== 's' && e.key !== 'S') || typing(e)) return;
-      e.preventDefault();
-      skipOpening(videoRef.current, opening);
+      if (typing(e)) return;
+      if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        skipOpening(videoRef.current, opening);
+      } else if ((e.key === 'n' || e.key === 'N') && onNext) {
+        e.preventDefault();
+        onNext();
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [opening]);
+  }, [opening, onNext]);
 
   const base = `/api/anime/episodes/${episodeId}`;
   const source = useMemo(

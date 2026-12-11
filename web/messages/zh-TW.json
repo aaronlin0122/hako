@@ -180,7 +180,7 @@
   "player_no_file": "這一集還沒有檔案。",
   "player_next": "下一集",
   "common_preparing": "準備中…",
-  "player_keys": "空白鍵暫停 · ← → 快轉 10 秒 · ↑ ↓ 音量 · M 靜音 · S 跳過片頭 · F 全螢幕 · 速度、字幕和畫質在右下角的設定",
+  "player_keys": "空白鍵暫停 · ← → 快轉 10 秒 · ↑ ↓ 音量 · M 靜音 · S 跳過片頭 · N 下一集 · F 全螢幕 · 速度、字幕和畫質在右下角的設定",
   "player_playable": "{count} 集可看",
   "player_finished": "看完",
   "player_back": "返回作品頁",
