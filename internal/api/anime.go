@@ -12,8 +12,6 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
 	"github.com/aaronlin0122/hako/internal/anime"
-	"github.com/aaronlin0122/hako/internal/bangumi"
-	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/place"
 )
 
@@ -22,7 +20,7 @@ type WorkCard struct {
 	ID        int64  `json:"id"`
 	Title     string `json:"title"`
 	AirDate   string `json:"airDate" doc:"YYYY-MM-DD, or empty"`
-	Season    string `json:"season" doc:"Broadcast season, e.g. 2023 秋季; empty if unknown"`
+	Season    string `json:"season" doc:"Broadcast season by its first month, e.g. 2023-10; empty if unknown"`
 	HasPoster bool   `json:"hasPoster"`
 	Available int    `json:"available" doc:"Episodes with a file"`
 	Total     int    `json:"total" doc:"Episodes Bangumi lists"`
@@ -58,7 +56,6 @@ type ContinueItem struct {
 // Shelf is one broadcast season.
 type Shelf struct {
 	Key   string     `json:"key"`
-	Label string     `json:"label"`
 	Works []WorkCard `json:"works"`
 }
 
@@ -144,7 +141,7 @@ type PreviewFile struct {
 	Size     int64   `json:"size"`
 	Number   float64 `json:"number" doc:"Recognised episode, 0 if none"`
 	Skip     bool    `json:"skip"`
-	Reason   string  `json:"reason"`
+	Reason   string  `json:"reason" enum:"extra,unknown_number,duplicate,already_have," doc:"Why it is skipped"`
 	Subtitle string  `json:"subtitle"`
 	Target   string  `json:"target" doc:"Path it would get under <library>/anime"`
 }
@@ -197,7 +194,7 @@ type Job struct {
 	Status     string     `json:"status" enum:"queued,running,done,failed"`
 	DoneUnits  int        `json:"doneUnits"`
 	TotalUnits int        `json:"totalUnits"`
-	Error      string     `json:"error"`
+	Error      *Failure   `json:"error,omitempty" doc:"Why the job failed"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
 }
@@ -210,7 +207,7 @@ type jobOutput struct {
 func (s *server) requireWatcher(ctx huma.Context, next func(huma.Context)) {
 	s.requireUser(ctx, func(ctx huma.Context) {
 		if u := currentUser(ctx.Context()); u == nil || !(u.IsAdmin() || u.CanWatchAnime) {
-			huma.WriteErr(s.api, ctx, http.StatusForbidden, "你的帳號沒有開放看動漫")
+			s.writeErr(ctx, errCannotWatch)
 			return
 		}
 		next(ctx)
@@ -246,7 +243,7 @@ func (s *server) registerAnime() {
 			for _, w := range sh.Works {
 				works = append(works, toWorkCard(w))
 			}
-			out.Body.Shelves = append(out.Body.Shelves, Shelf{Key: sh.Key, Label: sh.Label, Works: works})
+			out.Body.Shelves = append(out.Body.Shelves, Shelf{Key: sh.Key, Works: works})
 		}
 		return out, nil
 	})
@@ -420,7 +417,7 @@ func (s *server) registerAnimeAdmin() {
 		}
 		return &jobOutput{Body: Job{
 			ID: j.ID, Title: j.Title, Status: j.Status, DoneUnits: j.DoneUnits, TotalUnits: j.TotalUnits,
-			Error: j.Error, CreatedAt: j.CreatedAt, FinishedAt: j.FinishedAt,
+			Error: failure(j.Error), CreatedAt: j.CreatedAt, FinishedAt: j.FinishedAt,
 		}}, nil
 	})
 }
@@ -449,34 +446,17 @@ func serveFile(path, contentType, cacheControl string) *huma.StreamResponse {
 		r, w := humago.Unwrap(ctx)
 		f, err := os.Open(path)
 		if err != nil {
-			http.Error(w, "檔案不見了", http.StatusNotFound)
+			http.NotFound(w, r)
 			return
 		}
 		defer f.Close()
 		fi, err := f.Stat()
 		if err != nil {
-			http.Error(w, "檔案讀不到", http.StatusInternalServerError)
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", contentType)
 		w.Header().Set("Cache-Control", cacheControl)
 		http.ServeContent(w, r, filepath.Base(path), fi.ModTime(), f)
 	}}
-}
-
-// toHTTP cases for the anime area.
-func animeHTTPError(err error) (error, bool) {
-	switch {
-	case errorsIs(err, anime.ErrWorkNotFound, anime.ErrEpisodeNotFound, jobs.ErrNotFound, bangumi.ErrNotFound,
-		anime.ErrFileMissing):
-		return huma.Error404NotFound(err.Error()), true
-	case errorsIs(err, anime.ErrLibraryNotSet):
-		return huma.Error409Conflict(err.Error()), true
-	case errorsIs(err, anime.ErrSourceNotAbsolute, anime.ErrSourceNotFound, anime.ErrNoVideos, anime.ErrInvalidMode,
-		anime.ErrNothingToImport, anime.ErrBadEpisodeNumber, anime.ErrOutsideSource, place.ErrNotEnoughSpace):
-		return huma.Error422UnprocessableEntity(err.Error()), true
-	case errorsIs(err, bangumi.ErrUnavailable):
-		return huma.Error502BadGateway(bangumi.ErrUnavailable.Error()), true
-	}
-	return nil, false
 }

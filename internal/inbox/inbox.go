@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/resources"
 )
@@ -25,7 +26,7 @@ import (
 const settleTime = time.Minute
 
 // ErrNotListed is returned for a path that is not something to sort.
-var ErrNotListed = errors.New("待整理裡沒有這一項")
+var ErrNotListed = apperr.New(apperr.NotFound, "inbox_not_listed")
 
 // Kind says what an entry will become.
 type Kind string

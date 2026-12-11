@@ -2,9 +2,10 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/apperr"
 )
 
 // Lifetimes are how long a session lasts without use, per role. Each day a
@@ -28,7 +29,7 @@ const (
 )
 
 // ErrInvalidLifetime is returned for a lifetime out of range.
-var ErrInvalidLifetime = errors.New("登入有效期超出範圍")
+var ErrInvalidLifetime = apperr.New(apperr.Invalid, "invalid_lifetime")
 
 // Lifetimes returns the session lifetimes in force.
 func (s *Service) Lifetimes(ctx context.Context) (Lifetimes, error) {

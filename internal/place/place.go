@@ -6,12 +6,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/disk"
 )
 
@@ -41,7 +41,7 @@ const (
 
 // ErrNotEnoughSpace is returned before copying when the library's volume is
 // too full.
-var ErrNotEnoughSpace = errors.New("媒體庫那顆硬碟的空間不夠")
+var ErrNotEnoughSpace = apperr.New(apperr.Invalid, "not_enough_space")
 
 // rename is os.Rename; tests replace it to act as if the volumes differ.
 var rename = os.Rename
@@ -70,7 +70,7 @@ func Place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)
 			}
 			return StorageCopy, nil
 		}
-		return "", fmt.Errorf("%s 已經有別的檔案", filepath.Base(dst))
+		return "", fmt.Errorf("%s: another file is already there", filepath.Base(dst))
 	}
 	if _, err := os.Lstat(dst); err == nil {
 		// A symbolic link whose target is gone: replace it.
@@ -108,7 +108,7 @@ func Place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)
 		}
 		if !bytes.Equal(sum, check) {
 			_ = os.Remove(dst)
-			return "", fmt.Errorf("%s 複製後內容不符，原檔沒有刪除", filepath.Base(src))
+			return "", fmt.Errorf("%s: the copy differs from the source, which was kept", filepath.Base(src))
 		}
 		return StorageMove, os.Remove(src)
 	}

@@ -1358,6 +1358,19 @@ export interface components {
       password: string;
       username: string;
     };
+    ActivityDetail: {
+      /** Format: int64 */
+      adminDays?: number;
+      /** @description The episode number watched */
+      episode?: string;
+      /** Format: int64 */
+      friendDays?: number;
+      /**
+       * @description How a login was made, or which step failed; absent for the password
+       * @enum {string}
+       */
+      method?: 'passkey' | 'two_factor';
+    };
     ActivityEntry: {
       /** @enum {string} */
       action:
@@ -1397,6 +1410,7 @@ export interface components {
       actor: string;
       /** Format: date-time */
       at: string;
+      detail: components['schemas']['ActivityDetail'];
       /** Format: int64 */
       id: number;
       ip: string;
@@ -1437,7 +1451,14 @@ export interface components {
     AudioTrack: {
       /** Format: int64 */
       index: number;
-      label: string;
+      /** @description BCP 47 base language, e.g. ja; empty when unknown */
+      language: string;
+      /**
+       * Format: int64
+       * @description Place among the audio tracks, from 1
+       */
+      number: number;
+      title: string;
     };
     BangumiSubject: {
       airDate: string;
@@ -1552,38 +1573,111 @@ export interface components {
       /** @description The value at the given location */
       value?: unknown;
     };
-    ErrorModel: {
-      /**
-       * @description A human-readable explanation specific to this occurrence of the problem.
-       * @example Property foo is required but is missing.
-       */
-      detail?: string;
-      /** @description Optional list of individual error details */
-      errors?: components['schemas']['ErrorDetail'][];
-      /**
-       * Format: uri
-       * @description A URI reference that identifies the specific occurrence of the problem.
-       * @example https://example.com/error-log/abc123
-       */
-      instance?: string;
-      /**
-       * Format: int64
-       * @description HTTP status code
-       * @example 400
-       */
-      status?: number;
-      /**
-       * @description A short, human-readable summary of the problem type. This value should not change between occurrences of the error.
-       * @example Bad Request
-       */
-      title?: string;
-      /**
-       * Format: uri
-       * @description A URI reference to human-readable documentation for the error.
-       * @default about:blank
-       * @example https://example.com/errors/example
-       */
-      type: string;
+    Failure: {
+      /** @enum {string} */
+      code:
+        | 'admin_only'
+        | 'admin_origin'
+        | 'already_set_up'
+        | 'analysis_failed'
+        | 'anime_source_not_absolute'
+        | 'bad_cover'
+        | 'bad_episode_number'
+        | 'bad_request'
+        | 'bangumi_not_found'
+        | 'bangumi_unavailable'
+        | 'cannot_change_admin'
+        | 'cannot_disable_admin'
+        | 'cannot_undo'
+        | 'cannot_upload'
+        | 'cannot_watch_anime'
+        | 'challenge_invalid'
+        | 'chunk_too_big'
+        | 'description_too_long'
+        | 'episode_not_found'
+        | 'episodes_not_imported'
+        | 'file_missing'
+        | 'files_not_imported'
+        | 'https_off'
+        | 'https_port_unavailable'
+        | 'inbox_not_listed'
+        | 'internal'
+        | 'invalid_category'
+        | 'invalid_credentials'
+        | 'invalid_credentials_near_lock'
+        | 'invalid_display_name'
+        | 'invalid_file_name'
+        | 'invalid_host'
+        | 'invalid_input'
+        | 'invalid_lifetime'
+        | 'invalid_mode'
+        | 'invalid_note'
+        | 'invalid_passkey_name'
+        | 'invalid_resource_title'
+        | 'invalid_username'
+        | 'invite_invalid'
+        | 'job_not_found'
+        | 'library_not_set'
+        | 'library_root_not_absolute'
+        | 'login_locked'
+        | 'move_only'
+        | 'no_ffmpeg'
+        | 'no_files'
+        | 'no_such_track'
+        | 'no_such_variant'
+        | 'no_videos'
+        | 'not_authenticated'
+        | 'not_draft'
+        | 'not_enough_space'
+        | 'not_found'
+        | 'not_pending'
+        | 'nothing_to_import'
+        | 'outside_source'
+        | 'passkey_busy'
+        | 'passkey_failed'
+        | 'passkey_not_found'
+        | 'passkeys_not_here'
+        | 'password_too_long'
+        | 'password_too_short'
+        | 'previews_not_ready'
+        | 'quota_exceeded'
+        | 'reason_too_long'
+        | 'request_failed'
+        | 'reset_invalid'
+        | 'resource_file_not_found'
+        | 'resource_forbidden'
+        | 'resource_not_found'
+        | 'resource_source_not_absolute'
+        | 'segment_out_of_range'
+        | 'session_not_found'
+        | 'setup_local_only'
+        | 'share_invalid'
+        | 'share_invalid_expiry'
+        | 'share_locked'
+        | 'share_not_found'
+        | 'share_password_too_long'
+        | 'share_too_many_attempts'
+        | 'share_wrong_password'
+        | 'source_is_library'
+        | 'source_not_found'
+        | 'too_large'
+        | 'two_factor_admin_only'
+        | 'two_factor_not_set_up'
+        | 'two_factor_off'
+        | 'two_factor_on'
+        | 'upload_busy'
+        | 'upload_incomplete'
+        | 'upload_not_found'
+        | 'upload_note_too_long'
+        | 'upload_offset'
+        | 'user_not_found'
+        | 'username_taken'
+        | 'work_not_found'
+        | 'wrong_code'
+        | 'wrong_current_password';
+      params?: {
+        [key: string]: unknown;
+      };
     };
     FinishPasskeyInputBody: {
       ceremony: string;
@@ -1670,7 +1764,8 @@ export interface components {
       createdAt: string;
       /** Format: int64 */
       doneUnits: number;
-      error: string;
+      /** @description Why the job failed */
+      error?: components['schemas']['Failure'];
       /** Format: date-time */
       finishedAt?: string;
       /** Format: int64 */
@@ -1748,8 +1843,8 @@ export interface components {
       lastError: string;
       /** Format: date-time */
       lastErrorAt?: string;
-      /** @description Why the HTTPS port is not open; empty when it is */
-      listenError: string;
+      /** @description Why the HTTPS port is not open; absent when it is */
+      listenError?: components['schemas']['Failure'];
     };
     NetworkCheck: {
       /** @description What the host name resolves to */
@@ -1838,7 +1933,11 @@ export interface components {
        * @description Recognised episode, 0 if none
        */
       number: number;
-      reason: string;
+      /**
+       * @description Why it is skipped
+       * @enum {string}
+       */
+      reason: 'extra' | 'unknown_number' | 'duplicate' | 'already_have' | '';
       /** Format: int64 */
       size: number;
       skip: boolean;
@@ -1877,6 +1976,119 @@ export interface components {
        * @description Set when the work is already in the library
        */
       workId: number;
+    };
+    Problem: {
+      /** @enum {string} */
+      code:
+        | 'admin_only'
+        | 'admin_origin'
+        | 'already_set_up'
+        | 'analysis_failed'
+        | 'anime_source_not_absolute'
+        | 'bad_cover'
+        | 'bad_episode_number'
+        | 'bad_request'
+        | 'bangumi_not_found'
+        | 'bangumi_unavailable'
+        | 'cannot_change_admin'
+        | 'cannot_disable_admin'
+        | 'cannot_undo'
+        | 'cannot_upload'
+        | 'cannot_watch_anime'
+        | 'challenge_invalid'
+        | 'chunk_too_big'
+        | 'description_too_long'
+        | 'episode_not_found'
+        | 'episodes_not_imported'
+        | 'file_missing'
+        | 'files_not_imported'
+        | 'https_off'
+        | 'https_port_unavailable'
+        | 'inbox_not_listed'
+        | 'internal'
+        | 'invalid_category'
+        | 'invalid_credentials'
+        | 'invalid_credentials_near_lock'
+        | 'invalid_display_name'
+        | 'invalid_file_name'
+        | 'invalid_host'
+        | 'invalid_input'
+        | 'invalid_lifetime'
+        | 'invalid_mode'
+        | 'invalid_note'
+        | 'invalid_passkey_name'
+        | 'invalid_resource_title'
+        | 'invalid_username'
+        | 'invite_invalid'
+        | 'job_not_found'
+        | 'library_not_set'
+        | 'library_root_not_absolute'
+        | 'login_locked'
+        | 'move_only'
+        | 'no_ffmpeg'
+        | 'no_files'
+        | 'no_such_track'
+        | 'no_such_variant'
+        | 'no_videos'
+        | 'not_authenticated'
+        | 'not_draft'
+        | 'not_enough_space'
+        | 'not_found'
+        | 'not_pending'
+        | 'nothing_to_import'
+        | 'outside_source'
+        | 'passkey_busy'
+        | 'passkey_failed'
+        | 'passkey_not_found'
+        | 'passkeys_not_here'
+        | 'password_too_long'
+        | 'password_too_short'
+        | 'previews_not_ready'
+        | 'quota_exceeded'
+        | 'reason_too_long'
+        | 'request_failed'
+        | 'reset_invalid'
+        | 'resource_file_not_found'
+        | 'resource_forbidden'
+        | 'resource_not_found'
+        | 'resource_source_not_absolute'
+        | 'segment_out_of_range'
+        | 'session_not_found'
+        | 'setup_local_only'
+        | 'share_invalid'
+        | 'share_invalid_expiry'
+        | 'share_locked'
+        | 'share_not_found'
+        | 'share_password_too_long'
+        | 'share_too_many_attempts'
+        | 'share_wrong_password'
+        | 'source_is_library'
+        | 'source_not_found'
+        | 'too_large'
+        | 'two_factor_admin_only'
+        | 'two_factor_not_set_up'
+        | 'two_factor_off'
+        | 'two_factor_on'
+        | 'upload_busy'
+        | 'upload_incomplete'
+        | 'upload_not_found'
+        | 'upload_note_too_long'
+        | 'upload_offset'
+        | 'user_not_found'
+        | 'username_taken'
+        | 'work_not_found'
+        | 'wrong_code'
+        | 'wrong_current_password';
+      /** @description English detail of a malformed request, for debugging */
+      detail?: string;
+      /** @description Which inputs failed validation */
+      errors?: components['schemas']['ErrorDetail'][];
+      /** @description Values for the message's placeholders */
+      params?: {
+        [key: string]: unknown;
+      };
+      /** Format: int64 */
+      status: number;
     };
     ProgressInputBody: {
       /** Format: double */
@@ -2113,7 +2325,6 @@ export interface components {
     };
     Shelf: {
       key: string;
-      label: string;
       works: components['schemas']['WorkCard'][];
     };
     StartUploadInputBody: {
@@ -2138,7 +2349,19 @@ export interface components {
       default: boolean;
       /** @description file, or s<stream index> */
       id: string;
-      label: string;
+      /** @description BCP 47 base language, e.g. zh; empty when unknown */
+      language: string;
+      /**
+       * Format: int64
+       * @description Place among the embedded subtitles, from 1; 0 for the file
+       */
+      number: number;
+      /**
+       * @description For Chinese, when the name or title says
+       * @enum {string}
+       */
+      script: 'traditional' | 'simplified' | '';
+      title: string;
     };
     TwoFactor: {
       /** @description Whether this account may turn it on (the admin only, for now) */
@@ -2193,7 +2416,7 @@ export interface components {
       hasPoster: boolean;
       /** Format: int64 */
       id: number;
-      /** @description Broadcast season, e.g. 2023 秋季; empty if unknown */
+      /** @description Broadcast season by its first month, e.g. 2023-10; empty if unknown */
       season: string;
       title: string;
       /**
@@ -2219,7 +2442,7 @@ export interface components {
       originalTitle: string;
       /** @description True when the user has watched some of the work */
       resume: boolean;
-      /** @description Broadcast season, e.g. 2023 秋季; empty if unknown */
+      /** @description Broadcast season by its first month, e.g. 2023-10; empty if unknown */
       season: string;
       summary: string;
       title: string;
@@ -2269,7 +2492,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2302,7 +2525,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2335,7 +2558,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2366,7 +2589,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2395,7 +2618,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2426,7 +2649,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2455,7 +2678,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2488,7 +2711,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2517,7 +2740,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2548,7 +2771,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2577,7 +2800,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2610,7 +2833,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2639,7 +2862,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2670,7 +2893,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2699,7 +2922,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2732,7 +2955,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2761,7 +2984,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2794,7 +3017,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2827,7 +3050,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2856,7 +3079,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2885,7 +3108,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2918,7 +3141,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2947,7 +3170,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -2976,7 +3199,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3009,7 +3232,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3038,7 +3261,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3067,7 +3290,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3096,7 +3319,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3127,7 +3350,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3162,7 +3385,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3194,7 +3417,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3228,7 +3451,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3262,7 +3485,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3298,7 +3521,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3329,7 +3552,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3362,7 +3585,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3394,7 +3617,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3426,7 +3649,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3457,7 +3680,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3488,7 +3711,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3517,7 +3740,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3548,7 +3771,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3579,7 +3802,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3615,7 +3838,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3651,7 +3874,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3681,7 +3904,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3710,7 +3933,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3739,7 +3962,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3775,7 +3998,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3804,7 +4027,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3833,7 +4056,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3866,7 +4089,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3895,7 +4118,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3929,7 +4152,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3960,7 +4183,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -3989,7 +4212,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4018,7 +4241,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4051,7 +4274,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4084,7 +4307,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4119,7 +4342,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4148,7 +4371,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4179,7 +4402,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4217,7 +4440,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4248,7 +4471,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4286,7 +4509,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4319,7 +4542,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4352,7 +4575,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4381,7 +4604,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4412,7 +4635,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4447,7 +4670,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4476,7 +4699,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4507,7 +4730,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4540,7 +4763,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4572,7 +4795,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4602,7 +4825,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4633,7 +4856,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4668,7 +4891,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4699,7 +4922,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4734,7 +4957,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4766,7 +4989,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4805,7 +5028,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4835,7 +5058,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4866,7 +5089,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4899,7 +5122,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4932,7 +5155,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -4966,7 +5189,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -5000,7 +5223,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -5033,7 +5256,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -5069,7 +5292,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -5098,7 +5321,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -5127,7 +5350,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };

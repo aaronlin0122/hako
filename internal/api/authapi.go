@@ -110,7 +110,7 @@ func (s *server) registerAuth() {
 		if res.Challenge != "" {
 			return &loginOutput{Body: LoginResponse{Challenge: res.Challenge}}, nil
 		}
-		s.recordAs(ctx, res.User.ID, res.User.DisplayName, activity.Login, "")
+		s.recordAs(ctx, res.User.ID, res.User.DisplayName, activity.Login, "", activity.Detail{})
 		u := toUser(res.User)
 		return &loginOutput{SetCookie: []http.Cookie{newSessionCookie(res.Token, reqInfo(ctx).tls)},
 			Body: LoginResponse{User: &u}}, nil
@@ -129,10 +129,10 @@ func (s *server) registerAuth() {
 			if u != nil {
 				typed = u.Username
 			}
-			s.recordLoginFailure(ctx, typed, err, "驗證碼")
+			s.recordLoginFailure(ctx, typed, err, activity.MethodTwoFactor)
 			return nil, toHTTP(err)
 		}
-		s.recordAs(ctx, u.ID, u.DisplayName, activity.Login, "兩步驟驗證")
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.Login, "", activity.Detail{Method: activity.MethodTwoFactor})
 		return &userWithCookieOutput{SetCookie: newSessionCookie(token, reqInfo(ctx).tls), Body: toUser(u)}, nil
 	})
 
@@ -146,7 +146,7 @@ func (s *server) registerAuth() {
 	}, func(ctx context.Context, in *logoutInput) (*logoutOutput, error) {
 		token := sessionToken(in.Cookie)
 		if u, err := s.deps.Auth.Authenticate(ctx, token); err == nil {
-			s.recordAs(ctx, u.ID, u.DisplayName, activity.Logout, "")
+			s.recordAs(ctx, u.ID, u.DisplayName, activity.Logout, "", activity.Detail{})
 		}
 		if err := s.deps.Auth.Logout(ctx, token); err != nil {
 			return nil, toHTTP(err)
@@ -199,7 +199,7 @@ func (s *server) registerAuth() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		s.recordAs(ctx, u.ID, u.DisplayName, activity.InviteAccepted, u.Username)
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.InviteAccepted, u.Username, activity.Detail{})
 		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
 	})
 
@@ -234,7 +234,7 @@ func (s *server) registerAuth() {
 		if u.Disabled {
 			return nil, toHTTP(auth.ErrInvalidCredentials)
 		}
-		s.recordAs(ctx, u.ID, u.DisplayName, activity.PasswordReset, u.DisplayName)
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.PasswordReset, u.DisplayName, activity.Detail{})
 		token, err := s.deps.Auth.StartSession(ctx, u.ID, client(ctx, in.UserAgent))
 		if err != nil {
 			return nil, toHTTP(err)
@@ -244,12 +244,13 @@ func (s *server) registerAuth() {
 }
 
 // recordLoginFailure logs a failed or locked login. typed is the account
-// name typed, when known; subject says which step failed.
-func (s *server) recordLoginFailure(ctx context.Context, typed string, err error, subject string) {
+// name typed, when known; method says which step failed, "" for the password.
+func (s *server) recordLoginFailure(ctx context.Context, typed string, err error, method activity.Method) {
+	detail := activity.Detail{Method: method}
 	switch {
 	case errors.As(err, new(*auth.LockedError)):
-		s.recordAs(ctx, 0, typed, activity.LoginLocked, subject)
+		s.recordAs(ctx, 0, typed, activity.LoginLocked, "", detail)
 	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrWrongCode):
-		s.recordAs(ctx, 0, typed, activity.LoginFailed, subject)
+		s.recordAs(ctx, 0, typed, activity.LoginFailed, "", detail)
 	}
 }

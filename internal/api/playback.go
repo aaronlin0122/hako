@@ -10,8 +10,6 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
 	"github.com/aaronlin0122/hako/internal/activity"
-	"github.com/aaronlin0122/hako/internal/anime"
-	"github.com/aaronlin0122/hako/internal/media"
 )
 
 // Playback tells the player how to play an episode.
@@ -27,15 +25,20 @@ type Playback struct {
 
 // AudioTrack is an audio stream.
 type AudioTrack struct {
-	Index int    `json:"index"`
-	Label string `json:"label"`
+	Index    int    `json:"index"`
+	Number   int    `json:"number" doc:"Place among the audio tracks, from 1"`
+	Title    string `json:"title"`
+	Language string `json:"language" doc:"BCP 47 base language, e.g. ja; empty when unknown"`
 }
 
 // SubtitleTrack is a subtitle the player renders with libass.
 type SubtitleTrack struct {
-	ID      string `json:"id" doc:"file, or s<stream index>"`
-	Label   string `json:"label"`
-	Default bool   `json:"default"`
+	ID       string `json:"id" doc:"file, or s<stream index>"`
+	Number   int    `json:"number" doc:"Place among the embedded subtitles, from 1; 0 for the file"`
+	Title    string `json:"title"`
+	Language string `json:"language" doc:"BCP 47 base language, e.g. zh; empty when unknown"`
+	Script   string `json:"script" enum:"traditional,simplified," doc:"For Chinese, when the name or title says"`
+	Default  bool   `json:"default"`
 }
 
 type playbackOutput struct {
@@ -81,8 +84,9 @@ func (s *server) registerPlayback() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		if label, err := s.deps.Anime.EpisodeLabel(ctx, in.ID); err == nil {
-			s.record(ctx, activity.Watch, label)
+		if title, number, err := s.deps.Anime.EpisodeOf(ctx, in.ID); err == nil {
+			u := currentUser(ctx)
+			s.recordAs(ctx, u.ID, u.DisplayName, activity.Watch, title, activity.Detail{Episode: number})
 		}
 		out := Playback{Mode: "direct", Duration: p.Duration, DefaultAudio: p.DefaultAudio, Storyboard: p.Storyboard,
 			Audio: make([]AudioTrack, 0, len(p.Audio)), Subtitles: make([]SubtitleTrack, 0, len(p.Subtitles)),
@@ -94,10 +98,11 @@ func (s *server) registerPlayback() {
 			out.Fonts = []string{}
 		}
 		for _, a := range p.Audio {
-			out.Audio = append(out.Audio, AudioTrack{Index: a.Index, Label: a.Label})
+			out.Audio = append(out.Audio, AudioTrack{Index: a.Index, Number: a.Number, Title: a.Title, Language: a.Language})
 		}
 		for _, t := range p.Subtitles {
-			out.Subtitles = append(out.Subtitles, SubtitleTrack{ID: t.ID, Label: t.Label, Default: t.Default})
+			out.Subtitles = append(out.Subtitles, SubtitleTrack{ID: t.ID, Number: t.Number, Title: t.Title,
+				Language: t.Language, Script: t.Script, Default: t.Default})
 		}
 		return &playbackOutput{Body: out}, nil
 	})
@@ -228,15 +233,4 @@ func serveText(body, contentType string) *huma.StreamResponse {
 		w.Header().Set("Cache-Control", "private, no-cache")
 		w.Write([]byte(body))
 	}}
-}
-
-// playbackHTTPError maps playback errors.
-func playbackHTTPError(err error) (error, bool) {
-	switch {
-	case errorsIs(err, anime.ErrNoSuchTrack, anime.ErrNoSuchVariant, anime.ErrNotReady, media.ErrSegmentRange):
-		return huma.Error404NotFound(err.Error()), true
-	case errorsIs(err, media.ErrNoFFmpeg):
-		return huma.Error503ServiceUnavailable(err.Error()), true
-	}
-	return nil, false
 }

@@ -111,7 +111,7 @@ func TestImportAndWatch(t *testing.T) {
 
 	w = friend.do("GET", "/api/anime/home", nil)
 	expect(t, w, http.StatusOK)
-	if !strings.Contains(w.Body.String(), `"label":"2024 春季"`) {
+	if !strings.Contains(w.Body.String(), `"key":"2024-04"`) {
 		t.Fatalf("home: %s", w.Body.String())
 	}
 	w = friend.do("GET", fmt.Sprintf("/api/anime/works/%d", started.WorkID), nil)
@@ -169,7 +169,7 @@ func TestImportErrorsAreReadable(t *testing.T) {
 	admin := setupAdmin(t, h)
 	w := admin.do("POST", "/api/admin/anime/preview", map[string]any{"source": "not/absolute", "subjectId": 1})
 	expect(t, w, http.StatusUnprocessableEntity)
-	if !strings.Contains(w.Body.String(), "完整路徑") {
+	if !strings.Contains(w.Body.String(), `"code":"anime_source_not_absolute"`) {
 		t.Fatalf("body: %s", w.Body.String())
 	}
 	w = admin.do("POST", "/api/admin/anime/preview", map[string]any{"source": t.TempDir(), "subjectId": 1})

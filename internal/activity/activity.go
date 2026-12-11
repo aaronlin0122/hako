@@ -6,6 +6,7 @@ package activity
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"log/slog"
 	"strings"
 	"time"
@@ -101,6 +102,25 @@ type Entry struct {
 	Origin  string
 	Action  Action
 	Subject string
+	Detail  Detail
+}
+
+// Method is how a login was made, or which step of one failed.
+type Method string
+
+// Login methods besides the password.
+const (
+	MethodPasskey   Method = "passkey"
+	MethodTwoFactor Method = "two_factor"
+)
+
+// Detail holds what an entry says beyond its subject, as values the web
+// client puts into words.
+type Detail struct {
+	Method     Method `json:"method,omitempty"`
+	Episode    string `json:"episode,omitempty"`
+	FriendDays int    `json:"friendDays,omitempty"`
+	AdminDays  int    `json:"adminDays,omitempty"`
 }
 
 // Service writes and reads the log.
@@ -122,8 +142,8 @@ func (s *Service) Record(ctx context.Context, e Entry) {
 		user = e.UserID
 	}
 	_, err := s.db.ExecContext(context.WithoutCancel(ctx),
-		`INSERT INTO activity (at, user_id, actor, ip, origin, action, subject) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		s.now().Unix(), user, clip(e.Actor, 64), clip(e.IP, 64), e.Origin, e.Action, clip(e.Subject, 300))
+		`INSERT INTO activity (at, user_id, actor, ip, origin, action, subject, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.now().Unix(), user, clip(e.Actor, 64), clip(e.IP, 64), e.Origin, e.Action, clip(e.Subject, 300), encodeDetail(e.Detail))
 	if err != nil {
 		slog.Error("activity not recorded", "action", e.Action, "err", err)
 	}
@@ -158,7 +178,7 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Entry, error) {
 	if f.Before > 0 {
 		where, args = append(where, "id < ?"), append(args, f.Before)
 	}
-	q := `SELECT id, at, COALESCE(user_id, 0), actor, ip, origin, action, subject FROM activity`
+	q := `SELECT id, at, COALESCE(user_id, 0), actor, ip, origin, action, subject, detail FROM activity`
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
 	}
@@ -173,11 +193,15 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Entry, error) {
 	out := []Entry{}
 	for rows.Next() {
 		var (
-			e  Entry
-			at int64
+			e      Entry
+			at     int64
+			detail string
 		)
-		if err := rows.Scan(&e.ID, &at, &e.UserID, &e.Actor, &e.IP, &e.Origin, &e.Action, &e.Subject); err != nil {
+		if err := rows.Scan(&e.ID, &at, &e.UserID, &e.Actor, &e.IP, &e.Origin, &e.Action, &e.Subject, &detail); err != nil {
 			return nil, err
+		}
+		if detail != "" {
+			_ = json.Unmarshal([]byte(detail), &e.Detail)
 		}
 		e.At = time.Unix(at, 0)
 		out = append(out, e)
@@ -189,6 +213,14 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Entry, error) {
 func (s *Service) Prune(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM activity WHERE at < ?`, s.now().Add(-retention).Unix())
 	return err
+}
+
+func encodeDetail(d Detail) string {
+	if d == (Detail{}) {
+		return ""
+	}
+	b, _ := json.Marshal(d)
+	return string(b)
 }
 
 func clip(s string, n int) string {

@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
 
@@ -21,13 +22,13 @@ import (
 var (
 	// ErrInvalid covers unknown, expired and revoked links alike, so a
 	// visitor learns nothing about links that are not theirs.
-	ErrInvalid         = errors.New("這個連結不能用了")
-	ErrLocked          = errors.New("這個連結需要密碼")
-	ErrWrongPassword   = errors.New("密碼不對")
-	ErrTooManyAttempts = errors.New("密碼錯太多次，請過 10 分鐘再試")
-	ErrPasswordTooLong = errors.New("密碼最多 64 個字")
-	ErrInvalidExpiry   = errors.New("請選 1 天、7 天、30 天或永久")
-	ErrLinkNotFound    = errors.New("找不到這個分享連結")
+	ErrInvalid         = apperr.New(apperr.NotFound, "share_invalid")
+	ErrLocked          = apperr.New(apperr.Forbidden, "share_locked")
+	ErrWrongPassword   = apperr.New(apperr.Forbidden, "share_wrong_password")
+	ErrTooManyAttempts = apperr.New(apperr.TooMany, "share_too_many_attempts")
+	ErrPasswordTooLong = apperr.New(apperr.Invalid, "share_password_too_long")
+	ErrInvalidExpiry   = apperr.New(apperr.Invalid, "share_invalid_expiry")
+	ErrLinkNotFound    = apperr.New(apperr.NotFound, "share_not_found")
 	errUnknownKind     = errors.New("unknown share target kind")
 )
 

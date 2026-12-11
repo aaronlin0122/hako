@@ -29,18 +29,19 @@ func (s *server) record(ctx context.Context, action activity.Action, subject str
 	if u := currentUser(ctx); u != nil {
 		id, actor = u.ID, u.DisplayName
 	}
-	s.recordAs(ctx, id, actor, action, subject)
+	s.recordAs(ctx, id, actor, action, subject, activity.Detail{})
 }
 
 // recordAs adds an access log entry for a given account, for requests made
 // before anyone is logged in.
-func (s *server) recordAs(ctx context.Context, userID int64, actor string, action activity.Action, subject string) {
+func (s *server) recordAs(ctx context.Context, userID int64, actor string, action activity.Action, subject string,
+	detail activity.Detail) {
 	if s.deps.Activity == nil {
 		return
 	}
 	info := reqInfo(ctx)
 	s.deps.Activity.Record(ctx, activity.Entry{UserID: userID, Actor: actor, IP: info.ip,
-		Origin: string(info.origin), Action: action, Subject: subject})
+		Origin: string(info.origin), Action: action, Subject: subject, Detail: detail})
 }
 
 // Device is one place a user is logged in.

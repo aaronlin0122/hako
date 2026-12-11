@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -18,7 +17,8 @@ type WorkCard struct {
 	ID      int64
 	Title   string
 	AirDate string
-	// Season is the broadcast season, e.g. "2023 秋季"; "" if unknown.
+	// Season is the broadcast season by its first month, e.g. "2023-10";
+	// "" if unknown.
 	Season    string
 	HasPoster bool
 	// Available counts episodes with a file; Total is Bangumi's count.
@@ -28,9 +28,9 @@ type WorkCard struct {
 
 // Shelf is the works of one broadcast season.
 type Shelf struct {
-	// Key sorts shelves newest first ("2023-10"); "" for unknown dates.
+	// Key is the season ("2023-10"), which sorts shelves newest first; ""
+	// for unknown dates.
 	Key   string
-	Label string
 	Works []WorkCard
 }
 
@@ -94,9 +94,7 @@ const cardColumns = `w.id, w.title, w.air_date, w.has_poster, w.total_episodes,
 func scanCard(s interface{ Scan(...any) error }) (WorkCard, error) {
 	var c WorkCard
 	err := s.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.Total, &c.Available)
-	if key, label := season(c.AirDate); key != "" {
-		c.Season = label
-	}
+	c.Season = season(c.AirDate)
 	return c, err
 }
 
@@ -118,10 +116,10 @@ func (s *Service) Home(ctx context.Context, userID int64) (*Home, error) {
 			return nil, err
 		}
 		cards[c.ID] = c
-		key, label := season(c.AirDate)
+		key := season(c.AirDate)
 		sh := shelves[key]
 		if sh == nil {
-			sh = &Shelf{Key: key, Label: label}
+			sh = &Shelf{Key: key}
 			shelves[key] = sh
 		}
 		sh.Works = append(sh.Works, c)
@@ -145,20 +143,20 @@ func (s *Service) Home(ctx context.Context, userID int64) (*Home, error) {
 	return h, err
 }
 
-// season groups an air date into the quarter it belongs to. Shows that
-// start in the last days of a quarter are counted in the next one, as
-// Bangumi does ("2023-09-29" is a 2023-10 show).
-func season(airDate string) (key, label string) {
+// season groups an air date into the quarter it belongs to, named by its
+// first month ("2023-10"); "" when the date is unknown. Shows that start in
+// the last days of a quarter are counted in the next one, as Bangumi does
+// ("2023-09-29" is a 2023-10 show).
+func season(airDate string) string {
 	t, err := time.Parse("2006-01-02", airDate)
 	if err != nil {
-		return "", "其他"
+		return ""
 	}
 	if t.Day() >= 20 && int(t.Month())%3 == 0 {
 		t = t.AddDate(0, 0, 15)
 	}
 	q := (int(t.Month()) - 1) / 3
-	y := strconv.Itoa(t.Year())
-	return y + "-" + pad2(q*3+1), y + " " + [...]string{"冬季", "春季", "夏季", "秋季"}[q]
+	return strconv.Itoa(t.Year()) + "-" + pad2(q*3+1)
 }
 
 // continueWatching takes the user's latest episode in each work: if it is
@@ -237,9 +235,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 	var d WorkDetail
 	row := s.db.QueryRowContext(ctx, `SELECT `+cardColumns+`, w.original_title, w.summary FROM works w WHERE w.id = ?`, id)
 	err := row.Scan(&d.ID, &d.Title, &d.AirDate, &d.HasPoster, &d.Total, &d.Available, &d.OriginalTitle, &d.Summary)
-	if key, label := season(d.AirDate); key != "" {
-		d.Season = label
-	}
+	d.Season = season(d.AirDate)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrWorkNotFound
 	}
@@ -313,21 +309,16 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 	return &d, nil
 }
 
-// EpisodeLabel names an episode as people read it, e.g. "葬送的芙莉蓮 第 3 集".
-func (s *Service) EpisodeLabel(ctx context.Context, episodeID int64) (string, error) {
-	var (
-		title  string
-		number float64
-	)
-	err := s.db.QueryRowContext(ctx, `SELECT w.title, e.number FROM episodes e JOIN works w ON w.id = e.work_id
-		WHERE e.id = ?`, episodeID).Scan(&title, &number)
+// EpisodeOf gives the title of an episode's work and its number, e.g. "3"
+// or "6.5".
+func (s *Service) EpisodeOf(ctx context.Context, episodeID int64) (title, number string, err error) {
+	var n float64
+	err = s.db.QueryRowContext(ctx, `SELECT w.title, e.number FROM episodes e JOIN works w ON w.id = e.work_id
+		WHERE e.id = ?`, episodeID).Scan(&title, &n)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrEpisodeNotFound
+		return "", "", ErrEpisodeNotFound
 	}
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("%s 第 %s 集", title, strconv.FormatFloat(number, 'f', -1, 64)), nil
+	return title, strconv.FormatFloat(n, 'f', -1, 64), err
 }
 
 // EpisodeFile returns the absolute path of an episode's video, checking

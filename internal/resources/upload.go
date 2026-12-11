@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -12,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/place"
@@ -30,17 +30,22 @@ const (
 
 // Errors of piecewise uploads.
 var (
-	ErrUploadNotFound = errors.New("找不到這個上傳，請重新選檔案")
-	ErrUploadBusy     = errors.New("這個檔案的上一段還在傳")
-	ErrChunkTooBig    = fmt.Errorf("每段最多 %d MB", MaxChunk>>20)
+	ErrUploadNotFound = apperr.New(apperr.NotFound, "upload_not_found")
+	ErrUploadBusy     = apperr.New(apperr.Conflict, "upload_busy")
+	// ErrFilesFailed ends an import job in which some files were not placed.
+	ErrFilesFailed = apperr.New(apperr.Internal, "files_not_imported")
+	ErrChunkTooBig = apperr.New(apperr.TooLarge, "chunk_too_big").With("mb", MaxChunk>>20)
 )
 
 // OffsetError says a piece did not start where the upload stopped.
 type OffsetError struct{ Received int64 }
 
-func (e *OffsetError) Error() string {
-	return fmt.Sprintf("這一段的位置不對，伺服器已經收到 %d 位元組", e.Received)
-}
+var errOffset = apperr.New(apperr.Conflict, "upload_offset")
+
+func (e *OffsetError) Error() string { return e.AppError().Error() }
+
+// AppError gives the code to send, with the bytes the server has.
+func (e *OffsetError) AppError() *apperr.Error { return errOffset.With("received", e.Received) }
 
 // Upload is a file on its way in.
 type Upload struct {

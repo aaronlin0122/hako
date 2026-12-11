@@ -1,4 +1,4 @@
-import { api, errorMessage, type ResourceFile } from '@/api/client';
+import { api, errorMessage, failureMessage, type Failure, type ResourceFile } from '@/api/client';
 import { m } from '@/paraglide/messages';
 
 /** The path a picked file gets inside the resource: its folder too, when a folder was picked. */
@@ -85,8 +85,8 @@ function sendPiece(
       }
       let detail: string = m.upload_failed_status({ status: xhr.status });
       try {
-        const body = JSON.parse(xhr.responseText) as { detail?: unknown };
-        if (typeof body.detail === 'string') detail = body.detail;
+        const body = JSON.parse(xhr.responseText) as Partial<Failure>;
+        if (typeof body.code === 'string') detail = failureMessage({ code: body.code, params: body.params });
       } catch {
         // not JSON: keep the generic message
       }

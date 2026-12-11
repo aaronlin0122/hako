@@ -70,19 +70,19 @@ Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,內嵌的字幕
 		Mode         string
 		DefaultAudio int
 		Audio        []struct {
-			Index int
-			Label string
+			Index    int
+			Language string
 		}
 		Subtitles []struct {
-			ID, Label string
-			Default   bool
+			ID, Script string
+			Default    bool
 		}
 		Fonts []string
 	}](t, w)
-	if pb.Mode != "hls" || len(pb.Audio) != 1 || pb.Audio[0].Label != "日語" || pb.DefaultAudio != pb.Audio[0].Index {
+	if pb.Mode != "hls" || len(pb.Audio) != 1 || pb.Audio[0].Language != "ja" || pb.DefaultAudio != pb.Audio[0].Index {
 		t.Fatalf("playback: %s", w.Body.String())
 	}
-	if len(pb.Subtitles) != 2 || pb.Subtitles[0].ID != "file" || pb.Subtitles[0].Label != "繁中（外掛）" ||
+	if len(pb.Subtitles) != 2 || pb.Subtitles[0].ID != "file" || pb.Subtitles[0].Script != "traditional" ||
 		!pb.Subtitles[0].Default || pb.Subtitles[1].Default || len(pb.Fonts) != 1 {
 		t.Fatalf("subtitles and fonts: %s", w.Body.String())
 	}

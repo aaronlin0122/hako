@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/library"
 )
 
 // How long things are kept before Cleanup deletes them.
@@ -35,7 +37,7 @@ func (s *Service) Cleanup(ctx context.Context) error {
 	}
 
 	root, err := s.root(ctx)
-	if errors.Is(err, ErrLibraryNotSet) {
+	if errors.Is(err, library.ErrNotSet) {
 		return nil
 	}
 	if err != nil {

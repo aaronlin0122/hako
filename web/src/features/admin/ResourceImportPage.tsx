@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { $api, errorMessage, type Category } from '@/api/client';
+import { $api, errorMessage, failureMessage, type Category } from '@/api/client';
 import { jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -134,7 +134,7 @@ function Progress({ resourceId, jobId, onAgain }: { resourceId: number; jobId: n
       </div>
       {job.data?.error && (
         <p role="alert" className="text-accent">
-          {job.data.error}
+          {failureMessage(job.data.error)}
         </p>
       )}
       <div className="flex gap-2">

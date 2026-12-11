@@ -6,12 +6,9 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
-	"strconv"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -132,7 +129,7 @@ func (s *server) requireUser(ctx huma.Context, next func(huma.Context)) {
 		if !errors.Is(err, auth.ErrNotAuthenticated) {
 			slog.Error("authenticate", "err", err)
 		}
-		huma.WriteErr(s.api, ctx, http.StatusUnauthorized, auth.ErrNotAuthenticated.Error())
+		s.writeErr(ctx, auth.ErrNotAuthenticated)
 		return
 	}
 	next(huma.WithValue(ctx, userKey, u))
@@ -142,86 +139,14 @@ func (s *server) requireUser(ctx huma.Context, next func(huma.Context)) {
 // computer, the home network or Tailscale.
 func (s *server) requireAdmin(ctx huma.Context, next func(huma.Context)) {
 	if !netpolicy.Classify(ctx.RemoteAddr()).AllowsAdmin() {
-		huma.WriteErr(s.api, ctx, http.StatusForbidden, "後台只能從家中網路或 Tailscale 開啟")
+		s.writeErr(ctx, errAdminOrigin)
 		return
 	}
 	s.requireUser(ctx, func(ctx huma.Context) {
 		if u := currentUser(ctx.Context()); u == nil || !u.IsAdmin() {
-			huma.WriteErr(s.api, ctx, http.StatusForbidden, "需要管理員權限")
+			s.writeErr(ctx, errAdminOnly)
 			return
 		}
 		next(ctx)
 	})
-}
-
-// toHTTP turns a service error into an HTTP error. Unexpected errors are
-// logged and reported without detail.
-func toHTTP(err error) error {
-	if mapped, ok := playbackHTTPError(err); ok {
-		return mapped
-	}
-	if mapped, ok := animeHTTPError(err); ok {
-		return mapped
-	}
-	if mapped, ok := resourcesHTTPError(err); ok {
-		return mapped
-	}
-	switch {
-	case err == nil:
-		return nil
-	case errors.As(err, new(*auth.LockedError)):
-		var locked *auth.LockedError
-		errors.As(err, &locked)
-		minutes := locked.Minutes(time.Now())
-		return huma.ErrorWithHeaders(
-			huma.NewError(http.StatusTooManyRequests, fmt.Sprintf("登入失敗太多次，請 %d 分鐘後再試", minutes)),
-			http.Header{"Retry-After": {strconv.Itoa(minutes * 60)}})
-	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrNotAuthenticated):
-		return huma.Error401Unauthorized(err.Error())
-	case errors.Is(err, auth.ErrAlreadySetUp), errors.Is(err, auth.ErrUsernameTaken),
-		errors.Is(err, auth.ErrCannotDisableAdmin), errors.Is(err, auth.ErrCannotChangeAdmin):
-		return huma.Error409Conflict(err.Error())
-	case errors.Is(err, auth.ErrInvalidUsername), errors.Is(err, auth.ErrInvalidDisplayName),
-		errors.Is(err, auth.ErrPasswordTooShort), errors.Is(err, auth.ErrPasswordTooLong),
-		errors.Is(err, auth.ErrInvalidNote), errors.Is(err, library.ErrRootNotAbsolute),
-		errors.Is(err, library.ErrSourceIsLibrary), errors.Is(err, library.ErrMoveOnly),
-		errors.Is(err, auth.ErrWrongPassword), errors.Is(err, auth.ErrInvalidLifetime):
-		return huma.Error422UnprocessableEntity(err.Error())
-	case errors.Is(err, inbox.ErrNotListed):
-		return huma.Error404NotFound(err.Error())
-	case errors.Is(err, auth.ErrTwoFactorAdminOnly):
-		return huma.Error403Forbidden(err.Error())
-	case errors.Is(err, auth.ErrTwoFactorOn), errors.Is(err, auth.ErrTwoFactorOff),
-		errors.Is(err, auth.ErrTwoFactorNotSetUp):
-		return huma.Error409Conflict(err.Error())
-	case errors.Is(err, auth.ErrWrongCode), errors.Is(err, auth.ErrPasskeyName):
-		return huma.Error422UnprocessableEntity(err.Error())
-	case errors.Is(err, auth.ErrPasskeyFailed):
-		return huma.Error401Unauthorized(err.Error())
-	case errors.Is(err, errNoPasskeysHere):
-		return huma.Error409Conflict(err.Error())
-	case errors.Is(err, auth.ErrPasskeyBusy):
-		return huma.Error503ServiceUnavailable(err.Error())
-	case errors.Is(err, auth.ErrWrongCode):
-		return huma.Error422UnprocessableEntity(err.Error())
-	case errors.Is(err, auth.ErrInviteInvalid), errors.Is(err, auth.ErrResetInvalid),
-		errors.Is(err, auth.ErrChallengeInvalid):
-		return huma.Error410Gone(err.Error())
-	case errors.Is(err, auth.ErrUserNotFound), errors.Is(err, auth.ErrSessionNotFound),
-		errors.Is(err, auth.ErrPasskeyNotFound):
-		return huma.Error404NotFound(err.Error())
-	default:
-		slog.Error("request failed", "err", err)
-		return huma.Error500InternalServerError("伺服器發生錯誤，詳情請看紀錄檔")
-	}
-}
-
-// errorsIs reports whether err matches any of targets.
-func errorsIs(err error, targets ...error) bool {
-	for _, t := range targets {
-		if errors.Is(err, t) {
-			return true
-		}
-	}
-	return false
 }

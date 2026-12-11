@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
 )
@@ -27,7 +28,7 @@ import (
 const hostSetting = "public_host"
 
 // ErrInvalidHost means the name is not a plain DNS host name.
-var ErrInvalidHost = errors.New("請填主機名稱，例如 hako.example.com，不要加 https:// 或路徑")
+var ErrInvalidHost = apperr.New(apperr.Invalid, "invalid_host")
 
 // hostRe accepts DNS names with at least one dot, like "hako.asuscomm.com".
 var hostRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
@@ -41,7 +42,7 @@ type Service struct {
 	host      string
 	lastErr   string
 	lastErrAt time.Time
-	listenErr string
+	listenErr *apperr.Error
 }
 
 // Options configure New.
@@ -141,19 +142,25 @@ func (s *Service) Prefetch() {
 	})
 }
 
-// SetListenError records why the HTTPS port could not be opened; "" means it
-// is open.
-func (s *Service) SetListenError(msg string) {
+// Why the HTTPS port is not open.
+var (
+	ErrHTTPSOff        = apperr.New(apperr.Unavailable, "https_off")
+	ErrPortUnavailable = apperr.New(apperr.Unavailable, "https_port_unavailable")
+)
+
+// SetListenError records why the HTTPS port could not be opened; nil means
+// it is open.
+func (s *Service) SetListenError(err *apperr.Error) {
 	s.mu.Lock()
-	s.listenErr = msg
+	s.listenErr = err
 	s.mu.Unlock()
 }
 
 // Status is what the settings page shows about the public address.
 type Status struct {
 	Host string
-	// ListenError says why port 443 is not open; "" when it is.
-	ListenError string
+	// ListenError says why port 443 is not open; nil when it is.
+	ListenError *apperr.Error
 	// CertExpires is when the certificate in use ends; zero without one.
 	CertExpires time.Time
 	CertIssuer  string

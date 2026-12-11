@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, type ContinueItem, type User } from '@/api/client';
 import { Poster } from './Poster';
+import { seasonLabel } from './season';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { continueLabel, episodeSummary, watchedFraction } from './progress';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
@@ -41,7 +42,7 @@ export function HomePage({ user }: { user: User }) {
       {data.shelves.map((shelf) => (
         <section key={shelf.key || 'other'} className="flex flex-col gap-[18px]">
           <div className="flex items-baseline gap-3 border-b border-line pb-2.5">
-            <h2 className="text-xl font-semibold">{shelf.label}</h2>
+            <h2 className="text-xl font-semibold">{seasonLabel(shelf.key)}</h2>
             <span className="text-fg-subtle">{m.anime_work_count({ count: shelf.works.length })}</span>
           </div>
           <div className="-mx-1 flex gap-6 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">

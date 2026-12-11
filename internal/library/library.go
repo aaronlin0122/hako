@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/disk"
 )
 
@@ -23,9 +24,12 @@ const (
 
 // Errors of the library root and of import sources.
 var (
-	ErrRootNotAbsolute = errors.New("請填完整路徑，例如 D:\\Library")
-	ErrSourceIsLibrary = errors.New("這是 hako 管理的資料夾，不能拿來匯入")
-	ErrMoveOnly        = errors.New("已經在媒體庫裡的檔案只能用「移動」整理進去")
+	ErrRootNotAbsolute = apperr.New(apperr.Invalid, "library_root_not_absolute")
+	ErrSourceIsLibrary = apperr.New(apperr.Invalid, "source_is_library")
+	ErrMoveOnly        = apperr.New(apperr.Invalid, "move_only")
+	ErrNotSet          = apperr.New(apperr.Conflict, "library_not_set")
+	ErrSourceNotFound  = apperr.New(apperr.Invalid, "source_not_found")
+	ErrInvalidMode     = apperr.New(apperr.Invalid, "invalid_mode")
 )
 
 // Status describes the configured root.

@@ -3,6 +3,7 @@ import { $api, type Episode } from '@/api/client';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatClock, formatEpisode } from '@/lib/format';
 import { Poster } from './Poster';
+import { seasonLabel } from './season';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { episodeSummary } from './progress';
 import { m } from '@/paraglide/messages';
@@ -46,7 +47,9 @@ export function WorkPage({ workId }: { workId: number }) {
         <div className="flex flex-col gap-3">
           <h1 className="text-[44px] leading-[1.15] font-bold tracking-[-0.01em]">{work.title}</h1>
           <span className="text-[15px] text-fg-muted">
-            {[work.season, episodeSummary(work), work.originalTitle].filter(Boolean).join(' · ')}
+            {[work.season && seasonLabel(work.season), episodeSummary(work), work.originalTitle]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
         </div>
         {finished > 0 && (

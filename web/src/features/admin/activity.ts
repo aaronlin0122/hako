@@ -64,3 +64,12 @@ export function actorLabel(e: Entry): string {
     return e.actor ? m.activity_actor({ name: e.actor }) : m.activity_no_username();
   return e.actor || m.activity_guest();
 }
+
+/** What an entry is about, in words: its subject, with what its detail adds. */
+export function subjectLabel(e: Entry): string {
+  const d = e.detail;
+  if (d.method) return d.method === 'passkey' ? m.activity_method_passkey() : m.activity_method_two_factor();
+  if (d.episode) return m.activity_watch_episode({ title: e.subject, episode: d.episode });
+  if (d.friendDays && d.adminDays) return m.activity_lifetimes({ friend: d.friendDays, admin: d.adminDays });
+  return e.subject;
+}

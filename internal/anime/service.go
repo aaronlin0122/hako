@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/bangumi"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
@@ -21,10 +22,9 @@ import (
 
 // Errors shown to the user.
 var (
-	ErrLibraryNotSet   = errors.New("還沒設定媒體庫位置")
-	ErrWorkNotFound    = errors.New("找不到這部作品")
-	ErrEpisodeNotFound = errors.New("找不到這一集")
-	ErrFileMissing     = errors.New("這一集的檔案不見了，可能是原檔被刪掉或搬走")
+	ErrWorkNotFound    = apperr.New(apperr.NotFound, "work_not_found")
+	ErrEpisodeNotFound = apperr.New(apperr.NotFound, "episode_not_found")
+	ErrFileMissing     = apperr.New(apperr.NotFound, "file_missing")
 )
 
 // Service manages the anime library.
@@ -76,7 +76,7 @@ func (s *Service) animeRoot(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if !st.Configured {
-		return "", ErrLibraryNotSet
+		return "", library.ErrNotSet
 	}
 	return st.AnimeDir, nil
 }

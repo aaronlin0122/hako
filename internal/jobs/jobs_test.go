@@ -8,8 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/db"
 )
+
+var errBroken = apperr.New(apperr.Internal, "test_broken").With("part", "wheel")
 
 func newRunner(t *testing.T) *Runner {
 	t.Helper()
@@ -48,7 +51,7 @@ func TestRunsJobsAndRecordsOutcome(t *testing.T) {
 		p(n, n)
 		return nil
 	})
-	r.Handle("bad", func(context.Context, *Job, Progress) error { return errors.New("壞掉了") })
+	r.Handle("bad", func(context.Context, *Job, Progress) error { return errBroken })
 	r.Handle("panic", func(context.Context, *Job, Progress) error { panic("oops") })
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -62,10 +65,12 @@ func TestRunsJobsAndRecordsOutcome(t *testing.T) {
 	if j := waitFor(t, r, ok, Done); j.DoneUnits != 3 || j.TotalUnits != 3 || j.FinishedAt == nil {
 		t.Errorf("ok job: %+v", j)
 	}
-	if j := waitFor(t, r, bad, Failed); j.Error != "壞掉了" {
-		t.Errorf("bad job error = %q", j.Error)
+	if j := waitFor(t, r, bad, Failed); j.Error == nil || !errors.Is(j.Error, errBroken) || j.Error.Params["part"] != "wheel" {
+		t.Errorf("bad job error = %v", j.Error)
 	}
-	waitFor(t, r, pan, Failed)
+	if j := waitFor(t, r, pan, Failed); j.Error != apperr.ErrInternal {
+		t.Errorf("panicked job error = %v", j.Error)
+	}
 
 	if _, err := r.Enqueue(ctx, "unknown", "", nil); err == nil {
 		t.Error("enqueued a job with no handler")

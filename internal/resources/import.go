@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -46,7 +46,7 @@ type sourceFile struct {
 func scan(source string) ([]sourceFile, error) {
 	fi, err := os.Stat(source)
 	if err != nil {
-		return nil, ErrSourceNotFound
+		return nil, library.ErrSourceNotFound
 	}
 	if !fi.IsDir() {
 		return []sourceFile{{path: source, name: filepath.Base(source), size: fi.Size()}}, nil
@@ -157,7 +157,7 @@ func (s *Service) checkSource(ctx context.Context, source string) (bool, error) 
 // files.
 func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportRequest) (resourceID, jobID int64, err error) {
 	if !req.Mode.Valid() {
-		return 0, 0, ErrInvalidMode
+		return 0, 0, library.ErrInvalidMode
 	}
 	source := filepath.Clean(strings.TrimSpace(req.Source))
 	if !filepath.IsAbs(source) {
@@ -195,7 +195,7 @@ func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportR
 	if err != nil {
 		return 0, 0, err
 	}
-	jobID, err = s.jobs.Enqueue(ctx, importJobKind, "加入資源 "+req.Title,
+	jobID, err = s.jobs.Enqueue(ctx, importJobKind, "import resource "+req.Title,
 		importPayload{ResourceID: resourceID, Source: source, Mode: req.Mode})
 	return resourceID, jobID, err
 }
@@ -219,7 +219,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		return err
 	}
 	files, err := scan(p.Source)
-	if errors.Is(err, ErrSourceNotFound) && p.Mode == place.ModeMove {
+	if errors.Is(err, library.ErrSourceNotFound) && p.Mode == place.ModeMove {
 		return nil // a move finished on an earlier run took the source along
 	}
 	if err != nil {
@@ -253,7 +253,8 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			failed = append(failed, fmt.Sprintf("%s：%v", f.name, err))
+			slog.Warn("resource file not imported", "resource", r.ID, "file", f.name, "err", err)
+			failed = append(failed, f.name)
 		}
 		progress(int(done), int(total))
 	}
@@ -261,7 +262,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		place.RemoveEmptyDirs(p.Source) // what was dropped into files and is now sorted
 	}
 	if len(failed) > 0 {
-		return fmt.Errorf("%d 個檔案沒有加入：%s", len(failed), strings.Join(failed, "；"))
+		return ErrFilesFailed.With("count", len(failed), "files", strings.Join(failed, ", "))
 	}
 	return nil
 }

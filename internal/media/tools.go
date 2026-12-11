@@ -6,7 +6,6 @@ package media
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,10 +13,12 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/apperr"
 )
 
 // ErrNoFFmpeg means ffmpeg.exe and ffprobe.exe were not found.
-var ErrNoFFmpeg = errors.New("找不到 ffmpeg，無法播放這個格式；請把 ffmpeg.exe 和 ffprobe.exe 放在 hako.exe 旁邊")
+var ErrNoFFmpeg = apperr.New(apperr.Unavailable, "no_ffmpeg")
 
 // Tools are the ffmpeg programs and the H.264 encoder they use.
 type Tools struct {

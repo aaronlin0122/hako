@@ -1,6 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { $api, errorMessage } from '@/api/client';
+import { $api, errorMessage, failureMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/button';
@@ -74,7 +74,7 @@ export function NetworkSection() {
       <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
         <dt>{m.network_port()}</dt>
         <dd className={cn(network.listenError ? 'text-accent' : 'text-fg')}>
-          {network.listenError || m.network_port_open()}
+          {network.listenError ? failureMessage(network.listenError) : m.network_port_open()}
         </dd>
         <dt>{m.network_cert()}</dt>
         <dd className="text-fg">

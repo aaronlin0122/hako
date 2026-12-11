@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
@@ -25,27 +26,24 @@ import (
 
 // Errors shown to the user.
 var (
-	ErrNotFound           = errors.New("找不到這個資源")
-	ErrFileNotFound       = errors.New("找不到這個檔案")
-	ErrForbidden          = errors.New("你不能更改這個資源")
-	ErrCannotUpload       = errors.New("你的帳號沒有開放上傳")
-	ErrLibraryNotSet      = errors.New("還沒設定媒體庫位置")
-	ErrInvalidTitle       = errors.New("名稱需要 1 到 100 個字")
-	ErrInvalidCategory    = errors.New("請選分類")
-	ErrDescriptionTooLong = errors.New("說明最多 5000 個字")
-	ErrNoteTooLong        = errors.New("給管理員的話最多 200 個字")
-	ErrReasonTooLong      = errors.New("原因最多 200 個字")
-	ErrInvalidFileName    = errors.New("檔名不能用：不能是空的、以 . 開頭，或超過 8 層資料夾")
-	ErrQuotaExceeded      = errors.New("超過你的上傳容量")
-	ErrIncomplete         = errors.New("檔案沒有傳完整，請再傳一次")
-	ErrNotDraft           = errors.New("已經送出的資源不能再改檔案")
-	ErrNoFiles            = errors.New("還沒有任何檔案")
-	ErrNotPending         = errors.New("這個資源不在待審核")
-	ErrCannotUndo         = errors.New("這個決定不能復原了")
-	ErrBadCover           = errors.New("封面要是 JPEG、PNG 或 WebP，最大 10 MB")
-	ErrSourceNotAbsolute  = errors.New("請填完整路徑，例如 E:\\Downloads\\軟體")
-	ErrSourceNotFound     = errors.New("找不到這個位置")
-	ErrInvalidMode        = errors.New("請選連結、複製或移動")
+	ErrNotFound           = apperr.New(apperr.NotFound, "resource_not_found")
+	ErrFileNotFound       = apperr.New(apperr.NotFound, "resource_file_not_found")
+	ErrForbidden          = apperr.New(apperr.Forbidden, "resource_forbidden")
+	ErrCannotUpload       = apperr.New(apperr.Forbidden, "cannot_upload")
+	ErrInvalidTitle       = apperr.New(apperr.Invalid, "invalid_resource_title")
+	ErrInvalidCategory    = apperr.New(apperr.Invalid, "invalid_category")
+	ErrDescriptionTooLong = apperr.New(apperr.Invalid, "description_too_long")
+	ErrNoteTooLong        = apperr.New(apperr.Invalid, "upload_note_too_long")
+	ErrReasonTooLong      = apperr.New(apperr.Invalid, "reason_too_long")
+	ErrInvalidFileName    = apperr.New(apperr.Invalid, "invalid_file_name")
+	ErrQuotaExceeded      = apperr.New(apperr.TooLarge, "quota_exceeded")
+	ErrIncomplete         = apperr.New(apperr.Incomplete, "upload_incomplete")
+	ErrNotDraft           = apperr.New(apperr.Conflict, "not_draft")
+	ErrNoFiles            = apperr.New(apperr.Conflict, "no_files")
+	ErrNotPending         = apperr.New(apperr.Conflict, "not_pending")
+	ErrCannotUndo         = apperr.New(apperr.Conflict, "cannot_undo")
+	ErrBadCover           = apperr.New(apperr.Invalid, "bad_cover")
+	ErrSourceNotAbsolute  = apperr.New(apperr.Invalid, "resource_source_not_absolute")
 )
 
 // Category groups resources on the card wall.
@@ -161,7 +159,7 @@ func (s *Service) root(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if !st.Configured {
-		return "", ErrLibraryNotSet
+		return "", library.ErrNotSet
 	}
 	return st.Root, nil
 }

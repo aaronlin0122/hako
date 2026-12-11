@@ -3,7 +3,15 @@ import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { formatWhen } from '@/lib/format';
-import { actionLabel, activityGroups, actorLabel, isWarning, originLabel, type ActivityGroup } from './activity';
+import {
+  actionLabel,
+  activityGroups,
+  actorLabel,
+  isWarning,
+  originLabel,
+  subjectLabel,
+  type ActivityGroup,
+} from './activity';
 import { m } from '@/paraglide/messages';
 
 const PAGE = 100;
@@ -88,7 +96,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
                 <td className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</td>
                 <td className={cn('py-2.5 pr-4', isWarning(e) && 'text-accent')}>
                   {actionLabel[e.action]}
-                  {e.subject && <span className="text-fg-muted">　{e.subject}</span>}
+                  {subjectLabel(e) && <span className="text-fg-muted">　{subjectLabel(e)}</span>}
                 </td>
                 <td className="py-2.5 whitespace-nowrap text-fg-muted">
                   {originLabel[e.origin]}

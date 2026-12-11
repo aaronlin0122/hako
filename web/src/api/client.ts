@@ -18,22 +18,21 @@ export type ResourceDetail = components['schemas']['ResourceDetail'];
 export type ResourceFile = components['schemas']['ResourceFile'];
 export type ReviewItem = components['schemas']['ReviewItem'];
 export type ShareLink = components['schemas']['ShareLink'];
+export type AudioTrack = components['schemas']['AudioTrack'];
+export type SubtitleTrack = components['schemas']['SubtitleTrack'];
+export type Failure = components['schemas']['Failure'];
 export type Category = ResourceCard['category'];
 
 /** Typed fetch client for the Go API; types come from `vp run gen:api`. */
 export const api = createClient<paths>({ baseUrl: '/api', credentials: 'same-origin' });
 
-// Every failed response becomes the API's problem JSON, even when something
-// in between (a proxy, an unknown path) answered with plain text, so errors
-// always carry a status and a detail.
+// Every failed response becomes problem JSON, even when something in between
+// (a proxy) answered with plain text, so errors always carry a status. Only
+// the server's own answers carry a code.
 api.use({
   async onResponse({ response }) {
     if (response.ok || response.headers.get('Content-Type')?.includes('json')) return undefined;
-    const body: ApiProblem = {
-      type: 'about:blank',
-      status: response.status,
-      detail: m.api_connection_failed({ status: response.status }),
-    };
+    const body: Pick<ApiProblem, 'status'> = { status: response.status };
     return new Response(JSON.stringify(body), {
       status: response.status,
       headers: { 'Content-Type': 'application/problem+json' },
@@ -45,7 +44,7 @@ api.use({
 export const $api = createQueryClient(api);
 
 /** What a failed request throws: the server's problem JSON. */
-type ApiProblem = components['schemas']['ErrorModel'];
+type ApiProblem = components['schemas']['Problem'];
 
 function isProblem(err: unknown): err is ApiProblem {
   return typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number';
@@ -56,9 +55,17 @@ export function errorStatus(err: unknown): number | undefined {
   return isProblem(err) ? err.status : undefined;
 }
 
+/** The message for a coded error from the server, in the reader's language. */
+export function failureMessage(failure: Pick<Failure, 'code' | 'params'>): string {
+  const message = m[`error_${failure.code}`] as (inputs: Record<string, unknown>) => string;
+  return message(failure.params ?? {});
+}
+
 /** The message to show for any thrown error. */
 export function errorMessage(err: unknown): string {
-  if (isProblem(err) && err.detail) return err.detail;
+  if (isProblem(err)) {
+    return 'code' in err && err.code ? failureMessage(err) : m.api_connection_failed({ status: err.status });
+  }
   if (err instanceof Error && !(err instanceof TypeError)) return err.message;
   return m.api_unreachable();
 }

@@ -11,13 +11,14 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/activity"
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 )
 
 // errNoPasskeysHere is returned on addresses where browsers refuse
 // passkeys: plain http, or an IP address instead of a name.
-var errNoPasskeysHere = errors.New("通行金鑰只能在對外網址（https）或這台電腦的 http://localhost 上使用")
+var errNoPasskeysHere = apperr.New(apperr.Conflict, "passkeys_not_here")
 
 // passkeySite is the site a request came in on, if passkeys work there: the
 // public HTTPS address, or localhost on this computer.
@@ -207,11 +208,11 @@ func (s *server) registerPasskeys() {
 		token, u, err := s.deps.Auth.FinishPasskeyLogin(ctx, in.Body.Ceremony, raw, client(ctx, in.UserAgent))
 		if err != nil {
 			if errors.Is(err, auth.ErrPasskeyFailed) {
-				s.recordAs(ctx, 0, "", activity.LoginFailed, "通行金鑰")
+				s.recordAs(ctx, 0, "", activity.LoginFailed, "", activity.Detail{Method: activity.MethodPasskey})
 			}
 			return nil, toHTTP(err)
 		}
-		s.recordAs(ctx, u.ID, u.DisplayName, activity.Login, "通行金鑰")
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.Login, "", activity.Detail{Method: activity.MethodPasskey})
 		return &userWithCookieOutput{SetCookie: newSessionCookie(token, reqInfo(ctx).tls), Body: toUser(u)}, nil
 	})
 }

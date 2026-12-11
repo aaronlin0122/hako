@@ -16,15 +16,19 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/media"
+	"golang.org/x/text/language"
 )
 
 // Errors shown to the user.
 var (
-	ErrNoSuchTrack   = errors.New("找不到這個音軌或字幕")
-	ErrNoSuchVariant = errors.New("找不到這個畫質")
-	ErrNotReady      = errors.New("預覽圖還在產生中")
+	ErrNoSuchTrack   = apperr.New(apperr.NotFound, "no_such_track")
+	ErrNoSuchVariant = apperr.New(apperr.NotFound, "no_such_variant")
+	ErrNotReady      = apperr.New(apperr.NotFound, "previews_not_ready")
+	// ErrAnalysisFailed ends an analysis job in which some files could not be read.
+	ErrAnalysisFailed = apperr.New(apperr.Internal, "analysis_failed")
 )
 
 const analyzeJobKind = "media.analyze"
@@ -47,14 +51,24 @@ type Playback struct {
 // AudioTrack is an audio stream the user can switch to.
 type AudioTrack struct {
 	Index int
-	Label string
+	// Number is the track's place among the audio tracks, from 1.
+	Number   int
+	Title    string
+	Language string
 }
 
 // SubtitleTrack is a subtitle the player renders: "file" for the
 // subtitle file next to the video, "s<n>" for stream n inside it.
 type SubtitleTrack struct {
-	ID      string
-	Label   string
+	ID string
+	// Number is the stream's place among the embedded subtitles, from 1; 0
+	// for the file.
+	Number   int
+	Title    string
+	Language string
+	// Script is traditional or simplified for a Chinese subtitle whose name
+	// or title says so.
+	Script  string
 	Default bool
 }
 
@@ -153,7 +167,8 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 	}
 	p := &Playback{DefaultAudio: -1}
 	if f.subtitle != "" && (isASS(f.subtitle) || s.tools != nil) {
-		p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "file", Label: subtitleFileLabel(f.subtitle)})
+		name := strings.TrimSuffix(filepath.Base(f.subtitle), filepath.Ext(f.subtitle))
+		p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "file", Script: scriptOf(name)})
 	}
 	if s.tools == nil {
 		// Without ffmpeg only files the browser plays on its own work.
@@ -170,12 +185,12 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 	p.HLS = true
 	p.Duration = info.Duration
 	for i, a := range info.Audio {
-		p.Audio = append(p.Audio, AudioTrack{Index: a.Index, Label: trackLabel(a, "音軌 "+strconv.Itoa(i+1))})
+		p.Audio = append(p.Audio, AudioTrack{Index: a.Index, Number: i + 1, Title: a.Title, Language: languageOf(a.Language)})
 	}
 	p.DefaultAudio = defaultAudio(info)
 	for i, t := range info.Subtitles {
-		p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "s" + strconv.Itoa(t.Index),
-			Label: trackLabel(t, "內嵌字幕 "+strconv.Itoa(i+1)), Default: t.Default})
+		p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "s" + strconv.Itoa(t.Index), Number: i + 1,
+			Title: t.Title, Language: languageOf(t.Language), Script: scriptOf(t.Title), Default: t.Default})
 	}
 	markDefaultSubtitle(p.Subtitles)
 	for _, font := range info.Fonts {
@@ -195,33 +210,29 @@ var (
 	simplifiedHint  = regexp.MustCompile(`(?i)(^|[^a-z])(sc|chs|gb|zh-?hans|zh-?cn)([^a-z]|$)|简|簡`)
 )
 
-func subtitleFileLabel(path string) string {
-	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+// Script is the writing of a Chinese subtitle: traditional or simplified,
+// "" when the name does not say.
+func scriptOf(name string) string {
 	switch {
 	case traditionalHint.MatchString(name):
-		return "繁中（外掛）"
+		return "traditional"
 	case simplifiedHint.MatchString(name):
-		return "簡中（外掛）"
+		return "simplified"
 	}
-	return "外掛字幕"
+	return ""
 }
 
-var languageNames = map[string]string{
-	"jpn": "日語", "ja": "日語", "chi": "中文", "zho": "中文", "zh": "中文",
-	"eng": "英語", "en": "英語", "kor": "韓語", "ko": "韓語",
-}
-
-func trackLabel(t media.Track, fallback string) string {
-	lang := languageNames[strings.ToLower(t.Language)]
-	switch {
-	case t.Title != "" && lang != "" && !strings.Contains(t.Title, lang):
-		return t.Title + "（" + lang + "）"
-	case t.Title != "":
-		return t.Title
-	case lang != "":
-		return lang
+// languageOf turns a stream's language tag ("jpn", "zh-TW") into its base
+// BCP 47 code ("ja", "zh"); "" when unknown.
+func languageOf(tag string) string {
+	t, err := language.Parse(tag)
+	if err != nil {
+		return ""
 	}
-	return fallback
+	if base, _ := t.Base(); base.String() != "und" {
+		return base.String()
+	}
+	return ""
 }
 
 // defaultAudio is the track marked default, else the first Japanese one,
@@ -258,7 +269,7 @@ func markDefaultSubtitle(subs []SubtitleTrack) {
 		}
 	}
 	for i, t := range subs {
-		if pick < 0 && (strings.Contains(t.Label, "繁") || traditionalHint.MatchString(t.Label)) {
+		if pick < 0 && t.Script == "traditional" {
 			pick = i
 		}
 	}
@@ -482,7 +493,7 @@ func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
 	if pending && workID == 0 {
 		return nil
 	}
-	_, err := s.jobs.Enqueue(ctx, analyzeJobKind, "產生預覽圖", analyzePayload{WorkID: workID})
+	_, err := s.jobs.Enqueue(ctx, analyzeJobKind, "analyze episodes", analyzePayload{WorkID: workID})
 	return err
 }
 
@@ -523,7 +534,7 @@ func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.P
 		progress(i+1, len(ids))
 	}
 	if failed > 0 {
-		return fmt.Errorf("%d 集的檔案讀取失敗，詳情在 hako.log", failed)
+		return ErrAnalysisFailed.With("count", failed)
 	}
 	return nil
 }

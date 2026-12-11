@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { failureMessage } from '@/api/client';
 import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
@@ -45,7 +46,7 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
       </div>
       {job.data?.error && (
         <p role="alert" className="text-accent">
-          {job.data.error}
+          {failureMessage(job.data.error)}
         </p>
       )}
       <div className="flex gap-2">

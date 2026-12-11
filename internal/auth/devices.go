@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
 
@@ -21,10 +22,10 @@ type Session struct {
 }
 
 // ErrSessionNotFound means the session does not exist or is someone else's.
-var ErrSessionNotFound = errors.New("找不到這個登入裝置")
+var ErrSessionNotFound = apperr.New(apperr.NotFound, "session_not_found")
 
 // ErrWrongPassword means the current password given to change it is wrong.
-var ErrWrongPassword = errors.New("目前的密碼不對")
+var ErrWrongPassword = apperr.New(apperr.Invalid, "wrong_current_password")
 
 // Sessions lists the devices a user is logged in on: the one the request
 // comes from (currentToken) first, then the most recently used.

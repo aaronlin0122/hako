@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/activity"
+	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 )
 
@@ -63,14 +64,14 @@ func (s *server) registerSystem() {
 	}, func(ctx context.Context, in *setupInput) (*userWithCookieOutput, error) {
 		info := reqInfo(ctx)
 		if info.origin != netpolicy.Loopback {
-			return nil, huma.Error403Forbidden("第一次設定只能在這台電腦上進行")
+			return nil, toHTTP(errSetupLocalOnly)
 		}
 		required, err := s.deps.Auth.SetupRequired(ctx)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
 		if !required {
-			return nil, huma.Error409Conflict("已經設定過管理員")
+			return nil, toHTTP(auth.ErrAlreadySetUp)
 		}
 		if _, err := s.deps.Library.SetRoot(ctx, in.Body.LibraryRoot); err != nil {
 			return nil, toHTTP(err)
@@ -83,7 +84,7 @@ func (s *server) registerSystem() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		s.recordAs(ctx, u.ID, u.DisplayName, activity.Setup, u.Username)
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.Setup, u.Username, activity.Detail{})
 		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
 	})
 }

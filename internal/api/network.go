@@ -2,19 +2,16 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-
-	"github.com/aaronlin0122/hako/internal/publicnet"
 )
 
 // Network is the public address and its HTTPS certificate.
 type Network struct {
 	Host        string     `json:"host" doc:"The public host name, e.g. the router's DDNS name; empty while none is set"`
-	ListenError string     `json:"listenError" doc:"Why the HTTPS port is not open; empty when it is"`
+	ListenError *Failure   `json:"listenError,omitempty" doc:"Why the HTTPS port is not open; absent when it is"`
 	CertExpires *time.Time `json:"certExpires,omitempty"`
 	CertIssuer  string     `json:"certIssuer"`
 	LastError   string     `json:"lastError" doc:"The latest failure to get a certificate"`
@@ -45,7 +42,7 @@ type networkCheckOutput struct {
 
 func (s *server) network(ctx context.Context) Network {
 	st := s.deps.Public.Status(ctx)
-	n := Network{Host: st.Host, ListenError: st.ListenError, CertIssuer: st.CertIssuer, LastError: st.LastError}
+	n := Network{Host: st.Host, ListenError: failure(st.ListenError), CertIssuer: st.CertIssuer, LastError: st.LastError}
 	if !st.CertExpires.IsZero() {
 		n.CertExpires = &st.CertExpires
 	}
@@ -87,9 +84,6 @@ func (s *server) registerNetwork() {
 		Middlewares: admin,
 	}, func(ctx context.Context, in *setNetworkInput) (*networkOutput, error) {
 		if err := s.deps.Public.SetHost(ctx, in.Body.Host); err != nil {
-			if errors.Is(err, publicnet.ErrInvalidHost) {
-				return nil, huma.Error422UnprocessableEntity(err.Error())
-			}
 			return nil, toHTTP(err)
 		}
 		return &networkOutput{Body: s.network(ctx)}, nil

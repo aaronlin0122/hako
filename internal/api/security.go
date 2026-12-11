@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -56,8 +55,9 @@ func (s *server) registerSecurity() {
 		if err := s.deps.Auth.SetLifetimes(ctx, l); err != nil {
 			return nil, toHTTP(err)
 		}
-		s.record(ctx, activity.SessionLifetimesChanged,
-			fmt.Sprintf("朋友 %d 天、管理者 %d 天", l.FriendDays, l.AdminDays))
+		u := currentUser(ctx)
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.SessionLifetimesChanged, "",
+			activity.Detail{FriendDays: l.FriendDays, AdminDays: l.AdminDays})
 		return &lifetimesOutput{Body: in.Body}, nil
 	})
 }

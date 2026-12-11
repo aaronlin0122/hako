@@ -18,6 +18,7 @@ import type { Playback } from '@/api/client';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
 import { SubtitleLayer } from './SubtitleLayer';
 import { m } from '@/paraglide/messages';
+import { audioLabel, subtitleLabel } from './tracks';
 
 type PlayerStageProps = {
   episodeId: number;
@@ -143,10 +144,10 @@ export function PlayerStage({
                 </span>
                 <span className="flex-1" />
                 <SettingsMenu
-                  subtitles={playback.subtitles.map((s) => ({ value: s.id, label: s.label }))}
+                  subtitles={playback.subtitles.map((s) => ({ value: s.id, label: subtitleLabel(s) }))}
                   subtitle={subtitle}
                   onSubtitle={setSubtitle}
-                  audio={playback.audio.map((a) => ({ value: String(a.index), label: a.label }))}
+                  audio={playback.audio.map((a) => ({ value: String(a.index), label: audioLabel(a) }))}
                   audioValue={String(audio)}
                   onAudio={(value) => {
                     seekTo.current = videoRef.current?.currentTime ?? 0;

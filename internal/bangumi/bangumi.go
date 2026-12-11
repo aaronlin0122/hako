@@ -5,23 +5,24 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/apperr"
 )
 
 // DefaultBaseURL is the public Bangumi API.
 const DefaultBaseURL = "https://api.bgm.tv"
 
 // ErrUnavailable means Bangumi could not be reached or answered with an error.
-var ErrUnavailable = errors.New("連不上 Bangumi，請稍後再試")
+var ErrUnavailable = apperr.New(apperr.Upstream, "bangumi_unavailable")
 
 // ErrNotFound means the subject does not exist.
-var ErrNotFound = errors.New("在 Bangumi 上找不到這部作品")
+var ErrNotFound = apperr.New(apperr.NotFound, "bangumi_not_found")
 
 // Subject is an anime as Bangumi describes it.
 type Subject struct {

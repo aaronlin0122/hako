@@ -3,7 +3,6 @@ package api
 import (
 	"archive/zip"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -18,9 +17,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/auth"
-	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/resources"
-	"github.com/aaronlin0122/hako/internal/share"
 )
 
 // ResourceCard is a resource on the card wall or in a list.
@@ -591,31 +588,4 @@ func attachment(name string) string {
 		return r
 	}, name)
 	return `attachment; filename="` + ascii + `"; filename*=UTF-8''` + url.PathEscape(name)
-}
-
-// toHTTP cases for the resource area and share links.
-func resourcesHTTPError(err error) (error, bool) {
-	switch {
-	case errorsIs(err, resources.ErrNotFound, resources.ErrFileNotFound, resources.ErrUploadNotFound, share.ErrInvalid, share.ErrLinkNotFound):
-		return huma.Error404NotFound(err.Error()), true
-	case errorsIs(err, resources.ErrForbidden, resources.ErrCannotUpload, share.ErrLocked, share.ErrWrongPassword):
-		return huma.Error403Forbidden(err.Error()), true
-	case errorsIs(err, share.ErrTooManyAttempts):
-		return huma.Error429TooManyRequests(err.Error()), true
-	case errorsIs(err, resources.ErrLibraryNotSet, resources.ErrNotDraft, resources.ErrNoFiles, resources.ErrNotPending,
-		resources.ErrCannotUndo, resources.ErrUploadBusy):
-		return huma.Error409Conflict(err.Error()), true
-	case errors.As(err, new(*resources.OffsetError)):
-		return huma.Error409Conflict(err.Error()), true
-	case errorsIs(err, resources.ErrQuotaExceeded, resources.ErrChunkTooBig):
-		return huma.Error413RequestEntityTooLarge(err.Error()), true
-	case errorsIs(err, resources.ErrIncomplete):
-		return huma.Error400BadRequest(err.Error()), true
-	case errorsIs(err, resources.ErrInvalidTitle, resources.ErrInvalidCategory, resources.ErrDescriptionTooLong,
-		resources.ErrNoteTooLong, resources.ErrReasonTooLong, resources.ErrInvalidFileName, resources.ErrBadCover,
-		resources.ErrSourceNotAbsolute, resources.ErrSourceNotFound, resources.ErrInvalidMode, place.ErrNotEnoughSpace,
-		share.ErrPasswordTooLong, share.ErrInvalidExpiry):
-		return huma.Error422UnprocessableEntity(err.Error()), true
-	}
-	return nil, false
 }

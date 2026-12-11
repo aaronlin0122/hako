@@ -59,13 +59,13 @@ func TestLoginLockoutAndAccessLog(t *testing.T) {
 	for i := range 4 {
 		w := stranger.do("POST", "/api/auth/login", wrong)
 		expect(t, w, http.StatusUnauthorized)
-		if warned := strings.Contains(w.Body.String(), "再錯"); warned != (i >= 2) {
+		if warned := strings.Contains(w.Body.String(), `"code":"invalid_credentials_near_lock"`); warned != (i >= 2) {
 			t.Fatalf("failure %d: %s", i+1, w.Body.String())
 		}
 	}
 	w := stranger.do("POST", "/api/auth/login", wrong)
 	expect(t, w, http.StatusTooManyRequests)
-	if w.Header().Get("Retry-After") != "60" || !strings.Contains(w.Body.String(), "1 分鐘後") {
+	if w.Header().Get("Retry-After") != "60" || !strings.Contains(w.Body.String(), `"params":{"minutes":1}`) {
 		t.Fatalf("lock: %v %s", w.Header(), w.Body.String())
 	}
 	// The right password does not help while locked, from the internet.

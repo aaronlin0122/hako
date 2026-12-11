@@ -148,7 +148,7 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNoContent)
 	w = stranger.do("GET", "/api/s/"+share.Token, nil)
 	expect(t, w, http.StatusNotFound)
-	if !strings.Contains(w.Body.String(), "這個連結不能用了") {
+	if !strings.Contains(w.Body.String(), `"code":"share_invalid"`) {
 		t.Fatalf("revoked share: %s", w.Body.String())
 	}
 	expect(t, stranger.do("GET", "/api/s/nonsense", nil), http.StatusNotFound)

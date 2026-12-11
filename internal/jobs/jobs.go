@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/apperr"
 )
 
 // Status values of a job.
@@ -22,7 +24,7 @@ const (
 )
 
 // ErrNotFound is returned for an unknown job id.
-var ErrNotFound = errors.New("找不到這個背景任務")
+var ErrNotFound = apperr.New(apperr.NotFound, "job_not_found")
 
 // Job is one unit of background work.
 type Job struct {
@@ -33,7 +35,7 @@ type Job struct {
 	Status     string
 	DoneUnits  int
 	TotalUnits int
-	Error      string
+	Error      *apperr.Error // why a failed job failed
 	CreatedAt  time.Time
 	StartedAt  *time.Time
 	FinishedAt *time.Time
@@ -43,8 +45,8 @@ type Job struct {
 // (files, bytes, …).
 type Progress func(done, total int)
 
-// Handler runs one job. Returning an error marks the job failed with that
-// error's text, which the admin sees.
+// Handler runs one job. Returning an error marks the job failed; the admin
+// sees its code, or a fault for an error without one.
 type Handler func(ctx context.Context, job *Job, progress Progress) error
 
 // Runner stores and runs jobs.
@@ -140,7 +142,7 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 	}
 	status, msg := Done, ""
 	if err != nil {
-		status, msg = Failed, err.Error()
+		status, msg = Failed, apperr.Encode(err)
 		slog.Error("job failed", "job", job.ID, "kind", job.Kind, "err", err)
 	}
 	if _, err := r.db.ExecContext(context.WithoutCancel(ctx),
@@ -153,12 +155,12 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 func (r *Runner) call(ctx context.Context, job *Job, progress Progress) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			err = fmt.Errorf("內部錯誤：%v", p)
+			err = fmt.Errorf("panic: %v", p)
 		}
 	}()
 	h, ok := r.handlers[job.Kind]
 	if !ok {
-		return fmt.Errorf("不認得的任務種類 %q", job.Kind)
+		return fmt.Errorf("unknown job kind %q", job.Kind)
 	}
 	return h(ctx, job, progress)
 }
@@ -180,15 +182,18 @@ type scanner interface{ Scan(dest ...any) error }
 func scanJob(s scanner) (*Job, error) {
 	var (
 		j                 Job
-		payload           string
+		payload, failure  string
 		created           int64
 		started, finished sql.NullInt64
 	)
-	if err := s.Scan(&j.ID, &j.Kind, &j.Title, &payload, &j.Status, &j.DoneUnits, &j.TotalUnits, &j.Error,
+	if err := s.Scan(&j.ID, &j.Kind, &j.Title, &payload, &j.Status, &j.DoneUnits, &j.TotalUnits, &failure,
 		&created, &started, &finished); err != nil {
 		return nil, err
 	}
 	j.Payload = json.RawMessage(payload)
+	if failure != "" {
+		j.Error = apperr.Decode(failure)
+	}
 	j.CreatedAt = time.Unix(created, 0)
 	j.StartedAt = unixPtr(started)
 	j.FinishedAt = unixPtr(finished)

@@ -7,6 +7,14 @@ import { formatBytes, formatMonth } from '@/lib/format';
 import { ModePicker, type Mode } from '../ModePicker';
 import { m } from '@/paraglide/messages';
 
+const reasonLabel: Record<PreviewFile['reason'], string> = {
+  extra: m.import_reason_extra(),
+  unknown_number: m.import_reason_unknown_number(),
+  duplicate: m.import_reason_duplicate(),
+  already_have: m.import_reason_already_have(),
+  '': '',
+};
+
 type Row = PreviewFile & { include: boolean; numberText: string };
 
 type ChooseFilesProps = {
@@ -151,7 +159,7 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
                       <td className="py-2.5 pr-4">
                         <div className="flex flex-col">
                           <span className="font-mono text-[13px] break-all">{baseName(r.source)}</span>
-                          {r.reason && <span className="text-[12.5px] text-accent">{r.reason}</span>}
+                          {r.reason && <span className="text-[12.5px] text-accent">{reasonLabel[r.reason]}</span>}
                         </div>
                       </td>
                       <td className="py-2.5">

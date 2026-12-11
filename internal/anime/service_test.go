@@ -145,7 +145,7 @@ func TestPreviewRecognisesEpisodes(t *testing.T) {
 	if _, err := f.svc.Preview(context.Background(), "relative/path", 400602, ""); !errors.Is(err, ErrSourceNotAbsolute) {
 		t.Errorf("relative source: %v", err)
 	}
-	if _, err := f.svc.Preview(context.Background(), filepath.Join(f.src, "nope"), 400602, ""); !errors.Is(err, ErrSourceNotFound) {
+	if _, err := f.svc.Preview(context.Background(), filepath.Join(f.src, "nope"), 400602, ""); !errors.Is(err, library.ErrSourceNotFound) {
 		t.Errorf("missing source: %v", err)
 	}
 }
@@ -200,7 +200,7 @@ func TestImportThenWatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(home.Shelves) != 1 || home.Shelves[0].Label != "2023 秋季" || home.Shelves[0].Works[0].Available != 2 ||
+	if len(home.Shelves) != 1 || home.Shelves[0].Key != "2023-10" || home.Shelves[0].Works[0].Available != 2 ||
 		home.Shelves[0].Works[0].Total != 4 || len(home.Continue) != 0 {
 		t.Fatalf("home: %+v", home)
 	}
@@ -276,7 +276,7 @@ func TestStartImportValidates(t *testing.T) {
 		req  ImportRequest
 		want error
 	}{
-		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: "zip", Items: []ImportItem{{Source: video, Number: 1}}}, ErrInvalidMode},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: "zip", Items: []ImportItem{{Source: video, Number: 1}}}, library.ErrInvalidMode},
 		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink}, ErrNothingToImport},
 		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: video, Number: 0}}}, ErrBadEpisodeNumber},
 		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: video, Number: 1}, {Source: video, Number: 1}}}, ErrBadEpisodeNumber},
@@ -302,7 +302,7 @@ func TestImportReportsFailedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := f.runJobs(t, jobID)
-	if j.Status != jobs.Failed || j.Error == "" {
+	if j.Status != jobs.Failed || !errors.Is(j.Error, ErrEpisodesFailed) || j.Error.Params["episodes"] != "2" {
 		t.Fatalf("job: %+v", j)
 	}
 	var n int
@@ -314,15 +314,15 @@ func TestImportReportsFailedFiles(t *testing.T) {
 
 func TestSeason(t *testing.T) {
 	cases := map[string]string{
-		"2023-09-29": "2023 秋季",
-		"2023-10-06": "2023 秋季",
-		"2024-01-05": "2024 冬季",
-		"2023-12-28": "2024 冬季",
-		"2024-05-01": "2024 春季",
-		"":           "其他",
+		"2023-09-29": "2023-10",
+		"2023-10-06": "2023-10",
+		"2024-01-05": "2024-01",
+		"2023-12-28": "2024-01",
+		"2024-05-01": "2024-04",
+		"":           "",
 	}
 	for date, want := range cases {
-		if _, got := season(date); got != want {
+		if got := season(date); got != want {
 			t.Errorf("season(%q) = %q, want %q", date, got, want)
 		}
 	}

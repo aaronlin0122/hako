@@ -14,6 +14,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
 
@@ -38,10 +39,10 @@ type Passkey struct {
 
 // Errors of passkeys.
 var (
-	ErrPasskeyFailed   = errors.New("通行金鑰沒有通過驗證，請再試一次")
-	ErrPasskeyNotFound = errors.New("找不到這把通行金鑰")
-	ErrPasskeyName     = errors.New("名稱需要 1 到 40 個字")
-	ErrPasskeyBusy     = errors.New("現在太多人同時用通行金鑰登入，請稍後再試")
+	ErrPasskeyFailed   = apperr.New(apperr.Unauthenticated, "passkey_failed")
+	ErrPasskeyNotFound = apperr.New(apperr.NotFound, "passkey_not_found")
+	ErrPasskeyName     = apperr.New(apperr.Invalid, "invalid_passkey_name")
+	ErrPasskeyBusy     = apperr.New(apperr.Unavailable, "passkey_busy")
 )
 
 // A ceremony is a passkey request waiting for the browser's answer. They

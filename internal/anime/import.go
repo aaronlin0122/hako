@@ -5,15 +5,16 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
@@ -28,21 +29,21 @@ const (
 
 // Errors shown while preparing an import.
 var (
-	ErrSourceNotAbsolute = errors.New("請填完整路徑，例如 E:\\Downloads\\芙莉蓮")
-	ErrSourceNotFound    = errors.New("找不到這個位置")
-	ErrNoVideos          = errors.New("這裡沒有影片檔（mp4、mkv、webm）")
-	ErrInvalidMode       = errors.New("請選連結、複製或移動")
-	ErrNothingToImport   = errors.New("沒有選任何要加入的集數")
-	ErrBadEpisodeNumber  = errors.New("集數要大於 0，而且不能重複")
-	ErrOutsideSource     = errors.New("檔案不在選的資料夾裡")
+	ErrSourceNotAbsolute = apperr.New(apperr.Invalid, "anime_source_not_absolute")
+	ErrNoVideos          = apperr.New(apperr.Invalid, "no_videos")
+	ErrNothingToImport   = apperr.New(apperr.Invalid, "nothing_to_import")
+	ErrBadEpisodeNumber  = apperr.New(apperr.Invalid, "bad_episode_number")
+	ErrOutsideSource     = apperr.New(apperr.Invalid, "outside_source")
+	// ErrEpisodesFailed ends an import job in which some files were not placed.
+	ErrEpisodesFailed = apperr.New(apperr.Internal, "episodes_not_imported")
 )
 
-// Skip reasons shown next to a file in the preview.
+// Why a file in the preview is skipped.
 const (
-	reasonExtra       = "看起來是片頭、片尾或特典"
-	reasonUnknown     = "認不出是第幾集"
-	reasonDuplicate   = "同一集有好幾個檔案"
-	reasonAlreadyHave = "這一集已經有檔案了"
+	reasonExtra       = "extra"          // an opening, ending or bonus
+	reasonUnknown     = "unknown_number" // no episode number recognised
+	reasonDuplicate   = "duplicate"      // another file has the same number
+	reasonAlreadyHave = "already_have"   // the episode already has a file
 )
 
 // PreviewFile is one video found at the source and what would happen to it.
@@ -214,7 +215,7 @@ func scanSource(source string) (videos []foundFile, subs []string, err error) {
 	}
 	fi, err := os.Stat(source)
 	if err != nil {
-		return nil, nil, ErrSourceNotFound
+		return nil, nil, library.ErrSourceNotFound
 	}
 	if !fi.IsDir() {
 		if !IsVideo(source) {
@@ -350,7 +351,7 @@ type importPayload struct {
 // once, and queues the file work.
 func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, jobID int64, err error) {
 	if !req.Mode.Valid() {
-		return 0, 0, ErrInvalidMode
+		return 0, 0, library.ErrInvalidMode
 	}
 	if len(req.Items) == 0 {
 		return 0, 0, ErrNothingToImport
@@ -403,7 +404,7 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, modeSetting, string(req.Mode)); err != nil {
 		return 0, 0, err
 	}
-	jobID, err = s.jobs.Enqueue(ctx, importJobKind, "匯入 "+title,
+	jobID, err = s.jobs.Enqueue(ctx, importJobKind, "import "+title,
 		importPayload{WorkID: workID, Mode: req.Mode, Source: root, Items: req.Items})
 	return workID, jobID, err
 }
@@ -475,7 +476,8 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			failed = append(failed, fmt.Sprintf("第 %s 集：%v", FormatNumber(it.Number), err))
+			slog.Warn("episode not imported", "work", w.id, "episode", it.Number, "err", err)
+			failed = append(failed, strconv.FormatFloat(it.Number, 'f', -1, 64))
 		}
 		// Links and renames report nothing while placing: count the file now.
 		done = sumUpTo(sizes, i+1)
@@ -488,7 +490,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		place.RemoveEmptyDirs(p.Source) // what was dropped into anime and is now sorted
 	}
 	if len(failed) > 0 {
-		return fmt.Errorf("%d 個檔案沒有加入：%s", len(failed), strings.Join(failed, "；"))
+		return ErrEpisodesFailed.With("count", len(failed), "episodes", strings.Join(failed, ", "))
 	}
 	return nil
 }
@@ -513,7 +515,7 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 		if path.Valid && path.String == rel {
 			return nil
 		}
-		return errors.New("找不到原本的檔案")
+		return errors.New("the source file is gone")
 	}
 
 	storage, err := place.Place(ctx, it.Source, dst, mode, copied)

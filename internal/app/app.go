@@ -137,14 +137,14 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		tlsSrv.TLSConfig = public.TLSConfig()
 		if tlsLn, err := net.Listen("tcp", cfg.HTTPSAddr); err != nil {
 			slog.Warn("https port not opened", "addr", cfg.HTTPSAddr, "err", err)
-			public.SetListenError(fmt.Sprintf("無法使用 %s：%v", cfg.HTTPSAddr, err))
+			public.SetListenError(publicnet.ErrPortUnavailable.With("addr", cfg.HTTPSAddr, "error", err.Error()))
 		} else {
 			slog.Info("https listening", "addr", tlsLn.Addr().String(), "host", public.Host())
 			go func() { errc <- tlsSrv.ServeTLS(tlsLn, "", "") }()
 			go public.Prefetch()
 		}
 	} else {
-		public.SetListenError("已關閉（啟動時 --https-addr 是空的）")
+		public.SetListenError(publicnet.ErrHTTPSOff)
 	}
 
 	select {

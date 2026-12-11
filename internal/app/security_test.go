@@ -94,7 +94,7 @@ func TestTwoFactorLogin(t *testing.T) {
 		}
 	}
 	w = admin.do("GET", "/api/admin/activity?group=logins", nil)
-	if !strings.Contains(w.Body.String(), `"subject":"兩步驟驗證"`) || !strings.Contains(w.Body.String(), `"subject":"驗證碼"`) {
+	if strings.Count(w.Body.String(), `"detail":{"method":"two_factor"}`) != 2 {
 		t.Errorf("logins log: %s", w.Body.String())
 	}
 }
@@ -186,7 +186,7 @@ func TestPasskeysOnlyWhereBrowsersAllowThem(t *testing.T) {
 		"ceremony": begun.Ceremony, "credential": map[string]any{"id": "AAAA", "type": "public-key"},
 	}), http.StatusUnauthorized)
 	w = admin.do("GET", "/api/admin/activity?group=logins", nil)
-	if !strings.Contains(w.Body.String(), `"subject":"通行金鑰"`) {
+	if !strings.Contains(w.Body.String(), `"detail":{"method":"passkey"}`) {
 		t.Fatalf("log: %s", w.Body.String())
 	}
 }

@@ -4,10 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"math"
 	"strings"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/apperr"
 )
 
 // Login lockout. Only logins from the internet count and are locked: this
@@ -39,8 +40,13 @@ type Client struct {
 // password.
 type LockedError struct{ Until time.Time }
 
-func (e *LockedError) Error() string {
-	return fmt.Sprintf("登入失敗太多次，請 %d 分鐘後再試", e.Minutes(time.Now()))
+var errLocked = apperr.New(apperr.TooMany, "login_locked")
+
+func (e *LockedError) Error() string { return e.AppError().Error() }
+
+// AppError gives the code to send, with the minutes left of the lock.
+func (e *LockedError) AppError() *apperr.Error {
+	return errLocked.With("minutes", e.Minutes(time.Now()))
 }
 
 // Minutes is how long is left of the lock at now, rounded up.
@@ -52,11 +58,16 @@ func (e *LockedError) Minutes(now time.Time) int {
 // passwords left before a lock.
 type WrongPasswordError struct{ Remaining int }
 
-func (e *WrongPasswordError) Error() string {
+var errNearLock = apperr.New(apperr.Unauthenticated, "invalid_credentials_near_lock")
+
+func (e *WrongPasswordError) Error() string { return e.AppError().Error() }
+
+// AppError warns when few wrong passwords are left before a lock.
+func (e *WrongPasswordError) AppError() *apperr.Error {
 	if e.Remaining > 2 {
-		return ErrInvalidCredentials.Error()
+		return ErrInvalidCredentials
 	}
-	return fmt.Sprintf("%s。再錯 %d 次會暫時鎖住。", ErrInvalidCredentials, e.Remaining)
+	return errNearLock.With("remaining", e.Remaining)
 }
 
 func (e *WrongPasswordError) Unwrap() error { return ErrInvalidCredentials }

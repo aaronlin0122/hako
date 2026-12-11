@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
 
@@ -35,12 +36,12 @@ const (
 
 // Errors of two-step verification.
 var (
-	ErrTwoFactorAdminOnly = errors.New("兩步驟驗證目前只開放給管理者")
-	ErrTwoFactorOn        = errors.New("兩步驟驗證已經開啟了")
-	ErrTwoFactorNotSetUp  = errors.New("請先重新開始設定兩步驟驗證")
-	ErrTwoFactorOff       = errors.New("這個帳號沒有開啟兩步驟驗證")
-	ErrWrongCode          = errors.New("驗證碼不對，請再試一次")
-	ErrChallengeInvalid   = errors.New("登入逾時了，請重新輸入密碼")
+	ErrTwoFactorAdminOnly = apperr.New(apperr.Forbidden, "two_factor_admin_only")
+	ErrTwoFactorOn        = apperr.New(apperr.Conflict, "two_factor_on")
+	ErrTwoFactorNotSetUp  = apperr.New(apperr.Conflict, "two_factor_not_set_up")
+	ErrTwoFactorOff       = apperr.New(apperr.Conflict, "two_factor_off")
+	ErrWrongCode          = apperr.New(apperr.Invalid, "wrong_code")
+	ErrChallengeInvalid   = apperr.New(apperr.Gone, "challenge_invalid")
 )
 
 var b32 = base32.StdEncoding.WithPadding(base32.NoPadding)

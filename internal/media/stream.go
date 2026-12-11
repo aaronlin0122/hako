@@ -3,7 +3,6 @@ package media
 import (
 	"bufio"
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -13,10 +12,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/apperr"
 )
 
 // ErrSegmentRange means a segment index past the end of the stream.
-var ErrSegmentRange = errors.New("segment out of range")
+var ErrSegmentRange = apperr.New(apperr.NotFound, "segment_out_of_range")
 
 // Streamer turns files into HLS segments on demand. Each (file, rendition,
 // audio track) gets a session: one ffmpeg run writing segments into its own

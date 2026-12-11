@@ -5,7 +5,7 @@ A home media server that runs as a Windows service on one always-on PC: an anime
 ## Layout
 
 - `cmd/hako`: the single binary (`run`, `service install|uninstall|start|stop`, `tray`, `two-factor off`, `openapi`, `version`).
-- `internal/`: one package per concern (`auth`, `api`, `app`, `db`, `library`, `netpolicy`, `winsvc`, `tray`, …). `api` is the only package that knows about HTTP shapes.
+- `internal/`: one package per concern (`auth`, `api`, `apperr`, `app`, `db`, `library`, `netpolicy`, `winsvc`, `tray`, …). `api` is the only package that knows about HTTP shapes.
 - `internal/db/migrations`: numbered SQL files, applied in order and never edited after they ship. A change is a new file.
 - `web/`: React front end, embedded into the binary from `web/dist`.
   - `src/routes`: TanStack Router file routes. Thin: load data, check access, render a feature page.
@@ -47,7 +47,8 @@ CI runs all of these, plus `staticcheck` and `deadcode` for both GOOS values. A 
 - Front-end code is grouped by feature, not by kind. A component used by one feature lives in that feature's folder.
 - Styles use the design tokens in `web/src/styles.css` (`bg`, `surface`, `fg`, `fg-muted`, `line`, `primary`, `accent`, …). No raw colours in components.
 - User-facing text is Traditional Chinese. Code, comments, identifiers and commit messages are English.
-- No literal UI strings in front-end code: add the message to `web/messages/zh-TW.json` (snake_case key with a feature prefix, `{name}` parameters, `common_` for text several features share) and use `m.key()` from `@/paraglide/messages`. Text with a link or other markup uses `ParaglideMessage`. Dates and numbers format with `getLocale()`. Delete a message when its last use goes. Server error messages are still written in Go.
+- No literal UI strings in front-end code: add the message to `web/messages/zh-TW.json` (snake_case key with a feature prefix, `{name}` parameters, `common_` for text several features share) and use `m.key()` from `@/paraglide/messages`. Text with a link or other markup uses `ParaglideMessage`. Dates and numbers format with `getLocale()`. Delete a message when its last use goes.
+- The server sends no worded text. A failure a person can act on is an `apperr` error (`apperr.New(kind, "snake_code")`, parameters with `With`); the API sends its code and parameters, and the web client words it from `error_<code>` in the messages, a missing one failing the type check. Other values the client shows (seasons, track languages, skip reasons, log details) go out as codes or plain values for the client to word. Only the tray, the command line and the names of folders on disk are still worded in Go.
 - Every API input is validated by huma's schema; the server never trusts the client's checks.
 - Admin endpoints require the admin role **and** a non-public origin (loopback, LAN or Tailscale). Keep both checks when adding one.
 - Secrets (passwords, session and invite tokens, recovery codes) are stored only as hashes. A secret the server must read back (a TOTP key) is sealed with `secret.Box`, never stored plain.

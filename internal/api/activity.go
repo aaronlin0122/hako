@@ -20,8 +20,18 @@ type ActivityEntry struct {
 	IP     string    `json:"ip"`
 	Origin string    `json:"origin" enum:"loopback,lan,tailscale,public"`
 	Action logAction `json:"action"`
-	// Subject says what the entry is about: a title, an episode, a name.
-	Subject string `json:"subject"`
+	// Subject says what the entry is about: a title, a name.
+	Subject string         `json:"subject"`
+	Detail  ActivityDetail `json:"detail"`
+}
+
+// ActivityDetail is what an entry says beyond its subject, for the client
+// to put into words.
+type ActivityDetail struct {
+	Method     string `json:"method,omitempty" enum:"passkey,two_factor" doc:"How a login was made, or which step failed; absent for the password"`
+	Episode    string `json:"episode,omitempty" doc:"The episode number watched"`
+	FriendDays int    `json:"friendDays,omitempty"`
+	AdminDays  int    `json:"adminDays,omitempty"`
 }
 
 // logAction is an access log action; its schema lists every action the
@@ -91,7 +101,9 @@ func (s *server) registerActivity() {
 		out := &activityOutput{Body: make([]ActivityEntry, 0, len(list))}
 		for _, e := range list {
 			out.Body = append(out.Body, ActivityEntry{ID: e.ID, At: e.At, UserID: e.UserID, Actor: e.Actor,
-				IP: e.IP, Origin: e.Origin, Action: logAction(e.Action), Subject: e.Subject})
+				IP: e.IP, Origin: e.Origin, Action: logAction(e.Action), Subject: e.Subject,
+				Detail: ActivityDetail{Method: string(e.Detail.Method), Episode: e.Detail.Episode,
+					FriendDays: e.Detail.FriendDays, AdminDays: e.Detail.AdminDays}})
 		}
 		return out, nil
 	})
