@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useTitle } from '@/components/ui/use-title';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -32,7 +33,12 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
       <StatusNote r={r} />
       <div className="grid gap-8 md:grid-cols-[minmax(0,440px)_1fr]">
         <div className="flex flex-col gap-2">
-          <Cover src={coverURL(r, 'full')} category={r.category} className="rounded-2xl shadow-card" />
+          <Cover
+            src={coverURL(r, 'full')}
+            category={r.category}
+            // Without a picture, a phone gets a strip rather than a screenful of placeholder.
+            className={cn('rounded-2xl shadow-card', !r.hasCover && 'max-md:aspect-[16/4]')}
+          />
           {r.canEdit && <CoverPicker id={r.id} />}
         </div>
         <div className="flex flex-col gap-6">
