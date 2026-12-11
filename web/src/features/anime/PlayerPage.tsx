@@ -31,14 +31,24 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
   // The last position seen, with its episode: when switching episodes the
   // old one is saved after the new video has already replaced it.
   const seen = useRef<{ id: number; position: number; duration: number }>(undefined);
+  // Near the end, ask for the next episode's playback: it is ready when
+  // this one ends, the server having read its file and stored its fonts.
+  const nextId = next?.id;
+  const prefetched = useRef<number>(undefined);
   const onProgress = useCallback(
     (v: HTMLVideoElement) => {
       playing.current = !v.paused;
       if (Number.isFinite(v.duration) && v.duration > 0) {
         seen.current = { id: episodeId, position: v.currentTime, duration: v.duration };
+        if (nextId !== undefined && prefetched.current !== nextId && v.currentTime > v.duration * 0.8) {
+          prefetched.current = nextId;
+          void queryClient.prefetchQuery(
+            $api.queryOptions('get', '/anime/episodes/{id}/playback', { params: { path: { id: nextId } } }),
+          );
+        }
       }
     },
-    [episodeId],
+    [episodeId, nextId, queryClient],
   );
   const save = useCallback((keepalive = false) => {
     const p = seen.current;
