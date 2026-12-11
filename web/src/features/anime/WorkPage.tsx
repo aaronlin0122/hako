@@ -1,164 +1,204 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, type Episode } from '@/api/client';
+import { IconCheck, IconPlay } from '@/components/ui/icons';
+import { ProgressBar } from '@/components/ui/progress-bar';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatClock, formatEpisode } from '@/lib/format';
+import { m } from '@/paraglide/messages';
 import { ImagesDialog } from './ImagesDialog';
 import { Poster } from './Poster';
+import { episodeSummary, watchedFraction } from './progress';
 import { seasonLabel } from './season';
-import { ProgressBar } from '@/components/ui/progress-bar';
-import { episodeSummary } from './progress';
-import { m } from '@/paraglide/messages';
 
 type WorkPageProps = { workId: number; canEdit: boolean };
 
-/** Poster and play buttons on the left, details and episodes on the right, under a faded backdrop. */
+/** The work under its backdrop, then its episodes as cards. */
 export function WorkPage({ workId, canEdit }: WorkPageProps) {
   const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
+  const total = Math.max(work.total, work.episodes.length);
   const finished = work.episodes.filter((e) => e.finished).length;
   const first = work.episodes.find((e) => e.available);
   const params = (e: { id: number }) => ({ workId: work.id, episodeId: e.id });
   const [choosing, setChoosing] = useState(false);
+  const poster = { workId: work.id, title: work.title, hasPoster: work.hasPoster, version: work.imageVersion };
 
   return (
     <div className="relative isolate">
-      {work.hasBackdrop && (
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] overflow-hidden">
+      <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[300px] overflow-hidden md:h-[440px]">
+        {work.hasBackdrop ? (
           <img
             src={`/api/anime/works/${work.id}/backdrop?v=${work.imageVersion}`}
             alt=""
-            className="size-full object-cover object-top opacity-30"
+            className="size-full object-cover object-top"
           />
-          <div className="absolute inset-0 bg-linear-to-b from-bg/30 via-bg/75 to-bg" />
-        </div>
-      )}
-      <main className="mx-auto flex max-w-[1240px] flex-wrap items-start gap-14 px-6 pt-6 pb-24 md:px-12">
-        <aside className="flex w-full flex-col gap-4 md:sticky md:top-6 md:w-[300px] md:flex-none">
-          <Poster
-            workId={work.id}
-            title={work.title}
-            hasPoster={work.hasPoster}
-            version={work.imageVersion}
-            className="w-[180px] shadow-lg md:w-full"
-          />
-          {work.next && (
-            <Link
-              to="/watch/$workId/$episodeId"
-              params={params(work.next)}
-              className="flex items-center justify-center gap-2 rounded-lg bg-primary p-3 font-medium text-on-primary hover:opacity-90"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                <path d="M7 4l13 8-13 8z" />
-              </svg>
-              {work.resume ? m.anime_resume({ episode: formatEpisode(work.next.number) }) : m.anime_start()}
-            </Link>
-          )}
-          {work.resume && first && (
-            <Link
-              to="/watch/$workId/$episodeId"
-              params={params(first)}
-              search={{ from: 'start' }}
-              className="rounded-lg border border-line p-2.5 text-center hover:bg-hover"
-            >
-              {m.anime_from_start()}
-            </Link>
-          )}
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => setChoosing(true)}
-              className="cursor-pointer self-center text-[13px] text-fg-subtle underline-offset-4 hover:text-fg hover:underline"
-            >
-              {m.work_images_open()}
-            </button>
-          )}
-        </aside>
-
-        <article className="flex min-w-0 flex-[1_1_520px] flex-col gap-7">
-          <div className="flex flex-col gap-3">
-            <h1 className="text-[44px] leading-[1.15] font-bold tracking-[-0.01em]">{work.title}</h1>
-            <span className="text-[15px] text-fg-muted">
-              {[work.season && seasonLabel(work.season), episodeSummary(work), work.originalTitle]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
+        ) : (
+          <div className="size-full scale-125 opacity-60 blur-3xl saturate-150">
+            <Poster {...poster} title="" className="size-full rounded-none" />
           </div>
-          {finished > 0 && (
-            <div className="flex items-center gap-3.5">
-              <ProgressBar value={finished / Math.max(work.total, work.episodes.length)} className="flex-[0_1_280px]" />
-              <span className="text-fg-muted">
-                {m.anime_finished_count({ finished, total: Math.max(work.total, work.episodes.length) })}
+        )}
+        <div className="absolute inset-0 bg-linear-to-b from-bg/20 via-bg/70 to-bg" />
+      </div>
+
+      <main className="mx-auto flex max-w-[1320px] flex-col gap-10 px-5 pt-20 pb-24 md:gap-12 md:px-10 md:pt-40">
+        <section className="flex flex-col gap-5 md:flex-row md:items-end md:gap-10">
+          <div className="flex items-end gap-4 md:contents">
+            <Poster {...poster} className="w-[104px] shrink-0 shadow-lift md:w-[230px]" />
+            <h1 className="min-w-0 text-[24px] leading-tight font-bold tracking-tight md:hidden">{work.title}</h1>
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <h1 className="hidden text-[44px] leading-tight font-bold tracking-tight md:block">{work.title}</h1>
+              <span className="text-[14px] text-fg-muted">
+                {[work.season && seasonLabel(work.season), episodeSummary(work), work.originalTitle]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </div>
-          )}
-          {work.summary && (
-            <p className="max-w-[640px] text-[15px] leading-[1.8] whitespace-pre-line text-fg-muted">{work.summary}</p>
-          )}
-
-          <section className="flex flex-col">
-            <div className="mb-1 flex items-baseline gap-4 border-b border-line pb-2.5">
-              <h2 className="text-xl font-semibold">{m.anime_episode_list()}</h2>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {work.next && (
+                <Link
+                  to="/watch/$workId/$episodeId"
+                  params={params(work.next)}
+                  className="flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 font-semibold text-on-accent transition hover:opacity-90"
+                >
+                  <IconPlay size={16} />
+                  {work.resume ? m.anime_resume({ episode: formatEpisode(work.next.number) }) : m.anime_start()}
+                </Link>
+              )}
+              {work.resume && first && (
+                <Link
+                  to="/watch/$workId/$episodeId"
+                  params={params(first)}
+                  search={{ from: 'start' }}
+                  className="rounded-full border border-line bg-bg/60 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-hover"
+                >
+                  {m.anime_from_start()}
+                </Link>
+              )}
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setChoosing(true)}
+                  className="cursor-pointer rounded-full px-4 py-2.5 text-[13px] text-fg-subtle transition hover:bg-hover hover:text-fg"
+                >
+                  {m.work_images_open()}
+                </button>
+              )}
             </div>
+            {finished > 0 && (
+              <div className="flex items-center gap-3">
+                <ProgressBar value={finished / total} className="w-[220px]" />
+                <span className="text-[13px] text-fg-subtle">{m.anime_finished_count({ finished, total })}</span>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {work.summary && <Summary text={work.summary} />}
+
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold">{m.anime_episode_list()}</h2>
+          <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {work.episodes.map((e) => (
-              <EpisodeRow key={e.id} episode={e} current={e.id === work.next?.id && work.resume} params={params(e)} />
+              <EpisodeCard key={e.id} episode={e} current={e.id === work.next?.id && work.resume} params={params(e)} />
             ))}
-          </section>
-        </article>
+          </div>
+        </section>
       </main>
       {canEdit && <ImagesDialog workId={work.id} open={choosing} onClose={() => setChoosing(false)} />}
     </div>
   );
 }
 
-type EpisodeRowProps = {
+/** The summary, folded to a few lines until asked for. */
+function Summary({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 180;
+  return (
+    <div className="flex max-w-[760px] flex-col items-start gap-1.5">
+      <p
+        className={cn('text-[15px] leading-[1.85] whitespace-pre-line text-fg-muted', long && !open && 'line-clamp-4')}
+      >
+        {text}
+      </p>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="cursor-pointer text-[13px] font-medium text-fg-subtle hover:text-fg"
+        >
+          {open ? m.common_show_less() : m.common_show_more()}
+        </button>
+      )}
+    </div>
+  );
+}
+
+type EpisodeCardProps = {
   episode: Episode;
   current: boolean;
   params: { workId: number; episodeId: number };
 };
 
-function EpisodeRow({ episode: e, current, params }: EpisodeRowProps) {
-  const number = (
-    <span
-      className={cn('w-10 text-lg tabular-nums', current ? 'text-accent' : 'text-fg-faint')}
-      aria-label={formatEpisode(e.number)}
-    >
-      {Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : e.number}
-    </span>
-  );
+function EpisodeCard({ episode: e, current, params }: EpisodeCardProps) {
+  const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
   const info = e.available
     ? [e.durationSeconds > 0 ? formatClock(e.durationSeconds) : '', e.format, formatBytes(e.sizeBytes)]
         .filter(Boolean)
         .join(' · ')
     : m.anime_no_file();
-  const state = e.finished
-    ? m.anime_watched()
-    : e.position > 0
-      ? m.anime_watched_to({ time: formatClock(e.position) })
-      : '';
   const body = (
     <>
-      {number}
-      {e.thumbnail && (
-        <img
-          src={`/api/anime/episodes/${e.id}/thumbnail`}
-          alt=""
-          loading="lazy"
-          className="hidden aspect-video w-28 shrink-0 rounded object-cover sm:block"
-        />
-      )}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cn('font-medium', !e.available && 'text-fg-subtle')}>
+      <div
+        className={cn(
+          'relative aspect-video overflow-hidden rounded-xl bg-surface',
+          e.available && 'shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-lift',
+          current && 'ring-2 ring-accent',
+        )}
+      >
+        {e.thumbnail ? (
+          <img src={`/api/anime/episodes/${e.id}/thumbnail`} alt="" loading="lazy" className="size-full object-cover" />
+        ) : (
+          <span className="grid size-full place-items-center text-[34px] font-bold text-fg-faint tabular-nums">
+            {number}
+          </span>
+        )}
+        {e.available && (
+          <span className="absolute inset-0 grid place-items-center bg-black/0 transition group-hover:bg-black/30">
+            <span className="grid size-11 place-items-center rounded-full bg-white/90 text-black opacity-0 transition group-hover:opacity-100">
+              <IconPlay size={18} />
+            </span>
+          </span>
+        )}
+        {e.finished && (
+          <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] text-white">
+            <IconCheck size={12} />
+            {m.anime_watched()}
+          </span>
+        )}
+        {!e.finished && e.position > 0 && (
+          <ProgressBar
+            value={watchedFraction(e.position, e.durationSeconds)}
+            className="absolute inset-x-0 bottom-0 rounded-none bg-black/40"
+          />
+        )}
+      </div>
+      <div className="flex flex-col gap-0.5 px-0.5">
+        <span className={cn('text-[12px] font-medium', current ? 'text-accent' : 'text-fg-subtle')}>
+          {formatEpisode(e.number)}
+          {current && ` · ${m.anime_watched_to({ time: formatClock(e.position) })}`}
+        </span>
+        <span className={cn('line-clamp-2 leading-snug font-medium', !e.available && 'text-fg-subtle')}>
           {e.title || formatEpisode(e.number)}
         </span>
-        <span className="text-[13px] text-fg-subtle">{info}</span>
-      </span>
-      <span className={cn('w-24 text-right text-[13px]', current ? 'text-accent' : 'text-fg-subtle')}>{state}</span>
+        <span className="text-[12px] text-fg-faint">{info}</span>
+      </div>
     </>
   );
-  const row = cn('flex items-center gap-5 rounded-md border-b border-line-soft px-3 py-3.5', current && 'bg-surface');
-  if (!e.available) return <div className={row}>{body}</div>;
+  if (!e.available) return <div className="flex flex-col gap-2.5 opacity-60">{body}</div>;
   return (
-    <Link to="/watch/$workId/$episodeId" params={params} className={cn(row, 'hover:bg-hover')}>
+    <Link to="/watch/$workId/$episodeId" params={params} className="group flex flex-col gap-2.5">
       {body}
     </Link>
   );

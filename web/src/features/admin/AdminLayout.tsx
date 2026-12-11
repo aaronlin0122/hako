@@ -4,21 +4,31 @@ import { $api } from '@/api/client';
 import { cn } from '@/lib/cn';
 import { m } from '@/paraglide/messages';
 
-const tab =
-  '-mb-px border-b-2 border-transparent pt-2.5 pb-3 text-fg-subtle hover:text-fg data-[status=active]:border-fg data-[status=active]:font-semibold data-[status=active]:text-fg';
-
-/** A number beside a tab; accent when it needs the admin. */
+/** A number beside a place; accent when it needs the admin. */
 function Badge({ count, urgent }: { count: number; urgent?: boolean }) {
   if (count <= 0) return null;
   return (
     <span
       className={cn(
-        'ml-1.5 rounded-full px-1.5 py-0.5 text-[12px] font-medium tabular-nums',
-        urgent ? 'bg-accent text-on-primary' : 'bg-surface text-fg-muted',
+        'ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums',
+        urgent ? 'bg-accent text-on-accent' : 'bg-hover text-fg-muted',
       )}
     >
       {count}
     </span>
+  );
+}
+
+// One look for the sidebar on wide screens and the chips on phones.
+const place = cn(
+  'flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 whitespace-nowrap text-fg-muted hover:bg-hover hover:text-fg',
+  'data-[status=active]:bg-primary data-[status=active]:text-on-primary',
+  'lg:rounded-lg lg:px-3 lg:py-2 lg:data-[status=active]:bg-surface lg:data-[status=active]:font-semibold lg:data-[status=active]:text-fg',
+);
+
+function Group({ label }: { label: string }) {
+  return (
+    <span className="hidden px-3 pt-5 pb-1 text-[12px] font-medium tracking-wide text-fg-faint lg:block">{label}</span>
   );
 }
 
@@ -31,42 +41,51 @@ export function AdminLayout() {
   const items = attention.data?.items ?? [];
   const toReview = items.find((a) => a.kind === 'reviews_waiting')?.count ?? 0;
   const failedJobs = items.find((a) => a.kind === 'jobs_failed')?.count ?? 0;
+
   return (
-    <main className="mx-auto flex max-w-[1240px] flex-col gap-8 px-6 pt-2 pb-24 md:px-12">
-      <nav aria-label={m.nav_admin()} className="flex flex-wrap gap-x-7 border-b border-line">
-        <Link to="/admin" activeOptions={{ exact: true }} className={tab}>
+    <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-5 pt-5 pb-24 md:px-10 lg:flex-row lg:gap-10 lg:pt-8">
+      <nav
+        aria-label={m.nav_admin()}
+        className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:sticky lg:top-24 lg:mx-0 lg:w-52 lg:shrink-0 lg:flex-col lg:gap-0.5 lg:self-start lg:overflow-visible lg:px-0"
+      >
+        <Link to="/admin" activeOptions={{ exact: true }} className={place}>
           {m.admin_tab_overview()}
           <Badge count={items.length} urgent />
         </Link>
-        <Link to="/admin/anime" className={tab}>
+        <Group label={m.admin_group_content()} />
+        <Link to="/admin/anime" className={place}>
           {m.admin_tab_anime()}
         </Link>
-        <Link to="/admin/resources" className={tab}>
+        <Link to="/admin/resources" className={place}>
           {m.admin_tab_resources()}
         </Link>
-        <Link to="/admin/inbox" className={tab}>
+        <Link to="/admin/inbox" className={place}>
           {m.admin_tab_inbox()}
           <Badge count={toSort} />
         </Link>
-        <Link to="/admin/review" className={tab}>
+        <Link to="/admin/review" className={place}>
           {m.admin_tab_review()}
           <Badge count={toReview} urgent />
         </Link>
-        <Link to="/admin/users" className={tab}>
+        <Group label={m.admin_group_people()} />
+        <Link to="/admin/users" className={place}>
           {m.admin_tab_users()}
         </Link>
-        <Link to="/admin/tasks" className={tab}>
+        <Link to="/admin/activity" className={place}>
+          {m.admin_tab_activity()}
+        </Link>
+        <Group label={m.admin_group_system()} />
+        <Link to="/admin/tasks" className={place}>
           {m.admin_tab_tasks()}
           <Badge count={failedJobs} urgent />
         </Link>
-        <Link to="/admin/activity" className={tab}>
-          {m.admin_tab_activity()}
-        </Link>
-        <Link to="/admin/settings" className={tab}>
+        <Link to="/admin/settings" className={place}>
           {m.admin_tab_settings()}
         </Link>
       </nav>
-      <Outlet />
-    </main>
+      <main className="min-w-0 flex-1">
+        <Outlet />
+      </main>
+    </div>
   );
 }

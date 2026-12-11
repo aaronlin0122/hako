@@ -28,7 +28,7 @@ export function SettingsPage() {
   }, [hash]);
   return (
     <div className="flex gap-12">
-      <nav aria-label={m.settings_sections()} className="sticky top-6 hidden w-40 shrink-0 self-start lg:block">
+      <nav aria-label={m.settings_sections()} className="sticky top-24 hidden w-36 shrink-0 self-start xl:block">
         <ul className="flex flex-col gap-1">
           {sections.map((s) => (
             <li key={s.id}>
@@ -39,7 +39,7 @@ export function SettingsPage() {
           ))}
         </ul>
       </nav>
-      <div className="flex max-w-[720px] min-w-0 flex-1 flex-col gap-10 [&>*]:scroll-mt-6">
+      <div className="flex max-w-[720px] min-w-0 flex-1 flex-col gap-10 [&>*]:scroll-mt-24">
         <div id="library">
           <LibrarySection />
         </div>

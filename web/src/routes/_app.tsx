@@ -1,16 +1,17 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { requireLogin } from '@/features/auth/guard';
-import { AppHeader } from '@/features/shell/AppHeader';
+import { AppHeader, MobileNav } from '@/features/shell/AppHeader';
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: ({ context, location }) => requireLogin(context.queryClient, location.href),
   component: function AppShell() {
     const { user } = Route.useRouteContext();
     return (
-      <>
+      <div className="min-h-dvh pb-20 md:pb-0">
         <AppHeader user={user} />
         <Outlet />
-      </>
+        <MobileNav user={user} />
+      </div>
     );
   },
 });

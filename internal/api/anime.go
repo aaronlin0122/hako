@@ -21,6 +21,7 @@ type WorkCard struct {
 	AirDate      string `json:"airDate" doc:"YYYY-MM-DD, or empty"`
 	Season       string `json:"season" doc:"Broadcast season by its first month, e.g. 2023-10; empty if unknown"`
 	HasPoster    bool   `json:"hasPoster"`
+	HasBackdrop  bool   `json:"hasBackdrop"`
 	ImageVersion int64  `json:"imageVersion" doc:"Changes when the poster or backdrop does; image URLs carry it as v"`
 	Available    int    `json:"available" doc:"Episodes with a file"`
 	Total        int    `json:"total" doc:"Episodes Bangumi lists"`
@@ -28,7 +29,7 @@ type WorkCard struct {
 
 func toWorkCard(c anime.WorkCard) WorkCard {
 	return WorkCard{
-		ID: c.ID, Title: c.Title, AirDate: c.AirDate, Season: c.Season, HasPoster: c.HasPoster,
+		ID: c.ID, Title: c.Title, AirDate: c.AirDate, Season: c.Season, HasPoster: c.HasPoster, HasBackdrop: c.HasBackdrop,
 		ImageVersion: c.ImagesAt, Available: c.Available, Total: c.Total,
 	}
 }
@@ -87,7 +88,6 @@ type WorkDetail struct {
 	WorkCard
 	OriginalTitle string      `json:"originalTitle"`
 	Summary       string      `json:"summary"`
-	HasBackdrop   bool        `json:"hasBackdrop"`
 	Episodes      []Episode   `json:"episodes"`
 	Next          *EpisodeRef `json:"next,omitempty" doc:"The episode the play button starts"`
 	Resume        bool        `json:"resume" doc:"True when the user has watched some of the work"`
@@ -258,8 +258,7 @@ func (s *server) registerAnime() {
 		}
 		d := WorkDetail{
 			WorkCard: toWorkCard(w.WorkCard), OriginalTitle: w.OriginalTitle, Summary: w.Summary,
-			HasBackdrop: w.HasBackdrop,
-			Episodes:    make([]Episode, 0, len(w.Episodes)), Resume: w.Resume,
+			Episodes: make([]Episode, 0, len(w.Episodes)), Resume: w.Resume,
 		}
 		for _, e := range w.Episodes {
 			d.Episodes = append(d.Episodes, Episode{

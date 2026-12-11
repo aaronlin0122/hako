@@ -19,8 +19,9 @@ type WorkCard struct {
 	AirDate string
 	// Season is the broadcast season by its first month, e.g. "2023-10";
 	// "" if unknown.
-	Season    string
-	HasPoster bool
+	Season      string
+	HasPoster   bool
+	HasBackdrop bool
 	// ImagesAt changes when the poster or backdrop does.
 	ImagesAt int64
 	// Available counts episodes with a file; Total is Bangumi's count.
@@ -83,7 +84,6 @@ type WorkDetail struct {
 	WorkCard
 	OriginalTitle string
 	Summary       string
-	HasBackdrop   bool
 	Episodes      []Episode
 	// Next is the episode the play button starts; Resume is true when the
 	// user is part-way through it or has watched earlier ones.
@@ -91,12 +91,12 @@ type WorkDetail struct {
 	Resume bool
 }
 
-const cardColumns = `w.id, w.title, w.air_date, w.has_poster, w.images_at, w.total_episodes,
+const cardColumns = `w.id, w.title, w.air_date, w.has_poster, w.backdrop_file != '', w.images_at, w.total_episodes,
 	(SELECT COUNT(*) FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL)`
 
 func scanCard(s interface{ Scan(...any) error }) (WorkCard, error) {
 	var c WorkCard
-	err := s.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.ImagesAt, &c.Total, &c.Available)
+	err := s.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.HasBackdrop, &c.ImagesAt, &c.Total, &c.Available)
 	c.Season = season(c.AirDate)
 	return c, err
 }
@@ -236,10 +236,10 @@ func (s *Service) nextAvailable(ctx context.Context, userID, workID int64, after
 // Work returns a work with every episode and userID's progress.
 func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, error) {
 	var d WorkDetail
-	row := s.db.QueryRowContext(ctx, `SELECT `+cardColumns+`, w.original_title, w.summary, w.backdrop_file != ''
+	row := s.db.QueryRowContext(ctx, `SELECT `+cardColumns+`, w.original_title, w.summary
 		FROM works w WHERE w.id = ?`, id)
-	err := row.Scan(&d.ID, &d.Title, &d.AirDate, &d.HasPoster, &d.ImagesAt, &d.Total, &d.Available,
-		&d.OriginalTitle, &d.Summary, &d.HasBackdrop)
+	err := row.Scan(&d.ID, &d.Title, &d.AirDate, &d.HasPoster, &d.HasBackdrop, &d.ImagesAt, &d.Total, &d.Available,
+		&d.OriginalTitle, &d.Summary)
 	d.Season = season(d.AirDate)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrWorkNotFound

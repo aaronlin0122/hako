@@ -3102,6 +3102,7 @@ export interface components {
        * @description Episodes with a file
        */
       available: number;
+      hasBackdrop: boolean;
       hasPoster: boolean;
       /** Format: int64 */
       id: number;
