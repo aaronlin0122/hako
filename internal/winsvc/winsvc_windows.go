@@ -208,6 +208,45 @@ func staysRunning(s *mgr.Service, d time.Duration) bool {
 	return true
 }
 
+// Relaunch waits for process pid to end, then starts exe with args in a
+// console window of its own. With rollback, it then watches the new process
+// for a while; if it ends, rollback puts the previous hako.exe back and that
+// is started instead.
+func Relaunch(pid int, exe string, args []string, rollback func() error) error {
+	if p, err := os.FindProcess(pid); err == nil {
+		// Windows can wait for any process, not only a child.
+		done := make(chan struct{})
+		go func() { _, _ = p.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Minute):
+			return fmt.Errorf("process %d did not end", pid)
+		}
+	}
+	cmd, err := startInConsole(exe, args)
+	if err != nil || rollback == nil {
+		return err
+	}
+	exited := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(exited) }()
+	select {
+	case <-time.After(30 * time.Second):
+		return nil
+	case <-exited:
+	}
+	if err := rollback(); err != nil {
+		return err
+	}
+	_, err = startInConsole(exe, args)
+	return err
+}
+
+func startInConsole(exe string, args []string) (*exec.Cmd, error) {
+	cmd := exec.Command(exe, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
+	return cmd, cmd.Start()
+}
+
 // Detach starts exe with args as a process of its own, which keeps running
 // when the service that started it stops.
 func Detach(exe string, args ...string) error {

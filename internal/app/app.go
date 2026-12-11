@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"sync"
 	"time"
 
@@ -49,6 +50,9 @@ func Handler(deps api.Deps) http.Handler {
 
 // Run opens the data directory and serves until ctx is cancelled.
 func Run(ctx context.Context, cfg config.Config, version string) error {
+	// quit ends a console run from inside, for an update to restart it.
+	ctx, quit := context.WithCancel(ctx)
+	defer quit()
 	if err := os.MkdirAll(cfg.LogDir(), 0o755); err != nil {
 		return err
 	}
@@ -99,15 +103,23 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		if err != nil {
 			return err
 		}
-		// hako updates itself only as the service, which can be restarted
-		// on the new file; run by hand it only says that one is out.
-		updateOpts := update.Options{Current: version, Exe: exe}
-		if isService, _ := winsvc.IsService(); isService {
-			updateOpts.Restart = func(previous string) error {
-				return winsvc.Detach(exe, "service", "restart", "--previous", previous)
+		// A detached hako restarts this one on the new file: the service
+		// through the service manager, a console run in a new console once
+		// this process has ended.
+		restart := func(previous string) error {
+			return winsvc.Detach(exe, "service", "restart", "--previous", previous)
+		}
+		if isService, _ := winsvc.IsService(); !isService {
+			restart = func(previous string) error {
+				args := append([]string{"relaunch", "--previous", previous, "--pid", strconv.Itoa(os.Getpid()), "--"}, os.Args[1:]...)
+				if err := winsvc.Detach(exe, args...); err != nil {
+					return err
+				}
+				quit()
+				return nil
 			}
 		}
-		updater = update.New(updateOpts)
+		updater = update.New(update.Options{Current: version, Exe: exe, DB: conn, Box: box, Restart: restart})
 		background.Go(func() { updater.Run(bgCtx) })
 		ffmpegMgr = ffmpeg.New(ffmpeg.Options{Dir: filepath.Dir(exe), StateFile: cfg.FFmpegState(),
 			WorkDir: cfg.DownloadDir(), Installed: func() {

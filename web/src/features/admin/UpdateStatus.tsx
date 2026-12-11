@@ -1,8 +1,9 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { $api, errorMessage, failureMessage } from '@/api/client';
+import { $api, errorMessage, failureMessage, type UpdateInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { formatBytes, formatWhen } from '@/lib/format';
+import { Field } from '@/components/ui/field';
+import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
 // While an update downloads or the server restarts on it, look every second.
@@ -24,7 +25,7 @@ export function UpdateStatus() {
   const queryClient = useQueryClient();
   const [pageVersion] = useState(u.current);
   const [slow, setSlow] = useState(false);
-  const set = { onSuccess: (data: typeof u) => queryClient.setQueryData(updateQuery.queryKey, data) };
+  const set = { onSuccess: (data: UpdateInfo) => queryClient.setQueryData(updateQuery.queryKey, data) };
   const install = $api.useMutation('post', '/admin/update/install', set);
   const check = $api.useMutation('post', '/admin/update/check', set);
 
@@ -72,7 +73,7 @@ export function UpdateStatus() {
       )}
       {u.error && u.state === 'failed' && <p className="text-accent">{failureMessage(u.error)}</p>}
       {failed && <p className="text-accent">{errorMessage(failed)}</p>}
-      {u.update && !busy && u.installable && (
+      {u.update && !busy && (
         <>
           <Button size="sm" disabled={install.isPending} onClick={() => install.mutate({})}>
             {m.settings_update_install()}
@@ -80,7 +81,7 @@ export function UpdateStatus() {
           <p className="text-[13px] text-fg-subtle">{m.settings_update_install_hint()}</p>
         </>
       )}
-      {u.update && !u.installable && <p className="text-[13px] text-fg-subtle">{m.settings_update_manual()}</p>}
+      {u.managed && !busy && <GitHubToken update={u} onSaved={set.onSuccess} />}
       {u.managed && !busy && (
         <div className="flex items-center gap-3 text-[13px] text-fg-subtle">
           {u.checkedAt && <span>{m.settings_update_checked({ when: formatWhen(u.checkedAt) })}</span>}
@@ -90,5 +91,87 @@ export function UpdateStatus() {
         </div>
       )}
     </div>
+  );
+}
+
+const createTokenURL = 'https://github.com/settings/personal-access-tokens/new';
+
+type GitHubTokenProps = { update: UpdateInfo; onSaved: (data: UpdateInfo) => void };
+
+/**
+ * The token that lets hako see its releases: the repository is private.
+ * Asked for when GitHub does not show them; otherwise shown with its expiry.
+ */
+function GitHubToken({ update: u, onSaved }: GitHubTokenProps) {
+  const [editing, setEditing] = useState(false);
+  const [token, setToken] = useState('');
+  const save = $api.useMutation('put', '/admin/update/token', {
+    onSuccess: (data) => {
+      onSaved(data);
+      setToken('');
+      setEditing(false);
+    },
+  });
+
+  if (u.tokenSet && !u.tokenNeeded && !editing) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-fg-subtle">
+        <span className={u.tokenExpiring ? 'text-accent' : undefined}>
+          {u.tokenExpires
+            ? u.tokenExpiring
+              ? m.settings_update_token_expiring({ date: formatDate(u.tokenExpires) })
+              : m.settings_update_token_until({ date: formatDate(u.tokenExpires) })
+            : m.settings_update_token_set()}
+        </span>
+        <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+          {m.settings_update_token_change()}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={save.isPending}
+          onClick={() => save.mutate({ body: { token: '' } })}
+        >
+          {m.settings_update_token_remove()}
+        </Button>
+      </div>
+    );
+  }
+  if (!u.tokenNeeded && !editing) return null;
+
+  return (
+    <form
+      className="flex w-full max-w-[520px] flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate({ body: { token: token.trim() } });
+      }}
+    >
+      <p className="text-fg">{u.tokenSet ? m.settings_update_token_expired() : m.settings_update_token_needed()}</p>
+      <a
+        href={createTokenURL}
+        target="_blank"
+        rel="noreferrer"
+        className="self-start text-[13px] underline underline-offset-4"
+      >
+        {m.settings_update_token_create()}
+      </a>
+      <div className="flex items-start gap-2">
+        <Field
+          label={m.settings_update_token()}
+          type="password"
+          autoComplete="off"
+          mono
+          className="flex-1"
+          value={token}
+          onValueChange={setToken}
+          hint={m.settings_update_token_hint()}
+          error={save.isError ? errorMessage(save.error) : undefined}
+        />
+        <Button type="submit" className="mt-[27px] h-11" disabled={!token.trim() || save.isPending}>
+          {save.isPending ? m.settings_update_checking() : m.common_save()}
+        </Button>
+      </div>
+    </form>
   );
 }

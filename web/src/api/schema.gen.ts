@@ -504,6 +504,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/update/token': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Keep the GitHub token that lets hako see its private releases, after checking it */
+    put: operations['setUpdateToken'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/users': {
     parameters: {
       query?: never;
@@ -1888,8 +1905,9 @@ export interface components {
         | 'update_checksum_mismatch'
         | 'update_download_failed'
         | 'update_none'
-        | 'update_not_installable'
+        | 'update_not_managed'
         | 'update_rolled_back'
+        | 'update_token_rejected'
         | 'upload_busy'
         | 'upload_incomplete'
         | 'upload_not_found'
@@ -2317,8 +2335,9 @@ export interface components {
         | 'update_checksum_mismatch'
         | 'update_download_failed'
         | 'update_none'
-        | 'update_not_installable'
+        | 'update_not_managed'
         | 'update_rolled_back'
+        | 'update_token_rejected'
         | 'upload_busy'
         | 'upload_incomplete'
         | 'upload_not_found'
@@ -2631,6 +2650,10 @@ export interface components {
       /** Format: int64 */
       votes: number;
     };
+    TokenInputBody: {
+      /** @description A fine-grained token that may read hako's contents; empty removes it */
+      token: string;
+    };
     TwoFactor: {
       /** @description Whether this account may turn it on (the admin only, for now) */
       available: boolean;
@@ -2668,14 +2691,23 @@ export interface components {
       done: number;
       /** @description Why the last update failed */
       error?: components['schemas']['Failure'];
-      /** @description hako can install it itself: it runs as the Windows service */
-      installable: boolean;
       /** @description The newest release; empty before the first check */
       latest: string;
       /** @description hako looks for updates itself (on Windows) */
       managed: boolean;
       /** @enum {string} */
       state: 'idle' | 'downloading' | 'restarting' | 'failed';
+      /**
+       * Format: date-time
+       * @description When the token stops working, if GitHub says
+       */
+      tokenExpires?: string;
+      /** @description The token stops working within two weeks */
+      tokenExpiring: boolean;
+      /** @description GitHub did not show the releases: no token, or it stopped working */
+      tokenNeeded: boolean;
+      /** @description A GitHub token is kept; the repository is private */
+      tokenSet: boolean;
       /**
        * Format: int64
        * @description Size of the download; 0 when unknown
@@ -3875,6 +3907,39 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Update'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setUpdateToken: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TokenInputBody'];
+      };
+    };
     responses: {
       /** @description OK */
       200: {

@@ -12,9 +12,35 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/secret"
 )
 
-// fakeGitHub serves a release tag with hako.exe and its checksums.
+const testToken = "github_pat_test"
+
+// newManager gives opts a database and box of its own.
+func newManager(t *testing.T, opts Options) *Manager {
+	t.Helper()
+	dir := t.TempDir()
+	conn, err := db.Open(filepath.Join(dir, "hako.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	box, err := secret.OpenBox(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.DB, opts.Box = conn, box
+	if opts.Restart == nil {
+		opts.Restart = func(string) error { return nil }
+	}
+	return New(opts)
+}
+
+// fakeGitHub serves a release tag with hako.exe and its checksums, to
+// requests that carry testToken, as for a private repository.
 func fakeGitHub(t *testing.T, tag string, exe []byte, sum string) *httptest.Server {
 	t.Helper()
 	if sum == "" {
@@ -24,15 +50,28 @@ func fakeGitHub(t *testing.T, tag string, exe []byte, sum string) *httptest.Serv
 	mux := http.NewServeMux()
 	var srv *httptest.Server
 	mux.HandleFunc("/latest", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set(expiryHeader, "2027-01-10 08:00:00 UTC")
 		fmt.Fprintf(w, `{"tag_name":%q,"html_url":"https://example.com/%s","assets":[
-			{"name":"hako.exe","browser_download_url":"%s/hako.exe"},
-			{"name":"checksums.txt","browser_download_url":"%s/checksums.txt"}]}`, tag, tag, srv.URL, srv.URL)
+			{"name":"hako.exe","url":"%s/assets/1"},
+			{"name":"checksums.txt","url":"%s/assets/2"}]}`, tag, tag, srv.URL, srv.URL)
 	})
-	mux.HandleFunc("/hako.exe", func(w http.ResponseWriter, _ *http.Request) { w.Write(exe) })
-	mux.HandleFunc("/checksums.txt", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/assets/1", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Accept") != "application/octet-stream" {
+			http.Error(w, "json", http.StatusBadRequest)
+			return
+		}
+		w.Write(exe)
+	})
+	mux.HandleFunc("/assets/2", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, "%s  hako.exe\n", sum)
 	})
-	srv = httptest.NewServer(mux)
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+testToken {
+			http.NotFound(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	}))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -40,34 +79,62 @@ func fakeGitHub(t *testing.T, tag string, exe []byte, sum string) *httptest.Serv
 func waitState(t *testing.T, m *Manager, want string) Status {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if st := m.Status(); st.State == want {
+		if st := m.Status(context.Background()); st.State == want {
 			return st
 		}
 	}
-	t.Fatalf("state = %q, want %q", m.Status().State, want)
+	t.Fatalf("state = %q, want %q", m.Status(context.Background()).State, want)
 	return Status{}
 }
 
+// withToken checks for and returns a manager that has the token set.
+func withToken(t *testing.T, opts Options) *Manager {
+	t.Helper()
+	m := newManager(t, opts)
+	if err := m.SetToken(context.Background(), testToken); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
 func TestInstall(t *testing.T) {
+	ctx := context.Background()
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "hako.exe")
 	os.WriteFile(exe, []byte("old"), 0o755)
 	srv := fakeGitHub(t, "v1.3.0", []byte("new"), "")
 
 	var restartedFrom string
-	m := New(Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
+	m := newManager(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
 		Restart: func(previous string) error { restartedFrom = previous; return nil }})
-	if err := m.Install(context.Background()); !errors.Is(err, ErrNone) {
+	if err := m.Install(ctx); !errors.Is(err, ErrNone) {
 		t.Fatalf("install before a check = %v, want ErrNone", err)
 	}
-	if err := m.Check(context.Background()); err != nil {
+	// Without a token the private repository is not shown.
+	if err := m.Check(ctx); err != nil {
 		t.Fatal(err)
 	}
-	st := m.Status()
-	if !st.Update || st.Latest != "v1.3.0" || st.URL != "https://example.com/v1.3.0" || !st.Installable {
+	if st := m.Status(ctx); !st.TokenNeeded || st.Update || st.TokenSet {
+		t.Fatalf("without a token: %+v", st)
+	}
+	if err := m.SetToken(ctx, "wrong"); !errors.Is(err, ErrTokenRejected) {
+		t.Fatalf("wrong token = %v", err)
+	}
+	if err := m.SetToken(ctx, " "+testToken+" "); err != nil {
+		t.Fatal(err)
+	}
+	st := m.Status(ctx)
+	if !st.Update || st.Latest != "v1.3.0" || st.URL != "https://example.com/v1.3.0" || !st.TokenSet || st.TokenNeeded {
 		t.Fatalf("status = %+v", st)
 	}
-	if err := m.Install(context.Background()); err != nil {
+	if want := time.Date(2027, 1, 10, 8, 0, 0, 0, time.UTC); !st.TokenExpires.Equal(want) {
+		t.Errorf("expires = %v, want %v", st.TokenExpires, want)
+	}
+	if st.TokenExpiring(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) || !st.TokenExpiring(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Error("expiry warning should start two weeks ahead")
+	}
+
+	if err := m.Install(ctx); err != nil {
 		t.Fatal(err)
 	}
 	waitState(t, m, Restarting)
@@ -79,26 +146,29 @@ func TestInstall(t *testing.T) {
 	}
 
 	// The next start removes the old file and reports nothing wrong.
-	m = New(Options{Current: "v1.3.0", Exe: exe})
-	if st := m.Status(); st.State != Idle || st.Error != nil || st.Installable {
+	m = newManager(t, Options{Current: "v1.3.0", Exe: exe})
+	if st := m.Status(ctx); st.State != Idle || st.Error != nil {
 		t.Errorf("after restart: %+v", st)
 	}
 	if _, err := os.Stat(restartedFrom); !os.IsNotExist(err) {
 		t.Errorf("old file still there: %v", err)
 	}
+
+	// Removing the token.
+	if err := withToken(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest"}).SetToken(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestInstallChecksumMismatch(t *testing.T) {
+	ctx := context.Background()
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "hako.exe")
 	os.WriteFile(exe, []byte("old"), 0o755)
 	srv := fakeGitHub(t, "v1.3.0", []byte("tampered"), "0000")
-	m := New(Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
+	m := withToken(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
 		Restart: func(string) error { t.Error("restarted on a bad download"); return nil }})
-	if err := m.Check(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Install(context.Background()); err != nil {
+	if err := m.Install(ctx); err != nil {
 		t.Fatal(err)
 	}
 	st := waitState(t, m, Failed)
@@ -118,9 +188,8 @@ func TestRestartFailurePutsOldBack(t *testing.T) {
 	exe := filepath.Join(dir, "hako.exe")
 	os.WriteFile(exe, []byte("old"), 0o755)
 	srv := fakeGitHub(t, "v1.3.0", []byte("new"), "")
-	m := New(Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
+	m := withToken(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
 		Restart: func(string) error { return errors.New("no service") }})
-	m.Check(context.Background())
 	m.Install(context.Background())
 	waitState(t, m, Failed)
 	if b, _ := os.ReadFile(exe); string(b) != "old" {
@@ -133,8 +202,8 @@ func TestRolledBackIsReported(t *testing.T) {
 	exe := filepath.Join(dir, "hako.exe")
 	os.WriteFile(exe, []byte("old"), 0o755)
 	os.WriteFile(FailedName(exe), []byte("new"), 0o755)
-	m := New(Options{Current: "v1.2.9", Exe: exe})
-	if st := m.Status(); st.State != Failed || st.Error != ErrRolledBack {
+	m := newManager(t, Options{Current: "v1.2.9", Exe: exe})
+	if st := m.Status(context.Background()); st.State != Failed || st.Error != ErrRolledBack {
 		t.Errorf("status = %+v, want rolled back", st)
 	}
 	if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) != 1 {
@@ -142,24 +211,22 @@ func TestRolledBackIsReported(t *testing.T) {
 	}
 }
 
-func TestNotInstallableOrNotNewer(t *testing.T) {
+func TestNotNewer(t *testing.T) {
+	ctx := context.Background()
 	srv := fakeGitHub(t, "v1.2.9", []byte("same"), "")
 	exe := filepath.Join(t.TempDir(), "hako.exe")
-	m := New(Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest"})
-	if err := m.Check(context.Background()); err != nil {
-		t.Fatal(err)
+	m := withToken(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest"})
+	if st := m.Status(ctx); st.Update || st.Latest != "v1.2.9" {
+		t.Errorf("the same version is offered as an update: %+v", st)
 	}
-	if st := m.Status(); st.Update {
-		t.Error("the same version is offered as an update")
-	}
-	if err := m.Install(context.Background()); !errors.Is(err, ErrNotInstallable) {
-		t.Errorf("install without a service = %v", err)
+	if err := m.Install(ctx); !errors.Is(err, ErrNone) {
+		t.Errorf("install = %v, want ErrNone", err)
 	}
 
 	// A development build never looks.
-	dev := New(Options{Current: "dev", Exe: exe, APIURL: srv.URL + "/latest"})
-	dev.Check(context.Background())
-	if st := dev.Status(); st.Latest != "" {
+	dev := newManager(t, Options{Current: "dev", Exe: exe, APIURL: srv.URL + "/latest"})
+	dev.Check(ctx)
+	if st := dev.Status(ctx); st.Latest != "" || st.TokenNeeded {
 		t.Errorf("dev build checked: %+v", st)
 	}
 }

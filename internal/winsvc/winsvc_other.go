@@ -30,3 +30,6 @@ func Restart(func() error) error { return errors.ErrUnsupported }
 
 // Detach is only supported on Windows.
 func Detach(string, ...string) error { return errors.ErrUnsupported }
+
+// Relaunch is only supported on Windows.
+func Relaunch(int, string, []string, func() error) error { return errors.ErrUnsupported }

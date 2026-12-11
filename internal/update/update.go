@@ -1,13 +1,16 @@
 // Package update keeps hako.exe itself up to date: it looks for a newer
 // release once a day and, when the admin asks, downloads hako.exe, checks it
 // against the release's checksums.txt, puts it in place of the running one
-// and has the service restarted on it.
+// and restarts on it. hako's repository is private, so GitHub answers only
+// with a token the admin gives (read access to its contents).
 package update
 
 import (
 	"bufio"
 	"context"
 	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -23,6 +26,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/secret"
 )
 
 // DefaultAPIURL describes hako's newest release.
@@ -32,6 +36,14 @@ const DefaultAPIURL = "https://api.github.com/repos/aaronlin0122/hako/releases/l
 const Asset = "hako.exe"
 
 const checksumsAsset = "checksums.txt"
+
+// Settings rows that keep the token, sealed, and when it expires.
+const (
+	tokenSetting   = "github_token"
+	expirySetting  = "github_token_expires"
+	expiryHeader   = "Github-Authentication-Token-Expiration"
+	tokenWarnAhead = 14 * 24 * time.Hour
+)
 
 // How often to look for a new release, and how soon to retry after a failure.
 const (
@@ -45,7 +57,7 @@ var (
 	ErrChecksum       = apperr.New(apperr.Upstream, "update_checksum_mismatch")
 	ErrBusy           = apperr.New(apperr.Conflict, "update_busy")
 	ErrNone           = apperr.New(apperr.Conflict, "update_none")
-	ErrNotInstallable = apperr.New(apperr.Conflict, "update_not_installable")
+	ErrTokenRejected  = apperr.New(apperr.Invalid, "update_token_rejected")
 	// ErrRolledBack means the last update did not start, and the version
 	// before it was put back.
 	ErrRolledBack = apperr.New(apperr.Upstream, "update_rolled_back")
@@ -69,9 +81,13 @@ type Status struct {
 	URL string
 	// Update is true when Latest is newer than Current.
 	Update bool
-	// Installable is true when hako can install it itself: it runs as the
-	// Windows service, which can be restarted on the new file.
-	Installable bool
+	// TokenSet is true when the admin gave a token; TokenExpires is when it
+	// stops working (zero when it does not say).
+	TokenSet     bool
+	TokenExpires time.Time
+	// TokenNeeded is true when GitHub did not show the releases: there is
+	// no token, or it no longer works.
+	TokenNeeded bool
 	// Done and Total are the bytes of a download under way.
 	Done, Total int64
 	CheckedAt   time.Time
@@ -87,9 +103,11 @@ type Options struct {
 	Exe    string
 	APIURL string
 	Client *http.Client
-	// Restart has the service restarted on the new file; previous is where
-	// the old one was moved, to be put back if the new one does not start.
-	// Nil when hako is not the service, so updates can only be offered.
+	// DB keeps the token, sealed with Box.
+	DB  *sql.DB
+	Box *secret.Box
+	// Restart has hako restarted on the new file; previous is where the old
+	// one was moved, to be put back if the new one does not start.
 	Restart func(previous string) error
 }
 
@@ -104,11 +122,13 @@ type Manager struct {
 }
 
 type release struct {
-	Tag    string `json:"tag_name"`
-	URL    string `json:"html_url"`
+	Tag string `json:"tag_name"`
+	URL string `json:"html_url"`
+	// Assets are fetched through the API, which takes the token; the
+	// browser download URLs do not.
 	Assets []struct {
 		Name string `json:"name"`
-		URL  string `json:"browser_download_url"`
+		URL  string `json:"url"`
 	} `json:"assets"`
 }
 
@@ -131,7 +151,7 @@ func New(opts Options) *Manager {
 		opts.Client = &http.Client{Timeout: 30 * time.Minute}
 	}
 	m := &Manager{opts: opts}
-	m.status = Status{State: Idle, Current: opts.Current, Installable: opts.Restart != nil}
+	m.status = Status{State: Idle, Current: opts.Current}
 	if m.cleanUp() {
 		m.status.State, m.status.Error = Failed, ErrRolledBack
 	}
@@ -139,10 +159,75 @@ func New(opts Options) *Manager {
 }
 
 // Status reports what is known about updates.
-func (m *Manager) Status() Status {
+func (m *Manager) Status(ctx context.Context) Status {
+	token, expires := m.token(ctx)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.status
+	st := m.status
+	st.TokenSet, st.TokenExpires = token != "", expires
+	return st
+}
+
+// TokenExpiring reports whether the token stops working within two weeks.
+func (s Status) TokenExpiring(now time.Time) bool {
+	return s.TokenSet && !s.TokenExpires.IsZero() && s.TokenExpires.Sub(now) < tokenWarnAhead
+}
+
+func (m *Manager) token(ctx context.Context) (string, time.Time) {
+	var stored, expires string
+	if err := m.opts.DB.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, tokenSetting).Scan(&stored); err != nil {
+		return "", time.Time{}
+	}
+	sealed, err := base64.StdEncoding.DecodeString(stored)
+	if err != nil {
+		return "", time.Time{}
+	}
+	plain, err := m.opts.Box.Open(sealed)
+	if err != nil {
+		return "", time.Time{}
+	}
+	_ = m.opts.DB.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, expirySetting).Scan(&expires)
+	t, _ := time.Parse(time.RFC3339, expires)
+	return string(plain), t
+}
+
+// SetToken checks token with GitHub and keeps it, then looks for a newer
+// release with it; an empty token removes it.
+func (m *Manager) SetToken(ctx context.Context, token string) error {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		_, err := m.opts.DB.ExecContext(ctx, `DELETE FROM settings WHERE key IN (?, ?)`, tokenSetting, expirySetting)
+		return err
+	}
+	r, expires, err := m.latest(ctx, token)
+	if err != nil {
+		if errors.Is(err, errNotShown) {
+			return ErrTokenRejected
+		}
+		return errors.Join(ErrDownloadFailed, err)
+	}
+	tx, err := m.opts.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	set := `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`
+	if _, err := tx.ExecContext(ctx, set, tokenSetting, base64.StdEncoding.EncodeToString(m.opts.Box.Seal([]byte(token)))); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, expirySetting); err != nil {
+		return err
+	}
+	if !expires.IsZero() {
+		if _, err := tx.ExecContext(ctx, set, expirySetting, expires.UTC().Format(time.RFC3339)); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	m.found(r)
+	return nil
 }
 
 // Run looks for a newer release now and once a day, until ctx ends.
@@ -169,50 +254,93 @@ func (m *Manager) Check(ctx context.Context) error {
 	if _, ok := parseVersion(m.opts.Current); !ok {
 		return nil
 	}
-	r, err := m.latest(ctx)
+	token, _ := m.token(ctx)
+	r, expires, err := m.latest(ctx, token)
+	m.mu.Lock()
+	m.status.TokenNeeded = errors.Is(err, errNotShown)
+	m.mu.Unlock()
 	if err != nil {
+		if errors.Is(err, errNotShown) {
+			return nil // the settings page asks for a token
+		}
 		return errors.Join(ErrDownloadFailed, err)
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.release = r
-	m.status.Latest, m.status.URL, m.status.CheckedAt = r.Tag, r.URL, time.Now()
-	m.status.Update = newer(r.Tag, m.opts.Current) && r.asset(Asset) != "" && r.asset(checksumsAsset) != ""
+	if !expires.IsZero() {
+		_, _ = m.opts.DB.ExecContext(ctx, `UPDATE settings SET value = ? WHERE key = ?`,
+			expires.UTC().Format(time.RFC3339), expirySetting)
+	}
+	m.found(r)
 	return nil
 }
 
-func (m *Manager) latest(ctx context.Context) (release, error) {
+func (m *Manager) found(r release) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.release = r
+	m.status.TokenNeeded = false
+	m.status.Latest, m.status.URL, m.status.CheckedAt = r.Tag, r.URL, time.Now()
+	m.status.Update = newer(r.Tag, m.opts.Current) && r.asset(Asset) != "" && r.asset(checksumsAsset) != ""
+}
+
+// errNotShown is GitHub's answer to a request for a private repository
+// without a token that may read it.
+var errNotShown = errors.New("GitHub did not show the repository")
+
+// latest returns the newest release, and when the token expires if GitHub
+// says.
+func (m *Manager) latest(ctx context.Context, token string) (release, time.Time, error) {
 	var r release
-	resp, err := m.get(ctx, m.opts.APIURL)
+	resp, err := m.get(ctx, m.opts.APIURL, token, "application/vnd.github+json")
 	if err != nil {
-		return r, err
+		return r, time.Time{}, err
 	}
 	defer resp.Body.Close()
 	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
-		return r, err
+		return r, time.Time{}, err
 	}
 	if _, ok := parseVersion(r.Tag); !ok {
-		return r, fmt.Errorf("release tag %q is not a version", r.Tag)
+		return r, time.Time{}, fmt.Errorf("release tag %q is not a version", r.Tag)
 	}
-	return r, nil
+	return r, parseExpiry(resp.Header.Get(expiryHeader)), nil
 }
 
-func (m *Manager) get(ctx context.Context, url string) (*http.Response, error) {
+// parseExpiry reads GitHub's token expiry header, e.g.
+// "2027-01-10 08:00:00 UTC" or "2027-01-10 08:00:00 -0800".
+func parseExpiry(v string) time.Time {
+	for _, layout := range []string{"2006-01-02 15:04:05 MST", "2006-01-02 15:04:05 -0700"} {
+		if t, err := time.Parse(layout, v); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
+}
+
+func (m *Manager) get(ctx context.Context, url, token, accept string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Accept", accept)
 	req.Header.Set("User-Agent", "hako/"+m.opts.Current)
+	if token != "" {
+		// Go drops it when GitHub redirects a download to its file storage,
+		// which takes a signed URL instead.
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	resp, err := m.opts.Client.Do(req)
 	if err != nil {
 		return nil, err
 	}
-	if resp.StatusCode != http.StatusOK {
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return resp, nil
+	case http.StatusNotFound, http.StatusUnauthorized, http.StatusForbidden:
+		resp.Body.Close()
+		return nil, fmt.Errorf("GET %s: %s: %w", url, resp.Status, errNotShown)
+	default:
 		resp.Body.Close()
 		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
 	}
-	return resp, nil
 }
 
 // Install downloads the newest release in the background, puts it in place
@@ -221,8 +349,6 @@ func (m *Manager) Install(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	switch {
-	case m.opts.Restart == nil:
-		return ErrNotInstallable
 	case m.busy:
 		return ErrBusy
 	case !m.status.Update:
@@ -231,15 +357,16 @@ func (m *Manager) Install(ctx context.Context) error {
 	m.busy = true
 	m.status.State, m.status.Done, m.status.Total, m.status.Error = Downloading, 0, 0, nil
 	r := m.release
+	token, _ := m.token(ctx)
 	go func() {
-		if err := m.install(context.WithoutCancel(ctx), r); err != nil {
+		if err := m.install(context.WithoutCancel(ctx), r, token); err != nil {
 			slog.Warn("update failed", "version", r.Tag, "err", err)
 		}
 	}()
 	return nil
 }
 
-func (m *Manager) install(ctx context.Context, r release) (err error) {
+func (m *Manager) install(ctx context.Context, r release, token string) (err error) {
 	defer func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
@@ -257,13 +384,13 @@ func (m *Manager) install(ctx context.Context, r release) (err error) {
 		}
 	}()
 
-	sum, err := m.publishedChecksum(ctx, r.asset(checksumsAsset))
+	sum, err := m.publishedChecksum(ctx, r.asset(checksumsAsset), token)
 	if err != nil {
 		return errors.Join(ErrDownloadFailed, err)
 	}
 	next := m.opts.Exe + ".new"
 	defer os.Remove(next) // gone already once renamed
-	if err := m.download(ctx, r.asset(Asset), next, sum); err != nil {
+	if err := m.download(ctx, r.asset(Asset), token, next, sum); err != nil {
 		return err
 	}
 	// Windows lets a running program be renamed, not replaced, so the old
@@ -282,8 +409,8 @@ func (m *Manager) install(ctx context.Context, r release) (err error) {
 	return nil
 }
 
-func (m *Manager) publishedChecksum(ctx context.Context, url string) (string, error) {
-	resp, err := m.get(ctx, url)
+func (m *Manager) publishedChecksum(ctx context.Context, url, token string) (string, error) {
+	resp, err := m.get(ctx, url, token, "application/octet-stream")
 	if err != nil {
 		return "", err
 	}
@@ -302,8 +429,8 @@ func (m *Manager) publishedChecksum(ctx context.Context, url string) (string, er
 
 // download saves url to path, hashing it on the way, and keeps it only if
 // the hash is the published one.
-func (m *Manager) download(ctx context.Context, url, path, want string) error {
-	resp, err := m.get(ctx, url)
+func (m *Manager) download(ctx context.Context, url, token, path, want string) error {
+	resp, err := m.get(ctx, url, token, "application/octet-stream")
 	if err != nil {
 		return errors.Join(ErrDownloadFailed, err)
 	}

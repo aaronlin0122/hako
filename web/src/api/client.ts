@@ -22,6 +22,7 @@ export type AudioTrack = components['schemas']['AudioTrack'];
 export type SubtitleTrack = components['schemas']['SubtitleTrack'];
 export type Failure = components['schemas']['Failure'];
 export type TMDBImage = components['schemas']['TMDBImage'];
+export type UpdateInfo = components['schemas']['Update'];
 export type Category = ResourceCard['category'];
 
 /** Typed fetch client for the Go API; types come from `vp run gen:api`. */

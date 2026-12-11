@@ -70,6 +70,8 @@ func run(args []string) error {
 		return tray.Run(tray.LocalURL(cfg.Addr))
 	case "two-factor":
 		return twoFactorCmd(args)
+	case "relaunch":
+		return relaunchCmd(args)
 	case "openapi":
 		return printOpenAPI()
 	case "version":
@@ -160,16 +162,39 @@ func restartCmd(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *previous == "" {
-		return winsvc.Restart(nil)
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return winsvc.Restart(rollbackTo(exe, *previous))
+}
+
+// relaunchCmd is how an update restarts a hako that runs in a console:
+// the old process starts it from the new hako.exe and exits, and it starts
+// hako again with the old process's arguments once that one has ended.
+func relaunchCmd(args []string) error {
+	fs := flag.NewFlagSet("relaunch", flag.ContinueOnError)
+	previous := fs.String("previous", "", "更新前的 hako.exe；新版本啟動不了時換回它")
+	pid := fs.Int("pid", 0, "要等它結束的舊 hako")
+	if err := fs.Parse(args); err != nil {
+		return err
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	return winsvc.Restart(func() error {
-		return errors.Join(os.Rename(exe, update.FailedName(exe)), os.Rename(*previous, exe))
-	})
+	return winsvc.Relaunch(*pid, exe, fs.Args(), rollbackTo(exe, *previous))
+}
+
+// rollbackTo puts previous back in exe's place, moving exe aside where the
+// next start reports it; nil without a previous file.
+func rollbackTo(exe, previous string) func() error {
+	if previous == "" {
+		return nil
+	}
+	return func() error {
+		return errors.Join(os.Rename(exe, update.FailedName(exe)), os.Rename(previous, exe))
+	}
 }
 
 // twoFactorCmd turns two-step verification off for an account, for an
