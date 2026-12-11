@@ -101,6 +101,21 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
   const autoSkipped = useRef(false);
 
   useEffect(() => {
+    // A phone turns the picture sideways in full screen, as video apps do.
+    // Only some browsers allow it (Android yes, iOS no); others stay as held.
+    const orientation = screen.orientation as ScreenOrientation & {
+      lock?: (o: 'landscape') => Promise<void>;
+    };
+    const onFullscreen = () => {
+      if (!matchMedia('(pointer: coarse)').matches || !orientation?.lock) return;
+      if (document.fullscreenElement) orientation.lock('landscape').catch(() => {});
+      else orientation.unlock();
+    };
+    document.addEventListener('fullscreenchange', onFullscreen);
+    return () => document.removeEventListener('fullscreenchange', onFullscreen);
+  }, []);
+
+  useEffect(() => {
     // S skips the opening and N goes to the next episode. A held key
     // repeats, and N would then skip episode after episode.
     const onKey = (e: KeyboardEvent) => {
