@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { copyText } from '@/lib/clipboard';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -158,7 +159,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         <Button variant="outline" onClick={download}>
           {m.twofactor_codes_download()}
         </Button>
-        <Button variant="outline" onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}>
+        <Button variant="outline" onClick={() => void copyText(text).then(() => setCopied(true))}>
           {copied ? m.common_copied() : m.common_copy()}
         </Button>
         <Button onClick={onDone}>{m.twofactor_codes_done()}</Button>

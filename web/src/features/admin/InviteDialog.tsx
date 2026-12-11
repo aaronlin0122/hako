@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { copyText } from '@/lib/clipboard';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -40,7 +41,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
   const link = create.data ? `${base}/invite/${create.data.token}` : '';
 
   const copy = async () => {
-    await navigator.clipboard.writeText(link);
+    await copyText(link);
     setCopied(true);
   };
 

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { copyText } from '@/lib/clipboard';
 import { useState } from 'react';
 import { $api, errorMessage, type AdminUser } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -95,7 +96,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
             <Button
               className="self-end"
               onClick={() => {
-                void navigator.clipboard.writeText(resetLink).then(() => setCopied(true));
+                void copyText(resetLink).then(() => setCopied(true));
               }}
             >
               {copied ? m.common_copied() : m.common_copy_link()}

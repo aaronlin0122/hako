@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { copyText } from '@/lib/clipboard';
 import { useState } from 'react';
 import { $api, errorMessage, type ShareLink } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -70,7 +71,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
             </Button>
             <Button
               onClick={() => {
-                void navigator.clipboard.writeText(link).then(() => setCopied(true));
+                void copyText(link).then(() => setCopied(true));
               }}
             >
               {copied ? m.common_copied() : m.common_copy_link()}
