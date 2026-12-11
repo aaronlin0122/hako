@@ -2,6 +2,7 @@ package anime
 
 import (
 	"context"
+	"log/slog"
 	"math"
 	"os"
 
@@ -38,8 +39,11 @@ func (s *Service) SmallPosterFile(ctx context.Context, workID int64) (string, er
 	if !ok {
 		return full, nil
 	}
+	// On Windows the old small poster cannot be replaced while someone is
+	// fetching it; the full one serves until a later request can.
 	if err := atomicfile.Write(small, scaled); err != nil {
-		return "", err
+		slog.Warn("small poster not written", "work", workID, "err", err)
+		return full, nil
 	}
 	return small, nil
 }
