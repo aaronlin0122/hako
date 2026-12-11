@@ -3,8 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { $api, errorMessage, type TMDBImage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
+import { Toggle } from '@/components/ui/toggle';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { cn } from '@/lib/cn';
 import { getLocale } from '@/paraglide/runtime';
 import { m } from '@/paraglide/messages';
 
@@ -140,17 +140,13 @@ type ChoiceProps = { selected: boolean; label: string; onClick: () => void; chil
 
 function Choice({ selected, label, onClick, children }: ChoiceProps) {
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={cn(
-        'flex cursor-pointer flex-col gap-1.5 rounded-lg p-1.5 text-left outline-2 -outline-offset-2 hover:bg-accent',
-        selected ? 'outline-foreground' : 'outline-transparent',
-      )}
+    <Toggle
+      pressed={selected}
+      onPressedChange={onClick}
+      className="flex cursor-pointer flex-col gap-1.5 rounded-lg p-1.5 text-left outline-2 -outline-offset-2 outline-transparent hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 data-pressed:outline-foreground"
     >
       {children}
       <span className="truncate text-[12.5px] text-subtle-foreground">{label}</span>
-    </button>
+    </Toggle>
   );
 }

@@ -1,4 +1,4 @@
-import { card } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
@@ -16,7 +16,7 @@ import { TmdbSection } from './TmdbSection';
 import { UpdateStatus, UpdateToken } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
 
-const panel = cn(card, 'p-5 shadow-card md:p-6');
+const panel = 'p-5 shadow-card md:p-6';
 
 const sections = [
   { id: 'library', label: m.settings_library },
@@ -52,25 +52,25 @@ export function SettingsPage() {
         </ul>
       </nav>
       <div className="flex max-w-[760px] min-w-0 flex-1 flex-col gap-5 [&>*]:scroll-mt-24">
-        <div id="library" className={panel}>
+        <Card id="library" className={panel}>
           <LibrarySection />
-        </div>
-        <div id="tmdb" className={panel}>
+        </Card>
+        <Card id="tmdb" className={panel}>
           <TmdbSection />
-        </div>
-        <div id="network" className={panel}>
+        </Card>
+        <Card id="network" className={panel}>
           <NetworkSection />
-        </div>
-        <div id="security" className={panel}>
+        </Card>
+        <Card id="security" className={panel}>
           <SecuritySection />
-        </div>
-        <div id="shares" className={panel}>
+        </Card>
+        <Card id="shares" className={panel}>
           <SharesSection />
-        </div>
-        <div id="appearance" className={panel}>
+        </Card>
+        <Card id="appearance" className={panel}>
           <AppearanceSection />
-        </div>
-        <section id="system" className={cn(panel, 'flex flex-col gap-2')}>
+        </Card>
+        <Card render={<section />} id="system" className={cn(panel, 'flex flex-col gap-2')}>
           <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-muted-foreground md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
             <dt>{m.settings_version()}</dt>
@@ -87,7 +87,7 @@ export function SettingsPage() {
               <FFmpegStatus />
             </dd>
           </dl>
-        </section>
+        </Card>
       </div>
     </div>
   );

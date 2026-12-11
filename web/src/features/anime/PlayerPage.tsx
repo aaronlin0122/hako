@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useTitle } from '@/components/ui/use-title';
+import { Button } from '@/components/ui/button';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { $api, api, errorMessage } from '@/api/client';
@@ -250,13 +251,13 @@ function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, childr
           <span className="text-player-muted">{subtitle}</span>
         </div>
         {onTogglePanel && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             onClick={onTogglePanel}
-            className="cursor-pointer rounded-md px-3 py-2 hover:bg-on-scrim/10"
+            className="rounded-md px-3 font-normal text-player-fg hover:bg-on-scrim/10 hover:text-player-fg"
           >
             {panelOpen ? m.player_hide_episodes() : m.anime_episode_list()}
-          </button>
+          </Button>
         )}
       </header>
       <main className="flex flex-1 flex-col">{children}</main>

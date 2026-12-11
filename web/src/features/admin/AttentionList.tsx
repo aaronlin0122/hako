@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { Card } from '@/components/ui/card';
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { failureMessage, type Attention } from '@/api/client';
@@ -68,14 +69,14 @@ function AttentionAction({ item }: { item: Attention }) {
 export function AttentionList({ items }: { items: Attention[] }) {
   if (items.length === 0) {
     return (
-      <p className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 text-muted-foreground">
+      <Card render={<p />} className="flex items-center gap-3 px-4 py-3.5 text-muted-foreground">
         <Check size={20} className="text-primary" />
         {m.attention_none()}
-      </p>
+      </Card>
     );
   }
   return (
-    <ul className="flex flex-col divide-y divide-border-soft overflow-hidden rounded-2xl border border-primary/30 bg-card">
+    <Card render={<ul />} variant="list" className="border-primary/30">
       {items.map((a) => (
         <li key={a.kind} className="flex items-center gap-4 px-4 py-3.5">
           <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
@@ -83,6 +84,6 @@ export function AttentionList({ items }: { items: Attention[] }) {
           <AttentionAction item={a} />
         </li>
       ))}
-    </ul>
+    </Card>
   );
 }

@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Pills } from '@/components/ui/pills';
 import { cn } from '@/lib/cn';
@@ -81,7 +82,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
       ) : entries.length === 0 ? (
         <p className="py-12 text-center text-subtle-foreground">{m.activity_empty()}</p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+        <Card className="overflow-x-auto">
           <table className="w-full text-left max-md:block md:min-w-[640px] md:[&_td:first-child]:pl-4 md:[&_th:first-child]:pl-4">
             <thead className="text-[13px] text-subtle-foreground max-md:hidden">
               <tr className="border-b border-border">
@@ -114,7 +115,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
       {log.hasNextPage && (
         <Button

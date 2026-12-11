@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router';
 import { useTitle } from '@/components/ui/use-title';
-import { cardList } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { $api, type ResourceCard } from '@/api/client';
 import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/cn';
+import { Badge } from '@/components/ui/badge';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from './categories';
 import { m } from '@/paraglide/messages';
@@ -26,7 +26,7 @@ export function MinePage() {
       </Link>
       <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
       {data.quotaBytes > 0 && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-card">
+        <Card className="flex flex-col gap-2 p-4 shadow-card">
           <div className="flex justify-between text-muted-foreground">
             <span>{m.mine_quota()}</span>
             <span className="tabular-nums">
@@ -34,16 +34,16 @@ export function MinePage() {
             </span>
           </div>
           <Progress aria-label={m.mine_quota()} value={Math.min(1, data.usedBytes / data.quotaBytes) * 100} />
-        </div>
+        </Card>
       )}
       {data.resources.length === 0 ? (
         <p className="py-12 text-center text-subtle-foreground">{m.mine_empty()}</p>
       ) : (
-        <ul className={cardList}>
+        <Card render={<ul />} variant="list">
           {data.resources.map((r) => (
             <Row key={r.id} r={r} />
           ))}
-        </ul>
+        </Card>
       )}
     </main>
   );
@@ -63,14 +63,9 @@ function Row({ r }: { r: ResourceCard }) {
       <Link to="/resources/$id" params={{ id: r.id }} className="flex flex-col gap-1 px-4 py-3.5 hover:bg-accent">
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1 truncate font-medium">{r.title}</span>
-          <span
-            className={cn(
-              'rounded-full px-2.5 py-0.5 text-[12.5px]',
-              r.status === 'rejected' ? 'bg-destructive-muted text-primary' : 'bg-muted text-muted-foreground',
-            )}
-          >
+          <Badge variant={r.status === 'rejected' ? 'destructive' : 'secondary'} className="px-2.5 text-[12.5px]">
             {statusLabel[r.status]}
-          </span>
+          </Badge>
         </div>
         <span className="text-[13px] text-subtle-foreground">
           {categoryLabel(r.category)} · {formatBytes(r.sizeBytes)} · {m.resource_file_count({ count: r.fileCount })} ·{' '}

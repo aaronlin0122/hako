@@ -1,5 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { cardList } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -41,11 +41,11 @@ export function ReviewPage() {
       {data.recent.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="font-semibold">{m.review_recent()}</h2>
-          <ul className={cardList}>
+          <Card render={<ul />} variant="list">
             {data.recent.map((r) => (
               <Decided key={r.id} r={r} />
             ))}
-          </ul>
+          </Card>
         </section>
       )}
     </div>

@@ -4,6 +4,8 @@ import { useCallback, useState } from 'react';
 import { api, type User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
 import { Logo } from '@/components/ui/logo';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Box, LogOut, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
 import {
   DropdownMenu,
@@ -62,9 +64,9 @@ export function AppHeader({ user }: { user: User }) {
         <span className="flex-1 md:hidden" />
         <SearchButton />
         {admin && (
-          <span className="hidden rounded-full border border-border px-2.5 py-1 text-xs text-subtle-foreground sm:inline">
+          <Badge variant="outline" className="hidden px-2.5 py-1 text-xs sm:inline-flex">
             {originLabel[origin]}
-          </span>
+          </Badge>
         )}
         <AccountMenu user={user} />
       </div>
@@ -113,18 +115,18 @@ function SearchButton() {
   useSearchHotkey(useCallback(() => setOpen(true), []));
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         aria-keyshortcuts="Control+K"
         onClick={() => setOpen(true)}
-        className="flex h-9 cursor-pointer items-center gap-2 rounded-full text-subtle-foreground transition-colors hover:text-foreground max-md:w-9 max-md:justify-center md:w-56 md:border md:border-border md:bg-card md:px-3"
+        className="h-9 gap-2 px-0 font-normal text-subtle-foreground max-md:w-9 md:w-56 md:justify-start md:border-border md:bg-card md:px-3 md:hover:bg-card"
       >
         <Search size={18} />
         <span className="flex-1 text-left text-[14px] max-md:sr-only">{m.search_title()}</span>
         <kbd aria-hidden className="hidden rounded border border-border px-1.5 text-[11px] md:inline">
           Ctrl K
         </kbd>
-      </button>
+      </Button>
       <SearchDialog open={open} onClose={() => setOpen(false)} />
     </>
   );

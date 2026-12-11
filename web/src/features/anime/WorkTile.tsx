@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { WorkCard } from '@/api/client';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 import { Poster } from './Poster';
 import { episodeSummary } from './progress';
@@ -21,9 +22,9 @@ export function WorkTile({ work: w, season, badge, className }: WorkTileProps) {
       className={cn('group relative flex min-w-0 flex-col gap-2.5 outline-none', className)}
     >
       {badge && (
-        <span className="absolute top-2 left-2 z-10 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-card transition duration-200 group-hover:-translate-y-1">
+        <Badge className="absolute top-2 left-2 z-10 shadow-card transition duration-200 group-hover:-translate-y-1">
           {badge}
-        </span>
+        </Badge>
       )}
       <Poster
         workId={w.id}

@@ -1,7 +1,7 @@
 import { buttonVariants } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { cardList } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -120,11 +120,11 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
       ) : shown.length === 0 ? (
         <p className="text-subtle-foreground">{m.works_no_match()}</p>
       ) : (
-        <ul className={cardList}>
+        <Card render={<ul />} variant="list">
           {shown.map((w) => (
             <WorkRow key={w.id} work={w} onManage={() => setOpen(w)} />
           ))}
-        </ul>
+        </Card>
       )}
       {open && (
         <WorkDialog

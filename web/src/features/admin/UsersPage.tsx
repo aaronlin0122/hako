@@ -1,5 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { cardList } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { useState } from 'react';
 import { $api, errorMessage, type AdminUser, type Invite } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -53,7 +53,7 @@ function UserTable() {
   const toggleError = disable.error ?? enable.error;
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+    <Card className="overflow-x-auto">
       <table className="w-full border-collapse text-left max-md:block md:min-w-[640px] md:[&_td]:px-4 md:[&_th]:px-4">
         <thead className="max-md:hidden">
           <tr className="border-b border-border text-[13px] text-subtle-foreground">
@@ -131,7 +131,7 @@ function UserTable() {
           {errorMessage(toggleError)}
         </p>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -141,11 +141,11 @@ function PendingInvites() {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-semibold">{m.users_pending_invites()}</h2>
-      <ul className={cardList}>
+      <Card render={<ul />} variant="list">
         {invites.map((inv) => (
           <PendingInvite key={inv.id} invite={inv} />
         ))}
-      </ul>
+      </Card>
     </section>
   );
 }

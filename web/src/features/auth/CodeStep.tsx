@@ -57,9 +57,9 @@ export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeSte
         </Button>
       </form>
       <AuthFootnote>
-        <button
-          type="button"
-          className="cursor-pointer self-start text-left underline underline-offset-4"
+        <Button
+          variant="link"
+          className="h-auto self-start p-0 text-left text-foreground underline"
           onClick={() => {
             setRecovery(!recovery);
             setCode('');
@@ -67,7 +67,7 @@ export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeSte
           }}
         >
           {recovery ? m.code_use_app() : m.code_use_recovery()}
-        </button>
+        </Button>
       </AuthFootnote>
     </AuthLayout>
   );

@@ -5,6 +5,7 @@ import { $api, type ContinueItem, type User } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Play, X } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
+import { Button } from '@/components/ui/button';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import { m } from '@/paraglide/messages';
 import { Poster } from './Poster';
@@ -175,7 +176,7 @@ function Hero({ item }: { item: ContinueItem }) {
             </Link>
             <HideButton
               workId={item.work.id}
-              className="rounded-full px-4 py-2.5 text-[14px] text-on-scrim/70 transition hover:bg-on-scrim/10 hover:text-on-scrim"
+              className="font-normal text-on-scrim/70 hover:bg-on-scrim/10 hover:text-on-scrim"
             >
               {m.anime_continue_hide()}
             </HideButton>
@@ -195,16 +196,16 @@ function HideButton({ workId, className, label, children }: HideButtonProps) {
     onSuccess: () => invalidatePaths(queryClient, '/anime'),
   });
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
       aria-label={label}
       title={m.anime_continue_hide_hint()}
       disabled={hide.isPending}
       onClick={() => hide.mutate({ params: { path: { id: workId } } })}
-      className={`cursor-pointer disabled:opacity-50 ${className}`}
+      className={className}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -218,7 +219,7 @@ function ContinueCard({ item }: { item: ContinueItem }) {
       <HideButton
         workId={item.work.id}
         label={m.anime_continue_hide()}
-        className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-scrim/60 text-on-scrim opacity-0 backdrop-blur transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-scrim/80 [@media(hover:none)]:opacity-100"
+        className="absolute top-2 right-2 size-7 bg-scrim/60 p-0 text-on-scrim opacity-0 backdrop-blur group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-scrim/80 hover:text-on-scrim [@media(hover:none)]:opacity-100"
       >
         <X size={14} />
       </HideButton>

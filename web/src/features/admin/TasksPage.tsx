@@ -1,9 +1,10 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { cardList } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { $api, errorMessage, failureMessage, type Job } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -24,11 +25,11 @@ export function TasksPage() {
       {data.jobs.length === 0 ? (
         <p className="text-subtle-foreground">{m.tasks_jobs_none()}</p>
       ) : (
-        <ul className={cardList}>
+        <Card render={<ul />} variant="list">
           {data.jobs.map((j) => (
             <JobRow key={j.id} job={j} />
           ))}
-        </ul>
+        </Card>
       )}
     </section>
   );
@@ -63,18 +64,12 @@ export function JobRow({ job: j }: { job: Job }) {
           <span className="font-medium">{kindLabel[j.kind]()}</span>
           {j.subject && <span className="text-muted-foreground">　{j.subject}</span>}
         </span>
-        <span
-          className={cn(
-            'rounded-full px-2.5 py-0.5 text-[12px]',
-            j.status === 'failed'
-              ? 'bg-destructive-muted text-primary'
-              : j.status === 'done'
-                ? 'text-subtle-foreground'
-                : 'bg-muted text-foreground',
-          )}
+        <Badge
+          variant={j.status === 'failed' ? 'destructive' : j.status === 'done' ? 'ghost' : 'secondary'}
+          className={cn('px-2.5 text-[12px]', j.status !== 'failed' && j.status !== 'done' && 'text-foreground')}
         >
           {statusLabel[j.status]()}
-        </span>
+        </Badge>
         <span className="shrink-0 text-right text-[13px] text-subtle-foreground sm:w-28">{formatWhen(when)}</span>
       </div>
       {j.status === 'running' && j.totalUnits > 0 && (

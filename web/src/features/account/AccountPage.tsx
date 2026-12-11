@@ -1,10 +1,11 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useTitle } from '@/components/ui/use-title';
 import { useRouter } from '@tanstack/react-router';
-import { cardList } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { useState } from 'react';
 import { $api, errorMessage, type User } from '@/api/client';
 import { invalidatePaths, meQuery } from '@/api/queries';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { PasswordStrength } from '@/features/auth/PasswordStrength';
@@ -90,16 +91,16 @@ function Devices() {
           </Button>
         )}
       </div>
-      <ul className={cardList}>
+      <Card render={<ul />} variant="list">
         {(all ? devices : devices.slice(0, shownDevices)).map((d) => (
           <li key={d.id} className="flex items-center gap-4 px-4 py-3">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="font-medium">
                 {deviceName(d.userAgent)}
                 {d.current && (
-                  <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
+                  <Badge variant="soft" className="ml-2 text-xs font-normal">
                     {m.account_this_device()}
-                  </span>
+                  </Badge>
                 )}
               </span>
               <span className="text-[13px] text-subtle-foreground">
@@ -124,16 +125,12 @@ function Devices() {
         ))}
         {devices.length > shownDevices && (
           <li>
-            <button
-              type="button"
-              onClick={() => setAll(!all)}
-              className="w-full cursor-pointer px-4 py-3 text-center text-[14px] text-muted-foreground hover:bg-accent hover:text-foreground"
-            >
+            <Button variant="ghost" onClick={() => setAll(!all)} className="h-12 w-full rounded-none">
               {all ? m.common_show_less() : m.account_devices_all({ count: devices.length })}
-            </button>
+            </Button>
           </li>
         )}
-      </ul>
+      </Card>
       {error && (
         <p role="alert" className="text-primary">
           {errorMessage(error)}

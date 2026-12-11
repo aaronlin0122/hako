@@ -1,4 +1,5 @@
 import { buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { useTitle } from '@/components/ui/use-title';
@@ -115,7 +116,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
           {list.data?.resources.map((r) => (
             <li key={r.id}>
-              <Card resource={r} />
+              <ResourceTile resource={r} />
             </li>
           ))}
         </ul>
@@ -135,18 +136,17 @@ export function metaLine(r: ResourceCard): string {
   ].join(' · ');
 }
 
-function Card({ resource: r }: { resource: ResourceCard }) {
+function ResourceTile({ resource: r }: { resource: ResourceCard }) {
   return (
-    <Link
-      to="/resources/$id"
-      params={{ id: r.id }}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
+    <Card
+      render={<Link to="/resources/$id" params={{ id: r.id }} />}
+      className="group flex h-full flex-col overflow-hidden shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
     >
       <Cover src={coverURL(r)} category={r.category} className="rounded-none" />
       <div className="flex flex-col gap-1 p-4">
         <span className="line-clamp-2 font-semibold">{r.title}</span>
         <span className="text-[13px] text-subtle-foreground">{metaLine(r)}</span>
       </div>
-    </Link>
+    </Card>
   );
 }

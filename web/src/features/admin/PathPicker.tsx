@@ -152,13 +152,13 @@ type RowProps = {
 
 function Row({ icon, label, disabled, selected, onOpen, onSelect, children }: RowProps) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
       disabled={disabled}
       onClick={onSelect ?? onOpen}
       onDoubleClick={onSelect ? onOpen : undefined}
       className={cn(
-        'flex w-full cursor-pointer items-center gap-3 border-b border-border-soft px-3 py-2 text-left hover:bg-accent disabled:cursor-default disabled:text-faint-foreground disabled:hover:bg-transparent',
+        'h-auto w-full justify-start gap-3 rounded-none border-b whitespace-normal border-border-soft px-3 py-2 text-left font-normal text-foreground disabled:text-faint-foreground',
         selected && 'bg-accent',
       )}
     >
@@ -180,6 +180,6 @@ function Row({ icon, label, disabled, selected, onOpen, onSelect, children }: Ro
       </svg>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {children}
-    </button>
+    </Button>
   );
 }

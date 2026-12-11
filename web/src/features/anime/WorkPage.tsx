@@ -1,5 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTitle } from '@/components/ui/use-title';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { $api, type Episode } from '@/api/client';
 import { Check, Play } from 'lucide-react';
@@ -88,13 +90,13 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                   >
                     {m.works_manage()}
                   </Link>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
                     onClick={() => setChoosing(true)}
-                    className="cursor-pointer rounded-full px-4 py-2.5 text-[13px] text-subtle-foreground transition hover:bg-accent hover:text-foreground"
+                    className="text-[13px] text-subtle-foreground"
                   >
                     {m.work_images_open()}
-                  </button>
+                  </Button>
                 </span>
               )}
             </div>
@@ -150,13 +152,13 @@ function Summary({ text }: { text: string }) {
         {text}
       </p>
       {long && (
-        <button
-          type="button"
+        <Button
+          variant="link"
           onClick={() => setOpen((o) => !o)}
-          className="cursor-pointer text-[13px] font-medium text-subtle-foreground hover:text-foreground"
+          className="h-auto self-start p-0 text-[13px] text-subtle-foreground hover:text-foreground"
         >
           {open ? m.common_show_less() : m.common_show_more()}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -204,10 +206,10 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
           </span>
         )}
         {e.finished && (
-          <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-scrim/65 px-2 py-0.5 text-[11px] text-on-scrim">
+          <Badge variant="scrim" className="absolute top-2 right-2">
             <Check size={12} />
             {m.anime_watched()}
-          </span>
+          </Badge>
         )}
         {!e.finished && e.position > 0 && (
           <Progress

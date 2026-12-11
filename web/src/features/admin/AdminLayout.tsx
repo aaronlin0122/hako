@@ -1,22 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTitle } from '@/components/ui/use-title';
+import { Badge } from '@/components/ui/badge';
 import { Link, Outlet } from '@tanstack/react-router';
 import { $api } from '@/api/client';
 import { cn } from '@/lib/cn';
 import { m } from '@/paraglide/messages';
 
 /** A number beside a place; accent when it needs the admin. */
-function Badge({ count, urgent }: { count: number; urgent?: boolean }) {
+function CountBadge({ count, urgent }: { count: number; urgent?: boolean }) {
   if (count <= 0) return null;
   return (
-    <span
-      className={cn(
-        'ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums',
-        urgent ? 'bg-primary text-primary-foreground' : 'bg-accent text-muted-foreground',
-      )}
+    <Badge
+      variant={urgent ? 'default' : 'secondary'}
+      className={cn('ml-auto min-w-5 px-1.5 font-semibold tabular-nums', !urgent && 'bg-accent')}
     >
       {count}
-    </span>
+    </Badge>
   );
 }
 
@@ -54,7 +53,7 @@ export function AdminLayout() {
       >
         <Link to="/admin" activeOptions={{ exact: true }} className={place}>
           {m.admin_tab_overview()}
-          <Badge count={items.length} urgent />
+          <CountBadge count={items.length} urgent />
         </Link>
         <Group label={m.admin_group_content()} />
         <Link to="/admin/anime" className={place}>
@@ -65,11 +64,11 @@ export function AdminLayout() {
         </Link>
         <Link to="/admin/inbox" className={place}>
           {m.admin_tab_inbox()}
-          <Badge count={toSort} />
+          <CountBadge count={toSort} />
         </Link>
         <Link to="/admin/review" className={place}>
           {m.admin_tab_review()}
-          <Badge count={toReview} urgent />
+          <CountBadge count={toReview} urgent />
         </Link>
         <Group label={m.admin_group_people()} />
         <Link to="/admin/users" className={place}>
@@ -81,7 +80,7 @@ export function AdminLayout() {
         <Group label={m.admin_group_system()} />
         <Link to="/admin/tasks" className={place}>
           {m.admin_tab_tasks()}
-          <Badge count={failedJobs} urgent />
+          <CountBadge count={failedJobs} urgent />
         </Link>
         <Link to="/admin/settings" className={place}>
           {m.admin_tab_settings()}

@@ -1,6 +1,6 @@
 import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { cardList } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
@@ -63,7 +63,7 @@ export function FileList({ files, href, actions }: FileListProps) {
       ) : shown.length === 0 ? (
         <p className="text-subtle-foreground">{m.resource_files_none_match()}</p>
       ) : (
-        <ul className={cardList}>
+        <Card render={<ul />} variant="list">
           {shown.map((f) => (
             <li key={f.id} className="flex items-center gap-4 px-4 py-3">
               <span className="min-w-0 flex-1 break-all">
@@ -76,7 +76,7 @@ export function FileList({ files, href, actions }: FileListProps) {
               {actions?.(f)}
             </li>
           ))}
-        </ul>
+        </Card>
       )}
     </section>
   );

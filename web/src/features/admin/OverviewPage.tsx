@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { card, cardList } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { $api } from '@/api/client';
@@ -49,11 +49,11 @@ export function OverviewPage() {
               {m.overview_all_tasks()}
             </Link>
           </div>
-          <ul className={cardList}>
+          <Card render={<ul />} variant="list">
             {active.map((j) => (
               <JobRow key={j.id} job={j} />
             ))}
-          </ul>
+          </Card>
         </section>
       )}
     </div>
@@ -70,7 +70,7 @@ function WatchingNow() {
         <h2 className="text-lg font-semibold">{m.overview_watching()}</h2>
         <p className="text-[13px] text-subtle-foreground">{m.overview_watching_hint()}</p>
       </div>
-      <ul className={cardList}>
+      <Card render={<ul />} variant="list">
         {data.items.map((w) => (
           <li key={`${w.userId}-${w.workId}-${w.number}`} className="flex items-center gap-3 px-4 py-3">
             <span className="size-2 shrink-0 animate-pulse rounded-full bg-success" aria-hidden />
@@ -87,7 +87,7 @@ function WatchingNow() {
             </span>
           </li>
         ))}
-      </ul>
+      </Card>
     </section>
   );
 }
@@ -150,27 +150,27 @@ function Stat({
   ...link
 }: LinkProps & { label: string; value: string; small?: boolean; hint?: string }) {
   return (
-    <Link
-      {...link}
-      className={`${card} shadow-card flex flex-col gap-1 p-4 transition hover:-translate-y-0.5 hover:shadow-lift`}
+    <Card
+      render={<Link {...link} />}
+      className="shadow-card flex flex-col gap-1 p-4 transition hover:-translate-y-0.5 hover:shadow-lift"
     >
       <span className="text-[13px] text-subtle-foreground">{label}</span>
       <span className={small ? 'text-lg font-semibold' : 'text-[28px] leading-tight font-bold tabular-nums'}>
         {value}
       </span>
       {hint && <span className="text-[12px] text-subtle-foreground">{hint}</span>}
-    </Link>
+    </Card>
   );
 }
 
 function Action({ icon, label, ...link }: LinkProps & { icon: ReactNode; label: string }) {
   return (
-    <Link
-      {...link}
-      className={`${card} shadow-card flex items-center gap-3 p-4 font-medium transition hover:-translate-y-0.5 hover:shadow-lift`}
+    <Card
+      render={<Link {...link} />}
+      className="shadow-card flex items-center gap-3 p-4 font-medium transition hover:-translate-y-0.5 hover:shadow-lift"
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary">{icon}</span>
       {label}
-    </Link>
+    </Card>
   );
 }

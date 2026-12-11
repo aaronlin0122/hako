@@ -1,6 +1,8 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
-import { cardList } from '@/components/ui/card';
+import { buttonVariants } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Card } from '@/components/ui/card';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
@@ -38,39 +40,31 @@ export function InboxPage() {
       {waiting.length === 0 ? (
         <p className="py-8 text-subtle-foreground">{m.inbox_empty()}</p>
       ) : (
-        <ul className={cardList}>
+        <Card render={<ul />} variant="list">
           {waiting.map((e) => (
             <Row key={e.path} e={e} />
           ))}
-        </ul>
+        </Card>
       )}
       {skipped.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <button
-            type="button"
-            aria-expanded={showSkipped}
-            onClick={() => setShowSkipped((v) => !v)}
-            className="cursor-pointer self-start text-muted-foreground hover:text-foreground"
-          >
+        <Collapsible open={showSkipped} onOpenChange={setShowSkipped} className="flex flex-col gap-2">
+          <CollapsibleTrigger className="self-start text-muted-foreground">
             {showSkipped
               ? m.inbox_hide_skipped({ count: skipped.length })
               : m.inbox_show_skipped({ count: skipped.length })}
-          </button>
-          {showSkipped && (
-            <ul className={cardList}>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <Card render={<ul />} variant="list">
               {skipped.map((e) => (
                 <Row key={e.path} e={e} />
               ))}
-            </ul>
-          )}
-        </section>
+            </Card>
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </div>
   );
 }
-
-const linkButton =
-  'inline-flex h-8 items-center rounded-xl border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-accent';
 
 function Row({ e }: { e: Entry }) {
   const queryClient = useQueryClient();
@@ -126,11 +120,19 @@ function Row({ e }: { e: Entry }) {
               {e.kind === 'anime' ? m.admin_import_anime() : m.admin_tab_resources()}
             </Button>
           ) : e.kind === 'anime' ? (
-            <Link to="/admin/anime/import" search={{ source: e.source }} className={linkButton}>
+            <Link
+              to="/admin/anime/import"
+              search={{ source: e.source }}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
               {m.admin_import_anime()}
             </Link>
           ) : (
-            <Link to="/admin/resources" search={{ source: e.source, category: e.category }} className={linkButton}>
+            <Link
+              to="/admin/resources"
+              search={{ source: e.source, category: e.category }}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
               {m.admin_tab_resources()}
             </Link>
           )}
