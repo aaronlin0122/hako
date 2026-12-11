@@ -87,6 +87,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
   const pending = items.filter((it) => it.state === 'waiting' || it.state === 'sending');
   const sending = pending.length > 0;
   useEffect(() => onBusy(sending), [sending, onBusy]);
+  useEffect(() => () => onBusy(false), [onBusy]); // gone, so no longer sending
   // Refresh the resource once the queue runs dry, not after every file of a big folder.
   const idle = pending.length === 0 && items.some((it) => it.state === 'done');
   useEffect(() => {
