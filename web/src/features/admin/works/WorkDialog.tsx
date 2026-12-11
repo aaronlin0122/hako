@@ -81,7 +81,8 @@ function Actions({ work: w, onImages }: { work: AdminWork; onImages: () => void 
   const params = { params: { path: { id: w.id } } };
   const reread = $api.useMutation('post', '/admin/anime/works/{id}/refresh', { onSuccess: refresh });
   const analyze = $api.useMutation('post', '/admin/anime/works/{id}/analyze', { onSuccess: refresh });
-  const failed = reread.error ?? analyze.error;
+  const forget = $api.useMutation('post', '/admin/anime/works/{id}/forget-missing', { onSuccess: refresh });
+  const failed = reread.error ?? analyze.error ?? forget.error;
   return (
     <div className="flex flex-col gap-3">
       <Row
@@ -97,6 +98,18 @@ function Actions({ work: w, onImages }: { work: AdminWork; onImages: () => void 
         onClick={() => analyze.mutate(params)}
       />
       <Row label={m.work_images_title()} hint={m.works_images_hint()} onClick={onImages} />
+      {w.missing > 0 && (
+        <Row
+          label={m.works_forget_missing()}
+          hint={
+            forget.data
+              ? m.works_forget_missing_done({ count: forget.data.episodes })
+              : m.works_forget_missing_hint({ count: w.missing })
+          }
+          busy={forget.isPending || forget.isSuccess}
+          onClick={() => forget.mutate(params)}
+        />
+      )}
       {failed && <p className="text-[13px] text-accent">{errorMessage(failed)}</p>}
     </div>
   );

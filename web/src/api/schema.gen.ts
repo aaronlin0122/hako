@@ -123,6 +123,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/anime/works/{id}/forget-missing': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Take the files that are gone off the work's episodes */
+    post: operations['forgetMissingEpisodes'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/anime/works/{id}/images': {
     parameters: {
       query?: never;
@@ -2344,6 +2361,7 @@ export interface components {
         | 'job_not_found'
         | 'library_not_set'
         | 'library_root_not_absolute'
+        | 'library_unreachable'
         | 'login_locked'
         | 'move_only'
         | 'no_ffmpeg'
@@ -2426,6 +2444,13 @@ export interface components {
         [key: string]: unknown;
       };
       name: string;
+    };
+    ForgetMissingOutputBody: {
+      /**
+       * Format: int64
+       * @description How many episodes lost their file
+       */
+      episodes: number;
     };
     HomeOutputBody: {
       continue: components['schemas']['ContinueItem'][];
@@ -2811,6 +2836,7 @@ export interface components {
         | 'job_not_found'
         | 'library_not_set'
         | 'library_root_not_absolute'
+        | 'library_unreachable'
         | 'login_locked'
         | 'move_only'
         | 'no_ffmpeg'
@@ -3625,6 +3651,37 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  forgetMissingEpisodes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ForgetMissingOutputBody'];
+        };
       };
       /** @description Error */
       default: {

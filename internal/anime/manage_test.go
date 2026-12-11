@@ -73,6 +73,45 @@ func TestManageWorks(t *testing.T) {
 	if works[0].Missing != 1 {
 		t.Fatalf("missing: %+v", works[0])
 	}
+
+	// Forgetting it keeps the episode and what was watched of it, but not
+	// while the library's drive is away: every file would look gone.
+	w, err := f.svc.Work(ctx, id, f.user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	epID := w.Episodes[0].ID
+	if err := f.svc.SaveProgress(ctx, f.user, epID, 300, 1440); err != nil {
+		t.Fatal(err)
+	}
+	anime := filepath.Join(f.root, "anime")
+	if err := os.Rename(anime, anime+".away"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.ForgetMissing(ctx, id); !errors.Is(err, ErrLibraryUnreachable) {
+		t.Fatalf("drive away: %v", err)
+	}
+	if err := os.Rename(anime+".away", anime); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := f.svc.ForgetMissing(ctx, id); err != nil || n != 1 {
+		t.Fatalf("forget: %d %v", n, err)
+	}
+	works, _ = f.svc.Works(ctx)
+	if works[0].Missing != 0 || works[0].Episodes != 0 {
+		t.Fatalf("after forgetting: %+v", works[0])
+	}
+	var position float64
+	if err := f.db.QueryRow(`SELECT position_seconds FROM watch_progress WHERE episode_id = ?`, epID).
+		Scan(&position); err != nil || position != 300 {
+		t.Fatalf("progress: %v %v", position, err)
+	}
+	if n, err := f.svc.ForgetMissing(ctx, id); err != nil || n != 0 {
+		t.Fatalf("forget again: %d %v", n, err)
+	}
+	if _, err := f.svc.ForgetMissing(ctx, 999); !errors.Is(err, ErrWorkNotFound) {
+		t.Fatalf("forget unknown: %v", err)
+	}
 	_ = os.Rename(ep+".bak", ep)
 
 	// Removed but kept: the folder stays to be sorted again.

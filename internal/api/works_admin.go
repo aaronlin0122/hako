@@ -38,6 +38,12 @@ type renameWorkInput struct {
 	}
 }
 
+type forgetMissingOutput struct {
+	Body struct {
+		Episodes int `json:"episodes" doc:"How many episodes lost their file"`
+	}
+}
+
 // Watching is one person watching an episode now.
 type Watching struct {
 	UserID   int64   `json:"userId"`
@@ -147,6 +153,23 @@ func (s *server) registerWorksAdmin() {
 		DefaultStatus: http.StatusAccepted,
 	}, func(ctx context.Context, in *workIDInput) (*struct{}, error) {
 		return nil, toHTTP(s.deps.Anime.Reanalyze(ctx, in.ID))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "forgetMissingEpisodes",
+		Method:      http.MethodPost,
+		Path:        "/admin/anime/works/{id}/forget-missing",
+		Summary:     "Take the files that are gone off the work's episodes",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *workIDInput) (*forgetMissingOutput, error) {
+		n, err := s.deps.Anime.ForgetMissing(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &forgetMissingOutput{}
+		out.Body.Episodes = n
+		return out, nil
 	})
 
 	huma.Register(s.api, huma.Operation{

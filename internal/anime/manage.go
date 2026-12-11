@@ -161,6 +161,86 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 // moves to the library's trash, deleted for good after 30 days; otherwise
 // the folder stays and shows up to be sorted again. Files an import linked
 // from elsewhere stay where they came from.
+// checkIdle returns ErrWorkBusy while an import into the work is queued or
+// running: its files are still being placed.
+func (s *Service) checkIdle(ctx context.Context, workID int64) error {
+	var busy bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN (?, ?)
+		AND json_extract(payload, '$.workId') = ?)`, importJobKind, jobs.Queued, jobs.Running, workID).Scan(&busy); err != nil {
+		return err
+	}
+	if busy {
+		return ErrWorkBusy
+	}
+	return nil
+}
+
+// ErrLibraryUnreachable is returned when the anime folder itself cannot be
+// read, as when its drive is unplugged: every file would look gone.
+var ErrLibraryUnreachable = apperr.New(apperr.Conflict, "library_unreachable")
+
+// ForgetMissing takes the files that are gone off the work's episodes, which
+// then show as having no file, like episodes not out yet. Watch progress
+// stays, and importing the file again brings the episode back. It returns
+// how many episodes it changed.
+func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) {
+	root, err := s.animeRoot(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := os.Stat(root); err != nil {
+		return 0, ErrLibraryUnreachable
+	}
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE id = ?)`, workID).Scan(&exists); err != nil {
+		return 0, err
+	}
+	if !exists {
+		return 0, ErrWorkNotFound
+	}
+	if err := s.checkIdle(ctx, workID); err != nil {
+		return 0, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, path FROM episodes WHERE work_id = ? AND path IS NOT NULL`, workID)
+	if err != nil {
+		return 0, err
+	}
+	var gone []int64
+	for rows.Next() {
+		var id int64
+		var path string
+		if err := rows.Scan(&id, &path); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(path))); errors.Is(err, fs.ErrNotExist) {
+			gone = append(gone, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	for _, id := range gone {
+		if _, err := tx.ExecContext(ctx, `UPDATE episodes SET path = NULL, size_bytes = 0, storage = NULL,
+			source_path = NULL WHERE id = ?`, id); err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM episode_subtitles WHERE episode_id = ?`, id); err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM analysis_failures WHERE episode_id = ?`, id); err != nil {
+			return 0, err
+		}
+	}
+	return len(gone), tx.Commit()
+}
+
 func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) error {
 	root, err := s.animeRoot(ctx)
 	if err != nil {
@@ -173,13 +253,8 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 	} else if err != nil {
 		return err
 	}
-	var busy bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN (?, ?)
-		AND json_extract(payload, '$.workId') = ?)`, importJobKind, jobs.Queued, jobs.Running, id).Scan(&busy); err != nil {
+	if err := s.checkIdle(ctx, id); err != nil {
 		return err
-	}
-	if busy {
-		return ErrWorkBusy
 	}
 	var episodes []int64
 	rows, err := s.db.QueryContext(ctx, `SELECT id FROM episodes WHERE work_id = ?`, id)
