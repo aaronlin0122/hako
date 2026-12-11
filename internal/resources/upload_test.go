@@ -96,3 +96,40 @@ func TestPiecewiseUpload(t *testing.T) {
 		t.Fatal("partial files kept")
 	}
 }
+
+// A draft that is still receiving a large file is not cleaned up as
+// untouched, even though no file has finished for two days.
+func TestDraftKeptWhileUploading(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "大檔", Category: Software})
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "big.bin", 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		*f.now = f.now.Add(20 * time.Hour)
+		if _, err := f.s.WriteChunk(ctx, f.friend, r.ID, up.ID, int64(i), 1, strings.NewReader("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	*f.now = f.now.Add(time.Hour) // 61 hours after the last finished change
+	if err := f.s.Cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Get(ctx, f.friend, r.ID); err != nil {
+		t.Fatalf("draft with a live upload removed: %v", err)
+	}
+
+	// Left alone past the draft's time: gone.
+	*f.now = f.now.Add(draftTTL)
+	if err := f.s.Cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Get(ctx, f.friend, r.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("abandoned draft kept: %v", err)
+	}
+}
