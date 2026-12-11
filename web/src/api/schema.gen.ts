@@ -1013,7 +1013,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Continue watching and the season shelves */
+    /** Continue watching, recently added works and the season shelves */
     get: operations['animeHome'];
     put?: never;
     post?: never;
@@ -2336,6 +2336,8 @@ export interface components {
     };
     HomeOutputBody: {
       continue: components['schemas']['ContinueItem'][];
+      /** @description Works with episodes added lately, newest first; empty while the whole library is new */
+      recent: components['schemas']['RecentWork'][];
       shelves: components['schemas']['Shelf'][];
     };
     ImportInputBody: {
@@ -2793,6 +2795,14 @@ export interface components {
       duration: number;
       /** Format: double */
       position: number;
+    };
+    RecentWork: {
+      /**
+       * Format: int64
+       * @description Episodes added in the last 14 days
+       */
+      newEpisodes: number;
+      work: components['schemas']['WorkCard'];
     };
     RecoveryCodesOutputBody: {
       /** @description Shown once; each works one time */

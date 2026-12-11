@@ -61,8 +61,25 @@ type ContinueItem struct {
 // Home is the bookshelf page.
 type Home struct {
 	Continue []ContinueItem
-	Shelves  []Shelf
+	// Recent is the works that got episodes lately, newest first. It is
+	// empty while everything in the library is that new.
+	Recent  []RecentWork
+	Shelves []Shelf
 }
+
+// RecentWork is a work with episodes added lately.
+type RecentWork struct {
+	Work WorkCard
+	// NewEpisodes is how many of its episodes were added in that time.
+	NewEpisodes int
+}
+
+// recentDays is how far back the home page looks for new episodes, and
+// recentMax how many works it shows.
+const (
+	recentDays = 14
+	recentMax  = 12
+)
 
 // Episode is an episode with the user's progress on it.
 type Episode struct {
@@ -144,6 +161,9 @@ func (s *Service) Home(ctx context.Context, userID int64) (*Home, error) {
 		return a > b
 	})
 
+	if h.Recent, err = s.recent(ctx, cards); err != nil {
+		return nil, err
+	}
 	h.Continue, err = s.continueWatching(ctx, userID, cards)
 	return h, err
 }
@@ -194,6 +214,35 @@ func season(airDate string) string {
 	}
 	q := (int(t.Month()) - 1) / 3
 	return strconv.Itoa(t.Year()) + "-" + pad2(q*3+1)
+}
+
+// recent lists the works that got episodes in the last recentDays.
+func (s *Service) recent(ctx context.Context, cards map[int64]WorkCard) ([]RecentWork, error) {
+	since := time.Now().AddDate(0, 0, -recentDays).Unix()
+	rows, err := s.db.QueryContext(ctx, `SELECT work_id, COUNT(*) FROM episodes
+		WHERE path IS NOT NULL AND added_at >= ? GROUP BY work_id ORDER BY MAX(added_at) DESC, work_id`, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []RecentWork
+	for rows.Next() {
+		var r RecentWork
+		var id int64
+		if err := rows.Scan(&id, &r.NewEpisodes); err != nil {
+			return nil, err
+		}
+		r.Work = cards[id]
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// A library that is all new has nothing to point out.
+	if len(out) == len(cards) {
+		return nil, nil
+	}
+	return out[:min(len(out), recentMax)], nil
 }
 
 // continueWatching takes the user's latest episode in each work: if it is

@@ -60,9 +60,16 @@ type Shelf struct {
 	Works []WorkCard `json:"works"`
 }
 
+// RecentWork is a work that got episodes lately.
+type RecentWork struct {
+	Work        WorkCard `json:"work"`
+	NewEpisodes int      `json:"newEpisodes" doc:"Episodes added in the last 14 days"`
+}
+
 type homeOutput struct {
 	Body struct {
 		Continue []ContinueItem `json:"continue"`
+		Recent   []RecentWork   `json:"recent" doc:"Works with episodes added lately, newest first; empty while the whole library is new"`
 		Shelves  []Shelf        `json:"shelves"`
 	}
 }
@@ -226,7 +233,7 @@ func (s *server) registerAnime() {
 		OperationID: "animeHome",
 		Method:      http.MethodGet,
 		Path:        "/anime/home",
-		Summary:     "Continue watching and the season shelves",
+		Summary:     "Continue watching, recently added works and the season shelves",
 		Tags:        tags,
 		Middlewares: watcher,
 	}, func(ctx context.Context, _ *struct{}) (*homeOutput, error) {
@@ -240,6 +247,10 @@ func (s *server) registerAnime() {
 			out.Body.Continue = append(out.Body.Continue, ContinueItem{
 				Work: toWorkCard(c.Work), Episode: toEpisodeRef(c.Episode), Position: c.Position, Duration: c.Duration,
 			})
+		}
+		out.Body.Recent = make([]RecentWork, 0, len(h.Recent))
+		for _, r := range h.Recent {
+			out.Body.Recent = append(out.Body.Recent, RecentWork{Work: toWorkCard(r.Work), NewEpisodes: r.NewEpisodes})
 		}
 		out.Body.Shelves = make([]Shelf, 0, len(h.Shelves))
 		for _, sh := range h.Shelves {

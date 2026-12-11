@@ -263,6 +263,21 @@ func TestImportThenWatch(t *testing.T) {
 		home.Shelves[0].Works[0].Total != 4 || len(home.Continue) != 0 {
 		t.Fatalf("home: %+v", home)
 	}
+	if len(home.Recent) != 0 {
+		t.Fatalf("recent while the whole library is new: %+v", home.Recent)
+	}
+	// An older work beside it: now the new one stands out.
+	if _, err := f.db.Exec(`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (99, '舊作', '舊作', 0, 0);
+		INSERT INTO episodes (work_id, number, path, added_at) VALUES (99, 1, '舊作/01.mp4', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if home, _ = f.svc.Home(ctx, f.user); len(home.Recent) != 1 || home.Recent[0].Work.ID != workID ||
+		home.Recent[0].NewEpisodes != 2 {
+		t.Fatalf("recent: %+v", home.Recent)
+	}
+	if _, err := f.db.Exec(`DELETE FROM works WHERE id = 99`); err != nil {
+		t.Fatal(err)
+	}
 
 	w, err := f.svc.Work(ctx, workID, f.user)
 	if err != nil {

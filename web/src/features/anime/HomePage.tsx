@@ -12,7 +12,7 @@ import { WorkTile } from './WorkTile';
 
 const page = 'mx-auto flex max-w-[1320px] flex-col px-5 md:px-10';
 
-/** Where you left off, then one shelf per broadcast season. */
+/** Where you left off, what is new, then one shelf per broadcast season. */
 export function HomePage({ user }: { user: User }) {
   const { data } = $api.useSuspenseQuery('get', '/anime/home');
 
@@ -52,6 +52,21 @@ export function HomePage({ user }: { user: User }) {
           <div className="-mx-5 flex snap-x gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] md:mx-0 md:px-0">
             {more.map((item) => (
               <ContinueCard key={item.episode.id} item={item} />
+            ))}
+          </div>
+        </section>
+      )}
+      {data.recent.length > 0 && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold">{m.anime_recent()}</h2>
+          <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:gap-5 md:mx-0 md:px-0">
+            {data.recent.map((r) => (
+              <WorkTile
+                key={r.work.id}
+                work={r.work}
+                badge={m.anime_recent_new({ count: r.newEpisodes })}
+                className="w-[30%] shrink-0 snap-start sm:w-[160px]"
+              />
             ))}
           </div>
         </section>

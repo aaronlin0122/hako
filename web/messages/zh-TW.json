@@ -157,6 +157,8 @@
   "anime_episode_list": "集數",
   "anime_no_file": "還沒有檔案",
   "anime_watched": "已看完",
+  "anime_recent": "最近新增",
+  "anime_recent_new": "新 {count} 集",
   "anime_episode_menu": "這一集的選項",
   "anime_mark_watched": "標為已看完",
   "anime_mark_unwatched": "標為未看",

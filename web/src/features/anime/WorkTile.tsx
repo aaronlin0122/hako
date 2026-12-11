@@ -1,12 +1,30 @@
 import { Link } from '@tanstack/react-router';
 import type { WorkCard } from '@/api/client';
+import { cn } from '@/lib/cn';
 import { Poster } from './Poster';
 import { episodeSummary } from './progress';
 
+type WorkTileProps = {
+  work: WorkCard;
+  season?: string;
+  /** A short note on the poster's corner, such as how many episodes are new. */
+  badge?: string;
+  className?: string;
+};
+
 /** A work on a shelf: its poster, lifted on hover, with its title under it. */
-export function WorkTile({ work: w, season }: { work: WorkCard; season?: string }) {
+export function WorkTile({ work: w, season, badge, className }: WorkTileProps) {
   return (
-    <Link to="/works/$workId" params={{ workId: w.id }} className="group flex min-w-0 flex-col gap-2.5 outline-none">
+    <Link
+      to="/works/$workId"
+      params={{ workId: w.id }}
+      className={cn('group relative flex min-w-0 flex-col gap-2.5 outline-none', className)}
+    >
+      {badge && (
+        <span className="absolute top-2 left-2 z-10 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent shadow-card transition duration-200 group-hover:-translate-y-1">
+          {badge}
+        </span>
+      )}
       <Poster
         workId={w.id}
         title={w.title}
