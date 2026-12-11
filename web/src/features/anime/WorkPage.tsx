@@ -78,22 +78,22 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                 </Link>
               )}
               {canEdit && (
-                <Link
-                  to="/admin/anime"
-                  search={{ manage: workId }}
-                  className="rounded-full px-4 py-2.5 text-[13px] text-fg-subtle transition hover:bg-hover hover:text-fg"
-                >
-                  {m.works_manage()}
-                </Link>
-              )}
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => setChoosing(true)}
-                  className="cursor-pointer rounded-full px-4 py-2.5 text-[13px] text-fg-subtle transition hover:bg-hover hover:text-fg"
-                >
-                  {m.work_images_open()}
-                </button>
+                <span className="flex">
+                  <Link
+                    to="/admin/anime"
+                    search={{ manage: workId }}
+                    className="rounded-full px-4 py-2.5 text-[13px] text-fg-subtle transition hover:bg-hover hover:text-fg"
+                  >
+                    {m.works_manage()}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setChoosing(true)}
+                    className="cursor-pointer rounded-full px-4 py-2.5 text-[13px] text-fg-subtle transition hover:bg-hover hover:text-fg"
+                  >
+                    {m.work_images_open()}
+                  </button>
+                </span>
               )}
             </div>
             {finished > 0 && (
