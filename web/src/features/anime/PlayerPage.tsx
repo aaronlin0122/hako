@@ -162,7 +162,9 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
               {playback.error ? errorMessage(playback.error) : m.common_preparing()}
             </div>
           )}
-          <p className="mx-0.5 mt-3.5 text-[13px] text-player-muted pointer-coarse:hidden">{m.player_keys()}</p>
+          {playback.data && (
+            <p className="mx-0.5 mt-3.5 text-[13px] text-player-muted pointer-coarse:hidden">{m.player_keys()}</p>
+          )}
         </div>
 
         {panel && (
