@@ -2395,7 +2395,7 @@ export interface components {
       /** Format: double */
       number: number;
       source: string;
-      subtitle?: string;
+      subtitles?: string[];
     };
     ImportOutputBody: {
       /** Format: int64 */
@@ -2651,7 +2651,8 @@ export interface components {
       size: number;
       skip: boolean;
       source: string;
-      subtitle: string;
+      /** @description Subtitle files that go with it, Traditional Chinese first */
+      subtitles: string[];
       /** @description Path it would get under <library>/anime */
       target: string;
     };
@@ -3138,13 +3139,13 @@ export interface components {
     };
     SubtitleTrack: {
       default: boolean;
-      /** @description file, or s<stream index> */
+      /** @description f<n> for the n-th subtitle file, s<n> for stream n in the video */
       id: string;
       /** @description BCP 47 base language, e.g. zh; empty when unknown */
       language: string;
       /**
        * Format: int64
-       * @description Place among the embedded subtitles, from 1; 0 for the file
+       * @description Place among the subtitle files, or among the embedded subtitles, from 1
        */
       number: number;
       /**

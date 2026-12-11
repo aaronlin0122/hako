@@ -167,7 +167,15 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                           className="h-8 w-20 rounded-md border border-line bg-bg px-2 tabular-nums outline-none focus:border-accent"
                         />
                       </td>
-                      <td className="py-2.5 pr-4 text-[13px]">{r.subtitle ? baseName(r.subtitle) : '—'}</td>
+                      <td className="py-2.5 pr-4 text-[13px]">
+                        {r.subtitles.length > 0
+                          ? r.subtitles.map((sub) => (
+                              <span key={sub} className="block">
+                                {baseName(sub)}
+                              </span>
+                            ))
+                          : '—'}
+                      </td>
                       <td className="py-2.5 text-right text-[13px] tabular-nums">{formatBytes(r.size)}</td>
                     </tr>
                   ))}
@@ -213,7 +221,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                     items: chosen.map((r) => ({
                       source: r.source,
                       number: Number(r.numberText),
-                      subtitle: r.subtitle,
+                      subtitles: r.subtitles,
                     })),
                   },
                 })

@@ -836,6 +836,7 @@
   "track_audio": "音軌 {number}",
   "track_embedded": "內嵌字幕 {number}",
   "track_file": "外掛字幕",
+  "track_file_number": "外掛字幕 {number}",
   "track_file_traditional": "繁中（外掛）",
   "track_file_simplified": "簡中（外掛）",
   "import_reason_extra": "看起來是片頭、片尾或特典",

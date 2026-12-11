@@ -55,7 +55,7 @@ Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,內嵌的字幕
 	admin := setupAdmin(t, h)
 	w := admin.do("POST", "/api/admin/anime/import", map[string]any{"subjectId": 1, "title": "測試", "source": src,
 		"mode": "link", "items": []map[string]any{{"source": video, "number": 1,
-			"subtitle": filepath.Join(src, "[Sub] Test - 01.tc.srt")}}})
+			"subtitles": []string{filepath.Join(src, "[Sub] Test - 01.tc.srt")}}}})
 	expect(t, w, http.StatusAccepted)
 	started := decode[struct{ WorkID, JobID int64 }](t, w)
 	waitJob(t, admin, started.JobID)
@@ -82,7 +82,7 @@ Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,內嵌的字幕
 	if pb.Mode != "hls" || len(pb.Audio) != 1 || pb.Audio[0].Language != "ja" || pb.DefaultAudio != pb.Audio[0].Index {
 		t.Fatalf("playback: %s", w.Body.String())
 	}
-	if len(pb.Subtitles) != 2 || pb.Subtitles[0].ID != "file" || pb.Subtitles[0].Script != "traditional" ||
+	if len(pb.Subtitles) != 2 || pb.Subtitles[0].ID != "f0" || pb.Subtitles[0].Script != "traditional" ||
 		!pb.Subtitles[0].Default || pb.Subtitles[1].Default || len(pb.Fonts) != 1 {
 		t.Fatalf("subtitles and fonts: %s", w.Body.String())
 	}
@@ -108,7 +108,7 @@ Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,內嵌的字幕
 	expect(t, admin.do("GET", url("hls/master.m3u8?audio=7"), nil), http.StatusNotFound)
 	expect(t, admin.do("GET", url("hls/src/x.ts"), nil), http.StatusUnprocessableEntity)
 
-	w = admin.do("GET", url("subtitles/file"), nil)
+	w = admin.do("GET", url("subtitles/f0"), nil)
 	expect(t, w, http.StatusOK)
 	if !strings.Contains(w.Body.String(), "外掛字幕") || !strings.Contains(w.Body.String(), "[Events]") {
 		t.Fatalf("srt as ass: %s", w.Body.String())

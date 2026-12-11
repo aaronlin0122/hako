@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -51,10 +52,12 @@ type PreviewFile struct {
 	Source string
 	Size   int64
 	// Number is the recognised episode; 0 when none.
-	Number   float64
-	Skip     bool
-	Reason   string
-	Subtitle string
+	Number float64
+	Skip   bool
+	Reason string
+	// Subtitles are the subtitle files that go with it, Traditional
+	// Chinese first.
+	Subtitles []string
 	// Target is the path under <library>/anime it would get.
 	Target string
 }
@@ -160,7 +163,7 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 			f.Number = n
 			seen[n] = true
 		}
-		f.Subtitle = matchSubtitle(v.path, f.Number, subs)
+		f.Subtitles = matchSubtitles(v.path, f.Number, subs)
 		if f.Number > 0 {
 			f.Target = targetPath(p.Folder, p.Title, f.Number, v.path)
 		}
@@ -268,10 +271,10 @@ func scanSource(source string) (videos []foundFile, subs []string, err error) {
 	return videos, subs, nil
 }
 
-// matchSubtitle finds the subtitle for a video: one whose name starts with
-// the video's name ("ep01.mkv" → "ep01.sc.ass"), or failing that the only
-// subtitle whose name gives the same episode number.
-func matchSubtitle(video string, number float64, subs []string) string {
+// matchSubtitles finds the subtitles for a video: those whose name starts
+// with the video's name ("ep01.mkv" → "ep01.sc.ass", "ep01.tc.ass"), or
+// failing that those in its folder whose name gives the same episode number.
+func matchSubtitles(video string, number float64, subs []string) []string {
 	base := strings.TrimSuffix(video, filepath.Ext(video))
 	var byName []string
 	for _, s := range subs {
@@ -280,10 +283,10 @@ func matchSubtitle(video string, number float64, subs []string) string {
 		}
 	}
 	if len(byName) > 0 {
-		return preferTraditional(byName)
+		return traditionalFirst(byName)
 	}
 	if number <= 0 {
-		return ""
+		return nil
 	}
 	var byNumber []string
 	for _, s := range subs {
@@ -291,25 +294,31 @@ func matchSubtitle(video string, number float64, subs []string) string {
 			byNumber = append(byNumber, s)
 		}
 	}
-	if len(byNumber) == 0 {
-		return ""
-	}
-	return preferTraditional(byNumber)
+	return traditionalFirst(byNumber)
 }
 
-// preferTraditional picks the Traditional Chinese track when there are
-// several ("tc", "cht", "繁").
-func preferTraditional(subs []string) string {
-	for _, s := range subs {
+// traditionalFirst sorts subtitles by name with the Traditional Chinese
+// ones ("tc", "cht", "繁") first, so the player picks one of those.
+func traditionalFirst(subs []string) []string {
+	traditional := func(s string) bool {
 		l := strings.ToLower(filepath.Base(s))
 		for _, tag := range []string{".tc.", ".cht.", "繁", ".zh-hant.", ".big5."} {
 			if strings.Contains(l, tag) {
-				return s
+				return true
 			}
 		}
+		return false
 	}
-	sort.Strings(subs)
-	return subs[0]
+	slices.SortFunc(subs, func(a, b string) int {
+		if ta, tb := traditional(a), traditional(b); ta != tb {
+			if ta {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a, b)
+	})
+	return subs
 }
 
 // targetPath is the episode's path under <library>/anime, with / separators.
@@ -330,9 +339,9 @@ func subtitleTarget(videoTarget, video, sub string) string {
 
 // ImportItem is one file the admin chose to add, as which episode.
 type ImportItem struct {
-	Source   string  `json:"source"`
-	Number   float64 `json:"number"`
-	Subtitle string  `json:"subtitle,omitempty"`
+	Source    string   `json:"source"`
+	Number    float64  `json:"number"`
+	Subtitles []string `json:"subtitles,omitempty"`
 }
 
 // ImportRequest adds files at Source to the work for SubjectID.
@@ -379,12 +388,12 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 			return 0, 0, ErrBadEpisodeNumber
 		}
 		numbers[it.Number] = true
-		for _, p := range []string{it.Source, it.Subtitle} {
-			if p != "" && !library.Within(root, p) {
+		for _, p := range append([]string{it.Source}, it.Subtitles...) {
+			if !library.Within(root, p) {
 				return 0, 0, ErrOutsideSource
 			}
 		}
-		if !IsVideo(it.Source) || (it.Subtitle != "" && !IsSubtitle(it.Subtitle)) {
+		if !IsVideo(it.Source) || slices.ContainsFunc(it.Subtitles, func(p string) bool { return !IsSubtitle(p) }) {
 			return 0, 0, ErrNoVideos
 		}
 	}
@@ -533,19 +542,40 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 	if err != nil {
 		return err
 	}
-	var subRel sql.NullString
-	if it.Subtitle != "" {
-		r := subtitleTarget(rel, it.Source, it.Subtitle)
-		if _, err := place.Place(ctx, it.Subtitle, filepath.Join(animeRoot, filepath.FromSlash(r)), mode, nil); err == nil {
-			subRel = sql.NullString{String: r, Valid: true}
+	var subs []string
+	for _, sub := range it.Subtitles {
+		r := subtitleTarget(rel, it.Source, sub)
+		if slices.Contains(subs, r) {
+			continue // two sources that would get one name
+		}
+		if _, err := place.Place(ctx, sub, filepath.Join(animeRoot, filepath.FromSlash(r)), mode, nil); err == nil {
+			subs = append(subs, r)
 		}
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO episodes
-		(work_id, number, path, size_bytes, subtitle_path, storage, source_path, added_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var episodeID int64
+	err = tx.QueryRowContext(ctx, `INSERT INTO episodes
+		(work_id, number, path, size_bytes, storage, source_path, added_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (work_id, number) DO UPDATE SET path = excluded.path, size_bytes = excluded.size_bytes,
-			subtitle_path = excluded.subtitle_path, storage = excluded.storage,
-			source_path = excluded.source_path, added_at = excluded.added_at`,
-		w.id, it.Number, rel, fi.Size(), subRel, string(storage), it.Source, time.Now().Unix())
-	return err
+			storage = excluded.storage, source_path = excluded.source_path, added_at = excluded.added_at
+		RETURNING id`,
+		w.id, it.Number, rel, fi.Size(), string(storage), it.Source, time.Now().Unix()).Scan(&episodeID)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM episode_subtitles WHERE episode_id = ?`, episodeID); err != nil {
+		return err
+	}
+	for i, r := range subs {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO episode_subtitles (episode_id, position, path) VALUES (?, ?, ?)`,
+			episodeID, i, r); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

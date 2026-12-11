@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -183,7 +184,9 @@ func TestPreviewRecognisesEpisodes(t *testing.T) {
 		t.Fatalf("found %d videos", len(got))
 	}
 	one := got["[Group] Frieren - 01 [1080p].mp4"]
-	if one.Number != 1 || one.Skip || filepath.Base(one.Subtitle) != "[Group] Frieren - 01 [1080p].tc.ass" ||
+	if one.Number != 1 || one.Skip || len(one.Subtitles) != 2 ||
+		filepath.Base(one.Subtitles[0]) != "[Group] Frieren - 01 [1080p].tc.ass" ||
+		filepath.Base(one.Subtitles[1]) != "[Group] Frieren - 01 [1080p].sc.ass" ||
 		one.Target != "葬送的芙莉蓮 (2023)/Season 01/葬送的芙莉蓮 - S01E01.mp4" {
 		t.Errorf("episode 1: %+v", one)
 	}
@@ -215,13 +218,15 @@ func TestImportThenWatch(t *testing.T) {
 	ep1 := filepath.Join(f.src, "Frieren - 01.mp4")
 	ep2 := filepath.Join(f.src, "Frieren - 02.mp4")
 	sub1 := filepath.Join(f.src, "Frieren - 01.tc.ass")
+	sub1sc := filepath.Join(f.src, "Frieren - 01.sc.ass")
+	writeFile(t, sub1sc, "simplified")
 	writeFile(t, ep1, "episode one")
 	writeFile(t, ep2, "episode two")
 	writeFile(t, sub1, "subtitle")
 
 	workID, jobID, err := f.svc.StartImport(ctx, ImportRequest{
 		SubjectID: 400602, Title: "葬送的芙莉蓮", Source: f.src, Mode: place.ModeCopy,
-		Items: []ImportItem{{Source: ep1, Number: 1, Subtitle: sub1}, {Source: ep2, Number: 2}},
+		Items: []ImportItem{{Source: ep1, Number: 1, Subtitles: []string{sub1, sub1sc}}, {Source: ep2, Number: 2}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -231,11 +236,30 @@ func TestImportThenWatch(t *testing.T) {
 	}
 	dir := filepath.Join(f.root, "anime", "葬送的芙莉蓮 (2023)", "Season 01")
 	if readFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E01.mp4")) != "episode one" ||
-		readFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E01.tc.ass")) != "subtitle" {
+		readFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E01.tc.ass")) != "subtitle" ||
+		readFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E01.sc.ass")) != "simplified" {
 		t.Fatal("files not in the library")
 	}
 	if readFile(t, ep1) != "episode one" {
 		t.Fatal("copy removed the source")
+	}
+	var ep1ID int64
+	if err := f.db.QueryRow(`SELECT id FROM episodes WHERE number = 1`).Scan(&ep1ID); err != nil {
+		t.Fatal(err)
+	}
+	pb, err := f.svc.Playback(ctx, ep1ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pb.Subtitles) != 2 || pb.Subtitles[0].ID != "f0" || pb.Subtitles[0].Script != "traditional" ||
+		!pb.Subtitles[0].Default || pb.Subtitles[1].Script != "simplified" || pb.Subtitles[1].Number != 2 {
+		t.Errorf("subtitle tracks: %+v", pb.Subtitles)
+	}
+	if path, err := f.svc.SubtitleFile(ctx, ep1ID, "f1"); err != nil || !strings.Contains(readFile(t, path), "simplified") {
+		t.Errorf("second subtitle file: %q %v", path, err)
+	}
+	if _, err := f.svc.SubtitleFile(ctx, ep1ID, "f2"); !errors.Is(err, ErrNoSuchTrack) {
+		t.Errorf("a file that is not there: %v", err)
 	}
 	if f.svc.lastMode(ctx) != place.ModeCopy {
 		t.Error("mode not remembered")

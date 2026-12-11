@@ -162,13 +162,13 @@ type previewInput struct {
 
 // PreviewFile is one video found at the source.
 type PreviewFile struct {
-	Source   string  `json:"source"`
-	Size     int64   `json:"size"`
-	Number   float64 `json:"number" doc:"Recognised episode, 0 if none"`
-	Skip     bool    `json:"skip"`
-	Reason   string  `json:"reason" enum:"extra,unknown_number,duplicate,already_have," doc:"Why it is skipped"`
-	Subtitle string  `json:"subtitle"`
-	Target   string  `json:"target" doc:"Path it would get under <library>/anime"`
+	Source    string   `json:"source"`
+	Size      int64    `json:"size"`
+	Number    float64  `json:"number" doc:"Recognised episode, 0 if none"`
+	Skip      bool     `json:"skip"`
+	Reason    string   `json:"reason" enum:"extra,unknown_number,duplicate,already_have," doc:"Why it is skipped"`
+	Subtitles []string `json:"subtitles" doc:"Subtitle files that go with it, Traditional Chinese first"`
+	Target    string   `json:"target" doc:"Path it would get under <library>/anime"`
 }
 
 type previewOutput struct {
@@ -191,9 +191,9 @@ type previewOutput struct {
 
 // ImportItem is one file to add.
 type ImportItem struct {
-	Source   string  `json:"source"`
-	Number   float64 `json:"number"`
-	Subtitle string  `json:"subtitle,omitempty"`
+	Source    string   `json:"source"`
+	Number    float64  `json:"number"`
+	Subtitles []string `json:"subtitles,omitempty" maxItems:"20"`
 }
 
 type importInput struct {
@@ -428,9 +428,12 @@ func (s *server) registerAnimeAdmin() {
 		b.Metadata = p.Metadata
 		b.Files = make([]PreviewFile, 0, len(p.Files))
 		for _, f := range p.Files {
+			if f.Subtitles == nil {
+				f.Subtitles = []string{}
+			}
 			b.Files = append(b.Files, PreviewFile{
 				Source: f.Source, Size: f.Size, Number: f.Number, Skip: f.Skip, Reason: f.Reason,
-				Subtitle: f.Subtitle, Target: f.Target,
+				Subtitles: f.Subtitles, Target: f.Target,
 			})
 		}
 		return out, nil
@@ -447,7 +450,7 @@ func (s *server) registerAnimeAdmin() {
 	}, func(ctx context.Context, in *importInput) (*importOutput, error) {
 		items := make([]anime.ImportItem, 0, len(in.Body.Items))
 		for _, it := range in.Body.Items {
-			items = append(items, anime.ImportItem{Source: it.Source, Number: it.Number, Subtitle: it.Subtitle})
+			items = append(items, anime.ImportItem{Source: it.Source, Number: it.Number, Subtitles: it.Subtitles})
 		}
 		workID, jobID, err := s.deps.Anime.StartImport(ctx, anime.ImportRequest{
 			SubjectID: in.Body.SubjectID, Title: in.Body.Title, Source: in.Body.Source,

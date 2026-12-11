@@ -90,12 +90,12 @@ type AudioTrack struct {
 	Language string
 }
 
-// SubtitleTrack is a subtitle the player renders: "file" for the
+// SubtitleTrack is a subtitle the player renders: "f<n>" for the n-th
 // subtitle file next to the video, "s<n>" for stream n inside it.
 type SubtitleTrack struct {
 	ID string
-	// Number is the stream's place among the embedded subtitles, from 1; 0
-	// for the file.
+	// Number is the track's place among the subtitle files, or among the
+	// embedded subtitles, from 1.
 	Number   int
 	Title    string
 	Language string
@@ -105,18 +105,18 @@ type SubtitleTrack struct {
 	Default bool
 }
 
-// episodeFile is an episode's video and subtitle on disk.
+// episodeFile is an episode's video and subtitles on disk.
 type episodeFile struct {
-	id       int64
-	video    string
-	subtitle string
-	size     int64
-	mtime    int64
+	id        int64
+	video     string
+	subtitles []string
+	size      int64
+	mtime     int64
 }
 
 func (s *Service) episodeFile(ctx context.Context, id int64) (*episodeFile, error) {
-	var path, sub sql.NullString
-	err := s.db.QueryRowContext(ctx, `SELECT path, subtitle_path FROM episodes WHERE id = ?`, id).Scan(&path, &sub)
+	var path sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT path FROM episodes WHERE id = ?`, id).Scan(&path)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && !path.Valid) {
 		return nil, ErrEpisodeNotFound
 	}
@@ -133,10 +133,19 @@ func (s *Service) episodeFile(ctx context.Context, id int64) (*episodeFile, erro
 		return nil, ErrFileMissing
 	}
 	f.size, f.mtime = fi.Size(), fi.ModTime().UnixNano()
-	if sub.Valid {
-		f.subtitle = filepath.Join(root, filepath.FromSlash(sub.String))
+	rows, err := s.db.QueryContext(ctx, `SELECT path FROM episode_subtitles WHERE episode_id = ? ORDER BY position`, id)
+	if err != nil {
+		return nil, err
 	}
-	return f, nil
+	defer rows.Close()
+	for rows.Next() {
+		var sub string
+		if err := rows.Scan(&sub); err != nil {
+			return nil, err
+		}
+		f.subtitles = append(f.subtitles, filepath.Join(root, filepath.FromSlash(sub)))
+	}
+	return f, rows.Err()
 }
 
 // cacheDir holds what is made from one episode's file: subtitles as ASS,
@@ -223,9 +232,11 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 		return nil, err
 	}
 	p := &Playback{DefaultAudio: -1}
-	if f.subtitle != "" && (isASS(f.subtitle) || s.tools() != nil) {
-		name := strings.TrimSuffix(filepath.Base(f.subtitle), filepath.Ext(f.subtitle))
-		p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "file", Script: scriptOf(name)})
+	for i, sub := range f.subtitles {
+		if isASS(sub) || s.tools() != nil {
+			name := strings.TrimSuffix(filepath.Base(sub), filepath.Ext(sub))
+			p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "f" + strconv.Itoa(i), Number: i + 1, Script: scriptOf(name)})
+		}
 	}
 	if s.tools() == nil {
 		// Without ffmpeg only files the browser plays on its own work.
@@ -322,7 +333,7 @@ func markDefaultSubtitle(subs []SubtitleTrack) {
 	}
 	pick := -1
 	for i, t := range subs {
-		if t.ID == "file" {
+		if strings.HasPrefix(t.ID, "f") {
 			pick = i
 			break
 		}
@@ -352,25 +363,26 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 	if err != nil {
 		return "", err
 	}
-	if track == "file" {
-		if f.subtitle == "" {
+	if n, err := strconv.Atoi(strings.TrimPrefix(track, "f")); err == nil && strings.HasPrefix(track, "f") {
+		if n < 0 || n >= len(f.subtitles) {
 			return "", ErrNoSuchTrack
 		}
+		sub := f.subtitles[n]
 		// Key the cache by the subtitle's own time, so a replaced
 		// subtitle file shows up without re-probing the video.
-		fi, err := os.Stat(f.subtitle)
+		fi, err := os.Stat(sub)
 		if err != nil {
 			return "", ErrFileMissing
 		}
-		dst := filepath.Join(s.cacheDir(id), "subs", "file-"+strconv.FormatInt(fi.ModTime().UnixNano(), 36)+".ass")
+		dst := filepath.Join(s.cacheDir(id), "subs", track+"-"+strconv.FormatInt(fi.ModTime().UnixNano(), 36)+".ass")
 		return dst, s.ensure(id, dst, func() error {
-			if isASS(f.subtitle) {
-				return media.ASSFromFile(f.subtitle, dst)
+			if isASS(sub) {
+				return media.ASSFromFile(sub, dst)
 			}
 			if s.tools() == nil {
 				return media.ErrNoFFmpeg
 			}
-			return s.tools().SubtitleFromSRT(ctx, f.subtitle, dst)
+			return s.tools().SubtitleFromSRT(ctx, sub, dst)
 		})
 	}
 	n, err := strconv.Atoi(strings.TrimPrefix(track, "s"))

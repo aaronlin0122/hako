@@ -25,10 +25,10 @@ export function audioLabel(t: AudioTrack): string {
 }
 
 export function subtitleLabel(t: SubtitleTrack): string {
-  if (t.id === 'file') {
+  if (t.id.startsWith('f')) {
     if (t.script === 'traditional') return m.track_file_traditional();
     if (t.script === 'simplified') return m.track_file_simplified();
-    return m.track_file();
+    return t.number > 1 ? m.track_file_number({ number: t.number }) : m.track_file();
   }
   return named(t.title, t.language) || m.track_embedded({ number: t.number });
 }
