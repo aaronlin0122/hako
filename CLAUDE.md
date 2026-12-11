@@ -59,4 +59,4 @@ Claude is the only one working in this repo (decided 2026-12-09). The owner does
 
 - Commit straight to `main` and push. Before every push, run every check in the Commands section above; CI runs the same set again on the push.
 - If CI on `main` goes red, the next push fixes it, before any other work.
-- Releases: when a phase is finished and CI on that commit is green, Claude tags `vX.Y.Z`, which builds `hako.exe`, and tells the owner. The PC only offers the update; the owner still clicks to install it.
+- Releases: when a phase is finished, Claude raises the version in `VERSION` (`X.Y.Z`, no `v`) in a commit to `main`. Once CI on that commit is green, the Release workflow tags it `vX.Y.Z`, builds `hako.exe` and publishes the release; Claude then tells the owner. Sessions cannot push tags, so never tag by hand. The PC only offers the update; the owner still clicks to install it.

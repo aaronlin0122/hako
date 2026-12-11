@@ -1,40 +1,73 @@
 name: Release
 
+# A release is made from VERSION: when CI passes on a main commit whose
+# VERSION names a release that does not exist yet, this tags that commit and
+# publishes it. Releasing is a commit that changes VERSION; no tag is pushed.
 on:
-  push:
-    tags: ['v*']
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: write
 
+concurrency: release
+
 jobs:
   release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(tr -d '[:space:]' < VERSION)"
+          if ! [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "VERSION must be MAJOR.MINOR.PATCH, got ${tag#v}" >&2
+            exit 1
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$tag is already released"
+          else
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.tag
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: pnpm/action-setup@v6
+      - if: steps.version.outputs.tag
+        uses: pnpm/action-setup@v6
         with:
           package_json_file: web/package.json
-      - uses: actions/setup-node@v7
+      - if: steps.version.outputs.tag
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - name: build web
+        if: steps.version.outputs.tag
         working-directory: web
         run: |
           pnpm install --frozen-lockfile
           pnpm exec vp build
       - name: build hako.exe
+        if: steps.version.outputs.tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
-            -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o hako.exe ./cmd/hako
+            -ldflags "-s -w -X main.version=${TAG}" -o hako.exe ./cmd/hako
       # hako plays mkv and transcodes through ffmpeg.exe and ffprobe.exe next
       # to hako.exe: the newest release build (GPL, static) from BtbN.
       - name: fetch ffmpeg
+        if: steps.version.outputs.tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -49,14 +82,18 @@ jobs:
           cp "$(find ffmpeg-dl -name LICENSE.txt | head -n 1)" ffmpeg-LICENSE.txt
           basename "$zip" .zip > ffmpeg-version.txt
       - name: checksums
+        if: steps.version.outputs.tag
         run: sha256sum hako.exe ffmpeg.exe ffprobe.exe > checksums.txt
       - name: publish
+        if: steps.version.outputs.tag
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           cat > notes.md <<EOF
           Put ffmpeg.exe and ffprobe.exe in the same folder as hako.exe.
           They come from $(cat ffmpeg-version.txt) by BtbN/FFmpeg-Builds (GPL; licence in ffmpeg-LICENSE.txt, sources at https://github.com/BtbN/FFmpeg-Builds).
           EOF
-          gh release create "$GITHUB_REF_NAME" hako.exe ffmpeg.exe ffprobe.exe ffmpeg-LICENSE.txt checksums.txt \
+          gh release create "$TAG" --target "$SHA" hako.exe ffmpeg.exe ffprobe.exe ffmpeg-LICENSE.txt checksums.txt \
             --notes-file notes.md --generate-notes
