@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, type AdminWork } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { Pills } from '@/components/ui/pills';
 import { Poster } from '@/features/anime/Poster';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -14,11 +15,13 @@ import { WorkDialog } from './WorkDialog';
 export function WorksPage() {
   const { data: works } = useSuspenseQuery($api.queryOptions('get', '/admin/anime/works'));
   const [filter, setFilter] = useState('');
+  const [onlyTrouble, setOnlyTrouble] = useState(false);
   const [open, setOpen] = useState<AdminWork>();
+  const trouble = works.filter(inTrouble);
   const needle = filter.trim().toLowerCase();
-  const shown = needle
-    ? works.filter((w) => `${w.title} ${w.originalTitle} ${w.folder}`.toLowerCase().includes(needle))
-    : works;
+  const shown = (onlyTrouble ? trouble : works).filter(
+    (w) => !needle || `${w.title} ${w.originalTitle} ${w.folder}`.toLowerCase().includes(needle),
+  );
 
   return (
     <div className="flex max-w-[880px] flex-col gap-5">
@@ -43,6 +46,17 @@ export function WorksPage() {
         </Link>
       </div>
 
+      {trouble.length > 0 && (
+        <Pills
+          label={m.works_show()}
+          options={[
+            { value: 'all', label: m.works_show_all(), count: works.length },
+            { value: 'trouble', label: m.works_show_trouble(), count: trouble.length },
+          ]}
+          value={onlyTrouble && trouble.length > 0 ? 'trouble' : 'all'}
+          onChange={(v) => setOnlyTrouble(v === 'trouble')}
+        />
+      )}
       {works.length === 0 ? (
         <p className="text-fg-subtle">{m.works_none()}</p>
       ) : shown.length === 0 ? (
@@ -57,6 +71,11 @@ export function WorksPage() {
       {open && <WorkDialog work={open} onClose={() => setOpen(undefined)} />}
     </div>
   );
+}
+
+/** A work with an episode whose file is gone or cannot be read. */
+function inTrouble(w: AdminWork): boolean {
+  return w.missing > 0 || w.unreadable > 0;
 }
 
 function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void }) {
@@ -78,7 +97,7 @@ function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void 
           {w.title}
         </Link>
         <span className="truncate text-[13px] text-fg-subtle">{facts.join(' · ')}</span>
-        {(w.missing > 0 || w.unreadable > 0) && (
+        {inTrouble(w) && (
           <span className="text-[13px] text-accent">
             {[
               w.missing > 0 ? m.works_missing({ count: w.missing }) : '',

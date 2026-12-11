@@ -2,7 +2,8 @@ import { cn } from '@/lib/cn';
 
 type PillsProps<T extends string | number> = {
   label: string;
-  options: readonly { value: T; label: string }[];
+  /** count, when given, follows the label in a lighter face. */
+  options: readonly { value: T; label: string; count?: number }[];
   value: T;
   onChange: (value: T) => void;
 };
@@ -31,6 +32,9 @@ export function Pills<T extends string | number>({ label, options, value, onChan
             className={chip(on)}
           >
             {o.label}
+            {o.count !== undefined && (
+              <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-faint')}>{o.count}</span>
+            )}
           </button>
         );
       })}
