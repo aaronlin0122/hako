@@ -38,7 +38,7 @@ export function WorksPage() {
             onChange={(e) => setFilter(e.target.value)}
             placeholder={m.works_filter()}
             aria-label={m.works_filter()}
-            className="h-10 w-56 rounded-xl border border-line bg-raised px-3 outline-none focus:border-accent-muted"
+            className="h-10 w-56 rounded-xl border border-line bg-raised px-3 outline-none focus:border-accent"
           />
         )}
         <Link to="/admin/anime/import" className={buttonVariants()}>

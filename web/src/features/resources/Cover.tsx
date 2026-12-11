@@ -11,7 +11,7 @@ export function Cover({ src, category, className }: CoverProps) {
       {src ? (
         <img src={src} alt="" loading="lazy" className="size-full object-cover" />
       ) : (
-        <div className="grid size-full place-items-center text-lg font-semibold text-fg-faint">
+        <div className="grid size-full place-items-center text-lg font-semibold text-fg-subtle">
           {categoryLabel(category)}
         </div>
       )}

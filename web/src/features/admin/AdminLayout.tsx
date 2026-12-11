@@ -28,7 +28,7 @@ const place = cn(
 
 function Group({ label }: { label: string }) {
   return (
-    <span className="hidden px-3 pt-5 pb-1 text-[12px] font-medium tracking-wide text-fg-faint lg:block">{label}</span>
+    <span className="hidden px-3 pt-5 pb-1 text-[12px] font-medium tracking-wide text-fg-subtle lg:block">{label}</span>
   );
 }
 

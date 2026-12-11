@@ -108,13 +108,15 @@ function SearchButton() {
     <>
       <button
         type="button"
-        aria-label={m.search_title()}
+        aria-keyshortcuts="Control+K"
         onClick={() => setOpen(true)}
         className="flex h-9 cursor-pointer items-center gap-2 rounded-full text-fg-subtle transition-colors hover:text-fg max-md:w-9 max-md:justify-center md:w-56 md:border md:border-line md:bg-raised md:px-3"
       >
         <IconSearch size={18} />
-        <span className="hidden flex-1 text-left text-[14px] md:inline">{m.search_title()}</span>
-        <kbd className="hidden rounded border border-line px-1.5 text-[11px] md:inline">Ctrl K</kbd>
+        <span className="flex-1 text-left text-[14px] max-md:sr-only">{m.search_title()}</span>
+        <kbd aria-hidden className="hidden rounded border border-line px-1.5 text-[11px] md:inline">
+          Ctrl K
+        </kbd>
       </button>
       <SearchDialog open={open} onClose={() => setOpen(false)} />
     </>

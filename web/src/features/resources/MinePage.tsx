@@ -31,7 +31,7 @@ export function MinePage() {
               {formatBytes(data.usedBytes)} / {formatBytes(data.quotaBytes)}
             </span>
           </div>
-          <ProgressBar value={Math.min(1, data.usedBytes / data.quotaBytes)} />
+          <ProgressBar label={m.mine_quota()} value={Math.min(1, data.usedBytes / data.quotaBytes)} />
         </div>
       )}
       {data.resources.length === 0 ? (

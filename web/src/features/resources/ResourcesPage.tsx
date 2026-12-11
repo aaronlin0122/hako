@@ -91,7 +91,9 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
               >
                 {c.label}
                 {c.count !== undefined && (
-                  <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-faint')}>{c.count}</span>
+                  <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-subtle')}>
+                    {c.count}
+                  </span>
                 )}
               </button>
             );

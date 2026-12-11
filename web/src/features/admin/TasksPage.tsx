@@ -78,7 +78,7 @@ export function JobRow({ job: j }: { job: Job }) {
       </div>
       {j.status === 'running' && j.totalUnits > 0 && (
         <div className="flex items-center gap-3">
-          <ProgressBar value={j.doneUnits / j.totalUnits} className="max-w-[320px] flex-1" />
+          <ProgressBar label={m.tasks_progress()} value={j.doneUnits / j.totalUnits} className="max-w-[320px] flex-1" />
           <span className="text-[13px] text-fg-subtle tabular-nums">
             {j.doneUnits} / {j.totalUnits}
           </span>

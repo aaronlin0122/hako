@@ -128,7 +128,9 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
                   </Button>
                 )}
               </div>
-              {it.state === 'sending' && <ProgressBar value={it.file.size > 0 ? it.sent / it.file.size : 0} />}
+              {it.state === 'sending' && (
+                <ProgressBar label={m.upload_progress()} value={it.file.size > 0 ? it.sent / it.file.size : 0} />
+              )}
               {it.error && (
                 <span role="alert" className="text-[13px] text-accent">
                   {it.error}

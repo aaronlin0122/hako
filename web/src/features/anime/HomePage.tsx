@@ -152,6 +152,7 @@ function Hero({ item }: { item: ContinueItem }) {
           </span>
           {item.position > 0 && (
             <ProgressBar
+              label={m.common_watch_progress()}
               value={watchedFraction(item.position, item.duration)}
               className="max-w-[300px] bg-on-scrim/25"
             />
@@ -258,6 +259,7 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
         </span>
         {item.position > 0 && (
           <ProgressBar
+            label={m.common_watch_progress()}
             value={watchedFraction(item.position, item.duration)}
             className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
           />

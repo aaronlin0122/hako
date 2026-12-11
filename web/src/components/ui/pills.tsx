@@ -33,7 +33,7 @@ export function Pills<T extends string | number>({ label, options, value, onChan
           >
             {o.label}
             {o.count !== undefined && (
-              <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-faint')}>{o.count}</span>
+              <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-subtle')}>{o.count}</span>
             )}
           </button>
         );

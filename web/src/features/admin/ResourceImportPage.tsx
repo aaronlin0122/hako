@@ -133,7 +133,7 @@ function Progress({ resourceId, jobId, onAgain }: { resourceId: number; jobId: n
                 : m.progress_waiting()}
           </span>
         </div>
-        <ProgressBar value={status === 'done' ? 1 : total > 0 ? done / total : 0} />
+        <ProgressBar label={m.common_import_progress()} value={status === 'done' ? 1 : total > 0 ? done / total : 0} />
       </div>
       {job.data?.error && (
         <p role="alert" className="text-accent">

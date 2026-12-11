@@ -34,7 +34,7 @@ export function ImportPage({ source }: { source?: string }) {
             <li
               key={label}
               aria-current={i === current ? 'step' : undefined}
-              className={cn(i === current ? 'font-semibold text-fg' : i < current ? 'text-fg-muted' : 'text-fg-faint')}
+              className={cn(i === current ? 'font-semibold text-fg' : i < current ? 'text-fg-muted' : 'text-fg-subtle')}
             >
               {i + 1}　{label}
             </li>

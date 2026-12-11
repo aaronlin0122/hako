@@ -89,7 +89,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
             </div>
             {finished > 0 && (
               <div className="flex items-center gap-3">
-                <ProgressBar value={finished / total} className="w-[220px]" />
+                <ProgressBar label={m.common_watch_progress()} value={finished / total} className="w-[220px]" />
                 <span className="text-[13px] text-fg-subtle">{m.anime_finished_count({ finished, total })}</span>
               </div>
             )}
@@ -172,7 +172,7 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
         {e.thumbnail ? (
           <img src={`/api/anime/episodes/${e.id}/thumbnail`} alt="" loading="lazy" className="size-full object-cover" />
         ) : (
-          <span className="grid size-full place-items-center text-[34px] font-bold text-fg-faint tabular-nums">
+          <span className="grid size-full place-items-center text-[34px] font-bold text-fg-subtle tabular-nums">
             {number}
           </span>
         )}
@@ -191,6 +191,7 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
         )}
         {!e.finished && e.position > 0 && (
           <ProgressBar
+            label={m.common_watch_progress()}
             value={watchedFraction(e.position, e.durationSeconds)}
             className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
           />
@@ -206,7 +207,7 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
             {e.title}
           </span>
         )}
-        <span className="text-[12px] text-fg-faint">{info}</span>
+        <span className="text-[12px] text-fg-subtle">{info}</span>
       </div>
     </>
   );

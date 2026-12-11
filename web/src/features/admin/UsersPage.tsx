@@ -61,7 +61,9 @@ function UserTable() {
             <th className="py-2.5 font-medium">{m.users_col_permissions()}</th>
             <th className="py-2.5 font-medium">{m.users_col_last_login()}</th>
             <th className="py-2.5 font-medium">{m.users_col_devices()}</th>
-            <th className="py-2.5" />
+            <th className="py-2.5">
+              <span className="sr-only">{m.users_col_actions()}</span>
+            </th>
           </tr>
         </thead>
         {/* On phones each person stacks: name beside the buttons, then what
