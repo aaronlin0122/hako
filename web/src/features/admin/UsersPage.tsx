@@ -54,8 +54,8 @@ function UserTable() {
 
   return (
     <div className="overflow-x-auto rounded-2xl border border-line bg-raised">
-      <table className="w-full min-w-[640px] border-collapse text-left [&_td]:px-4 [&_th]:px-4">
-        <thead>
+      <table className="w-full border-collapse text-left max-md:block md:min-w-[640px] md:[&_td]:px-4 md:[&_th]:px-4">
+        <thead className="max-md:hidden">
           <tr className="border-b border-line text-[13px] text-fg-subtle">
             <th className="py-2.5 font-medium">{m.users_col_name()}</th>
             <th className="py-2.5 font-medium">{m.users_col_permissions()}</th>
@@ -64,10 +64,15 @@ function UserTable() {
             <th className="py-2.5" />
           </tr>
         </thead>
-        <tbody>
+        {/* On phones each person stacks: name beside the buttons, then what
+            they may do, then when they last logged in and on how many devices. */}
+        <tbody className="max-md:block">
           {users.map((u) => (
-            <tr key={u.id} className="border-b border-line-soft last:border-b-0">
-              <td className="py-3.5">
+            <tr
+              key={u.id}
+              className="border-b border-line-soft last:border-b-0 max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3 max-md:[&>td]:p-0"
+            >
+              <td className="py-3.5 max-md:col-start-1 max-md:row-start-1">
                 <div className="flex items-center gap-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-avatar font-semibold text-on-avatar">
                     {initial(u.displayName)}
@@ -78,12 +83,24 @@ function UserTable() {
                   </div>
                 </div>
               </td>
-              <td className="py-3.5 text-fg-muted">{u.disabled ? m.users_disabled() : permissionSummary(u)}</td>
-              <td className="py-3.5 text-fg-muted">
-                {u.lastLoginAt ? formatWhen(u.lastLoginAt) : m.users_never_logged_in()}
+              <td className="py-3.5 text-fg-muted max-md:col-span-2 max-md:pt-1.5">
+                {u.disabled ? m.users_disabled() : permissionSummary(u)}
               </td>
-              <td className="py-3.5 text-fg-muted">{u.activeSessions}</td>
-              <td className="py-3.5 text-right">
+              <td className="py-3.5 text-fg-muted max-md:text-[13px]">
+                {u.lastLoginAt ? (
+                  <>
+                    <span className="md:hidden">{m.users_last_login_at({ when: formatWhen(u.lastLoginAt) })}</span>
+                    <span className="max-md:hidden">{formatWhen(u.lastLoginAt)}</span>
+                  </>
+                ) : (
+                  m.users_never_logged_in()
+                )}
+              </td>
+              <td className="py-3.5 text-fg-muted max-md:text-right max-md:text-[13px]">
+                <span className="md:hidden">{m.users_devices_count({ count: u.activeSessions })}</span>
+                <span className="max-md:hidden">{u.activeSessions}</span>
+              </td>
+              <td className="py-3.5 text-right max-md:col-start-2 max-md:row-start-1">
                 {u.role === 'friend' && (
                   <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>
                     {m.common_edit()}

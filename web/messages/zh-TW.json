@@ -707,6 +707,8 @@
   "users_col_permissions": "權限",
   "users_col_last_login": "最後登入",
   "users_col_devices": "登入中的裝置",
+  "users_last_login_at": "{when} 登入",
+  "users_devices_count": "{count} 台裝置登入中",
   "users_disabled": "已停用",
   "users_never_logged_in": "還沒登入過",
   "users_enable": "重新啟用",
