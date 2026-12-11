@@ -4,7 +4,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { $api } from '@/api/client';
 import { IconAnime, IconBox, IconUser } from '@/components/ui/icons';
-import { formatClock, formatEpisode, formatWhen } from '@/lib/format';
+import { formatBytes, formatClock, formatEpisode, formatWhen } from '@/lib/format';
 import { getLocale } from '@/paraglide/runtime';
 import { m } from '@/paraglide/messages';
 import { AttentionList } from './AttentionList';
@@ -97,11 +97,23 @@ function Stats() {
   const resources = useQuery($api.queryOptions('get', '/resources', { params: { query: {} } }));
   const users = useQuery($api.queryOptions('get', '/admin/users'));
   const backup = useQuery($api.queryOptions('get', '/admin/backup'));
+  const library = useQuery($api.queryOptions('get', '/admin/library'));
   const c = resources.data?.counts;
+  const used = works.data?.reduce((sum, w) => sum + w.sizeBytes, 0);
+  const free = library.data?.freeBytes;
   const last = backup.data?.copies[0];
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Stat to="/admin/anime" label={m.overview_stat_anime()} value={count(works.data?.length)} />
+      <Stat
+        to="/admin/anime"
+        label={m.overview_stat_anime()}
+        value={count(works.data?.length)}
+        hint={
+          used !== undefined && free
+            ? m.overview_stat_anime_hint({ used: formatBytes(used), free: formatBytes(free) })
+            : undefined
+        }
+      />
       <Stat
         to="/resources"
         label={m.overview_stat_resources()}
@@ -127,7 +139,13 @@ function Stats() {
   );
 }
 
-function Stat({ label, value, small, ...link }: LinkProps & { label: string; value: string; small?: boolean }) {
+function Stat({
+  label,
+  value,
+  small,
+  hint,
+  ...link
+}: LinkProps & { label: string; value: string; small?: boolean; hint?: string }) {
   return (
     <Link
       {...link}
@@ -137,6 +155,7 @@ function Stat({ label, value, small, ...link }: LinkProps & { label: string; val
       <span className={small ? 'text-lg font-semibold' : 'text-[28px] leading-tight font-bold tabular-nums'}>
         {value}
       </span>
+      {hint && <span className="text-[12px] text-fg-subtle">{hint}</span>}
     </Link>
   );
 }

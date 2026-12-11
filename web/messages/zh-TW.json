@@ -391,6 +391,7 @@
   "attention_ffmpeg_failed": "ffmpeg 下載失敗：{reason}",
   "overview_actions": "常用",
   "overview_stat_anime": "動漫",
+  "overview_stat_anime_hint": "佔 {used}，硬碟還有 {free}",
   "overview_stat_resources": "資源",
   "overview_stat_users": "使用者",
   "overview_stat_backup": "最近備份",
