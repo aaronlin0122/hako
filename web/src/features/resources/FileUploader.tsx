@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useBlocker } from '@tanstack/react-router';
 import { invalidatePaths } from '@/api/queries';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { cn } from '@/lib/cn';
 import { formatBytes } from '@/lib/format';
@@ -54,6 +56,10 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
     const added = files.map((f): Item => ({ ...f, sent: 0, state: 'waiting' }));
     setItems((list) => [...list.filter((it) => it.state !== 'done'), ...added]);
   };
+
+  const pending = items.filter((it) => it.state === 'waiting' || it.state === 'sending');
+  // Leaving the page stops the upload, so ask first.
+  const blocker = useBlocker({ shouldBlockFn: () => true, disabled: pending.length === 0, withResolver: true });
 
   const retry = (index: number) =>
     setItems((list) =>
@@ -108,6 +114,16 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
         />
         <span className="text-[13px] text-fg-subtle">{m.upload_resume_hint()}</span>
       </div>
+      {items.length > 1 && (
+        <p className="text-[13px] text-fg-muted tabular-nums">
+          {m.upload_summary({
+            done: items.filter((it) => it.state === 'done').length,
+            count: items.length,
+            sent: formatBytes(items.reduce((n, it) => n + (it.state === 'done' ? it.file.size : it.sent), 0)),
+            size: formatBytes(items.reduce((n, it) => n + it.file.size, 0)),
+          })}
+        </p>
+      )}
       {items.length > 0 && (
         <ul className="flex flex-col">
           {items.map((it, i) => (
@@ -139,6 +155,17 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
           ))}
         </ul>
       )}
+      <Dialog open={blocker.status === 'blocked'} onClose={() => blocker.reset?.()} title={m.upload_leave_title()}>
+        <p>{m.upload_leave_explain({ count: pending.length })}</p>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => blocker.reset?.()}>
+            {m.upload_leave_stay()}
+          </Button>
+          <Button variant="danger" onClick={() => blocker.proceed?.()}>
+            {m.upload_leave_go()}
+          </Button>
+        </div>
+      </Dialog>
     </section>
   );
 }
