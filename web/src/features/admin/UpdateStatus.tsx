@@ -56,6 +56,14 @@ export function UpdateStatus() {
           </a>
         )}
       </div>
+      {u.managed && !busy && (
+        <div className="flex items-center gap-3 text-[13px] text-fg-subtle">
+          {u.checkedAt && <span>{m.settings_update_checked({ when: formatWhen(u.checkedAt) })}</span>}
+          <Button variant="ghost" size="sm" disabled={check.isPending} onClick={() => check.mutate({})}>
+            {check.isPending ? m.settings_update_checking() : m.settings_update_check()}
+          </Button>
+        </div>
+      )}
       {u.state === 'downloading' && (
         <>
           <span className="text-fg">
@@ -98,29 +106,37 @@ export function UpdateStatus() {
           </p>
         </>
       )}
-      {u.managed && !busy && <GitHubToken update={u} onSaved={set.onSuccess} />}
-      {u.managed && !busy && (
-        <div className="flex items-center gap-3 text-[13px] text-fg-subtle">
-          {u.checkedAt && <span>{m.settings_update_checked({ when: formatWhen(u.checkedAt) })}</span>}
-          <Button variant="ghost" size="sm" disabled={check.isPending} onClick={() => check.mutate({})}>
-            {check.isPending ? m.settings_update_checking() : m.settings_update_check()}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }
 
 const createTokenURL = 'https://github.com/settings/personal-access-tokens/new';
 
-type GitHubTokenProps = { update: UpdateInfo; onSaved: (data: UpdateInfo) => void };
-
 /**
- * The token that lets hako see its releases: the repository is private.
- * Asked for when GitHub does not show them; otherwise shown with its expiry.
+ * The token that lets hako see its releases (the repository is private), as
+ * its own row of the system list, apart from the update buttons. Asked for
+ * when GitHub does not show them; otherwise shown with its expiry.
  */
-function GitHubToken({ update: u, onSaved }: GitHubTokenProps) {
+export function UpdateToken() {
+  const { data: u } = useSuspenseQuery(updateQuery);
+  const queryClient = useQueryClient();
+  const busy = u.state === 'downloading' || u.state === 'waiting' || u.state === 'restarting';
+  if (!u.managed || busy || (!u.tokenSet && !u.tokenNeeded)) return null;
+  return (
+    <>
+      <dt>{m.settings_update_token()}</dt>
+      <dd>
+        <TokenEditor update={u} onSaved={(data) => queryClient.setQueryData(updateQuery.queryKey, data)} />
+      </dd>
+    </>
+  );
+}
+
+type TokenEditorProps = { update: UpdateInfo; onSaved: (data: UpdateInfo) => void };
+
+function TokenEditor({ update: u, onSaved }: TokenEditorProps) {
   const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [token, setToken] = useState('');
   const save = $api.useMutation('put', '/admin/update/token', {
     onSuccess: (data) => {
@@ -132,25 +148,34 @@ function GitHubToken({ update: u, onSaved }: GitHubTokenProps) {
 
   if (u.tokenSet && !u.tokenNeeded && !editing) {
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-fg-subtle">
-        <span className={u.tokenExpiring ? 'text-accent' : undefined}>
+      <div className="flex flex-col items-start gap-2.5">
+        <span className={u.tokenExpiring ? 'text-accent' : 'text-fg'}>
           {u.tokenExpires
             ? u.tokenExpiring
               ? m.settings_update_token_expiring({ date: formatDate(u.tokenExpires) })
               : m.settings_update_token_until({ date: formatDate(u.tokenExpires) })
             : m.settings_update_token_set()}
         </span>
-        <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-          {m.settings_update_token_change()}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={save.isPending}
-          onClick={() => save.mutate({ body: { token: '' } })}
-        >
-          {m.settings_update_token_remove()}
-        </Button>
+        {removing ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[13px] text-fg-subtle">{m.settings_update_token_remove_confirm()}</span>
+            <Button size="sm" variant="outline" onClick={() => setRemoving(false)}>
+              {m.common_cancel()}
+            </Button>
+            <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ body: { token: '' } })}>
+              {m.settings_update_token_remove()}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-3">
+            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+              {m.settings_update_token_change()}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setRemoving(true)}>
+              {m.settings_update_token_remove()}
+            </Button>
+          </div>
+        )}
       </div>
     );
   }

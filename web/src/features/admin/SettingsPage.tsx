@@ -13,7 +13,7 @@ import { NetworkSection } from './NetworkSection';
 import { SecuritySection } from './SecuritySection';
 import { SharesSection } from './SharesSection';
 import { TmdbSection } from './TmdbSection';
-import { UpdateStatus } from './UpdateStatus';
+import { UpdateStatus, UpdateToken } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
 
 const panel = cn(card, 'p-5 shadow-card md:p-6');
@@ -77,6 +77,7 @@ export function SettingsPage() {
             <dd>
               <UpdateStatus />
             </dd>
+            <UpdateToken />
             <dt>{m.settings_backup()}</dt>
             <dd>
               <BackupStatus />
