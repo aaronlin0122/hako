@@ -67,7 +67,7 @@ export function JobRow({ job: j }: { job: Job }) {
           className={cn(
             'rounded-full px-2.5 py-0.5 text-[12px]',
             j.status === 'failed'
-              ? 'bg-accent/15 text-accent'
+              ? 'bg-danger-bg text-accent'
               : j.status === 'done'
                 ? 'text-fg-subtle'
                 : 'bg-surface text-fg',
