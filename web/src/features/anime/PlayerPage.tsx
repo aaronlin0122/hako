@@ -65,6 +65,17 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
     };
   }, [save, queryClient]);
 
+  // A long series scrolls its list, on wide screens: keep the episode
+  // playing in view.
+  const list = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const box = list.current;
+    const current = box?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (box && current && box.scrollHeight > box.clientHeight) {
+      box.scrollTop = current.offsetTop - box.clientHeight / 2 + current.offsetHeight / 2;
+    }
+  }, [episodeId, panel]);
+
   // Switching episodes keeps this page mounted: save the one being left.
   useEffect(() => () => save(true), [episodeId, save]);
 
@@ -115,10 +126,11 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
 
         {panel && (
           <aside
+            ref={list}
             aria-label={m.anime_episode_list()}
-            className="flex max-w-[360px] flex-[1_1_300px] flex-col gap-1 self-start rounded-lg bg-player-panel p-3"
+            className="relative flex max-w-[360px] flex-[1_1_300px] flex-col gap-1 self-start rounded-lg bg-player-panel p-3 md:max-h-[calc(100dvh-88px)] md:overflow-y-auto"
           >
-            <div className="flex justify-between px-1.5 pt-1 pb-2.5">
+            <div className="sticky -top-3 z-10 -mx-3 -mt-3 flex justify-between bg-player-panel px-4.5 pt-4 pb-2.5">
               <span className="font-semibold">{m.anime_episode_list()}</span>
               <span className="text-[13px] text-player-muted">{m.player_playable({ count: playable.length })}</span>
             </div>
@@ -127,6 +139,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
                 key={e.id}
                 to="/watch/$workId/$episodeId"
                 params={{ workId, episodeId: e.id }}
+                aria-current={e.id === episodeId ? 'page' : undefined}
                 className={cn(
                   'flex items-center gap-3 rounded-md px-2 py-2 hover:bg-on-scrim/5',
                   e.id === episodeId && 'bg-on-scrim/10',
