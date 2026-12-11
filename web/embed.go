@@ -9,10 +9,11 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/httpgzip"
 )
 
 //go:embed all:dist
@@ -83,7 +84,7 @@ func serveGzip(w http.ResponseWriter, r *http.Request, root fs.FS, name string) 
 		return false
 	}
 	w.Header().Add("Vary", "Accept-Encoding")
-	if !acceptsGzip(r.Header.Get("Accept-Encoding")) {
+	if !httpgzip.Accepts(r.Header.Get("Accept-Encoding")) {
 		return false
 	}
 	v, _ := gzips.LoadOrStore(name, &gzipped{})
@@ -107,33 +108,4 @@ func serveGzip(w http.ResponseWriter, r *http.Request, root fs.FS, name string) 
 	w.Header().Set("Content-Encoding", "gzip")
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(g.data))
 	return true
-}
-
-// acceptsGzip reads an Accept-Encoding header: gzip with a weight above
-// zero, or, when gzip is not named, * with one.
-func acceptsGzip(header string) bool {
-	gzipQ, anyQ := -1.0, -1.0
-	for _, part := range strings.Split(header, ",") {
-		fields := strings.Split(part, ";")
-		coding := strings.ToLower(strings.TrimSpace(fields[0]))
-		q := 1.0
-		for _, f := range fields[1:] {
-			k, v, _ := strings.Cut(strings.TrimSpace(f), "=")
-			if strings.EqualFold(strings.TrimSpace(k), "q") {
-				if n, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
-					q = n
-				}
-			}
-		}
-		switch coding {
-		case "gzip":
-			gzipQ = q
-		case "*":
-			anyQ = q
-		}
-	}
-	if gzipQ >= 0 {
-		return gzipQ > 0
-	}
-	return anyQ > 0
 }

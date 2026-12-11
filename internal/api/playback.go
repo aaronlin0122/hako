@@ -219,7 +219,7 @@ func (s *server) registerPlayback() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return serveFile(path, "text/x-ssa; charset=utf-8", "private, no-cache"), nil
+		return serveGzipped(path, "text/x-ssa; charset=utf-8", "private, no-cache"), nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -235,7 +235,11 @@ func (s *server) registerPlayback() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return serveFile(path, "application/octet-stream", "private, max-age=86400"), nil
+		// WOFF fonts are compressed already.
+		if strings.HasSuffix(strings.ToLower(in.Name), ".woff") || strings.HasSuffix(strings.ToLower(in.Name), ".woff2") {
+			return serveFile(path, "application/octet-stream", "private, max-age=86400"), nil
+		}
+		return serveGzipped(path, "application/octet-stream", "private, max-age=86400"), nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -267,11 +271,10 @@ func (s *server) registerPlayback() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		ct := "image/jpeg"
 		if strings.HasSuffix(in.Name, ".vtt") {
-			ct = "text/vtt; charset=utf-8"
+			return serveGzipped(path, "text/vtt; charset=utf-8", "private, no-cache"), nil
 		}
-		return serveFile(path, ct, "private, no-cache"), nil
+		return serveFile(path, "image/jpeg", "private, no-cache"), nil
 	})
 }
 
