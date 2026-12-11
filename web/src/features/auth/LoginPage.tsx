@@ -3,11 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod';
-import { $api, errorMessage, errorStatus } from '@/api/client';
+import { $api, errorMessage, errorStatus, type User } from '@/api/client';
 import { meQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
+import { CodeStep } from './CodeStep';
 import { firstError, safeRedirect } from './schemas';
 
 const loginSchema = z.object({
@@ -20,7 +21,12 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
   const navigate = useNavigate();
   const [submitError, setSubmitError] = useState<string>();
   const [locked, setLocked] = useState<string>();
+  const [challenge, setChallenge] = useState<string>();
   const login = $api.useMutation('post', '/auth/login');
+  const loggedIn = async (user: User) => {
+    queryClient.setQueryData(meQuery.queryKey, user);
+    await navigate({ href: safeRedirect(redirect) });
+  };
 
   const form = useForm({
     defaultValues: { username: '', password: '' },
@@ -28,9 +34,9 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
     onSubmit: async ({ value }) => {
       setSubmitError(undefined);
       try {
-        const user = await login.mutateAsync({ body: value });
-        queryClient.setQueryData(meQuery.queryKey, user);
-        await navigate({ href: safeRedirect(redirect) });
+        const res = await login.mutateAsync({ body: value });
+        if (res.user) await loggedIn(res.user);
+        else if (res.challenge) setChallenge(res.challenge);
       } catch (err) {
         if (errorStatus(err) === 429) setLocked(errorMessage(err));
         else setSubmitError(errorMessage(err));
@@ -55,6 +61,23 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
           <span>忘記密碼的話，請管理員給你一個重設連結。</span>
         </AuthFootnote>
       </AuthLayout>
+    );
+  }
+
+  if (challenge) {
+    return (
+      <CodeStep
+        challenge={challenge}
+        onLoggedIn={(user) => void loggedIn(user)}
+        onExpired={(message) => {
+          setChallenge(undefined);
+          setSubmitError(message);
+        }}
+        onLocked={(message) => {
+          setChallenge(undefined);
+          setLocked(message);
+        }}
+      />
     );
   }
 

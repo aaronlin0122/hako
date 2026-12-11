@@ -21,6 +21,25 @@ type loginInput struct {
 	}
 }
 
+// LoginResponse is a finished login, or a request for a verification code.
+type LoginResponse struct {
+	User      *User  `json:"user,omitempty" doc:"The logged-in user; missing when a code is needed"`
+	Challenge string `json:"challenge,omitempty" doc:"Send back with the code to /auth/login/code"`
+}
+
+type loginOutput struct {
+	SetCookie []http.Cookie `header:"Set-Cookie"`
+	Body      LoginResponse
+}
+
+type loginCodeInput struct {
+	UserAgent string `header:"User-Agent"`
+	Body      struct {
+		Challenge string `json:"challenge" minLength:"1" maxLength:"64"`
+		Code      string `json:"code" minLength:"1" maxLength:"20" doc:"6 digits, or a recovery code"`
+	}
+}
+
 type logoutInput struct {
 	Cookie string `header:"Cookie"`
 }
@@ -81,19 +100,39 @@ func (s *server) registerAuth() {
 		Path:        "/auth/login",
 		Summary:     "Log in and start a session",
 		Tags:        []string{"auth"},
-	}, func(ctx context.Context, in *loginInput) (*userWithCookieOutput, error) {
-		token, u, err := s.deps.Auth.Login(ctx, in.Body.Username, in.Body.Password, client(ctx, in.UserAgent))
+	}, func(ctx context.Context, in *loginInput) (*loginOutput, error) {
+		res, err := s.deps.Auth.Login(ctx, in.Body.Username, in.Body.Password, client(ctx, in.UserAgent))
+		typed := strings.ToLower(strings.TrimSpace(in.Body.Username))
 		if err != nil {
-			typed := strings.ToLower(strings.TrimSpace(in.Body.Username))
-			switch {
-			case errors.As(err, new(*auth.LockedError)):
-				s.recordAs(ctx, 0, typed, activity.LoginLocked, "")
-			case errors.Is(err, auth.ErrInvalidCredentials):
-				s.recordAs(ctx, 0, typed, activity.LoginFailed, "")
-			}
+			s.recordLoginFailure(ctx, typed, err, "")
 			return nil, toHTTP(err)
 		}
-		s.recordAs(ctx, u.ID, u.DisplayName, activity.Login, "")
+		if res.Challenge != "" {
+			return &loginOutput{Body: LoginResponse{Challenge: res.Challenge}}, nil
+		}
+		s.recordAs(ctx, res.User.ID, res.User.DisplayName, activity.Login, "")
+		u := toUser(res.User)
+		return &loginOutput{SetCookie: []http.Cookie{newSessionCookie(res.Token, reqInfo(ctx).tls)},
+			Body: LoginResponse{User: &u}}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "loginWithCode",
+		Method:      http.MethodPost,
+		Path:        "/auth/login/code",
+		Summary:     "Finish a login with a code from the authenticator app or a recovery code",
+		Tags:        []string{"auth"},
+	}, func(ctx context.Context, in *loginCodeInput) (*userWithCookieOutput, error) {
+		token, u, err := s.deps.Auth.LoginWithCode(ctx, in.Body.Challenge, in.Body.Code, client(ctx, in.UserAgent))
+		if err != nil {
+			typed := ""
+			if u != nil {
+				typed = u.Username
+			}
+			s.recordLoginFailure(ctx, typed, err, "驗證碼")
+			return nil, toHTTP(err)
+		}
+		s.recordAs(ctx, u.ID, u.DisplayName, activity.Login, "兩步驟驗證")
 		return &userWithCookieOutput{SetCookie: newSessionCookie(token, reqInfo(ctx).tls), Body: toUser(u)}, nil
 	})
 
@@ -202,4 +241,15 @@ func (s *server) registerAuth() {
 		}
 		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
 	})
+}
+
+// recordLoginFailure logs a failed or locked login. typed is the account
+// name typed, when known; subject says which step failed.
+func (s *server) recordLoginFailure(ctx context.Context, typed string, err error, subject string) {
+	switch {
+	case errors.As(err, new(*auth.LockedError)):
+		s.recordAs(ctx, 0, typed, activity.LoginLocked, subject)
+	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrWrongCode):
+		s.recordAs(ctx, 0, typed, activity.LoginFailed, subject)
+	}
 }

@@ -1,0 +1,167 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"testing"
+	"time"
+)
+
+// RFC 6238 appendix B, SHA-1 key, last 6 digits.
+func TestTOTPVectors(t *testing.T) {
+	key := []byte("12345678901234567890")
+	for _, c := range []struct {
+		unix int64
+		want string
+	}{{59, "287082"}, {1111111109, "081804"}, {1234567890, "005924"}, {2000000000, "279037"}} {
+		if got := totpCode(key, c.unix/totpStep); got != c.want {
+			t.Errorf("at %d: %s, want %s", c.unix, got, c.want)
+		}
+	}
+}
+
+func TestTwoFactor(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	admin, err := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	setup, err := s.BeginTwoFactor(ctx, admin.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := url.Parse(setup.URI); u.Scheme != "otpauth" || u.Query().Get("secret") != setup.Key {
+		t.Fatalf("uri %q", setup.URI)
+	}
+	key, _ := b32.DecodeString(setup.Key)
+	code := func() string { return totpCode(key, now.Unix()/totpStep) }
+
+	// Not on until a code is confirmed.
+	if _, _, err := login(s, ctx, "aaron", goodPassword, Client{}); err != nil {
+		t.Fatalf("login before confirming: %v", err)
+	}
+	if _, err := s.EnableTwoFactor(ctx, admin.ID, "000000"); !errors.Is(err, ErrWrongCode) {
+		t.Fatalf("wrong confirm code: %v", err)
+	}
+	recovery, err := s.EnableTwoFactor(ctx, admin.ID, code())
+	if err != nil || len(recovery) != recoveryCount {
+		t.Fatalf("enable: %v, %d codes", err, len(recovery))
+	}
+	if _, err := s.BeginTwoFactor(ctx, admin.ID); !errors.Is(err, ErrTwoFactorOn) {
+		t.Fatalf("begin again: %v", err)
+	}
+
+	// The password alone gives a challenge, not a session.
+	res, err := s.Login(ctx, "aaron", goodPassword, Client{})
+	if err != nil || res.Challenge == "" || res.Token != "" {
+		t.Fatalf("login = %+v, %v", res, err)
+	}
+	// The code used to confirm does not work again in the same step.
+	if _, _, err := s.LoginWithCode(ctx, res.Challenge, code(), Client{}); !errors.Is(err, ErrWrongCode) {
+		t.Fatalf("replayed code: %v", err)
+	}
+	*now = now.Add(totpStep * time.Second)
+	token, u, err := s.LoginWithCode(ctx, res.Challenge, code(), Client{})
+	if err != nil || u.ID != admin.ID {
+		t.Fatalf("code login: %v", err)
+	}
+	if _, err := s.Authenticate(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.LoginWithCode(ctx, res.Challenge, code(), Client{}); !errors.Is(err, ErrChallengeInvalid) {
+		t.Fatalf("challenge reused: %v", err)
+	}
+
+	// A recovery code works once, typed loosely.
+	res, _ = s.Login(ctx, "aaron", goodPassword, Client{})
+	loose := " " + recovery[0][:3] + recovery[0][3:5] + recovery[0][6:] + " "
+	if _, _, err := s.LoginWithCode(ctx, res.Challenge, loose, Client{}); err != nil {
+		t.Fatalf("recovery code: %v", err)
+	}
+	res, _ = s.Login(ctx, "aaron", goodPassword, Client{})
+	if _, _, err := s.LoginWithCode(ctx, res.Challenge, recovery[0], Client{}); !errors.Is(err, ErrWrongCode) {
+		t.Fatalf("used recovery code: %v", err)
+	}
+	if st, _ := s.TwoFactor(ctx, admin.ID); !st.Enabled || st.RecoveryLeft != recoveryCount-1 {
+		t.Fatalf("status %+v", st)
+	}
+
+	// A challenge takes five wrong codes, then the password is needed again.
+	for range challengeTries - 1 {
+		if _, _, err := s.LoginWithCode(ctx, res.Challenge, "111111", Client{}); !errors.Is(err, ErrWrongCode) {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := s.LoginWithCode(ctx, res.Challenge, code(), Client{}); !errors.Is(err, ErrChallengeInvalid) {
+		t.Fatalf("worn-out challenge: %v", err)
+	}
+
+	// From the internet, wrong codes count toward the lockout, and a right
+	// password does not reset the count.
+	stranger := Client{IP: "203.0.113.9", Limited: true}
+	var locked bool
+	for range 3 {
+		res, err := s.Login(ctx, "aaron", goodPassword, stranger)
+		if err != nil {
+			locked = errors.As(err, new(*LockedError))
+			break
+		}
+		for range 2 {
+			if _, _, err := s.LoginWithCode(ctx, res.Challenge, "111111", stranger); errors.As(err, new(*LockedError)) {
+				locked = true
+			}
+		}
+	}
+	if !locked {
+		t.Fatal("wrong codes from the internet never locked")
+	}
+
+	// New recovery codes and turning it off need the password.
+	if _, err := s.NewRecoveryCodes(ctx, admin.ID, "wrong password!!", Client{}); !errors.Is(err, ErrWrongPassword) {
+		t.Fatalf("recovery codes, wrong password: %v", err)
+	}
+	if fresh, err := s.NewRecoveryCodes(ctx, admin.ID, goodPassword, Client{}); err != nil || fresh[0] == recovery[0] {
+		t.Fatalf("new recovery codes: %v", err)
+	}
+	if err := s.DisableTwoFactor(ctx, admin.ID, "wrong password!!", Client{}); !errors.Is(err, ErrWrongPassword) {
+		t.Fatalf("disable, wrong password: %v", err)
+	}
+	if err := s.DisableTwoFactor(ctx, admin.ID, goodPassword, Client{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := login(s, ctx, "aaron", goodPassword, Client{}); err != nil {
+		t.Fatalf("login after disabling: %v", err)
+	}
+}
+
+func TestTwoFactorAdminOnlyAndRemove(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	admin, _ := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	token, _, _ := s.CreateInvite(ctx, admin.ID, "", Permissions{})
+	friend, err := s.AcceptInvite(ctx, token, "mei", "Mei", goodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.BeginTwoFactor(ctx, friend.ID); !errors.Is(err, ErrTwoFactorAdminOnly) {
+		t.Fatalf("friend: %v", err)
+	}
+
+	setup, _ := s.BeginTwoFactor(ctx, admin.ID)
+	key, _ := b32.DecodeString(setup.Key)
+	if _, err := s.EnableTwoFactor(ctx, admin.ID, totpCode(key, now.Unix()/totpStep)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveTwoFactor(ctx, "mei"); !errors.Is(err, ErrTwoFactorOff) {
+		t.Fatalf("remove for an account without it: %v", err)
+	}
+	if err := s.RemoveTwoFactor(ctx, "AARON"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := login(s, ctx, "aaron", goodPassword, Client{}); err != nil {
+		t.Fatalf("login after removing: %v", err)
+	}
+}

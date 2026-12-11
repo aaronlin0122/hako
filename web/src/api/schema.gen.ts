@@ -654,6 +654,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/auth/login/code': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Finish a login with a code from the authenticator app or a recovery code */
+    post: operations['loginWithCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/auth/logout': {
     parameters: {
       query?: never;
@@ -734,6 +751,91 @@ export interface paths {
     post?: never;
     /** Log one of the user's devices out */
     delete: operations['endDevice'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/two-factor': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether two-step verification is on */
+    get: operations['getTwoFactor'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/two-factor/disable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Turn two-step verification off */
+    post: operations['disableTwoFactor'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/two-factor/enable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Turn two-step verification on with a code from the app */
+    post: operations['enableTwoFactor'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/two-factor/recovery-codes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Replace the recovery codes */
+    post: operations['newRecoveryCodes'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/two-factor/setup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Make a new key to add to an authenticator app */
+    post: operations['beginTwoFactor'];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -1115,6 +1217,9 @@ export interface components {
         | 'password_changed'
         | 'lock_lifted'
         | 'session_lifetimes_changed'
+        | 'two_factor_enabled'
+        | 'two_factor_disabled'
+        | 'recovery_codes_renewed'
         | 'watch'
         | 'download'
         | 'zip'
@@ -1389,6 +1494,11 @@ export interface components {
       myPending: number;
       resources: components['schemas']['ResourceCard'][];
     };
+    LoginCodeInputBody: {
+      challenge: string;
+      /** @description 6 digits, or a recovery code */
+      code: string;
+    };
     LoginInputBody: {
       password: string;
       username: string;
@@ -1404,6 +1514,12 @@ export interface components {
       /** @enum {string} */
       kind: 'ip' | 'user';
       value: string;
+    };
+    LoginResponse: {
+      /** @description Send back with the code to /auth/login/code */
+      challenge?: string;
+      /** @description The logged-in user; missing when a code is needed */
+      user?: components['schemas']['User'];
     };
     MyResourcesOutputBody: {
       /**
@@ -1443,6 +1559,9 @@ export interface components {
       locked: boolean;
       /** @description Absent while locked */
       resource?: components['schemas']['SharedResource'];
+    };
+    PasswordInputBody: {
+      password: string;
     };
     PasswordResetInfoOutputBody: {
       displayName: string;
@@ -1532,6 +1651,10 @@ export interface components {
       duration: number;
       /** Format: double */
       position: number;
+    };
+    RecoveryCodesOutputBody: {
+      /** @description Shown once; each works one time */
+      codes: string[];
     };
     RejectInputBody: {
       /** @description Shown to the uploader */
@@ -1762,6 +1885,25 @@ export interface components {
       /** @description file, or s<stream index> */
       id: string;
       label: string;
+    };
+    TwoFactor: {
+      /** @description Whether this account may turn it on (the admin only, for now) */
+      available: boolean;
+      enabled: boolean;
+      /**
+       * Format: int64
+       * @description Unused recovery codes
+       */
+      recoveryLeft: number;
+    };
+    TwoFactorCodeInputBody: {
+      code: string;
+    };
+    TwoFactorSetupOutputBody: {
+      /** @description The base32 key, for typing into the app by hand */
+      key: string;
+      /** @description otpauth:// link, shown as a QR code */
+      uri: string;
     };
     UnlockShareInputBody: {
       password: string;
@@ -3150,6 +3292,42 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
+          'application/json': components['schemas']['LoginResponse'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  loginWithCode: {
+    parameters: {
+      query?: never;
+      header?: {
+        'User-Agent'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LoginCodeInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          'Set-Cookie'?: string;
+          [name: string]: unknown;
+        };
+        content: {
           'application/json': components['schemas']['User'];
         };
       };
@@ -3305,6 +3483,165 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  getTwoFactor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TwoFactor'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  disableTwoFactor: {
+    parameters: {
+      query?: never;
+      header?: {
+        'User-Agent'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  enableTwoFactor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TwoFactorCodeInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecoveryCodesOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  newRecoveryCodes: {
+    parameters: {
+      query?: never;
+      header?: {
+        'User-Agent'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecoveryCodesOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  beginTwoFactor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TwoFactorSetupOutputBody'];
+        };
       };
       /** @description Error */
       default: {

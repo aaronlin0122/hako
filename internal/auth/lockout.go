@@ -185,3 +185,35 @@ func (s *Service) Unlock(ctx context.Context, kind, value string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM login_failures WHERE key = ?`, kind+":"+value)
 	return err
 }
+
+// checkLock returns a LockedError while keys are locked, for requests from
+// the internet.
+func (s *Service) checkLock(ctx context.Context, keys []lockKey, c Client) error {
+	if !c.Limited {
+		return nil
+	}
+	until, err := s.lockedUntil(ctx, keys)
+	if err != nil {
+		return err
+	}
+	if !until.IsZero() {
+		return &LockedError{Until: until}
+	}
+	return nil
+}
+
+// countFailure records a failure for requests from the internet, returning
+// a LockedError when it locks keys.
+func (s *Service) countFailure(ctx context.Context, keys []lockKey, c Client) error {
+	if !c.Limited {
+		return nil
+	}
+	_, until, err := s.recordFailure(ctx, keys)
+	if err != nil {
+		return err
+	}
+	if !until.IsZero() {
+		return &LockedError{Until: until}
+	}
+	return nil
+}

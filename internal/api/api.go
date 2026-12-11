@@ -76,6 +76,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerAccount()
 	s.registerActivity()
 	s.registerSecurity()
+	s.registerTwoFactor()
 	s.registerNetwork()
 	return s.api
 }
@@ -178,7 +179,15 @@ func toHTTP(err error) error {
 		errors.Is(err, auth.ErrInvalidNote), errors.Is(err, library.ErrRootNotAbsolute),
 		errors.Is(err, auth.ErrWrongPassword), errors.Is(err, auth.ErrInvalidLifetime):
 		return huma.Error422UnprocessableEntity(err.Error())
-	case errors.Is(err, auth.ErrInviteInvalid), errors.Is(err, auth.ErrResetInvalid):
+	case errors.Is(err, auth.ErrTwoFactorAdminOnly):
+		return huma.Error403Forbidden(err.Error())
+	case errors.Is(err, auth.ErrTwoFactorOn), errors.Is(err, auth.ErrTwoFactorOff),
+		errors.Is(err, auth.ErrTwoFactorNotSetUp):
+		return huma.Error409Conflict(err.Error())
+	case errors.Is(err, auth.ErrWrongCode):
+		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, auth.ErrInviteInvalid), errors.Is(err, auth.ErrResetInvalid),
+		errors.Is(err, auth.ErrChallengeInvalid):
 		return huma.Error410Gone(err.Error())
 	case errors.Is(err, auth.ErrUserNotFound), errors.Is(err, auth.ErrSessionNotFound):
 		return huma.Error404NotFound(err.Error())

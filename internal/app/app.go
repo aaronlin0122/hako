@@ -26,6 +26,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
+	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
 	"github.com/aaronlin0122/hako/web"
 )
@@ -79,7 +80,11 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	if err != nil {
 		return err
 	}
-	authSvc := auth.NewService(conn)
+	box, err := secret.OpenBox(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	authSvc := auth.NewService(conn, box)
 	log := activity.NewService(conn)
 	handler := Handler(api.Deps{
 		Auth:      authSvc,

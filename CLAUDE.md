@@ -4,7 +4,7 @@ A home media server that runs as a Windows service on one always-on PC: an anime
 
 ## Layout
 
-- `cmd/hako`: the single binary (`run`, `service install|uninstall|start|stop`, `tray`, `openapi`, `version`).
+- `cmd/hako`: the single binary (`run`, `service install|uninstall|start|stop`, `tray`, `two-factor off`, `openapi`, `version`).
 - `internal/`: one package per concern (`auth`, `api`, `app`, `db`, `library`, `netpolicy`, `winsvc`, `tray`, …). `api` is the only package that knows about HTTP shapes.
 - `internal/db/migrations`: numbered SQL files, applied in order and never edited after they ship. A change is a new file.
 - `web/`: React front end, embedded into the binary from `web/dist`.
@@ -48,7 +48,7 @@ CI runs all of these, plus `staticcheck` and `deadcode` for both GOOS values. A 
 - User-facing text is Traditional Chinese. Code, comments, identifiers and commit messages are English.
 - Every API input is validated by huma's schema; the server never trusts the client's checks.
 - Admin endpoints require the admin role **and** a non-public origin (loopback, LAN or Tailscale). Keep both checks when adding one.
-- Secrets (passwords, session and invite tokens) are stored only as hashes.
+- Secrets (passwords, session and invite tokens, recovery codes) are stored only as hashes. A secret the server must read back (a TOTP key) is sealed with `secret.Box`, never stored plain.
 
 ## GitHub
 

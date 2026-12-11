@@ -16,7 +16,9 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/api"
 	"github.com/aaronlin0122/hako/internal/app"
+	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/config"
+	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/tray"
 	"github.com/aaronlin0122/hako/internal/winsvc"
 )
@@ -33,6 +35,7 @@ const usage = `hako %s
                                               安裝成 Windows 服務（需系統管理員）
   hako service uninstall|start|stop           管理 Windows 服務
   hako tray [--addr …]                        顯示系統匣圖示
+  hako two-factor off 帳號 [--data …]         關掉這個帳號的兩步驟驗證（手機和復原碼都不見時）
   hako openapi                                輸出 API 的 OpenAPI 文件
   hako version                                顯示版本
 `
@@ -64,6 +67,8 @@ func run(args []string) error {
 			return err
 		}
 		return tray.Run(tray.LocalURL(cfg.Addr))
+	case "two-factor":
+		return twoFactorCmd(args)
 	case "openapi":
 		return printOpenAPI()
 	case "version":
@@ -141,6 +146,33 @@ func serviceCmd(args []string) error {
 	default:
 		return fmt.Errorf("unknown service command %q", args[0])
 	}
+}
+
+// twoFactorCmd turns two-step verification off for an account, for an
+// owner who lost both the phone and the recovery codes. Running it needs
+// access to this computer, which is the proof of ownership.
+func twoFactorCmd(args []string) error {
+	if len(args) < 2 || args[0] != "off" {
+		return errors.New("用法：hako two-factor off 帳號 [--data 資料夾]")
+	}
+	cfg, err := parseConfig("two-factor off", args[2:])
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(cfg.DBPath()); err != nil {
+		return fmt.Errorf("找不到資料庫 %s，請用 --data 指定 hako 的資料夾", cfg.DBPath())
+	}
+	conn, err := db.Open(cfg.DBPath())
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	// Removing needs no sealed key, so no Box.
+	if err := auth.NewService(conn, nil).RemoveTwoFactor(context.Background(), args[1]); err != nil {
+		return err
+	}
+	fmt.Printf("已關掉 %s 的兩步驟驗證，現在只要密碼就能登入。\n", args[1])
+	return nil
 }
 
 // printOpenAPI writes the API description used to generate the web client's

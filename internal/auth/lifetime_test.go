@@ -22,7 +22,7 @@ func TestLifetimes(t *testing.T) {
 		}
 	}
 
-	token, _, err := s.Login(ctx, "aaron", goodPassword, Client{})
+	token, _, err := login(s, ctx, "aaron", goodPassword, Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestLifetimes(t *testing.T) {
 	if err := s.SetLifetimes(ctx, Lifetimes{FriendDays: 60, AdminDays: 20}); err != nil {
 		t.Fatal(err)
 	}
-	token, _, _ = s.Login(ctx, "aaron", goodPassword, Client{})
+	token, _, _ = login(s, ctx, "aaron", goodPassword, Client{})
 	*now = now.Add(15 * 24 * time.Hour)
 	if _, err := s.Authenticate(ctx, token); err != nil {
 		t.Fatalf("after 15 of 20 days: %v", err)

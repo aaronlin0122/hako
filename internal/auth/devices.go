@@ -72,32 +72,8 @@ func (s *Service) EndSession(ctx context.Context, userID, sessionID int64) error
 // counts towards the account's login lock, so a stolen session cannot be
 // used to guess the password.
 func (s *Service) ChangePassword(ctx context.Context, userID int64, current, next, currentToken string, c Client) error {
-	u, err := s.userByID(ctx, userID)
-	if err != nil {
+	if err := s.confirmPassword(ctx, userID, current, c); err != nil {
 		return err
-	}
-	keys := lockKeys(c, u.Username)
-	if c.Limited {
-		until, err := s.lockedUntil(ctx, keys)
-		if err != nil {
-			return err
-		}
-		if !until.IsZero() {
-			return &LockedError{Until: until}
-		}
-	}
-	if _, err := s.checkPassword(ctx, u.Username, current); err != nil {
-		if !errors.Is(err, ErrInvalidCredentials) {
-			return err
-		}
-		if c.Limited {
-			if _, until, err := s.recordFailure(ctx, keys); err != nil {
-				return err
-			} else if !until.IsZero() {
-				return &LockedError{Until: until}
-			}
-		}
-		return ErrWrongPassword
 	}
 	if err := checkPasswordStrength(next); err != nil {
 		return err
@@ -119,4 +95,27 @@ func (s *Service) ChangePassword(ctx context.Context, userID int64, current, nex
 		return err
 	}
 	return tx.Commit()
+}
+
+// confirmPassword checks a logged-in user's password before a sensitive
+// change. From the internet, a wrong one counts toward the login lockout.
+func (s *Service) confirmPassword(ctx context.Context, userID int64, password string, c Client) error {
+	u, err := s.userByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	keys := lockKeys(c, u.Username)
+	if err := s.checkLock(ctx, keys, c); err != nil {
+		return err
+	}
+	if _, err := s.checkPassword(ctx, u.Username, password); err != nil {
+		if !errors.Is(err, ErrInvalidCredentials) {
+			return err
+		}
+		if err := s.countFailure(ctx, keys, c); err != nil {
+			return err
+		}
+		return ErrWrongPassword
+	}
+	return nil
 }

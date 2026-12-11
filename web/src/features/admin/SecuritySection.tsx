@@ -36,7 +36,7 @@ export function SecuritySection() {
         <dt>密碼與裝置</dt>
         <dd>
           <Link to="/account" className="text-fg underline underline-offset-4">
-            改密碼、看登入中的裝置
+            改密碼、看登入中的裝置、兩步驟驗證
           </Link>
         </dd>
         <dt>登入有效期</dt>

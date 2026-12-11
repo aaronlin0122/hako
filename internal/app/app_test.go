@@ -20,6 +20,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
+	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
 )
 
@@ -119,8 +120,12 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
+	box, err := secret.OpenBox(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return Handler(api.Deps{
-		Auth:     auth.NewService(conn),
+		Auth:     auth.NewService(conn, box),
 		Activity: activity.NewService(conn),
 		Library:  lib,
 		Anime:    anime.NewService(conn, opts),

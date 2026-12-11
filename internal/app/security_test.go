@@ -1,0 +1,119 @@
+package app
+
+import (
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base32"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+// totp is the authenticator app's code for key, steps 30-second steps from
+// now.
+func totp(t *testing.T, key string, steps int64) string {
+	t.Helper()
+	k, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var msg [8]byte
+	binary.BigEndian.PutUint64(msg[:], uint64(time.Now().Unix()/30+steps))
+	mac := hmac.New(sha1.New, k)
+	mac.Write(msg[:])
+	sum := mac.Sum(nil)
+	off := sum[len(sum)-1] & 0x0f
+	return fmt.Sprintf("%06d", (binary.BigEndian.Uint32(sum[off:off+4])&0x7fffffff)%1_000_000)
+}
+
+func TestTwoFactorLogin(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+	inviteFriend(t, h, admin, "mei", true)
+
+	// Friends cannot turn it on yet.
+	mei := &client{t: t, h: h, remote: public}
+	expect(t, mei.do("POST", "/api/auth/login", map[string]string{"username": "mei", "password": pw}), http.StatusOK)
+	w := mei.do("GET", "/api/auth/two-factor", nil)
+	if !strings.Contains(w.Body.String(), `"available":false`) {
+		t.Fatalf("friend status: %s", w.Body.String())
+	}
+	expect(t, mei.do("POST", "/api/auth/two-factor/setup", nil), http.StatusForbidden)
+
+	w = admin.do("POST", "/api/auth/two-factor/setup", nil)
+	expect(t, w, http.StatusOK)
+	var setup struct{ Key, URI string }
+	json.Unmarshal(w.Body.Bytes(), &setup)
+	expect(t, admin.do("POST", "/api/auth/two-factor/enable", map[string]string{"code": "000000"}),
+		http.StatusUnprocessableEntity)
+	w = admin.do("POST", "/api/auth/two-factor/enable", map[string]string{"code": totp(t, setup.Key, 0)})
+	expect(t, w, http.StatusOK)
+	var recovery struct{ Codes []string }
+	json.Unmarshal(w.Body.Bytes(), &recovery)
+	if len(recovery.Codes) != 10 {
+		t.Fatalf("recovery codes: %s", w.Body.String())
+	}
+
+	// The password alone sets no cookie.
+	phone := &client{t: t, h: h, remote: lan}
+	w = phone.do("POST", "/api/auth/login", map[string]string{"username": "aaron", "password": pw})
+	expect(t, w, http.StatusOK)
+	var res struct {
+		User      *struct{ Username string }
+		Challenge string
+	}
+	json.Unmarshal(w.Body.Bytes(), &res)
+	if res.User != nil || res.Challenge == "" || phone.cookie != "" {
+		t.Fatalf("password step: %s, cookie %q", w.Body.String(), phone.cookie)
+	}
+	expect(t, phone.do("GET", "/api/auth/me", nil), http.StatusUnauthorized)
+	expect(t, phone.do("POST", "/api/auth/login/code", map[string]string{"challenge": res.Challenge, "code": "123456"}),
+		http.StatusUnprocessableEntity)
+	w = phone.do("POST", "/api/auth/login/code", map[string]string{"challenge": res.Challenge, "code": totp(t, setup.Key, 1)})
+	expect(t, w, http.StatusOK)
+	if phone.cookie == "" {
+		t.Fatal("no session after the code")
+	}
+	expect(t, phone.do("GET", "/api/auth/me", nil), http.StatusOK)
+	expect(t, phone.do("POST", "/api/auth/login/code", map[string]string{"challenge": res.Challenge, "code": recovery.Codes[0]}),
+		http.StatusGone)
+
+	// Turning it off needs the password.
+	expect(t, admin.do("POST", "/api/auth/two-factor/disable", map[string]string{"password": "not the password"}),
+		http.StatusUnprocessableEntity)
+	expect(t, admin.do("POST", "/api/auth/two-factor/disable", map[string]string{"password": pw}), http.StatusNoContent)
+
+	w = admin.do("GET", "/api/admin/activity?group=accounts", nil)
+	for _, want := range []string{`"two_factor_enabled"`, `"two_factor_disabled"`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("log has no %s", want)
+		}
+	}
+	w = admin.do("GET", "/api/admin/activity?group=logins", nil)
+	if !strings.Contains(w.Body.String(), `"subject":"兩步驟驗證"`) || !strings.Contains(w.Body.String(), `"subject":"驗證碼"`) {
+		t.Errorf("logins log: %s", w.Body.String())
+	}
+}
+
+func TestSessionLifetimes(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+	w := admin.do("GET", "/api/admin/session-lifetimes", nil)
+	if !strings.Contains(w.Body.String(), `"friendDays":30`) || !strings.Contains(w.Body.String(), `"adminDays":7`) {
+		t.Fatalf("defaults: %s", w.Body.String())
+	}
+	expect(t, admin.do("PUT", "/api/admin/session-lifetimes", map[string]int{"friendDays": 400, "adminDays": 7}),
+		http.StatusUnprocessableEntity)
+	expect(t, admin.do("PUT", "/api/admin/session-lifetimes", map[string]int{"friendDays": 90, "adminDays": 1}),
+		http.StatusOK)
+	w = admin.do("GET", "/api/admin/session-lifetimes", nil)
+	if !strings.Contains(w.Body.String(), `"friendDays":90`) {
+		t.Fatalf("after change: %s", w.Body.String())
+	}
+	stranger := &client{t: t, h: h, remote: public}
+	expect(t, stranger.do("GET", "/api/admin/session-lifetimes", nil), http.StatusForbidden)
+}

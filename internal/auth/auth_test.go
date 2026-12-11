@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/secret"
 )
 
 func newTestService(t *testing.T) (*Service, *time.Time) {
@@ -17,7 +18,11 @@ func newTestService(t *testing.T) (*Service, *time.Time) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	s := NewService(conn)
+	box, err := secret.OpenBox(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(conn, box)
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	s.now = func() time.Time { return now }
 	return s, &now
@@ -76,12 +81,12 @@ func TestLoginAndSessions(t *testing.T) {
 	}
 
 	for _, c := range []struct{ user, pw string }{{"aaron", "wrong password!!"}, {"nobody", goodPassword}} {
-		if _, _, err := s.Login(ctx, c.user, c.pw, Client{UserAgent: "ua"}); !errors.Is(err, ErrInvalidCredentials) {
+		if _, _, err := login(s, ctx, c.user, c.pw, Client{UserAgent: "ua"}); !errors.Is(err, ErrInvalidCredentials) {
 			t.Errorf("Login(%s) = %v, want ErrInvalidCredentials", c.user, err)
 		}
 	}
 
-	token, u, err := s.Login(ctx, " AARON ", goodPassword, Client{UserAgent: "ua"})
+	token, u, err := login(s, ctx, " AARON ", goodPassword, Client{UserAgent: "ua"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +115,7 @@ func TestLoginAndSessions(t *testing.T) {
 		t.Fatalf("expired session: %v", err)
 	}
 
-	token, _, _ = s.Login(ctx, "aaron", goodPassword, Client{UserAgent: "ua"})
+	token, _, _ = login(s, ctx, "aaron", goodPassword, Client{UserAgent: "ua"})
 	if err := s.Logout(ctx, token); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +198,7 @@ func TestDisableEndsSessions(t *testing.T) {
 	if _, err := s.Authenticate(ctx, session); !errors.Is(err, ErrNotAuthenticated) {
 		t.Fatalf("disabled user's session: %v", err)
 	}
-	if _, _, err := s.Login(ctx, "kobayashi", goodPassword, Client{UserAgent: "ua"}); !errors.Is(err, ErrInvalidCredentials) {
+	if _, _, err := login(s, ctx, "kobayashi", goodPassword, Client{UserAgent: "ua"}); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("disabled login: %v", err)
 	}
 	users, err := s.ListUsers(ctx)
@@ -204,7 +209,7 @@ func TestDisableEndsSessions(t *testing.T) {
 	if err := s.SetDisabled(ctx, friend.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.Login(ctx, "kobayashi", goodPassword, Client{UserAgent: "ua"}); err != nil {
+	if _, _, err := login(s, ctx, "kobayashi", goodPassword, Client{UserAgent: "ua"}); err != nil {
 		t.Fatalf("re-enabled login: %v", err)
 	}
 }
@@ -249,7 +254,7 @@ func TestPermissionsAndPasswordReset(t *testing.T) {
 	if _, err := s.Authenticate(ctx, session); !errors.Is(err, ErrNotAuthenticated) {
 		t.Fatalf("old session after reset: %v", err)
 	}
-	if _, _, err := s.Login(ctx, "mei", newPassword, Client{UserAgent: "ua"}); err != nil {
+	if _, _, err := login(s, ctx, "mei", newPassword, Client{UserAgent: "ua"}); err != nil {
 		t.Fatalf("login with new password: %v", err)
 	}
 	if _, err := s.ResetPassword(ctx, reset, newPassword); !errors.Is(err, ErrResetInvalid) {
@@ -261,4 +266,16 @@ func TestPermissionsAndPasswordReset(t *testing.T) {
 	if _, err := s.LookupPasswordReset(ctx, again); !errors.Is(err, ErrResetInvalid) {
 		t.Fatalf("expired link: %v", err)
 	}
+}
+
+// login logs in where no code is needed, returning the session token.
+func login(s *Service, ctx context.Context, username, password string, c Client) (string, *User, error) {
+	res, err := s.Login(ctx, username, password, c)
+	if err != nil {
+		return "", nil, err
+	}
+	if res.Challenge != "" {
+		return "", nil, errors.New("a code is needed")
+	}
+	return res.Token, res.User, nil
 }

@@ -71,15 +71,17 @@ type Invite struct {
 // Service implements accounts, sessions and invites on top of the database.
 type Service struct {
 	db  *sql.DB
+	box *secret.Box
 	now func() time.Time
 
 	dummyOnce sync.Once
 	dummyHash string
 }
 
-// NewService returns a Service using db.
-func NewService(db *sql.DB) *Service {
-	return &Service{db: db, now: time.Now}
+// NewService returns a Service using db, sealing two-step verification keys
+// with box.
+func NewService(db *sql.DB, box *secret.Box) *Service {
+	return &Service{db: db, box: box, now: time.Now}
 }
 
 var usernameRe = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
@@ -149,49 +151,60 @@ func (s *Service) Setup(ctx context.Context, username, displayName, password str
 	return s.userByID(ctx, id)
 }
 
-// Login checks a username and password and starts a session. It returns the
-// cookie token. Unknown, disabled and wrong-password accounts all fail with
+// Login checks a username and password and starts a session, or, when the
+// account has two-step verification on, a challenge for LoginWithCode.
+// Unknown, disabled and wrong-password accounts all fail with
 // ErrInvalidCredentials after the same amount of work. From the internet,
 // too many failures lock the address and the account name for a while
 // (LockedError), and a wrong password says how many tries are left
 // (WrongPasswordError).
-func (s *Service) Login(ctx context.Context, username, password string, c Client) (string, *User, error) {
+func (s *Service) Login(ctx context.Context, username, password string, c Client) (*LoginResult, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
 	keys := lockKeys(c, username)
-	if c.Limited {
-		until, err := s.lockedUntil(ctx, keys)
-		if err != nil {
-			return "", nil, err
-		}
-		if !until.IsZero() {
-			return "", nil, &LockedError{Until: until}
-		}
+	if err := s.checkLock(ctx, keys, c); err != nil {
+		return nil, err
 	}
 	id, err := s.checkPassword(ctx, username, password)
 	if errors.Is(err, ErrInvalidCredentials) && c.Limited {
 		remaining, until, ferr := s.recordFailure(ctx, keys)
 		if ferr != nil {
-			return "", nil, ferr
+			return nil, ferr
 		}
 		if !until.IsZero() {
-			return "", nil, &LockedError{Until: until}
+			return nil, &LockedError{Until: until}
 		}
-		return "", nil, &WrongPasswordError{Remaining: remaining}
+		return nil, &WrongPasswordError{Remaining: remaining}
 	}
 	if err != nil {
-		return "", nil, err
+		return nil, err
+	}
+	// With two-step verification, failures are cleared only once the code
+	// is right too, so knowing the password does not reset the count.
+	st, err := s.TwoFactor(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if st.Enabled {
+		challenge, err := s.startChallenge(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		return &LoginResult{Challenge: challenge}, nil
 	}
 	if c.Limited {
 		if err := s.clearFailures(ctx, keys); err != nil {
-			return "", nil, err
+			return nil, err
 		}
 	}
 	token, err := s.StartSession(ctx, id, c)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	u, err := s.userByID(ctx, id)
-	return token, u, err
+	if err != nil {
+		return nil, err
+	}
+	return &LoginResult{Token: token, User: u}, nil
 }
 
 // checkPassword returns the id of the enabled account with this username and

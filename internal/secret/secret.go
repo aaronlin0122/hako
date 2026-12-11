@@ -1,5 +1,6 @@
 // Package secret makes and checks the secrets hako stores only as hashes:
-// random tokens for cookies and links, and passwords.
+// random tokens for cookies and links, and passwords. The few secrets the
+// server must read back are sealed in a Box instead.
 package secret
 
 import (

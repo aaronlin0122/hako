@@ -16,7 +16,7 @@ func TestLoginLockout(t *testing.T) {
 	stranger := Client{IP: "203.0.113.9", Limited: true}
 
 	for i := range freeFailures - 1 {
-		_, _, err := s.Login(ctx, "aaron", "wrong password!", stranger)
+		_, _, err := login(s, ctx, "aaron", "wrong password!", stranger)
 		var wrong *WrongPasswordError
 		if !errors.As(err, &wrong) || !errors.Is(err, ErrInvalidCredentials) {
 			t.Fatalf("failure %d: got %v", i+1, err)
@@ -26,7 +26,7 @@ func TestLoginLockout(t *testing.T) {
 		}
 	}
 	// The fifth wrong password starts a one-minute lock at once.
-	_, _, err := s.Login(ctx, "aaron", "wrong password!", stranger)
+	_, _, err := login(s, ctx, "aaron", "wrong password!", stranger)
 	var locked *LockedError
 	if !errors.As(err, &locked) || locked.Until.Sub(*now) != firstLock {
 		t.Fatalf("fifth failure: got %v", err)
@@ -35,18 +35,18 @@ func TestLoginLockout(t *testing.T) {
 	// internet: the account name is locked too.
 	elsewhere := Client{IP: "198.51.100.7", Limited: true}
 	for _, c := range []Client{stranger, elsewhere} {
-		if _, _, err := s.Login(ctx, "aaron", goodPassword, c); !errors.As(err, new(*LockedError)) {
+		if _, _, err := login(s, ctx, "aaron", goodPassword, c); !errors.As(err, new(*LockedError)) {
 			t.Fatalf("locked login from %s: got %v", c.IP, err)
 		}
 	}
 	// The home network is never locked.
-	if _, _, err := s.Login(ctx, "aaron", goodPassword, Client{IP: "192.168.1.5"}); err != nil {
+	if _, _, err := login(s, ctx, "aaron", goodPassword, Client{IP: "192.168.1.5"}); err != nil {
 		t.Fatalf("login from home: %v", err)
 	}
 
 	// Each further failure doubles the lock.
 	*now = now.Add(firstLock + time.Second)
-	_, _, err = s.Login(ctx, "aaron", "wrong password!", stranger)
+	_, _, err = login(s, ctx, "aaron", "wrong password!", stranger)
 	if !errors.As(err, &locked) || locked.Until.Sub(*now) != 2*firstLock {
 		t.Fatalf("sixth failure: got %v", err)
 	}
@@ -61,10 +61,10 @@ func TestLoginLockout(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := s.Login(ctx, "aaron", goodPassword, stranger); err != nil {
+	if _, _, err := login(s, ctx, "aaron", goodPassword, stranger); err != nil {
 		t.Fatalf("after lifting: %v", err)
 	}
-	_, _, err = s.Login(ctx, "aaron", "wrong password!", stranger)
+	_, _, err = login(s, ctx, "aaron", "wrong password!", stranger)
 	if wrong := (*WrongPasswordError)(nil); !errors.As(err, &wrong) || wrong.Remaining != freeFailures-1 {
 		t.Fatalf("count not cleared: %v", err)
 	}
@@ -119,11 +119,11 @@ func TestDevicesAndPasswordChange(t *testing.T) {
 	if _, err := s.Setup(ctx, "aaron", "Aaron", goodPassword); err != nil {
 		t.Fatal(err)
 	}
-	phone, _, err := s.Login(ctx, "aaron", goodPassword, Client{UserAgent: "phone", IP: "100.64.0.2"})
+	phone, _, err := login(s, ctx, "aaron", goodPassword, Client{UserAgent: "phone", IP: "100.64.0.2"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	laptop, u, err := s.Login(ctx, "aaron", goodPassword, Client{UserAgent: "laptop", IP: "192.168.1.5"})
+	laptop, u, err := login(s, ctx, "aaron", goodPassword, Client{UserAgent: "laptop", IP: "192.168.1.5"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestDevicesAndPasswordChange(t *testing.T) {
 	}
 
 	// Changing the password needs the current one and logs out the others.
-	tablet, _, _ := s.Login(ctx, "aaron", goodPassword, Client{UserAgent: "tablet"})
+	tablet, _, _ := login(s, ctx, "aaron", goodPassword, Client{UserAgent: "tablet"})
 	const next = "a brand new password"
 	if err := s.ChangePassword(ctx, u.ID, "not my password", next, laptop, Client{}); !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("wrong current password: %v", err)
@@ -168,7 +168,7 @@ func TestDevicesAndPasswordChange(t *testing.T) {
 	if _, err := s.Authenticate(ctx, laptop); err != nil {
 		t.Fatalf("this device was logged out: %v", err)
 	}
-	if _, _, err := s.Login(ctx, "aaron", next, Client{}); err != nil {
+	if _, _, err := login(s, ctx, "aaron", next, Client{}); err != nil {
 		t.Fatalf("new password: %v", err)
 	}
 }
