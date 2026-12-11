@@ -49,6 +49,14 @@ export function MinePage() {
   );
 }
 
+// The server removes a draft nobody added to for two days (resources.draftTTL).
+const draftHours = 48;
+
+/** Whole hours until an untouched draft is removed, at least 1. */
+function hoursLeft(updatedAt: string): number {
+  return Math.max(1, Math.ceil(draftHours - (Date.now() - new Date(updatedAt).getTime()) / 3_600_000));
+}
+
 function Row({ r }: { r: ResourceCard }) {
   return (
     <li>
@@ -68,6 +76,9 @@ function Row({ r }: { r: ResourceCard }) {
           {categoryLabel(r.category)} · {formatBytes(r.sizeBytes)} · {m.resource_file_count({ count: r.fileCount })} ·{' '}
           {formatWhen(r.updatedAt)}
         </span>
+        {r.status === 'draft' && (
+          <span className="text-[13px] text-fg-muted">{m.mine_draft_expires({ hours: hoursLeft(r.updatedAt) })}</span>
+        )}
         {r.status === 'rejected' && r.rejectReason && (
           <span className="text-[13px] text-accent">{m.mine_reason({ reason: r.rejectReason })}</span>
         )}

@@ -243,6 +243,7 @@
   "mine_quota": "上傳容量",
   "mine_empty": "還沒有上傳過東西。",
   "resource_file_count": "{count} 個檔案",
+  "mine_draft_expires": "還沒送出：約 {hours} 小時內沒有新增檔案就會自動刪除。",
   "mine_reason": "原因：{reason}",
   "new_resource_admin": "新增資源",
   "new_resource_friend": "上傳",
