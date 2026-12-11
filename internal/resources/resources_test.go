@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -204,9 +205,29 @@ func TestAdminPublishRenameDelete(t *testing.T) {
 	if !exists(filepath.Join(f.root, "files", "音樂", "新工具", "setup.exe")) {
 		t.Fatal("rename did not move the folder")
 	}
-	wall, err := f.s.List(ctx, f.viewer, "", "新")
+	wall, err := f.s.List(ctx, f.viewer, "", "新", SortNewest)
 	if err != nil || len(wall.Resources) != 1 || wall.Counts[Software] != 1 || wall.Counts[Music] != 1 {
 		t.Fatalf("list: %+v %v", wall, err)
+	}
+	// The older one, downloaded more, leads when sorted by downloads.
+	f.s.CountDownload(ctx, a.ID)
+	order := func(sort Sort) []int64 {
+		t.Helper()
+		wall, err := f.s.List(ctx, f.viewer, "", "", sort)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []int64
+		for _, r := range wall.Resources {
+			ids = append(ids, r.ID)
+		}
+		return ids
+	}
+	if got := order(SortPopular); !slices.Equal(got, []int64{a.ID, b.ID}) {
+		t.Errorf("popular order: %v", got)
+	}
+	if got := order(SortTitle); !slices.Equal(got, []int64{a.ID, b.ID}) { // 工具 before 新工具
+		t.Errorf("title order: %v", got)
 	}
 	if err := f.s.Delete(ctx, f.admin, a.ID); err != nil {
 		t.Fatal(err)

@@ -6374,6 +6374,8 @@ export interface operations {
         /** @description Empty for every category */
         category?: 'software' | 'book' | 'music' | 'other';
         q?: string;
+        /** @description Newest first, most downloaded first, or by title */
+        sort?: 'newest' | 'popular' | 'title';
       };
       header?: never;
       path?: never;

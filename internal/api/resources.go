@@ -103,6 +103,7 @@ type CategoryCounts struct {
 type listResourcesInput struct {
 	Category string `query:"category" enum:"software,book,music,other" doc:"Empty for every category"`
 	Q        string `query:"q" maxLength:"100"`
+	Sort     string `query:"sort" enum:"newest,popular,title" default:"newest" doc:"Newest first, most downloaded first, or by title"`
 }
 
 type listResourcesOutput struct {
@@ -238,7 +239,7 @@ func (s *server) registerResources() {
 		Tags:        tags,
 		Middlewares: user,
 	}, func(ctx context.Context, in *listResourcesInput) (*listResourcesOutput, error) {
-		w, err := s.deps.Resources.List(ctx, currentUser(ctx), resources.Category(in.Category), in.Q)
+		w, err := s.deps.Resources.List(ctx, currentUser(ctx), resources.Category(in.Category), in.Q, resources.Sort(in.Sort))
 		if err != nil {
 			return nil, toHTTP(err)
 		}

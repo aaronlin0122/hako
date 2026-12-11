@@ -9,20 +9,29 @@ import { categories, categoryLabel } from './categories';
 import { Cover, coverURL } from './Cover';
 import { m } from '@/paraglide/messages';
 
+export type ResourceSort = 'newest' | 'popular' | 'title';
+
 type ResourcesPageProps = {
   user: User;
   category: Category | undefined;
   q: string;
-  onSearch: (next: { category?: Category | undefined; q?: string }) => void;
+  sort: ResourceSort;
+  onSearch: (next: { category?: Category | undefined; q?: string; sort?: ResourceSort }) => void;
 };
 
+const sorts: { value: ResourceSort; label: () => string }[] = [
+  { value: 'newest', label: m.resources_sort_newest },
+  { value: 'popular', label: m.resources_sort_popular },
+  { value: 'title', label: m.resources_sort_title },
+];
+
 /** The card wall: every published resource, by category, with a search box. */
-export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProps) {
+export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPageProps) {
   const deferredQ = useDeferredValue(q);
   const list = $api.useQuery(
     'get',
     '/resources',
-    { params: { query: { category, q: deferredQ.trim() || undefined } } },
+    { params: { query: { category, q: deferredQ.trim() || undefined, sort } } },
     { placeholderData: (prev) => prev },
   );
   const counts = list.data?.counts;
@@ -62,31 +71,45 @@ export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProp
         </Link>
       )}
 
-      <nav
-        aria-label={m.resource_category()}
-        className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
-      >
-        {[
-          { value: undefined, label: m.resources_all(), count: total },
-          ...categories.map((c) => ({ ...c, count: counts?.[c.value] })),
-        ].map((c) => {
-          const on = c.value === category;
-          return (
-            <button
-              key={c.label}
-              type="button"
-              aria-current={on ? 'page' : undefined}
-              onClick={() => onSearch({ category: c.value })}
-              className={chip(on)}
-            >
-              {c.label}
-              {c.count !== undefined && (
-                <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-faint')}>{c.count}</span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      <div className="flex items-center gap-3">
+        <nav
+          aria-label={m.resource_category()}
+          className="flex min-w-0 flex-1 gap-2 overflow-x-auto [scrollbar-width:none] md:flex-wrap"
+        >
+          {[
+            { value: undefined, label: m.resources_all(), count: total },
+            ...categories.map((c) => ({ ...c, count: counts?.[c.value] })),
+          ].map((c) => {
+            const on = c.value === category;
+            return (
+              <button
+                key={c.label}
+                type="button"
+                aria-current={on ? 'page' : undefined}
+                onClick={() => onSearch({ category: c.value })}
+                className={chip(on)}
+              >
+                {c.label}
+                {c.count !== undefined && (
+                  <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-faint')}>{c.count}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+        <select
+          aria-label={m.resources_sort()}
+          value={sort}
+          onChange={(e) => onSearch({ sort: e.target.value as ResourceSort })}
+          className="h-9 cursor-pointer rounded-full border border-line bg-raised px-3 text-[14px] outline-none focus:border-accent"
+        >
+          {sorts.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label()}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {list.isError ? (
         <p role="alert" className="text-accent">

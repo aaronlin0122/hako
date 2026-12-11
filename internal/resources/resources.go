@@ -307,14 +307,18 @@ type Wall struct {
 
 // List returns published resources, newest first, in category (all when
 // empty) whose title or description contains q, as textfold compares them.
-func (s *Service) List(ctx context.Context, u *auth.User, category Category, q string) (*Wall, error) {
+func (s *Service) List(ctx context.Context, u *auth.User, category Category, q string, sort Sort) (*Wall, error) {
 	where := `WHERE r.status = 'published'`
 	var args []any
 	if category != "" {
 		where += ` AND r.category = ?`
 		args = append(args, category)
 	}
-	list, err := s.query(ctx, where+` ORDER BY r.published_at DESC, r.id DESC`, args...)
+	order, ok := sortOrders[sort]
+	if !ok {
+		order = sortOrders[SortNewest]
+	}
+	list, err := s.query(ctx, where+` ORDER BY `+order, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -355,6 +359,22 @@ func (s *Service) Search(ctx context.Context, q string, limit int) ([]Resource, 
 
 // matching keeps up to limit resources whose title or description contains
 // q, as textfold compares them; a blank q keeps them all.
+// Sort is the order of the card wall.
+type Sort string
+
+// Orders of the card wall.
+const (
+	SortNewest  Sort = "newest"
+	SortPopular Sort = "popular"
+	SortTitle   Sort = "title"
+)
+
+var sortOrders = map[Sort]string{
+	SortNewest:  `r.published_at DESC, r.id DESC`,
+	SortPopular: `r.downloads DESC, r.published_at DESC, r.id DESC`,
+	SortTitle:   `r.title COLLATE NOCASE, r.id`,
+}
+
 func matching(list []Resource, q string, limit int) []Resource {
 	q = strings.TrimSpace(q)
 	out := list[:0]
