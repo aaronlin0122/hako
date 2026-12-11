@@ -24,6 +24,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/place"
 	"golang.org/x/text/language"
 )
 
@@ -572,7 +573,10 @@ func (s *Service) PruneFonts(now time.Time) error {
 		if err != nil || now.Sub(info.ModTime()) < 24*time.Hour {
 			continue
 		}
-		if err := os.Remove(filepath.Join(store, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// A font someone is fetching cannot be removed on Windows; the next
+		// day's run takes it.
+		if err := os.Remove(filepath.Join(store, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) &&
+			!errors.Is(place.InUse(err), place.ErrInUse) {
 			return err
 		}
 	}
