@@ -237,8 +237,18 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 		if _, err := tx.ExecContext(ctx, `DELETE FROM analysis_failures WHERE episode_id = ?`, id); err != nil {
 			return 0, err
 		}
+		// What was read from the file, previews included, goes with it.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM episode_media WHERE episode_id = ?`, id); err != nil {
+			return 0, err
+		}
 	}
-	return len(gone), tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	for _, id := range gone {
+		_ = os.RemoveAll(s.cacheDir(id))
+	}
+	return len(gone), nil
 }
 
 func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) error {
