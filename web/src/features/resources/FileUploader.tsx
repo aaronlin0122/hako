@@ -22,6 +22,20 @@ export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBus
   const busy = useRef(false);
   const abort = useRef(new AbortController());
 
+  // A file dropped just outside the drop area would make the browser open it
+  // and leave the page; while the uploader is here, such a drop does nothing.
+  useEffect(() => {
+    const ignore = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    };
+    window.addEventListener('dragover', ignore);
+    window.addEventListener('drop', ignore);
+    return () => {
+      window.removeEventListener('dragover', ignore);
+      window.removeEventListener('drop', ignore);
+    };
+  }, []);
+
   useEffect(() => {
     folderInput.current?.setAttribute('webkitdirectory', '');
     const controller = abort.current;
