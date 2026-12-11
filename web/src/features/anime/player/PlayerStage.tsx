@@ -19,7 +19,14 @@ import { Video, VideoPlayer } from '@videojs/react/video';
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import type { Playback } from '@/api/client';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
-import { applyPreferences, preferredSubtitle, savePreferences, saveSubtitle } from './preferences';
+import {
+  applyPreferences,
+  autoSkipOpening,
+  preferredSubtitle,
+  saveAutoSkip,
+  savePreferences,
+  saveSubtitle,
+} from './preferences';
 import { SubtitleLayer } from './SubtitleLayer';
 import { m } from '@/paraglide/messages';
 import { audioLabel, subtitleLabel } from './tracks';
@@ -89,6 +96,9 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
   const ending = playback.ending;
   const [inOpening, setInOpening] = useState(false);
   const [inEnding, setInEnding] = useState(false);
+  const [autoSkip, setAutoSkip] = useState(autoSkipOpening);
+  // Skipped once per episode, so a viewer who goes back to it can watch it.
+  const autoSkipped = useRef(false);
 
   useEffect(() => {
     // S skips the opening and N goes to the next episode. A held key
@@ -127,6 +137,10 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
       onProgress(e.currentTarget);
     },
     onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => {
+      if (autoSkip && !autoSkipped.current && within(opening, e.currentTarget.currentTime)) {
+        autoSkipped.current = true;
+        e.currentTarget.currentTime = opening!.end;
+      }
       setInOpening(within(opening, e.currentTarget.currentTime));
       setInEnding(within(ending, e.currentTarget.currentTime));
       onProgress(e.currentTarget);
@@ -279,6 +293,11 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
                   onAudio={(value) => {
                     seekTo.current = videoRef.current?.currentTime ?? 0;
                     setAudio(Number(value));
+                  }}
+                  autoSkip={opening ? autoSkip : undefined}
+                  onAutoSkip={(on) => {
+                    setAutoSkip(on);
+                    saveAutoSkip(on);
                   }}
                 />
                 <FullscreenButton className={button} aria-label={m.player_fullscreen()}>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import type { SubtitleTrack } from '@/api/client';
-import { preferredSubtitle, saveSubtitle } from './preferences';
+import { autoSkipOpening, preferredSubtitle, saveAutoSkip, saveSubtitle } from './preferences';
 
 const track = (id: string, script: SubtitleTrack['script'], isDefault = false): SubtitleTrack => ({
   id,
@@ -44,6 +44,14 @@ describe('subtitle preference', () => {
   it('ignores a choice without a script', () => {
     saveSubtitle(simplified);
     saveSubtitle(embedded);
+    expect(preferredSubtitle(tracks)).toBe('f1');
+  });
+
+  it('keeps skipping openings apart from the subtitle', () => {
+    expect(autoSkipOpening()).toBe(false);
+    saveSubtitle(simplified);
+    saveAutoSkip(true);
+    expect(autoSkipOpening()).toBe(true);
     expect(preferredSubtitle(tracks)).toBe('f1');
   });
 });

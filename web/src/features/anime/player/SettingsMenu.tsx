@@ -16,9 +16,15 @@ type SettingsMenuProps = {
   audio: Choice[];
   audioValue: string;
   onAudio: (value: string) => void;
+  /** Whether openings are skipped; absent when the episode marks none. */
+  autoSkip?: boolean;
+  onAutoSkip: (on: boolean) => void;
 };
 
-/** Quality, speed, subtitles, their timing and audio track, each a submenu of one gear button. */
+/**
+ * Quality, speed, subtitles, their timing, audio track and skipping the
+ * opening, each a submenu of one gear button.
+ */
 const delays = [-2, -1, -0.5, 0, 0.5, 1, 2];
 
 function delayLabel(seconds: number): string {
@@ -37,6 +43,8 @@ export function SettingsMenu({
   audio,
   audioValue,
   onAudio,
+  autoSkip,
+  onAutoSkip,
 }: SettingsMenuProps) {
   const quality = useQualityOptions();
   const hasQuality = quality?.state.availability === 'available';
@@ -105,6 +113,18 @@ export function SettingsMenu({
               valueLabel={audio.find((c) => c.value === audioValue)?.label ?? ''}
               choices={audio}
               onChange={onAudio}
+            />
+          )}
+          {autoSkip !== undefined && (
+            <Submenu
+              title={m.player_auto_skip()}
+              value={autoSkip ? 'on' : 'off'}
+              valueLabel={autoSkip ? m.player_auto_skip_on() : m.player_auto_skip_off()}
+              choices={[
+                { value: 'on', label: m.player_auto_skip_on() },
+                { value: 'off', label: m.player_auto_skip_off() },
+              ]}
+              onChange={(v) => onAutoSkip(v === 'on')}
             />
           )}
         </Menu.Content>

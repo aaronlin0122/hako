@@ -1,8 +1,8 @@
 import type { SubtitleTrack } from '@/api/client';
 
 /**
- * Volume, mute, speed and the kind of subtitle, kept in this browser so the
- * next episode starts the same way.
+ * Volume, mute, speed, the kind of subtitle and whether to skip openings,
+ * kept in this browser so the next episode starts the same way.
  */
 type Preferences = {
   volume: number;
@@ -10,6 +10,8 @@ type Preferences = {
   rate: number;
   /** off, or the script of the Chinese subtitle last chosen. */
   subtitle: 'off' | 'traditional' | 'simplified';
+  /** Jump past an opening the file's chapters mark, once per episode. */
+  autoSkip: boolean;
 };
 
 const KEY = 'hako.player';
@@ -61,4 +63,13 @@ export function preferredSubtitle(tracks: SubtitleTrack[]): string | null {
 export function saveSubtitle(track: SubtitleTrack | null) {
   if (track === null) save({ subtitle: 'off' });
   else if (track.script === 'traditional' || track.script === 'simplified') save({ subtitle: track.script });
+}
+
+/** Whether openings are skipped without asking. */
+export function autoSkipOpening(): boolean {
+  return load().autoSkip === true;
+}
+
+export function saveAutoSkip(on: boolean) {
+  save({ autoSkip: on });
 }
