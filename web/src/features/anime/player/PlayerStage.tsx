@@ -136,6 +136,24 @@ export function PlayerStage({
   }, []);
 
   useEffect(() => {
+    // Chrome turns a playing video into picture-in-picture by itself when
+    // the viewer switches tab or app, for a page that handles this action.
+    // Other browsers do not know it and throw: they keep their own ways.
+    if (!('mediaSession' in navigator)) return;
+    const action = 'enterpictureinpicture' as MediaSessionAction;
+    try {
+      navigator.mediaSession.setActionHandler(action, () => {
+        videoRef.current?.requestPictureInPicture().catch(() => {
+          // Refused (no video data yet, or turned off): it stays in the tab.
+        });
+      });
+    } catch {
+      return;
+    }
+    return () => navigator.mediaSession.setActionHandler(action, null);
+  }, []);
+
+  useEffect(() => {
     // S skips the opening, N and P go to the next and previous episode. A
     // held key repeats, and N would then skip episode after episode.
     const onKey = (e: KeyboardEvent) => {
