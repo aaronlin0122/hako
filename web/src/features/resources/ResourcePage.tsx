@@ -76,7 +76,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
         href={(f) => `${base}/files/${f.id}`}
         actions={r.canEditFiles ? (f) => <RemoveFile resourceId={r.id} fileId={f.id} /> : undefined}
       />
-      {r.canEditFiles && <FileUploader resourceId={r.id} onBusy={setUploading} />}
+      {r.canEditFiles && <FileUploader resourceId={r.id} existing={r.files} onBusy={setUploading} />}
       {r.status === 'draft' && <SubmitBar r={r} user={user} uploading={uploading} />}
 
       {r.canShare && <ShareDialog resourceId={r.id} title={r.title} open={sharing} onClose={() => setSharing(false)} />}

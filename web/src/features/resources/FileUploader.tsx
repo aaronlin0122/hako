@@ -13,9 +13,17 @@ import { m } from '@/paraglide/messages';
 type Item = Picked & { key: number; sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
 
 /** Pick or drop files; they are sent one at a time with progress. */
-export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBusy: (busy: boolean) => void }) {
+type FileUploaderProps = {
+  resourceId: number;
+  /** The resource's files: one picked again with the same name and size is not sent twice. */
+  existing: readonly { name: string; size: number }[];
+  onBusy: (busy: boolean) => void;
+};
+
+export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps) {
   const [items, setItems] = useState<Item[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [skipped, setSkipped] = useState(0);
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
@@ -68,7 +76,11 @@ export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBus
   }, [items, resourceId]);
 
   const add = (files: Picked[]) => {
-    const added = files.map((f): Item => ({ ...f, key: nextKey.current++, sent: 0, state: 'waiting' }));
+    // Picking a folder again resumes it: what already arrived whole is left out.
+    const have = new Set(existing.map((f) => `${f.name.toLowerCase()}\0${f.size}`));
+    const fresh = files.filter((f) => !have.has(`${f.name.toLowerCase()}\0${f.file.size}`));
+    setSkipped(files.length - fresh.length);
+    const added = fresh.map((f): Item => ({ ...f, key: nextKey.current++, sent: 0, state: 'waiting' }));
     setItems((list) => [...list.filter((it) => it.state !== 'done'), ...added]);
   };
 
@@ -138,6 +150,11 @@ export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBus
           }}
         />
         <span className="text-[13px] text-fg-subtle">{m.upload_resume_hint()}</span>
+        {skipped > 0 && (
+          <span role="status" className="text-[13px] text-fg-muted">
+            {m.upload_skipped({ count: skipped })}
+          </span>
+        )}
       </div>
       {items.length > 1 && (
         <div className="flex items-center gap-3">
