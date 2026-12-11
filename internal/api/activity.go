@@ -19,9 +19,21 @@ type ActivityEntry struct {
 	Actor  string    `json:"actor" doc:"Display name at the time, the name typed at a failed login, or empty for a guest"`
 	IP     string    `json:"ip"`
 	Origin string    `json:"origin" enum:"loopback,lan,tailscale,public"`
-	Action string    `json:"action" enum:"login,login_failed,login_locked,logout,session_ended,setup,invite_created,invite_revoked,invite_accepted,permissions_changed,user_disabled,user_enabled,reset_link_created,password_reset,password_changed,lock_lifted,watch,download,zip,resource_submitted,resource_approved,resource_rejected,review_undone,resource_deleted,share_created,share_revoked"`
+	Action logAction `json:"action"`
 	// Subject says what the entry is about: a title, an episode, a name.
 	Subject string `json:"subject"`
+}
+
+// logAction is an access log action; its schema lists every action the
+// activity package knows.
+type logAction string
+
+func (logAction) Schema(huma.Registry) *huma.Schema {
+	s := &huma.Schema{Type: huma.TypeString}
+	for _, a := range activity.Actions() {
+		s.Enum = append(s.Enum, string(a))
+	}
+	return s
 }
 
 type activityInput struct {
@@ -79,7 +91,7 @@ func (s *server) registerActivity() {
 		out := &activityOutput{Body: make([]ActivityEntry, 0, len(list))}
 		for _, e := range list {
 			out.Body = append(out.Body, ActivityEntry{ID: e.ID, At: e.At, UserID: e.UserID, Actor: e.Actor,
-				IP: e.IP, Origin: e.Origin, Action: string(e.Action), Subject: e.Subject})
+				IP: e.IP, Origin: e.Origin, Action: logAction(e.Action), Subject: e.Subject})
 		}
 		return out, nil
 	})

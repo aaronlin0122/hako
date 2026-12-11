@@ -24,14 +24,12 @@ const (
 	RoleFriend = "friend"
 )
 
-// Session lifetimes. Each request that uses a session pushes its expiry out
-// again, at most once a day.
+// Each request that uses a session pushes its expiry out again, at most once
+// a day (see Lifetimes). Invite and reset links last a fixed time.
 const (
-	adminSessionTTL  = 7 * 24 * time.Hour
-	friendSessionTTL = 30 * 24 * time.Hour
-	renewInterval    = 24 * time.Hour
-	inviteTTL        = 7 * 24 * time.Hour
-	resetTTL         = 24 * time.Hour
+	renewInterval = 24 * time.Hour
+	inviteTTL     = 7 * 24 * time.Hour
+	resetTTL      = 24 * time.Hour
 )
 
 // User is an account as the rest of hako sees it.
@@ -238,6 +236,10 @@ func (s *Service) StartSession(ctx context.Context, userID int64, c Client) (str
 	if err := s.db.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, userID).Scan(&role); err != nil {
 		return "", err
 	}
+	ttl, err := s.sessionTTL(ctx, role)
+	if err != nil {
+		return "", err
+	}
 	token, hash, err := secret.NewToken()
 	if err != nil {
 		return "", err
@@ -250,19 +252,12 @@ func (s *Service) StartSession(ctx context.Context, userID int64, c Client) (str
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		hash, userID, now.Unix(), now.Unix(), now.Add(sessionTTL(role)).Unix(), userAgent, c.IP)
+		hash, userID, now.Unix(), now.Unix(), now.Add(ttl).Unix(), userAgent, c.IP)
 	if err != nil {
 		return "", err
 	}
 	_, err = s.db.ExecContext(ctx, `UPDATE users SET last_login_at = ? WHERE id = ?`, now.Unix(), userID)
 	return token, err
-}
-
-func sessionTTL(role string) time.Duration {
-	if role == RoleAdmin {
-		return adminSessionTTL
-	}
-	return friendSessionTTL
 }
 
 // Authenticate returns the user a session token belongs to, extending the
@@ -297,9 +292,13 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*User, error)
 		return nil, ErrNotAuthenticated
 	}
 	if now.Sub(time.Unix(lastSeen, 0)) >= renewInterval {
-		_, err := s.db.ExecContext(ctx,
+		ttl, err := s.sessionTTL(ctx, role)
+		if err != nil {
+			return nil, err
+		}
+		_, err = s.db.ExecContext(ctx,
 			`UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?`,
-			now.Unix(), now.Add(sessionTTL(role)).Unix(), sessionID)
+			now.Unix(), now.Add(ttl).Unix(), sessionID)
 		if err != nil {
 			return nil, err
 		}

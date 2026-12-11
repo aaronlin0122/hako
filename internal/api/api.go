@@ -75,6 +75,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerResourcesAdmin()
 	s.registerAccount()
 	s.registerActivity()
+	s.registerSecurity()
 	s.registerNetwork()
 	return s.api
 }
@@ -175,7 +176,7 @@ func toHTTP(err error) error {
 	case errors.Is(err, auth.ErrInvalidUsername), errors.Is(err, auth.ErrInvalidDisplayName),
 		errors.Is(err, auth.ErrPasswordTooShort), errors.Is(err, auth.ErrPasswordTooLong),
 		errors.Is(err, auth.ErrInvalidNote), errors.Is(err, library.ErrRootNotAbsolute),
-		errors.Is(err, auth.ErrWrongPassword):
+		errors.Is(err, auth.ErrWrongPassword), errors.Is(err, auth.ErrInvalidLifetime):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, auth.ErrInviteInvalid), errors.Is(err, auth.ErrResetInvalid):
 		return huma.Error410Gone(err.Error())

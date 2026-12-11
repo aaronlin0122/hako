@@ -37,6 +37,8 @@ const (
 	PasswordChanged    Action = "password_changed"
 	LockLifted         Action = "lock_lifted"
 
+	SessionLifetimesChanged Action = "session_lifetimes_changed"
+
 	// Watching and downloading.
 	Watch    Action = "watch"
 	Download Action = "download"
@@ -64,10 +66,19 @@ const (
 
 var groups = map[Group][]Action{
 	GroupLogins:   {Login, LoginFailed, LoginLocked, Logout, SessionEnded},
-	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, UserDisabled, UserEnabled, ResetLinkCreated, PasswordReset, PasswordChanged, LockLifted},
+	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, UserDisabled, UserEnabled, ResetLinkCreated, PasswordReset, PasswordChanged, LockLifted, SessionLifetimesChanged},
 	GroupMedia:    {Watch, Download, Zip},
 	GroupResources: {ResourceSubmitted, ResourceApproved, ResourceRejected, ReviewUndone, ResourceDeleted,
 		ShareCreated, ShareRevoked},
+}
+
+// Actions lists every action, in the order of the groups above.
+func Actions() []Action {
+	var out []Action
+	for _, g := range []Group{GroupLogins, GroupAccounts, GroupMedia, GroupResources} {
+		out = append(out, groups[g]...)
+	}
+	return out
 }
 
 // Entries are kept for retention.

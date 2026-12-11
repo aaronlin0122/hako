@@ -3,11 +3,25 @@ import { Link } from '@tanstack/react-router';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
+import { Pills } from '@/components/ui/pills';
 import { formatWhen } from '@/lib/format';
 
 export const locksQuery = $api.queryOptions('get', '/admin/login-locks');
+export const lifetimesQuery = $api.queryOptions('get', '/admin/session-lifetimes');
 
-/** Password, login locks and the access log. */
+const friendDays = [
+  { value: 7, label: '7 天' },
+  { value: 30, label: '30 天' },
+  { value: 90, label: '90 天' },
+  { value: 365, label: '1 年' },
+] as const;
+const adminDays = [
+  { value: 1, label: '1 天' },
+  { value: 7, label: '7 天' },
+  { value: 30, label: '30 天' },
+] as const;
+
+/** Password, login lifetimes, login locks and the access log. */
 export function SecuritySection() {
   const { data: locks } = useSuspenseQuery(locksQuery);
   const queryClient = useQueryClient();
@@ -24,6 +38,10 @@ export function SecuritySection() {
           <Link to="/account" className="text-fg underline underline-offset-4">
             改密碼、看登入中的裝置
           </Link>
+        </dd>
+        <dt>登入有效期</dt>
+        <dd>
+          <Lifetimes />
         </dd>
         <dt>存取紀錄</dt>
         <dd>
@@ -71,5 +89,44 @@ export function SecuritySection() {
         </dd>
       </dl>
     </section>
+  );
+}
+
+/** How long a login lasts without use; saved as soon as one is picked. */
+function Lifetimes() {
+  const { data } = useSuspenseQuery(lifetimesQuery);
+  const queryClient = useQueryClient();
+  const save = $api.useMutation('put', '/admin/session-lifetimes', {
+    onSuccess: (next) => queryClient.setQueryData(lifetimesQuery.queryKey, next),
+  });
+  const pick = (patch: Partial<typeof data>) => save.mutate({ body: { ...data, ...patch } });
+
+  return (
+    <div className="flex flex-col gap-3">
+      <span>多久沒來就要重新登入。每天有用到就重新計算；改短會立刻套用到已登入的裝置。</span>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] text-fg-subtle">朋友</span>
+        <Pills
+          label="朋友的登入有效期"
+          options={friendDays}
+          value={data.friendDays}
+          onChange={(v) => pick({ friendDays: v })}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] text-fg-subtle">管理者</span>
+        <Pills
+          label="管理者的登入有效期"
+          options={adminDays}
+          value={data.adminDays}
+          onChange={(v) => pick({ adminDays: v })}
+        />
+      </div>
+      {save.isError && (
+        <span role="alert" className="text-accent">
+          {errorMessage(save.error)}
+        </span>
+      )}
+    </div>
   );
 }

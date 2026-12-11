@@ -313,6 +313,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/session-lifetimes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How long logins last without use */
+    get: operations['getSessionLifetimes'];
+    /** Change how long logins last; open sessions are cut short to match */
+    put: operations['setSessionLifetimes'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/users': {
     parameters: {
       query?: never;
@@ -1096,6 +1114,7 @@ export interface components {
         | 'password_reset'
         | 'password_changed'
         | 'lock_lifted'
+        | 'session_lifetimes_changed'
         | 'watch'
         | 'download'
         | 'zip'
@@ -1668,6 +1687,18 @@ export interface components {
        * @description Space unpublished uploads take
        */
       stagingBytes: number;
+    };
+    SessionLifetimes: {
+      /**
+       * Format: int64
+       * @description Days the admin stays logged in without visiting
+       */
+      adminDays: number;
+      /**
+       * Format: int64
+       * @description Days a friend stays logged in without visiting
+       */
+      friendDays: number;
     };
     SetLibraryInputBody: {
       /** @description Absolute path, e.g. D:\Library */
@@ -2453,6 +2484,68 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  getSessionLifetimes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionLifetimes'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  setSessionLifetimes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SessionLifetimes'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionLifetimes'];
+        };
       };
       /** @description Error */
       default: {

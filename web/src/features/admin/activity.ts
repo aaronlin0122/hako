@@ -29,6 +29,7 @@ export const actionLabel: Record<Entry['action'], string> = {
   password_reset: '用重設連結設定密碼',
   password_changed: '改密碼',
   lock_lifted: '解除登入封鎖',
+  session_lifetimes_changed: '修改登入有效期',
   watch: '看',
   download: '下載',
   zip: '下載全部（ZIP）',
