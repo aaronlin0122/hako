@@ -27,6 +27,9 @@ type WorkImages struct {
 	// Posters and Backdrops are TMDB's, best rated first; empty without a
 	// TMDB key or match.
 	Posters, Backdrops []tmdb.Image
+	// BangumiPoster is the address of Bangumi's cover, for the admin to
+	// compare; "" when Bangumi has none or could not be reached.
+	BangumiPoster string
 	// Poster is "" for Bangumi's; Backdrop is "" for none.
 	Poster, Backdrop string
 	// Custom is true when the admin chose them, which refreshes keep.
@@ -132,15 +135,21 @@ func (s *Service) setImages(ctx context.Context, id int64, st *workImageState, s
 	return err
 }
 
+// bangumiPosterURL is the address of the subject's cover; "" when it has
+// none.
+func bangumiPosterURL(subj *bangumi.Subject) string {
+	if subj == nil {
+		return ""
+	}
+	if subj.Images.Medium != "" {
+		return subj.Images.Medium
+	}
+	return subj.Images.Large
+}
+
 // bangumiPoster is the subject's cover; nil when it has none.
 func (s *Service) bangumiPoster(ctx context.Context, subj *bangumi.Subject) ([]byte, error) {
-	if subj == nil {
-		return nil, nil
-	}
-	src := subj.Images.Medium
-	if src == "" {
-		src = subj.Images.Large
-	}
+	src := bangumiPosterURL(subj)
 	if src == "" {
 		return nil, nil
 	}
@@ -155,6 +164,14 @@ func (s *Service) Images(ctx context.Context, id int64) (*WorkImages, error) {
 	}
 	out := &WorkImages{Posters: []tmdb.Image{}, Backdrops: []tmdb.Image{}, Poster: st.poster,
 		Backdrop: st.backdrop, Custom: st.custom}
+	if st.bangumiID != 0 {
+		// Only a picture to compare with: the dialog still works without it.
+		if subj, err := s.bgm.Subject(ctx, st.bangumiID); err != nil {
+			slog.Warn("bangumi cover not looked up", "work", id, "err", err)
+		} else {
+			out.BangumiPoster = bangumiPosterURL(subj)
+		}
+	}
 	if st.match == nil {
 		return out, nil
 	}

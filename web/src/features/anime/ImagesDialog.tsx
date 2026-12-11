@@ -62,7 +62,11 @@ function Choices({ workId, onDone }: { workId: number; onDone: () => void }) {
           <h3 className="font-semibold">{m.work_images_poster()}</h3>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-3">
             <Choice selected={shownPoster === ''} label={m.work_images_bangumi()} onClick={() => setPoster('')}>
-              <div className="aspect-[2/3] rounded-md bg-surface" />
+              {data.bangumiPoster ? (
+                <img src={data.bangumiPoster} alt="" className="aspect-[2/3] w-full rounded-md object-cover" />
+              ) : (
+                <div className="aspect-[2/3] rounded-md bg-surface" />
+              )}
             </Choice>
             {data.posters.map((p) => (
               <Choice

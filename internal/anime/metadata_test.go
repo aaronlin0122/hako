@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/aaronlin0122/hako/internal/place"
@@ -147,7 +148,8 @@ func TestImagesFromTMDB(t *testing.T) {
 		t.Errorf("default: %q", poster)
 	}
 	imgs, err := f.svc.Images(ctx, id)
-	if err != nil || imgs.Custom || imgs.Poster != "/poster-ja.jpg" || len(imgs.Posters) != 2 {
+	if err != nil || imgs.Custom || imgs.Poster != "/poster-ja.jpg" || len(imgs.Posters) != 2 ||
+		!strings.HasSuffix(imgs.BangumiPoster, "/poster.jpg") {
 		t.Errorf("images: %+v %v", imgs, err)
 	}
 }

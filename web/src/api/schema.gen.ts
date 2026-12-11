@@ -3426,6 +3426,8 @@ export interface components {
       /** @description The backdrop shown; empty for none */
       backdrop: string;
       backdrops: components['schemas']['TMDBImage'][];
+      /** @description Address of Bangumi's cover; empty when it has none or could not be reached */
+      bangumiPoster: string;
       /** @description The admin chose them; refreshes keep them */
       custom: boolean;
       /** @description The poster shown; empty for Bangumi's */

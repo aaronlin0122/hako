@@ -22,6 +22,7 @@ type TMDBImage struct {
 type WorkImages struct {
 	Posters   []TMDBImage `json:"posters" doc:"Best rated first; empty without a TMDB key or match"`
 	Backdrops []TMDBImage `json:"backdrops"`
+	Bangumi   string      `json:"bangumiPoster" doc:"Address of Bangumi's cover; empty when it has none or could not be reached"`
 	Poster    string      `json:"poster" doc:"The poster shown; empty for Bangumi's"`
 	Backdrop  string      `json:"backdrop" doc:"The backdrop shown; empty for none"`
 	Custom    bool        `json:"custom" doc:"The admin chose them; refreshes keep them"`
@@ -53,7 +54,7 @@ func (s *server) workImages(ctx context.Context, id int64) (*workImagesOutput, e
 		return nil, toHTTP(err)
 	}
 	return &workImagesOutput{Body: WorkImages{Posters: toTMDBImages(imgs.Posters), Backdrops: toTMDBImages(imgs.Backdrops),
-		Poster: imgs.Poster, Backdrop: imgs.Backdrop, Custom: imgs.Custom}}, nil
+		Bangumi: imgs.BangumiPoster, Poster: imgs.Poster, Backdrop: imgs.Backdrop, Custom: imgs.Custom}}, nil
 }
 
 func (s *server) registerWorkImages() {
