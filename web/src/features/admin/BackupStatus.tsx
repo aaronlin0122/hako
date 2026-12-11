@@ -40,7 +40,7 @@ export function BackupStatus() {
     <div className="flex flex-col items-start gap-2">
       {b.dir ? (
         <>
-          <span className="font-mono text-[13px] text-fg">{b.dir}</span>
+          <span className="font-mono text-[13px] break-all text-fg">{b.dir}</span>
           <span className="text-fg">
             {newest
               ? m.settings_backup_last({ when: formatWhen(newest.at), count: b.copies.length })

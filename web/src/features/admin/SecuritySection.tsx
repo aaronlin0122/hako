@@ -64,7 +64,7 @@ export function SecuritySection() {
                 >
                   <span className="flex-1 text-fg">
                     {l.kind === 'ip' ? m.security_lock_ip() : m.security_lock_account()}{' '}
-                    <span className="font-mono text-[13px]">{l.value}</span>
+                    <span className="font-mono text-[13px] break-all">{l.value}</span>
                     <span className="text-fg-subtle">{m.security_lock_until({ when: formatWhen(l.until) })}</span>
                   </span>
                   <Button

@@ -182,9 +182,9 @@ function LibrarySection() {
         />
         <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
           <dt>{m.nav_anime()}</dt>
-          <dd className="font-mono text-[13px] text-fg">{library.animeDir}</dd>
+          <dd className="font-mono text-[13px] break-all text-fg">{library.animeDir}</dd>
           <dt>{m.nav_resources()}</dt>
-          <dd className="font-mono text-[13px] text-fg">{library.filesDir}</dd>
+          <dd className="font-mono text-[13px] break-all text-fg">{library.filesDir}</dd>
         </dl>
         {changed && (
           <div className="flex gap-2">
