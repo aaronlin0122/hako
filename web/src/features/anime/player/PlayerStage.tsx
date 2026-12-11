@@ -16,7 +16,7 @@ import {
 import '@videojs/react/i18n/locales/zh-TW/register';
 import { HlsJsVideo } from '@videojs/react/media/hlsjs-video';
 import { Video, VideoPlayer } from '@videojs/react/video';
-import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import type { Playback } from '@/api/client';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
 import { applyPreferences, savePreferences } from './preferences';
@@ -29,8 +29,8 @@ type PlayerStageProps = {
   playback: Playback;
   /** Where to start, in seconds. */
   startAt: number;
-  /** A control placed after the play button, such as a link to the next episode. */
-  nextButton?: ReactNode;
+  /** Goes to the next episode; absent on the last one. */
+  onNext?: () => void;
   onProgress: (video: HTMLVideoElement) => void;
   onPause: () => void;
   onEnded: () => void;
@@ -72,17 +72,12 @@ function typing(e: KeyboardEvent): boolean {
 const START_ESTIMATE = 8_000_000;
 
 const button = 'grid size-10 cursor-pointer place-items-center rounded-md hover:bg-white/10';
+/** A button over the picture, above the controls: skip the opening, or the next episode at the ending. */
+const overlayButton =
+  'absolute right-4 bottom-24 cursor-pointer rounded-md border border-white/30 bg-black/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-black/80';
 
 /** The video with its subtitles and controls. Mount one per episode. */
-export function PlayerStage({
-  episodeId,
-  playback,
-  startAt,
-  nextButton,
-  onProgress,
-  onPause,
-  onEnded,
-}: PlayerStageProps) {
+export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, onPause, onEnded }: PlayerStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [subtitle, setSubtitle] = useState(() => playback.subtitles.find((s) => s.default)?.id ?? SUBTITLES_OFF);
   const [audio, setAudio] = useState(playback.defaultAudio);
@@ -91,7 +86,9 @@ export function PlayerStage({
   const seekTo = useRef(startAt);
   const [error, setError] = useState<string>();
   const opening = playback.opening;
+  const ending = playback.ending;
   const [inOpening, setInOpening] = useState(false);
+  const [inEnding, setInEnding] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -124,6 +121,7 @@ export function PlayerStage({
     },
     onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => {
       setInOpening(within(opening, e.currentTarget.currentTime));
+      setInEnding(within(ending, e.currentTarget.currentTime));
       onProgress(e.currentTarget);
     },
     onPause,
@@ -163,12 +161,13 @@ export function PlayerStage({
             <span className="size-10 animate-spin rounded-full border-4 border-white/25 border-t-player-fg" />
           </BufferingIndicator>
           {inOpening && (
-            <button
-              type="button"
-              onClick={() => skipOpening(videoRef.current, opening)}
-              className="absolute right-4 bottom-24 cursor-pointer rounded-md border border-white/30 bg-black/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-black/80"
-            >
+            <button type="button" onClick={() => skipOpening(videoRef.current, opening)} className={overlayButton}>
               {m.player_skip_intro()} ›
+            </button>
+          )}
+          {inEnding && onNext && (
+            <button type="button" onClick={onNext} className={overlayButton}>
+              {m.player_next()} ›
             </button>
           )}
           {error && (
@@ -202,7 +201,13 @@ export function PlayerStage({
                     </button>
                   )}
                 />
-                {nextButton}
+                {onNext && (
+                  <button type="button" onClick={onNext} aria-label={m.player_next()} className={button}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                      <path d="M5 4l11 8-11 8zM17 5h3v14h-3z" />
+                    </svg>
+                  </button>
+                )}
                 <div className="group/volume hidden items-center md:flex">
                   <MuteButton
                     className={button}

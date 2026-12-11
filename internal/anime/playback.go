@@ -50,9 +50,9 @@ type Playback struct {
 	// Fonts are the file names of the fonts attached to the video.
 	Fonts      []string
 	Storyboard bool
-	// Opening is the opening song, from the file's chapter marks; nil when
-	// no chapter is named as one.
-	Opening *Span
+	// Opening and Ending are the opening and ending songs, from the file's
+	// chapter marks; nil when no chapter is named as one.
+	Opening, Ending *Span
 }
 
 // Span is a stretch of an episode, in seconds on the player's clock.
@@ -60,14 +60,17 @@ type Span struct {
 	Start, End float64
 }
 
-// openingTitle matches the chapter names releases give the opening song.
-var openingTitle = regexp.MustCompile(`(?i)^\s*(op(\s*\d+)?|opening\b.*|intro|オープニング.*|片[頭头].*|主題曲)\s*$`)
+// The chapter names releases give the opening and ending songs.
+var (
+	openingTitle = regexp.MustCompile(`(?i)^\s*(op(\s*\d+)?|opening\b.*|intro|オープニング.*|片[頭头].*|主題曲)\s*$`)
+	endingTitle  = regexp.MustCompile(`(?i)^\s*(ed(\s*\d+)?|ending\b.*|outro|credits|エンディング.*|片尾.*)\s*$`)
+)
 
-// openingOf finds the opening among the chapters. A chapter that is too
-// short or too long to be a song is a misnamed mark, not the opening.
-func openingOf(info *media.Info) *Span {
+// songOf finds the chapter whose name matches title. A chapter that is too
+// short or too long to be a song is a misnamed mark.
+func songOf(info *media.Info, title *regexp.Regexp) *Span {
 	for _, c := range info.Chapters {
-		if !openingTitle.MatchString(c.Title) {
+		if !title.MatchString(c.Title) {
 			continue
 		}
 		if n := c.End - c.Start; n < 20 || n > 240 {
@@ -238,7 +241,8 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 	}
 	p.HLS = true
 	p.Duration = info.Duration
-	p.Opening = openingOf(info)
+	p.Opening = songOf(info, openingTitle)
+	p.Ending = songOf(info, endingTitle)
 	for i, a := range info.Audio {
 		p.Audio = append(p.Audio, AudioTrack{Index: a.Index, Number: i + 1, Title: a.Title, Language: languageOf(a.Language)})
 	}

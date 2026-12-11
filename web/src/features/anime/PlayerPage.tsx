@@ -20,6 +20,9 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
   const episode = work.episodes.find((e) => e.id === episodeId);
   const playable = work.episodes.filter((e) => e.available);
   const next = playable[playable.findIndex((e) => e.id === episodeId) + 1];
+  const goNext = () => {
+    if (next) void navigate({ to: '/watch/$workId/$episodeId', params: { workId, episodeId: next.id } });
+  };
 
   const playback = $api.useQuery('get', '/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } });
   const [panel, setPanel] = useState(true);
@@ -91,20 +94,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
               episodeId={episodeId}
               playback={playback.data}
               startAt={resumeAt}
-              nextButton={
-                next && (
-                  <Link
-                    to="/watch/$workId/$episodeId"
-                    params={{ workId, episodeId: next.id }}
-                    aria-label={m.player_next()}
-                    className="grid size-10 place-items-center rounded-md hover:bg-white/10"
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                      <path d="M5 4l11 8-11 8zM17 5h3v14h-3z" />
-                    </svg>
-                  </Link>
-                )
-              }
+              onNext={next && goNext}
               onProgress={onProgress}
               onPause={() => {
                 playing.current = false;
@@ -112,9 +102,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
               }}
               onEnded={() => {
                 save();
-                if (next) {
-                  void navigate({ to: '/watch/$workId/$episodeId', params: { workId, episodeId: next.id } });
-                }
+                goNext();
               }}
             />
           ) : (

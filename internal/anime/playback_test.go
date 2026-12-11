@@ -98,7 +98,7 @@ func TestAnalysisSkipsBrokenFiles(t *testing.T) {
 	}
 }
 
-func TestOpeningOf(t *testing.T) {
+func TestSongOf(t *testing.T) {
 	ch := func(start, end float64, title string) media.Chapter {
 		return media.Chapter{Start: start, End: end, Title: title}
 	}
@@ -117,8 +117,13 @@ func TestOpeningOf(t *testing.T) {
 		{"operation is not op", 0, []media.Chapter{ch(0, 90, "Operation")}, nil},
 		{"none", 0, nil, nil},
 	}
+	ending := songOf(&media.Info{Chapters: []media.Chapter{ch(0, 90, "OP"), ch(90, 1290, "Part A"),
+		ch(1290, 1380, "ED"), ch(1380, 1440, "Preview")}}, endingTitle)
+	if ending == nil || *ending != (Span{1290, 1380}) {
+		t.Errorf("ending = %v", ending)
+	}
 	for _, c := range cases {
-		got := openingOf(&media.Info{StartTime: c.start, Chapters: c.chapters})
+		got := songOf(&media.Info{StartTime: c.start, Chapters: c.chapters}, openingTitle)
 		if (got == nil) != (c.want == nil) || got != nil && *got != *c.want {
 			t.Errorf("%s: opening = %v, want %v", c.name, got, c.want)
 		}

@@ -2621,6 +2621,8 @@ export interface components {
       defaultAudio: number;
       /** Format: double */
       duration: number;
+      /** @description The ending song, from the file's chapter marks */
+      ending?: components['schemas']['Span'];
       /** @description Fonts attached to the video, under fonts/ */
       fonts: string[];
       /**
