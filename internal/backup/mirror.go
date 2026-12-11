@@ -1,0 +1,275 @@
+package backup
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/disk"
+	"github.com/aaronlin0122/hako/internal/library"
+)
+
+// ResourcesDir, under the chosen folder, mirrors the published resources
+// (<library>/files) when the admin asks for it. A file removed from hako
+// moves to removedDir/<date> and is deleted after keepRemoved, so a mistake
+// is not copied over the only other copy at once.
+const (
+	ResourcesDir = "resources"
+	removedDir   = "resources-removed"
+	keepRemoved  = 30 * 24 * time.Hour
+	dayLayout    = "2006-01-02"
+	// mirrorSpare is room left free on the backup disk after a mirror.
+	mirrorSpare = 512 << 20
+)
+
+// Settings rows of the mirror.
+const (
+	mirrorSetting = "backup_resources"
+	syncedSetting = "backup_resources_synced"
+)
+
+// Errors of the mirror.
+var (
+	ErrMirrorNoSpace = apperr.New(apperr.Conflict, "backup_resources_no_space")
+	ErrMirrorFailed  = apperr.New(apperr.Internal, "backup_resources_failed")
+	ErrNoLibrary     = apperr.New(apperr.Conflict, "backup_resources_no_library")
+)
+
+// MirrorStatus is how the resource mirror stands.
+type MirrorStatus struct {
+	On      bool
+	Running bool
+	// Synced is when the last mirror finished; zero before the first.
+	Synced time.Time
+	// Error is why the last mirror failed; nil when it worked.
+	Error *apperr.Error
+}
+
+func (s *Service) mirrorStatus(ctx context.Context) MirrorStatus {
+	s.mu.Lock()
+	st := MirrorStatus{Running: s.mirroring, Error: s.mirrorErr}
+	s.mu.Unlock()
+	var on, synced string
+	_ = s.opts.DB.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, mirrorSetting).Scan(&on)
+	_ = s.opts.DB.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, syncedSetting).Scan(&synced)
+	st.On = on == "1"
+	st.Synced, _ = time.Parse(time.RFC3339, synced)
+	return st
+}
+
+// SetMirror turns the resource mirror on or off. Turning it on starts one
+// in the background; turning it off leaves what was copied.
+func (s *Service) SetMirror(ctx context.Context, on bool) error {
+	if !on {
+		_, err := s.opts.DB.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, mirrorSetting)
+		return err
+	}
+	if s.Dir(ctx) == "" {
+		return ErrNoDir
+	}
+	if _, err := s.opts.DB.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, '1')
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, mirrorSetting); err != nil {
+		return err
+	}
+	s.MirrorLater(ctx)
+	return nil
+}
+
+// MirrorLater mirrors the resources in the background when the mirror is
+// on and none is running. Status says running once it returns.
+func (s *Service) MirrorLater(ctx context.Context) {
+	if !s.mirrorStatus(ctx).On || !s.claimMirror() {
+		return
+	}
+	go func() {
+		if err := s.mirrorClaimed(context.WithoutCancel(ctx)); err != nil {
+			slog.Warn("resource mirror failed", "err", err)
+		}
+	}()
+}
+
+// Mirror brings <dir>/resources in line with <library>/files now.
+func (s *Service) Mirror(ctx context.Context) error {
+	if !s.claimMirror() {
+		return ErrBusy
+	}
+	return s.mirrorClaimed(ctx)
+}
+
+// claimMirror marks a mirror as running; false when one already is.
+func (s *Service) claimMirror() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.mirroring {
+		return false
+	}
+	s.mirroring = true
+	return true
+}
+
+// mirrorClaimed does the mirror claimMirror let start, and records how it went.
+func (s *Service) mirrorClaimed(ctx context.Context) (err error) {
+	defer func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.mirroring, s.mirrorErr = false, nil
+		if err != nil {
+			s.mirrorErr = ErrMirrorFailed
+			if e, ok := apperr.From(err); ok {
+				s.mirrorErr = e
+			}
+		}
+	}()
+	dir := s.Dir(ctx)
+	if dir == "" {
+		return ErrNoDir
+	}
+	root := s.library(ctx)
+	if root == "" {
+		return ErrNoLibrary
+	}
+	now := s.opts.Now()
+	copied, bytes, removed, err := mirror(filepath.Join(root, library.FilesDir), filepath.Join(dir, ResourcesDir),
+		filepath.Join(dir, removedDir, now.Format(dayLayout)))
+	if err != nil {
+		return err
+	}
+	pruneRemoved(filepath.Join(dir, removedDir), now)
+	_, err = s.opts.DB.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, syncedSetting, now.UTC().Format(time.RFC3339))
+	slog.Info("resources mirrored", "copied", copied, "bytes", bytes, "set_aside", removed)
+	return err
+}
+
+// same is true when dst already holds src: the same size and, within the
+// two seconds some file systems round to, the same time.
+func same(src, dst fs.FileInfo) bool {
+	d := src.ModTime().Sub(dst.ModTime())
+	return src.Size() == dst.Size() && d < 2*time.Second && d > -2*time.Second
+}
+
+// mirror copies what is new or changed in src to dst, then moves files that
+// are only in dst to aside. It checks the space first.
+func mirror(src, dst, aside string) (copied int, bytes int64, removed int, err error) {
+	type file struct {
+		rel string
+		fi  fs.FileInfo
+	}
+	var todo []file
+	want := map[string]bool{}
+	var need int64
+	err = filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) && p == src {
+				return fs.SkipDir
+			}
+			return err
+		}
+		if d.IsDir() || !d.Type().IsRegular() {
+			return nil
+		}
+		rel, err := filepath.Rel(src, p)
+		if err != nil {
+			return err
+		}
+		want[rel] = true
+		fi, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if have, err := os.Stat(filepath.Join(dst, rel)); err == nil && same(fi, have) {
+			return nil
+		}
+		todo = append(todo, file{rel, fi})
+		need += fi.Size()
+		return nil
+	})
+	if err != nil {
+		return 0, 0, 0, errors.Join(ErrMirrorFailed, err)
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return 0, 0, 0, errors.Join(ErrDirUnwritable, err)
+	}
+	if free, err := disk.Free(dst); err == nil && uint64(need)+mirrorSpare > free {
+		return 0, 0, 0, ErrMirrorNoSpace
+	}
+
+	for _, f := range todo {
+		to := filepath.Join(dst, f.rel)
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
+		}
+		tmp := filepath.Join(filepath.Dir(to), ".hako-copy-"+filepath.Base(to))
+		if err := copyFile(filepath.Join(src, f.rel), tmp); err != nil {
+			os.Remove(tmp)
+			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
+		}
+		if err := os.Chtimes(tmp, f.fi.ModTime(), f.fi.ModTime()); err != nil {
+			os.Remove(tmp)
+			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
+		}
+		if err := os.Rename(tmp, to); err != nil {
+			os.Remove(tmp)
+			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
+		}
+		copied++
+		bytes += f.fi.Size()
+	}
+
+	// What hako no longer has moves aside, and the folders it leaves empty go.
+	var dirs []string
+	err = filepath.WalkDir(dst, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(dst, p)
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if rel != "." {
+				dirs = append(dirs, p)
+			}
+			return nil
+		}
+		if want[rel] {
+			return nil
+		}
+		if strings.HasPrefix(d.Name(), ".hako-copy-") { // left by an interrupted copy
+			return os.Remove(p)
+		}
+		to := filepath.Join(aside, rel)
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			return err
+		}
+		removed++
+		return os.Rename(p, to)
+	})
+	if err != nil {
+		return copied, bytes, removed, errors.Join(ErrMirrorFailed, err)
+	}
+	for i := len(dirs) - 1; i >= 0; i-- {
+		os.Remove(dirs[i]) // only empty ones go
+	}
+	return copied, bytes, removed, nil
+}
+
+// pruneRemoved deletes the days set aside more than keepRemoved ago.
+func pruneRemoved(root string, now time.Time) {
+	entries, _ := os.ReadDir(root)
+	for _, e := range entries {
+		day, err := time.ParseInLocation(dayLayout, e.Name(), now.Location())
+		if err != nil || !e.IsDir() || now.Sub(day) <= keepRemoved {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(root, e.Name())); err != nil {
+			slog.Warn("could not delete old set-aside resources", "dir", e.Name(), "err", err)
+		}
+	}
+}

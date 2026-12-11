@@ -2,12 +2,16 @@ import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, type BackupCopy, type BackupInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog } from '@/components/ui/dialog';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
 
-const backupQuery = $api.queryOptions('get', '/admin/backup');
+// While a copy or the resource mirror runs, look again every few seconds.
+const backupQuery = $api.queryOptions('get', '/admin/backup', undefined, {
+  refetchInterval: (q) => (q.state.data?.running || q.state.data?.resources.running ? 3000 : false),
+});
 
 const kindLabel = {
   daily: m.settings_backup_kind_daily,
@@ -70,6 +74,7 @@ export function BackupStatus() {
           </Button>
         )}
       </div>
+      {b.dir && <ResourceMirror b={b} onSaved={set.onSuccess} />}
       {b.restored && (
         <p className="text-[13px] text-fg-subtle">
           {m.settings_backup_restored({ when: formatWhen(b.restored.at), aside: b.restored.aside })}
@@ -185,5 +190,27 @@ function RestoreDialog({ copy, onClose }: RestoreDialogProps) {
         </>
       )}
     </Dialog>
+  );
+}
+
+/** The opt-in copy of the resource files into the backup folder. */
+function ResourceMirror({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupInfo) => void }) {
+  const r = b.resources;
+  const toggle = $api.useMutation('put', '/admin/backup/resources', { onSuccess: onSaved });
+  return (
+    <div className="mt-1 flex flex-col gap-1">
+      <Checkbox checked={r.on} disabled={toggle.isPending} onCheckedChange={(on) => toggle.mutate({ body: { on } })}>
+        {m.settings_backup_resources()}
+      </Checkbox>
+      <p className="pl-6.5 text-[13px] text-fg-subtle">
+        {r.running
+          ? m.settings_backup_resources_running()
+          : r.on && r.synced
+            ? m.settings_backup_resources_synced({ when: formatWhen(r.synced) })
+            : m.settings_backup_resources_hint()}
+      </p>
+      {r.on && r.error && <p className="pl-6.5 text-accent">{failureMessage(r.error)}</p>}
+      {toggle.error && <p className="pl-6.5 text-accent">{errorMessage(toggle.error)}</p>}
+    </div>
   );
 }

@@ -34,6 +34,21 @@ type Backup struct {
 	Restored       *BackupRestored `json:"restored,omitempty"`
 	RestoreError   *Failure        `json:"restoreError,omitempty"`
 	RestorePending bool            `json:"restorePending"`
+	Resources      BackupResources `json:"resources"`
+}
+
+// BackupResources is the copy of the resource files kept in the backup folder.
+type BackupResources struct {
+	On      bool       `json:"on" doc:"The resource files are copied there after each backup"`
+	Running bool       `json:"running"`
+	Synced  *time.Time `json:"synced,omitempty" doc:"When the copy last caught up"`
+	Error   *Failure   `json:"error,omitempty" doc:"Why the last copy failed"`
+}
+
+type backupResourcesInput struct {
+	Body struct {
+		On bool `json:"on"`
+	}
 }
 
 // BackupRestored is the last restore.
@@ -78,6 +93,11 @@ func toBackup(st backup.Status) Backup {
 	if !st.LastTry.IsZero() {
 		out.LastTry = &st.LastTry
 	}
+	r := st.Resources
+	out.Resources = BackupResources{On: r.On, Running: r.Running, Error: failure(r.Error)}
+	if !r.Synced.IsZero() {
+		out.Resources.Synced = &r.Synced
+	}
 	return out
 }
 
@@ -120,6 +140,22 @@ func (s *server) registerBackup() {
 		Middlewares: admin,
 	}, func(ctx context.Context, _ *struct{}) (*backupOutput, error) {
 		if _, err := s.deps.Backup.Snapshot(ctx, backup.Manual); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.deps.Backup.MirrorLater(ctx)
+		return &backupOutput{Body: toBackup(s.deps.Backup.Status(ctx))}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "setBackupResources",
+		Method:      http.MethodPut,
+		Path:        "/admin/backup/resources",
+		Summary:     "Copy the resource files to the backup folder after each backup, or stop",
+		Description: "Turning it on starts a copy now. Files removed from hako are kept aside there for 30 days.",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *backupResourcesInput) (*backupOutput, error) {
+		if err := s.deps.Backup.SetMirror(ctx, in.Body.On); err != nil {
 			return nil, toHTTP(err)
 		}
 		return &backupOutput{Body: toBackup(s.deps.Backup.Status(ctx))}, nil

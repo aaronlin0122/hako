@@ -211,6 +211,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/backup/resources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Copy the resource files to the backup folder after each backup, or stop
+     * @description Turning it on starts a copy now. Files removed from hako are kept aside there for 30 days.
+     */
+    put: operations['setBackupResources'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/backup/restore': {
     parameters: {
       query?: never;
@@ -1887,6 +1907,7 @@ export interface components {
         | 'backup_failed'
         | 'backup_overdue'
         | 'backup_low_space'
+        | 'backup_resources_failed'
         | 'update_available'
         | 'update_token_needed'
         | 'update_token_expiring'
@@ -1927,6 +1948,7 @@ export interface components {
       lastTry?: string;
       /** @description The next copy may not fit */
       lowSpace: boolean;
+      resources: components['schemas']['BackupResources'];
       restoreError?: components['schemas']['Failure'];
       restorePending: boolean;
       restored?: components['schemas']['BackupRestored'];
@@ -1953,6 +1975,21 @@ export interface components {
     BackupDirInputBody: {
       /** @description An absolute folder; empty turns backups off */
       dir: string;
+    };
+    BackupResources: {
+      /** @description Why the last copy failed */
+      error?: components['schemas']['Failure'];
+      /** @description The resource files are copied there after each backup */
+      on: boolean;
+      running: boolean;
+      /**
+       * Format: date-time
+       * @description When the copy last caught up
+       */
+      synced?: string;
+    };
+    BackupResourcesInputBody: {
+      on: boolean;
     };
     BackupRestored: {
       /** @description The folder that keeps the files it replaced */
@@ -2145,6 +2182,9 @@ export interface components {
         | 'backup_failed'
         | 'backup_no_dir'
         | 'backup_no_such_copy'
+        | 'backup_resources_failed'
+        | 'backup_resources_no_library'
+        | 'backup_resources_no_space'
         | 'backup_restore_failed'
         | 'backup_restore_pending'
         | 'bad_cover'
@@ -2601,6 +2641,9 @@ export interface components {
         | 'backup_failed'
         | 'backup_no_dir'
         | 'backup_no_such_copy'
+        | 'backup_resources_failed'
+        | 'backup_resources_no_library'
+        | 'backup_resources_no_space'
         | 'backup_restore_failed'
         | 'backup_restore_pending'
         | 'bad_cover'
@@ -3651,6 +3694,39 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['BackupDirInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Backup'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setBackupResources: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BackupResourcesInputBody'];
       };
     };
     responses: {

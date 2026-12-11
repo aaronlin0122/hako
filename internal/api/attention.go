@@ -12,14 +12,14 @@ import (
 
 // Attention is something only the admin can deal with.
 type Attention struct {
-	Kind string `json:"kind" enum:"reviews_waiting,jobs_failed,backup_off,backup_failed,backup_overdue,backup_low_space,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
+	Kind string `json:"kind" enum:"reviews_waiting,jobs_failed,backup_off,backup_failed,backup_overdue,backup_low_space,backup_resources_failed,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
 	// Count is the number of uploads to review, or of failed jobs.
 	Count int `json:"count,omitempty"`
 	// Version is the new version, for update_available.
 	Version string `json:"version,omitempty"`
 	// Date is when the token expires, or the last backup was made.
 	Date *time.Time `json:"date,omitempty"`
-	// Error is what failed, for backup_failed and ffmpeg_failed.
+	// Error is what failed, for backup_failed, backup_resources_failed and ffmpeg_failed.
 	Error *Failure `json:"error,omitempty"`
 }
 
@@ -61,6 +61,9 @@ func (s *server) attention(ctx context.Context) ([]Attention, error) {
 	}
 	if b.LowSpace {
 		items = append(items, Attention{Kind: "backup_low_space"})
+	}
+	if b.Dir != "" && b.Resources.On && b.Resources.Error != nil {
+		items = append(items, Attention{Kind: "backup_resources_failed", Error: failure(b.Resources.Error)})
 	}
 
 	if s.deps.Update != nil {

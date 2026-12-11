@@ -104,6 +104,8 @@ type Status struct {
 	Restored       *Restored
 	RestoreError   *apperr.Error
 	RestorePending bool
+	// Resources is the mirror of the resource files.
+	Resources MirrorStatus
 }
 
 // Options configure a Service.
@@ -127,6 +129,10 @@ type Service struct {
 	lastTry time.Time
 	// restoreErr is why the restore tried at this start failed.
 	restoreErr *apperr.Error
+	// mirroring is true while the resources are mirrored; mirrorErr is why
+	// the last mirror failed.
+	mirroring bool
+	mirrorErr *apperr.Error
 }
 
 // New returns a Service. It makes nothing until Run or Snapshot.
@@ -199,6 +205,7 @@ func (s *Service) Status(ctx context.Context) Status {
 	if st.Dir == "" {
 		return st
 	}
+	st.Resources = s.mirrorStatus(ctx)
 	st.Copies, _ = list(filepath.Join(st.Dir, DatabaseDir))
 	if free, err := disk.Free(st.Dir); err == nil {
 		st.Free = free
@@ -240,6 +247,11 @@ func (s *Service) Run(ctx context.Context) {
 		if s.Dir(ctx) != "" {
 			if _, err := s.Snapshot(ctx, Daily); err != nil && ctx.Err() == nil {
 				slog.Warn("daily backup failed", "err", err)
+			}
+			if s.mirrorStatus(ctx).On {
+				if err := s.Mirror(ctx); err != nil && ctx.Err() == nil {
+					slog.Warn("resource mirror failed", "err", err)
+				}
 			}
 		}
 		wait = s.untilNext()

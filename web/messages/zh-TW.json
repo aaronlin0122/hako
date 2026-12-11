@@ -347,6 +347,7 @@
   "attention_backup_failed": "上次備份失敗：{reason}",
   "attention_backup_overdue": "最近一次備份是 {when}，已經超過兩天沒有備份。",
   "attention_backup_low_space": "備份資料夾所在的硬碟快滿了，下一次備份可能放不下。",
+  "attention_backup_resources_failed": "資源檔案沒有備份成功：{reason}",
   "attention_update_available": "有新版本 {version} 可以更新。",
   "attention_update_token_needed": "要設定 GitHub 權杖，hako 才查得到新版本。",
   "attention_update_token_expiring": "GitHub 權杖 {when} 到期，請先換一組新的。",
@@ -818,5 +819,12 @@
   "search_none": "找不到「{query}」。",
   "search_failed": "現在搜尋不了，請稍後再試。",
   "search_work_episodes": "動漫 · {count} 集可看",
-  "search_kind_resource": "資源"
+  "search_kind_resource": "資源",
+  "settings_backup_resources": "也備份資源檔案",
+  "settings_backup_resources_hint": "每次備份後，把資源的檔案複製到備份資料夾的 resources 裡，只複製新的或改過的。從 hako 刪掉的檔案會先留在 resources-removed 30 天。動漫影片不會備份。",
+  "settings_backup_resources_running": "正在複製資源檔案…",
+  "settings_backup_resources_synced": "資源檔案最後備份：{when}",
+  "error_backup_resources_failed": "複製資源檔案時出錯，詳情在 hako.log",
+  "error_backup_resources_no_space": "備份資料夾所在的硬碟空間不夠放資源檔案",
+  "error_backup_resources_no_library": "還沒設定媒體庫，沒有資源檔案可以備份"
 }

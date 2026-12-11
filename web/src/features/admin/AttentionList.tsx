@@ -19,6 +19,8 @@ function attentionText(a: Attention): ReactNode {
       return m.attention_backup_overdue({ when: a.date ? formatWhen(a.date) : '' });
     case 'backup_low_space':
       return m.attention_backup_low_space();
+    case 'backup_resources_failed':
+      return m.attention_backup_resources_failed({ reason: a.error ? failureMessage(a.error) : '' });
     case 'update_available':
       return m.attention_update_available({ version: a.version ?? '' });
     case 'update_token_needed':
