@@ -243,6 +243,18 @@ export function PlayerStage({
                 )}
               </TimeSlider.Root>
               <Controls.Group className="flex items-center gap-1.5">
+                {onPrevious && (
+                  <button
+                    type="button"
+                    onClick={onPrevious}
+                    aria-label={m.player_previous()}
+                    className={`${button} max-[380px]:hidden`}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                      <path d="M19 4L8 12l11 8zM4 5h3v14H4z" />
+                    </svg>
+                  </button>
+                )}
                 <PlayButton
                   className={button}
                   render={(props, state) => (
