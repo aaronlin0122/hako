@@ -19,6 +19,7 @@ export function TasksPage() {
   const { data } = useSuspenseQuery(jobsQuery);
   return (
     <section className="flex max-w-[880px] flex-col gap-3">
+      <h1 className="sr-only">{m.admin_tab_tasks()}</h1>
       <h2 className="text-lg font-semibold">{m.tasks_jobs()}</h2>
       {data.jobs.length === 0 ? (
         <p className="text-fg-subtle">{m.tasks_jobs_none()}</p>

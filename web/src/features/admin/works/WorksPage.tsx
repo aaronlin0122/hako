@@ -26,10 +26,10 @@ export function WorksPage() {
   return (
     <div className="flex max-w-[880px] flex-col gap-5">
       <div className="flex flex-wrap items-center gap-4">
-        <h2 className="text-xl font-semibold">
+        <h1 className="text-xl font-semibold">
           {m.works_title()}
           <span className="ml-2 text-base font-normal text-fg-subtle tabular-nums">{works.length}</span>
-        </h2>
+        </h1>
         <span className="flex-1" />
         {works.length > 0 && (
           <input

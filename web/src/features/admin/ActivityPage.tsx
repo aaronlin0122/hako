@@ -40,6 +40,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      <h1 className="sr-only">{m.admin_tab_activity()}</h1>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-1 flex-wrap gap-2">
           {activityGroups.map((g) => (

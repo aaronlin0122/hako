@@ -34,6 +34,7 @@ export function SettingsPage() {
   }, [hash]);
   return (
     <div className="flex gap-12">
+      <h1 className="sr-only">{m.admin_tab_settings()}</h1>
       <nav aria-label={m.settings_sections()} className="sticky top-24 hidden w-36 shrink-0 self-start xl:block">
         <ul className="flex flex-col gap-1">
           {sections.map((s) => (

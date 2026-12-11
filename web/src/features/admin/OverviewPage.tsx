@@ -18,6 +18,7 @@ export function OverviewPage() {
 
   return (
     <div className="flex max-w-[960px] flex-col gap-10">
+      <h1 className="sr-only">{m.admin_tab_overview()}</h1>
       <Stats />
 
       <WatchingNow />
