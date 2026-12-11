@@ -645,6 +645,7 @@
   "settings_backup_choose": "選擇備份資料夾",
   "settings_backup_change": "更換資料夾",
   "settings_backup_turn_off": "停止備份",
+  "settings_backup_turn_off_confirm": "停止後不會再自動備份；已經存在的備份不會刪除。確定嗎？",
   "settings_backup_pick_title": "選擇備份資料夾",
   "settings_backup_last": "上次備份：{when}，共保留 {count} 份",
   "settings_backup_none_yet": "還沒有備份，今天凌晨 4 點會備份第一份，也可以現在就備份。",

@@ -24,6 +24,7 @@ export function BackupStatus() {
   const { data: b } = useSuspenseQuery(backupQuery);
   const queryClient = useQueryClient();
   const [picking, setPicking] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [restoring, setRestoring] = useState<BackupCopy>();
   const set = { onSuccess: (data: BackupInfo) => queryClient.setQueryData(backupQuery.queryKey, data) };
   const setDir = $api.useMutation('put', '/admin/backup', {
@@ -54,26 +55,37 @@ export function BackupStatus() {
         <p className="text-fg">{m.settings_backup_off()}</p>
       )}
       {failed && <p className="text-accent">{errorMessage(failed)}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        {b.dir && (
-          <Button size="sm" disabled={run.isPending || b.running} onClick={() => run.mutate({})}>
-            {run.isPending || b.running ? m.settings_backup_running() : m.settings_backup_now()}
+      {stopping ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[13px] text-fg-subtle">{m.settings_backup_turn_off_confirm()}</span>
+          <Button size="sm" variant="outline" onClick={() => setStopping(false)}>
+            {m.common_cancel()}
           </Button>
-        )}
-        <Button variant={b.dir ? 'ghost' : 'primary'} size="sm" onClick={() => setPicking(true)}>
-          {b.dir ? m.settings_backup_change() : m.settings_backup_choose()}
-        </Button>
-        {b.dir && (
           <Button
-            variant="ghost"
             size="sm"
             disabled={setDir.isPending}
-            onClick={() => setDir.mutate({ body: { dir: '' } })}
+            onClick={() => setDir.mutate({ body: { dir: '' } }, { onSuccess: () => setStopping(false) })}
           >
             {m.settings_backup_turn_off()}
           </Button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          {b.dir && (
+            <Button size="sm" disabled={run.isPending || b.running} onClick={() => run.mutate({})}>
+              {run.isPending || b.running ? m.settings_backup_running() : m.settings_backup_now()}
+            </Button>
+          )}
+          <Button variant={b.dir ? 'outline' : 'primary'} size="sm" onClick={() => setPicking(true)}>
+            {b.dir ? m.settings_backup_change() : m.settings_backup_choose()}
+          </Button>
+          {b.dir && (
+            <Button variant="outline" size="sm" onClick={() => setStopping(true)}>
+              {m.settings_backup_turn_off()}
+            </Button>
+          )}
+        </div>
+      )}
       {b.dir && <ResourceMirror b={b} onSaved={set.onSuccess} />}
       {b.restored && (
         <p className="text-[13px] break-all text-fg-subtle">
