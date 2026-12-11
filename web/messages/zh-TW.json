@@ -268,7 +268,7 @@
   "fact_added": "新增",
   "share_create_title": "建立分享連結",
   "common_edit": "編輯",
-  "resource_note_draft": "還沒送出：放好檔案後按「送出」。",
+  "resource_note_draft": "還沒公開：放好檔案後按下面的「{button}」。",
   "resource_note_pending": "等待管理員審核，核准後才會公開。",
   "resource_note_rejected": "沒有通過審核{reason}這份上傳 7 天後會刪除。",
   "resource_submit_admin_note": "送出後會出現在資源區。",

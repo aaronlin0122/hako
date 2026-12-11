@@ -30,7 +30,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
       <Link to="/resources" className="self-start text-[14px] text-fg-subtle hover:text-fg">
         {m.back_to_resources()}
       </Link>
-      <StatusNote r={r} />
+      <StatusNote r={r} admin={user.role === 'admin'} />
       <div className="grid gap-8 md:grid-cols-[minmax(0,440px)_1fr]">
         <div className="flex flex-col gap-2">
           <Cover
@@ -86,9 +86,9 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
   );
 }
 
-function StatusNote({ r }: { r: ResourceDetail }) {
+function StatusNote({ r, admin }: { r: ResourceDetail; admin: boolean }) {
   const text = {
-    draft: m.resource_note_draft(),
+    draft: m.resource_note_draft({ button: admin ? m.resource_publish() : m.resource_submit() }),
     pending: m.resource_note_pending(),
     rejected: m.resource_note_rejected({ reason: r.rejectReason ? `：${r.rejectReason}` : '。' }),
     published: '',
