@@ -168,3 +168,16 @@
     @apply bg-primary/20;
   }
 }
+
+/*
+ * iOS zooms the page into any field under 16px when it takes focus. Only iOS
+ * knows -webkit-touch-callout; there every field is 16px, whatever its class
+ * says (unlayered, so it outranks the utilities).
+ */
+@supports (-webkit-touch-callout: none) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
