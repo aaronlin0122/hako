@@ -86,7 +86,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
       panelOpen={panel}
       onTogglePanel={() => setPanel((p) => !p)}
     >
-      <div className="flex flex-1 flex-wrap gap-4 px-4 pb-4">
+      <div className="flex flex-1 flex-wrap content-start gap-4 px-4 pb-4">
         <div className="flex min-w-0 flex-[999_1_640px] flex-col">
           {playback.data ? (
             <PlayerStage
@@ -110,7 +110,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
               {playback.error ? errorMessage(playback.error) : m.common_preparing()}
             </div>
           )}
-          <p className="mx-0.5 mt-3.5 text-[13px] text-player-muted">{m.player_keys()}</p>
+          <p className="mx-0.5 mt-3.5 text-[13px] text-player-muted pointer-coarse:hidden">{m.player_keys()}</p>
         </div>
 
         {panel && (
