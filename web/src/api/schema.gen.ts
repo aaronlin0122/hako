@@ -3328,6 +3328,8 @@ export interface components {
       title: string;
       user: string;
       /** Format: int64 */
+      userId: number;
+      /** Format: int64 */
       workId: number;
     };
     WatchingOutputBody: {

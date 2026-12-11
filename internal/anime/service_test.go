@@ -396,6 +396,9 @@ func TestImportThenWatch(t *testing.T) {
 	if len(home.Continue) != 1 || home.Continue[0].Episode.ID != ep2ID {
 		t.Fatalf("continue after finishing: %+v", home.Continue)
 	}
+	if now, _ := f.svc.WatchingNow(ctx); len(now) != 1 || now[0].Position != 1400 || now[0].UserID != f.user {
+		t.Fatalf("watching the credits: %+v", now)
+	}
 	w, _ = f.svc.Work(ctx, workID, f.user)
 	if !w.Episodes[0].Finished || w.Next.ID != ep2ID {
 		t.Fatalf("work after finishing: %+v", w)

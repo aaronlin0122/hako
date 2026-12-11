@@ -40,6 +40,7 @@ type renameWorkInput struct {
 
 // Watching is one person watching an episode now.
 type Watching struct {
+	UserID   int64   `json:"userId"`
 	User     string  `json:"user"`
 	WorkID   int64   `json:"workId"`
 	Title    string  `json:"title"`
@@ -82,7 +83,7 @@ func (s *server) registerWorksAdmin() {
 		out := &watchingOutput{}
 		out.Body.Items = make([]Watching, 0, len(list))
 		for _, w := range list {
-			out.Body.Items = append(out.Body.Items, Watching{User: w.UserName, WorkID: w.WorkID, Title: w.WorkTitle,
+			out.Body.Items = append(out.Body.Items, Watching{UserID: w.UserID, User: w.UserName, WorkID: w.WorkID, Title: w.WorkTitle,
 				Number: w.Number, Position: w.Position, Duration: w.Duration})
 		}
 		return out, nil

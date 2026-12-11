@@ -60,8 +60,11 @@ func TestLinkExpiresAndRevokes(t *testing.T) {
 	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("expired: got %v", err)
 	}
-	if links, _ := s.List(ctx, nil); len(links) != 0 {
+	if links, _ := s.List(ctx, &target); len(links) != 0 {
 		t.Fatalf("expired link still listed: %+v", links)
+	}
+	if links, _ := s.List(ctx, nil); len(links) != 0 {
+		t.Fatalf("expired link still listed among all: %+v", links)
 	}
 
 	forever, link, err := s.Create(ctx, 1, target, "never", "")

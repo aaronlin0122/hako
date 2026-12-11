@@ -126,10 +126,10 @@ func (s *server) registerPlayback() {
 			return nil, toHTTP(err)
 		}
 		u := currentUser(ctx)
-		if s.watches.first(u.ID, in.ID, time.Now()) {
-			if title, number, err := s.deps.Anime.EpisodeOf(ctx, in.ID); err == nil {
-				s.recordAs(ctx, u.ID, u.DisplayName, activity.Watch, title, activity.Detail{Episode: number})
-			}
+		// The sitting is marked only once the watch can be logged, so a
+		// failed lookup is tried again on the next open.
+		if title, number, err := s.deps.Anime.EpisodeOf(ctx, in.ID); err == nil && s.watches.first(u.ID, in.ID, time.Now()) {
+			s.recordAs(ctx, u.ID, u.DisplayName, activity.Watch, title, activity.Detail{Episode: number})
 		}
 		out := Playback{Mode: "direct", Duration: p.Duration, DefaultAudio: p.DefaultAudio, Storyboard: p.Storyboard,
 			Audio: make([]AudioTrack, 0, len(p.Audio)), Subtitles: make([]SubtitleTrack, 0, len(p.Subtitles)),

@@ -91,9 +91,10 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
   const [inEnding, setInEnding] = useState(false);
 
   useEffect(() => {
-    // S skips the opening and N goes to the next episode.
+    // S skips the opening and N goes to the next episode. A held key
+    // repeats, and N would then skip episode after episode.
     const onKey = (e: KeyboardEvent) => {
-      if (typing(e)) return;
+      if (typing(e) || e.repeat) return;
       if (e.key === 's' || e.key === 'S') {
         e.preventDefault();
         skipOpening(videoRef.current, opening);

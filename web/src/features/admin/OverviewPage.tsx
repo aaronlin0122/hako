@@ -68,7 +68,7 @@ function WatchingNow() {
       </div>
       <ul className={cardList}>
         {data.items.map((w) => (
-          <li key={`${w.user}-${w.workId}-${w.number}`} className="flex items-center gap-3 px-4 py-3">
+          <li key={`${w.userId}-${w.workId}-${w.number}`} className="flex items-center gap-3 px-4 py-3">
             <span className="size-2 shrink-0 animate-pulse rounded-full bg-ok" aria-hidden />
             <span className="font-medium">{w.user}</span>
             <Link

@@ -335,6 +335,7 @@ const watchingWindow = time.Minute
 
 // Watching is one person watching an episode now.
 type Watching struct {
+	UserID    int64
 	UserName  string
 	WorkID    int64
 	WorkTitle string
@@ -343,16 +344,18 @@ type Watching struct {
 	Duration  float64
 }
 
-// WatchingNow lists who is watching what, latest first.
+// WatchingNow lists who is watching what, latest first. An episode counts
+// as finished in its last minute or so, while the viewer is still on the
+// credits, so finished rows count too.
 func (s *Service) WatchingNow(ctx context.Context) ([]Watching, error) {
 	since := time.Now().Add(-watchingWindow).UnixMilli()
-	rows, err := s.db.QueryContext(ctx, `SELECT u.display_name, w.id, w.title, e.number,
+	rows, err := s.db.QueryContext(ctx, `SELECT u.id, u.display_name, w.id, w.title, e.number,
 			p.position_seconds, p.duration_seconds
 		FROM watch_progress p
 		JOIN users u ON u.id = p.user_id
 		JOIN episodes e ON e.id = p.episode_id
 		JOIN works w ON w.id = e.work_id
-		WHERE p.updated_at >= ? AND p.finished = 0
+		WHERE p.updated_at >= ?
 		ORDER BY p.updated_at DESC`, since)
 	if err != nil {
 		return nil, err
@@ -361,7 +364,7 @@ func (s *Service) WatchingNow(ctx context.Context) ([]Watching, error) {
 	out := []Watching{}
 	for rows.Next() {
 		var w Watching
-		if err := rows.Scan(&w.UserName, &w.WorkID, &w.WorkTitle, &w.Number, &w.Position, &w.Duration); err != nil {
+		if err := rows.Scan(&w.UserID, &w.UserName, &w.WorkID, &w.WorkTitle, &w.Number, &w.Position, &w.Duration); err != nil {
 			return nil, err
 		}
 		out = append(out, w)

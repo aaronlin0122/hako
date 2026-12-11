@@ -648,6 +648,7 @@
   "settings_shares_none": "目前沒有分享連結。",
   "settings_shares_by": "{name} 建立",
   "settings_shares_gone": "已刪除的帳號",
+  "settings_shares_no_title": "（找不到這項資源）",
   "settings_update_new": "有新版本 {version}",
   "settings_update_latest": "已是最新版本",
   "settings_update_notes": "看看改了什麼",

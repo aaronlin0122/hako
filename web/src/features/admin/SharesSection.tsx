@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { $api } from '@/api/client';
+import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/format';
@@ -30,7 +30,7 @@ export function SharesSection() {
                     params={{ id: l.resourceId }}
                     className="truncate font-medium hover:text-primary"
                   >
-                    {l.title}
+                    {l.title || m.settings_shares_no_title()}
                   </Link>
                   <span className="text-sm text-fg-muted">
                     {m.settings_shares_by({ name: l.createdBy || m.settings_shares_gone() })} ·{' '}
@@ -50,6 +50,7 @@ export function SharesSection() {
             ))}
           </ul>
         ))}
+      {revoke.isError && <p className="text-accent">{errorMessage(revoke.error)}</p>}
     </section>
   );
 }
