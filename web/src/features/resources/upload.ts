@@ -33,14 +33,17 @@ async function walk(entry: FileSystemEntry): Promise<Picked[]> {
   if (hidden(entry.name)) return [];
   const name = entry.fullPath.replace(/^\//, '');
   if (entry.isFile) {
-    const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
-    return [{ file, name }];
+    // One unreadable file (locked, or gone since the drop) must not lose the rest.
+    const file = await new Promise<File | null>((resolve) =>
+      (entry as FileSystemFileEntry).file(resolve, () => resolve(null)),
+    );
+    return file ? [{ file, name }] : [];
   }
   const reader = (entry as FileSystemDirectoryEntry).createReader();
   const children: FileSystemEntry[] = [];
   // A folder is read in batches; an empty batch is the end.
   for (;;) {
-    const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+    const batch = await new Promise<FileSystemEntry[]>((resolve) => reader.readEntries(resolve, () => resolve([])));
     if (batch.length === 0) break;
     children.push(...batch);
   }
