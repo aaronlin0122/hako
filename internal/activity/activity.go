@@ -41,6 +41,8 @@ const (
 	TwoFactorEnabled        Action = "two_factor_enabled"
 	TwoFactorDisabled       Action = "two_factor_disabled"
 	RecoveryCodesRenewed    Action = "recovery_codes_renewed"
+	PasskeyAdded            Action = "passkey_added"
+	PasskeyRemoved          Action = "passkey_removed"
 
 	// Watching and downloading.
 	Watch    Action = "watch"
@@ -70,7 +72,7 @@ const (
 var groups = map[Group][]Action{
 	GroupLogins: {Login, LoginFailed, LoginLocked, Logout, SessionEnded},
 	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, UserDisabled, UserEnabled, ResetLinkCreated, PasswordReset, PasswordChanged, LockLifted, SessionLifetimesChanged,
-		TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRenewed},
+		TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRenewed, PasskeyAdded, PasskeyRemoved},
 	GroupMedia: {Watch, Download, Zip},
 	GroupResources: {ResourceSubmitted, ResourceApproved, ResourceRejected, ReviewUndone, ResourceDeleted,
 		ShareCreated, ShareRevoked},

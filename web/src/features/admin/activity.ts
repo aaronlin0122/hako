@@ -33,6 +33,8 @@ export const actionLabel: Record<Entry['action'], string> = {
   two_factor_enabled: '開啟兩步驟驗證',
   two_factor_disabled: '關閉兩步驟驗證',
   recovery_codes_renewed: '重新產生復原碼',
+  passkey_added: '新增通行金鑰',
+  passkey_removed: '移除通行金鑰',
   watch: '看',
   download: '下載',
   zip: '下載全部（ZIP）',

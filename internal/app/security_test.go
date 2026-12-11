@@ -117,3 +117,76 @@ func TestSessionLifetimes(t *testing.T) {
 	stranger := &client{t: t, h: h, remote: public}
 	expect(t, stranger.do("GET", "/api/admin/session-lifetimes", nil), http.StatusForbidden)
 }
+
+func TestPasskeysOnlyWhereBrowsersAllowThem(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+	expect(t, admin.do("PUT", "/api/admin/network", map[string]string{"host": "hako.example.com"}), http.StatusOK)
+
+	rpID := func(w interface{ Bytes() []byte }) string {
+		var out struct {
+			Options struct {
+				RP   struct{ ID string }
+				RPID string `json:"rpId"`
+			}
+			Ceremony string
+		}
+		json.Unmarshal(w.Bytes(), &out)
+		if out.Ceremony == "" {
+			t.Fatalf("no ceremony: %s", w.Bytes())
+		}
+		if out.Options.RP.ID != "" {
+			return out.Options.RP.ID
+		}
+		return out.Options.RPID
+	}
+
+	// http://127.0.0.1 and LAN addresses: browsers refuse, so does hako.
+	expect(t, admin.do("POST", "/api/auth/passkeys/begin", nil), http.StatusConflict)
+	w := admin.do("GET", "/api/auth/passkeys", nil)
+	if !strings.Contains(w.Body.String(), `"here":""`) {
+		t.Fatalf("list on 127.0.0.1: %s", w.Body.String())
+	}
+	lan := &client{t: t, h: h, remote: lan, host: "192.168.1.10:8080"}
+	expect(t, lan.do("POST", "/api/auth/passkey-login/begin", nil), http.StatusConflict)
+	// localhost names the site only from this computer.
+	spoof := &client{t: t, h: h, remote: lan.remote, host: "localhost:8080"}
+	expect(t, spoof.do("POST", "/api/auth/passkey-login/begin", nil), http.StatusConflict)
+
+	here := &client{t: t, h: h, remote: local, host: "localhost:8080", cookie: admin.cookie}
+	w = here.do("POST", "/api/auth/passkeys/begin", nil)
+	expect(t, w, http.StatusOK)
+	if id := rpID(w.Body); id != "localhost" {
+		t.Fatalf("rp id %q: %s", id, w.Body.String())
+	}
+	w = here.do("GET", "/api/auth/passkeys", nil)
+	if !strings.Contains(w.Body.String(), `"here":"localhost"`) {
+		t.Fatalf("list on localhost: %s", w.Body.String())
+	}
+
+	// The public address over HTTPS, from anywhere.
+	friend := &client{t: t, h: h, remote: public, host: "hako.example.com"}
+	w = friend.do("POST", "/api/auth/passkey-login/begin", nil)
+	expect(t, w, http.StatusOK)
+	if id := rpID(w.Body); id != "hako.example.com" {
+		t.Fatalf("rp id %q", id)
+	}
+	// Another name pointed at the server is not the site.
+	other := &client{t: t, h: h, remote: public, host: "evil.example.net"}
+	expect(t, other.do("POST", "/api/auth/passkey-login/begin", nil), http.StatusConflict)
+
+	// A made-up answer is refused and logged.
+	w = friend.do("POST", "/api/auth/passkey-login/begin", nil)
+	var begun struct{ Ceremony string }
+	json.Unmarshal(w.Body.Bytes(), &begun)
+	expect(t, friend.do("POST", "/api/auth/passkey-login/finish", map[string]any{
+		"ceremony": begun.Ceremony, "credential": map[string]any{"id": "AAAA", "type": "public-key"},
+	}), http.StatusUnauthorized)
+	expect(t, friend.do("POST", "/api/auth/passkey-login/finish", map[string]any{
+		"ceremony": begun.Ceremony, "credential": map[string]any{"id": "AAAA", "type": "public-key"},
+	}), http.StatusUnauthorized)
+	w = admin.do("GET", "/api/admin/activity?group=logins", nil)
+	if !strings.Contains(w.Body.String(), `"subject":"通行金鑰"`) {
+		t.Fatalf("log: %s", w.Body.String())
+	}
+}

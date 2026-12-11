@@ -8,11 +8,12 @@ import { PasswordStrength } from '@/features/auth/PasswordStrength';
 import { firstError, passwordSchema } from '@/features/auth/schemas';
 import { formatWhen } from '@/lib/format';
 import { deviceName } from './device';
+import { PasskeySection } from './PasskeySection';
 import { TwoFactorSection } from './TwoFactorSection';
 
 export const devicesQuery = $api.queryOptions('get', '/auth/sessions');
 
-/** The viewer's own account: devices, password and two-step verification. */
+/** The viewer's own account: devices, password, passkeys and two-step verification. */
 export function AccountPage({ user }: { user: User }) {
   return (
     <main className="mx-auto flex max-w-[720px] flex-col gap-12 px-6 pt-4 pb-24">
@@ -24,6 +25,7 @@ export function AccountPage({ user }: { user: User }) {
       </div>
       <Devices />
       <ChangePassword />
+      <PasskeySection />
       <TwoFactorSection />
     </main>
   );

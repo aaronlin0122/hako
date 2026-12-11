@@ -77,6 +77,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerActivity()
 	s.registerSecurity()
 	s.registerTwoFactor()
+	s.registerPasskeys()
 	s.registerNetwork()
 	return s.api
 }
@@ -93,6 +94,8 @@ type requestInfo struct {
 	ip     string
 	origin netpolicy.Origin
 	tls    bool
+	// host is the Host header, port included when one was sent.
+	host string
 }
 
 func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
@@ -104,6 +107,7 @@ func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
 		ip:     ip,
 		origin: netpolicy.Classify(ctx.RemoteAddr()),
 		tls:    ctx.TLS() != nil,
+		host:   ctx.Host(),
 	}
 	next(huma.WithValue(ctx, requestInfoKey, info))
 }
@@ -184,12 +188,21 @@ func toHTTP(err error) error {
 	case errors.Is(err, auth.ErrTwoFactorOn), errors.Is(err, auth.ErrTwoFactorOff),
 		errors.Is(err, auth.ErrTwoFactorNotSetUp):
 		return huma.Error409Conflict(err.Error())
+	case errors.Is(err, auth.ErrWrongCode), errors.Is(err, auth.ErrPasskeyName):
+		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, auth.ErrPasskeyFailed):
+		return huma.Error401Unauthorized(err.Error())
+	case errors.Is(err, errNoPasskeysHere):
+		return huma.Error409Conflict(err.Error())
+	case errors.Is(err, auth.ErrPasskeyBusy):
+		return huma.Error503ServiceUnavailable(err.Error())
 	case errors.Is(err, auth.ErrWrongCode):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, auth.ErrInviteInvalid), errors.Is(err, auth.ErrResetInvalid),
 		errors.Is(err, auth.ErrChallengeInvalid):
 		return huma.Error410Gone(err.Error())
-	case errors.Is(err, auth.ErrUserNotFound), errors.Is(err, auth.ErrSessionNotFound):
+	case errors.Is(err, auth.ErrUserNotFound), errors.Is(err, auth.ErrSessionNotFound),
+		errors.Is(err, auth.ErrPasskeyNotFound):
 		return huma.Error404NotFound(err.Error())
 	default:
 		slog.Error("request failed", "err", err)

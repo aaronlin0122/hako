@@ -76,6 +76,8 @@ type Service struct {
 
 	dummyOnce sync.Once
 	dummyHash string
+
+	passkeyCeremonies ceremonies
 }
 
 // NewService returns a Service using db, sealing two-step verification keys

@@ -39,6 +39,8 @@ type client struct {
 	// plain sends a request from the internet over HTTP instead of the
 	// HTTPS that friends use.
 	plain bool
+	// host is the Host header; httptest's example.com when empty.
+	host string
 }
 
 func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
@@ -55,6 +57,9 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 		r = httptest.NewRequest(method, path, nil)
 	}
 	r.RemoteAddr = c.remote
+	if c.host != "" {
+		r.Host = c.host
+	}
 	if netpolicy.Classify(c.remote) == netpolicy.Public && !c.plain {
 		r.TLS = &tls.ConnectionState{}
 	}

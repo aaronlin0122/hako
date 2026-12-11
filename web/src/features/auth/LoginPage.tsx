@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
 import { CodeStep } from './CodeStep';
+import { PasskeyLogin } from './PasskeyLogin';
 import { firstError, safeRedirect } from './schemas';
 
 const loginSchema = z.object({
@@ -130,6 +131,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
           )}
         </form.Subscribe>
       </form>
+      <PasskeyLogin onLoggedIn={(user) => void loggedIn(user)} />
       <AuthFootnote>
         <span>還沒有帳號？hako 只能用邀請加入，請跟管理員要邀請連結。</span>
         <span>忘記密碼？請管理員給你一個重設連結。</span>
