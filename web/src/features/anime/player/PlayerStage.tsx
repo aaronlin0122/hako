@@ -53,6 +53,9 @@ type PlayerStageProps = {
 // on most shows without eating the first line. Used when the file has no
 // chapter for the opening.
 const SKIP_OPENING = 85;
+// Openings start within the first few minutes, after a cold open at most;
+// past this the unmarked skip is not offered.
+const OPENING_WINDOW = 5 * 60;
 
 type Span = NonNullable<Playback['opening']>;
 
@@ -111,6 +114,7 @@ export function PlayerStage({
   const opening = playback.opening;
   const ending = playback.ending;
   const [inOpening, setInOpening] = useState(false);
+  const [early, setEarly] = useState(startAt < OPENING_WINDOW);
   const [inEnding, setInEnding] = useState(false);
   const [autoSkip, setAutoSkip] = useState(autoSkipOpening);
   // Skipped once per episode, so a viewer who goes back to it can watch it.
@@ -176,6 +180,7 @@ export function PlayerStage({
         e.currentTarget.currentTime = opening!.end;
       }
       setInOpening(within(opening, e.currentTarget.currentTime));
+      setEarly(e.currentTarget.currentTime < OPENING_WINDOW);
       setInEnding(within(ending, e.currentTarget.currentTime));
       onProgress(e.currentTarget);
     },
@@ -328,22 +333,18 @@ export function PlayerStage({
                   </span>
                 </span>
                 <span className="flex-1" />
-                <button
-                  type="button"
-                  onClick={() => skipOpening(videoRef.current, opening)}
-                  className="h-8 shrink-0 cursor-pointer rounded-full border border-on-scrim/25 px-3 text-sm whitespace-nowrap hover:bg-on-scrim/10"
-                  title={inOpening ? undefined : m.player_skip_opening({ seconds: SKIP_OPENING })}
-                >
-                  {inOpening ? (
-                    m.player_skip_intro()
-                  ) : (
-                    <>
-                      {/* Read as "skip the opening +85 s": the visible words stay in the name. */}
-                      <span className="sr-only">{m.player_skip_intro()} </span>
-                      {m.player_skip_seconds({ seconds: SKIP_OPENING })}
-                    </>
-                  )}
-                </button>
+                {/* With the opening marked, the button over the picture skips it.
+                    Without, a guess is offered only while an opening may still come. */}
+                {!opening && early && (
+                  <button
+                    type="button"
+                    onClick={() => skipOpening(videoRef.current, opening)}
+                    className="h-8 shrink-0 cursor-pointer rounded-full border border-on-scrim/25 px-3 text-sm whitespace-nowrap hover:bg-on-scrim/10"
+                    title={m.player_skip_opening({ seconds: SKIP_OPENING })}
+                  >
+                    {m.player_skip_intro()}
+                  </button>
+                )}
                 <SettingsMenu
                   subtitles={playback.subtitles.map((s) => ({ value: s.id, label: subtitleLabel(s) }))}
                   subtitle={subtitle}
