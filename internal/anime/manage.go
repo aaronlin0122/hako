@@ -15,6 +15,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/place"
 )
 
 // ErrWorkBusy is returned while an import into the work is queued or running.
@@ -342,7 +343,7 @@ func (s *Service) toTrash(ctx context.Context, dir string, id int64) error {
 		return err
 	}
 	if err := os.Rename(dir, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+		return place.InUse(err)
 	}
 	return nil
 }

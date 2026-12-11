@@ -812,6 +812,7 @@
   "error_no_videos": "這裡沒有影片檔（mp4、mkv、webm）",
   "error_not_authenticated": "需要登入",
   "error_not_draft": "已經送出的資源不能再改檔案",
+  "error_file_in_use": "檔案正在被使用（可能有人正在下載或觀看），暫時不能移動或刪除，請稍後再試。",
   "error_not_enough_space": "媒體庫那顆硬碟的空間不夠",
   "error_not_found": "找不到要找的東西",
   "error_not_pending": "這個資源不在待審核",

@@ -156,10 +156,10 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 			return err
 		}
 		if err := os.Rename(dir, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+			return place.InUse(err)
 		}
 	} else if err := os.RemoveAll(dir); err != nil {
-		return err
+		return place.InUse(err)
 	}
 	if err := s.shares.DeleteFor(ctx, share.Target{Kind: share.KindResource, ID: r.ID}); err != nil {
 		return err
@@ -250,7 +250,7 @@ func (s *Service) RemoveFile(ctx context.Context, u *auth.User, id, fileID int64
 		return err
 	}
 	if err := os.Rename(p, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+		return place.InUse(err)
 	}
 	_, err = s.db.ExecContext(ctx, `DELETE FROM resource_files WHERE id = ? AND resource_id = ?`, fileID, id)
 	return err
@@ -368,7 +368,7 @@ func (s *Service) moveFolder(ctx context.Context, root string, r *Resource, fold
 		case errors.Is(err, fs.ErrNotExist):
 			// No file was ever written: nothing to move.
 		default:
-			return err
+			return place.InUse(err)
 		}
 	}
 	q := `UPDATE resources SET folder = ?, updated_at = ?`
