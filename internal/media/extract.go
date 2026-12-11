@@ -147,7 +147,7 @@ const (
 	StoryboardInterval = 10 // seconds between frames
 	storyboardCols     = 10
 	storyboardRows     = 10
-	storyboardWidth    = 160
+	storyboardWidth    = 320
 )
 
 // Storyboard writes the scrubbing previews for src into dir: sheets of
@@ -171,7 +171,7 @@ func (t *Tools) Storyboard(ctx context.Context, src string, info *Info, dir stri
 	// seconds off is still a good preview.
 	_, err := t.run(ctx, t.FFmpeg, "-v", "error", "-y", "-skip_frame", "nokey", "-i", src, "-an", "-sn",
 		"-vf", fmt.Sprintf("fps=1/%d,scale=%d:%d,tile=%dx%d", StoryboardInterval, w, h, storyboardCols, storyboardRows),
-		"-fps_mode", "vfr", "-q:v", "5", "-start_number", "0", filepath.Join(tmp, "%d.jpg"))
+		"-fps_mode", "vfr", "-q:v", "3", "-start_number", "0", filepath.Join(tmp, "%d.jpg"))
 	if err != nil {
 		os.RemoveAll(tmp)
 		return err

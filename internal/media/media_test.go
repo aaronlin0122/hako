@@ -313,7 +313,7 @@ func TestExtract(t *testing.T) {
 		t.Fatal(err)
 	}
 	vtt, _ := os.ReadFile(filepath.Join(sb, "storyboard.vtt"))
-	if !strings.Contains(string(vtt), "00:00:20.000 --> 00:00:30.000\nsb/0.jpg#xywh=320,0,160,90") {
+	if !strings.Contains(string(vtt), "00:00:20.000 --> 00:00:30.000\nsb/0.jpg#xywh=640,0,320,180") {
 		t.Errorf("storyboard.vtt:\n%s", vtt)
 	}
 	if _, err := os.Stat(filepath.Join(sb, "0.jpg")); err != nil {
