@@ -65,10 +65,13 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
   // Leaving the page stops the upload, so ask first.
   const blocker = useBlocker({ shouldBlockFn: () => true, disabled: pending.length === 0, withResolver: true });
 
-  const retry = (index: number) =>
+  const retry = (which: (index: number) => boolean) =>
     setItems((list) =>
-      list.map((it, i) => (i === index ? { ...it, sent: 0, state: 'waiting', error: undefined } : it)),
+      list.map((it, i) =>
+        it.state === 'failed' && which(i) ? { ...it, sent: 0, state: 'waiting', error: undefined } : it,
+      ),
     );
+  const failed = items.filter((it) => it.state === 'failed').length;
 
   return (
     <section className="flex flex-col gap-3">
@@ -119,14 +122,21 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
         <span className="text-[13px] text-fg-subtle">{m.upload_resume_hint()}</span>
       </div>
       {items.length > 1 && (
-        <p className="text-[13px] text-fg-muted tabular-nums">
-          {m.upload_summary({
-            done: items.filter((it) => it.state === 'done').length,
-            count: items.length,
-            sent: formatBytes(items.reduce((n, it) => n + (it.state === 'done' ? it.file.size : it.sent), 0)),
-            size: formatBytes(items.reduce((n, it) => n + it.file.size, 0)),
-          })}
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="flex-1 text-[13px] text-fg-muted tabular-nums">
+            {m.upload_summary({
+              done: items.filter((it) => it.state === 'done').length,
+              count: items.length,
+              sent: formatBytes(items.reduce((n, it) => n + (it.state === 'done' ? it.file.size : it.sent), 0)),
+              size: formatBytes(items.reduce((n, it) => n + it.file.size, 0)),
+            })}
+          </p>
+          {failed > 1 && (
+            <Button size="sm" variant="ghost" onClick={() => retry(() => true)}>
+              {m.upload_retry_all({ count: failed })}
+            </Button>
+          )}
+        </div>
       )}
       {items.length > 0 && (
         <ul className="flex flex-col">
@@ -142,7 +152,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
                       : `${formatBytes(it.sent)} / ${formatBytes(it.file.size)}`}
                 </span>
                 {it.state === 'failed' && (
-                  <Button size="sm" variant="ghost" onClick={() => retry(i)}>
+                  <Button size="sm" variant="ghost" onClick={() => retry((j) => j === i)}>
                     {m.upload_retry()}
                   </Button>
                 )}

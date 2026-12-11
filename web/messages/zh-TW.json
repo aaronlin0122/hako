@@ -226,6 +226,7 @@
   "common_done": "完成",
   "upload_waiting": "等待中 · {size}",
   "upload_retry": "重試",
+  "upload_retry_all": "全部重試（{count} 個）",
   "upload_summary": "已完成 {done} / {count} 個 · {sent} / {size}",
   "upload_leave_title": "還在上傳",
   "upload_leave_explain": "還有 {count} 個檔案沒傳完。離開這頁會中斷上傳，之後回來再選一次同樣的檔案就會接著傳。",
