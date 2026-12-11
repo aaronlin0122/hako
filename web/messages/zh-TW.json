@@ -250,6 +250,8 @@
   "resource_note_hint": "只有管理員審核時看得到。",
   "resource_files": "檔案",
   "resource_no_files": "還沒有檔案。",
+  "resource_files_filter": "篩選檔案",
+  "resource_files_none_match": "沒有符合的檔案。",
   "resource_download": "下載",
   "resource_download_all": "全部下載",
   "fact_size": "大小",

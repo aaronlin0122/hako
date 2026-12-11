@@ -1,6 +1,6 @@
 import { buttonVariants } from '@/components/ui/button';
 import { cardList } from '@/components/ui/card';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -27,25 +27,57 @@ type FileListProps = {
   actions?: (f: ResourceFile) => ReactNode;
 };
 
+/** Past this many files the list can be filtered. */
+const filterFrom = 12;
+
 /** Each file with its own download, which browsers can resume. */
 export function FileList({ files, href, actions }: FileListProps) {
+  const [filter, setFilter] = useState('');
+  const q = filter.trim().toLowerCase();
+  const shown = q ? files.filter((f) => f.name.toLowerCase().includes(q)) : files;
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{m.resource_files()}</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold">
+          {m.resource_files()}
+          {files.length > 0 && (
+            <span className="ml-2 text-base font-normal text-fg-subtle tabular-nums">{files.length}</span>
+          )}
+        </h2>
+        <span className="flex-1" />
+        {files.length > filterFrom && (
+          <input
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder={m.resource_files_filter()}
+            aria-label={m.resource_files_filter()}
+            className="h-9 w-full rounded-xl border border-line bg-raised px-3 outline-none focus:border-accent sm:w-56"
+          />
+        )}
+      </div>
       {files.length === 0 ? (
         <p className="text-fg-subtle">{m.resource_no_files()}</p>
+      ) : shown.length === 0 ? (
+        <p className="text-fg-subtle">{m.resource_files_none_match()}</p>
       ) : (
         <ul className={cardList}>
-          {files.map((f) => (
-            <li key={f.id} className="flex items-center gap-4 px-4 py-3">
-              <span className="min-w-0 flex-1 break-all">{f.name}</span>
-              <span className="text-[13px] text-fg-subtle tabular-nums">{formatBytes(f.size)}</span>
-              <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                {m.resource_download()}
-              </a>
-              {actions?.(f)}
-            </li>
-          ))}
+          {shown.map((f) => {
+            const cut = f.name.lastIndexOf('/') + 1;
+            return (
+              <li key={f.id} className="flex items-center gap-4 px-4 py-3">
+                <span className="min-w-0 flex-1 break-all">
+                  {cut > 0 && <span className="text-fg-subtle">{f.name.slice(0, cut)}</span>}
+                  {f.name.slice(cut)}
+                </span>
+                <span className="text-[13px] text-fg-subtle tabular-nums">{formatBytes(f.size)}</span>
+                <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                  {m.resource_download()}
+                </a>
+                {actions?.(f)}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
