@@ -5,10 +5,10 @@ import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { cn } from '@/lib/cn';
 import { formatBytes } from '@/lib/format';
-import { uploadFile, uploadName } from './upload';
+import { dropped, picked, uploadFile, type Picked } from './upload';
 import { m } from '@/paraglide/messages';
 
-type Item = { file: File; sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
+type Item = Picked & { sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
 
 /** Pick or drop files; they are sent one at a time with progress. */
 export function FileUploader({ resourceId }: { resourceId: number }) {
@@ -35,7 +35,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
     const update = (patch: Partial<Item>) =>
       setItems((list) => list.map((it, i) => (i === index ? { ...it, ...patch } : it)));
     update({ state: 'sending' });
-    uploadFile(resourceId, items[index]!.file, (sent) => update({ sent }), abort.current.signal)
+    uploadFile(resourceId, items[index]!, (sent) => update({ sent }), abort.current.signal)
       .then(() => {
         update({ state: 'done' });
         void invalidatePaths(queryClient, '/resources');
@@ -50,9 +50,8 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
       });
   }, [items, resourceId, queryClient]);
 
-  const add = (files: FileList | null) => {
-    if (!files) return;
-    const added = Array.from(files).map((file): Item => ({ file, sent: 0, state: 'waiting' }));
+  const add = (files: Picked[]) => {
+    const added = files.map((f): Item => ({ ...f, sent: 0, state: 'waiting' }));
     setItems((list) => [...list.filter((it) => it.state !== 'done'), ...added]);
   };
 
@@ -72,7 +71,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          add(e.dataTransfer.files);
+          void dropped(e.dataTransfer).then(add);
         }}
         className={cn(
           'flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-8 text-center',
@@ -94,7 +93,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
           multiple
           hidden
           onChange={(e) => {
-            add(e.target.files);
+            if (e.target.files) add(picked(e.target.files));
             e.target.value = '';
           }}
         />
@@ -103,7 +102,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
           type="file"
           hidden
           onChange={(e) => {
-            add(e.target.files);
+            if (e.target.files) add(picked(e.target.files));
             e.target.value = '';
           }}
         />
@@ -114,7 +113,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
           {items.map((it, i) => (
             <li key={i} className="flex flex-col gap-1.5 border-b border-line-soft py-2.5">
               <div className="flex items-center gap-3">
-                <span className="min-w-0 flex-1 truncate">{uploadName(it.file)}</span>
+                <span className="min-w-0 flex-1 truncate">{it.name}</span>
                 <span className="text-[13px] text-fg-subtle tabular-nums">
                   {it.state === 'done'
                     ? m.common_done()

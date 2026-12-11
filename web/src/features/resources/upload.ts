@@ -1,9 +1,50 @@
 import { api, errorMessage, failureMessage, type Failure, type ResourceFile } from '@/api/client';
 import { m } from '@/paraglide/messages';
 
-/** The path a picked file gets inside the resource: its folder too, when a folder was picked. */
-export function uploadName(file: File): string {
-  return file.webkitRelativePath || file.name;
+/** A file to send and the path it gets inside the resource. */
+export type Picked = { file: File; name: string };
+
+/** Picked files, with their folder too when a folder was picked. */
+export function picked(files: FileList): Picked[] {
+  return Array.from(files)
+    .map((file) => ({ file, name: file.webkitRelativePath || file.name }))
+    .filter((f) => !hidden(f.name));
+}
+
+/** Whether a path is or lies in a hidden file or folder, such as .DS_Store or .git. */
+export function hidden(name: string): boolean {
+  return name.split('/').some((part) => part.startsWith('.'));
+}
+
+/**
+ * Dropped files, with every file inside a dropped folder. The entries must
+ * be taken while the drop event lasts; reading them may come later.
+ */
+export function dropped(data: DataTransfer): Promise<Picked[]> {
+  const entries = Array.from(data.items)
+    .map((item) => item.webkitGetAsEntry())
+    .filter((e): e is FileSystemEntry => e !== null);
+  if (entries.length === 0) return Promise.resolve(picked(data.files));
+  return Promise.all(entries.map(walk)).then((lists) => lists.flat());
+}
+
+async function walk(entry: FileSystemEntry): Promise<Picked[]> {
+  // Hidden files such as .DS_Store are not wanted, and the server refuses them.
+  if (hidden(entry.name)) return [];
+  const name = entry.fullPath.replace(/^\//, '');
+  if (entry.isFile) {
+    const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
+    return [{ file, name }];
+  }
+  const reader = (entry as FileSystemDirectoryEntry).createReader();
+  const children: FileSystemEntry[] = [];
+  // A folder is read in batches; an empty batch is the end.
+  for (;;) {
+    const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+    if (batch.length === 0) break;
+    children.push(...batch);
+  }
+  return (await Promise.all(children.map(walk))).flat();
 }
 
 /** Bytes per request; the server takes up to 64 MiB. */
@@ -26,14 +67,14 @@ class Dropped extends Error {}
  */
 export async function uploadFile(
   resourceId: number,
-  file: File,
+  { file, name }: Picked,
   onProgress: (sent: number) => void,
   signal: AbortSignal,
 ): Promise<ResourceFile> {
   const id = { path: { id: resourceId } };
   const { data, error } = await api.POST('/resources/{id}/uploads', {
     params: id,
-    body: { name: uploadName(file), size: file.size },
+    body: { name, size: file.size },
     signal,
   });
   if (error) throw new Error(errorMessage(error));
