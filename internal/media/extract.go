@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/traditionalchinese"
@@ -40,7 +41,7 @@ func ASSFromFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(dst, ToUTF8(raw))
+	return atomicfile.Write(dst, ToUTF8(raw))
 }
 
 func (t *Tools) toASS(ctx context.Context, dst string, stdin []byte, input ...string) error {
@@ -204,14 +205,3 @@ func vttTime(sec float64) string {
 }
 
 func ftoa(f float64) string { return strconv.FormatFloat(f, 'f', 3, 64) }
-
-func writeAtomic(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp := path + ".part"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
-}
