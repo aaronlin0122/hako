@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/auth"
-	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
@@ -26,6 +25,7 @@ import (
 const (
 	uploadsFolder = ".hako/uploads"
 	trashFolder   = ".hako/trash"
+	partialFolder = ".hako/partial"
 )
 
 // spaceReserve is left free on the library's volume after an upload.
@@ -188,93 +188,6 @@ func cleanName(name string) (string, error) {
 		parts[i] = place.SafeName(p)
 	}
 	return strings.Join(parts, "/"), nil
-}
-
-// Upload stores one file of size bytes read from body at name inside the
-// resource, replacing a file of the same name.
-func (s *Service) Upload(ctx context.Context, u *auth.User, id int64, name string, size int64, body io.Reader) (*File, error) {
-	r, err := s.editable(ctx, u, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := filesEditable(u, r); err != nil {
-		return nil, err
-	}
-	if name, err = cleanName(name); err != nil {
-		return nil, err
-	}
-	// Windows names ignore case: reuse the name of a file that differs only
-	// in case, so it is replaced rather than listed twice.
-	var existing int64
-	err = s.db.QueryRowContext(ctx, `SELECT name, size_bytes FROM resource_files
-		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&name, &existing)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return nil, err
-	}
-	if !u.IsAdmin() && u.UploadQuotaBytes > 0 {
-		used, err := s.usedBytes(ctx, u.ID)
-		if err != nil {
-			return nil, err
-		}
-		if used-existing+size > u.UploadQuotaBytes {
-			return nil, ErrQuotaExceeded
-		}
-	}
-	root, err := s.root(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if free, err := disk.Free(root); err == nil && uint64(size)+spaceReserve > free {
-		return nil, place.ErrNotEnoughSpace
-	}
-
-	dir := abs(root, r.folder)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, err
-	}
-	tmp, err := os.CreateTemp(dir, ".upload-*")
-	if err != nil {
-		return nil, err
-	}
-	defer os.Remove(tmp.Name()) // a no-op once renamed
-	n, err := io.Copy(tmp, io.LimitReader(body, size+1))
-	if err == nil && n != size {
-		err = ErrIncomplete
-	}
-	if err == nil {
-		err = tmp.Sync()
-	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		if ctx.Err() != nil || errors.Is(err, io.ErrUnexpectedEOF) {
-			return nil, ErrIncomplete
-		}
-		return nil, err
-	}
-
-	// The resource may have been submitted or moved while the file came in.
-	s.moveMu.Lock()
-	defer s.moveMu.Unlock()
-	now, err := s.byID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := filesEditable(u, now); err != nil {
-		return nil, err
-	}
-	if now.folder != r.folder {
-		return nil, ErrIncomplete
-	}
-	dst := abs(root, r.folder+"/"+name)
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return nil, err
-	}
-	if err := os.Rename(tmp.Name(), dst); err != nil {
-		return nil, err
-	}
-	return s.recordFile(ctx, id, name, size, "upload", "")
 }
 
 func (s *Service) recordFile(ctx context.Context, id int64, name string, size int64, storage, source string) (*File, error) {

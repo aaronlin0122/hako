@@ -62,10 +62,20 @@ func setup(t *testing.T) *fixture {
 	return f
 }
 
+// send uploads body in one piece.
+func (f *fixture) send(u *auth.User, id int64, name, body string) (*Upload, error) {
+	ctx := context.Background()
+	up, err := f.s.StartUpload(ctx, u, id, name, int64(len(body)))
+	if err != nil || up.File != nil {
+		return up, err
+	}
+	return f.s.WriteChunk(ctx, u, id, up.ID, 0, int64(len(body)), strings.NewReader(body))
+}
+
 func (f *fixture) upload(t *testing.T, u *auth.User, id int64, name, body string) {
 	t.Helper()
-	if _, err := f.s.Upload(context.Background(), u, id, name, int64(len(body)), strings.NewReader(body)); err != nil {
-		t.Fatalf("upload %s: %v", name, err)
+	if up, err := f.send(u, id, name, body); err != nil || up.File == nil {
+		t.Fatalf("upload %s: %+v %v", name, up, err)
 	}
 }
 
@@ -87,14 +97,21 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	}
 	f.upload(t, f.friend, r.ID, "書/第一冊.txt", "hello")
 	f.upload(t, f.friend, r.ID, "書/第一冊.TXT", "hey") // same file on Windows: replaced
-	if _, err := f.s.Upload(ctx, f.friend, r.ID, "big.bin", 8, strings.NewReader("12345678")); !errors.Is(err, ErrQuotaExceeded) {
+	if _, err := f.send(f.friend, r.ID, "big.bin", "12345678"); !errors.Is(err, ErrQuotaExceeded) {
 		t.Fatalf("over quota: got %v", err)
 	}
-	if _, err := f.s.Upload(ctx, f.friend, r.ID, "short.bin", 4, strings.NewReader("12")); !errors.Is(err, ErrIncomplete) {
+	short, err := f.s.StartUpload(ctx, f.friend, r.ID, "short.bin", 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.WriteChunk(ctx, f.friend, r.ID, short.ID, 0, 4, strings.NewReader("12")); !errors.Is(err, ErrIncomplete) {
 		t.Fatalf("short body: got %v", err)
 	}
+	if err := f.s.CancelUpload(ctx, f.friend, r.ID, short.ID); err != nil {
+		t.Fatal(err)
+	}
 	for _, bad := range []string{"../x", ".hidden", "a//b", ""} {
-		if _, err := f.s.Upload(ctx, f.friend, r.ID, bad, 1, strings.NewReader("x")); !errors.Is(err, ErrInvalidFileName) {
+		if _, err := f.s.StartUpload(ctx, f.friend, r.ID, bad, 1); !errors.Is(err, ErrInvalidFileName) {
 			t.Fatalf("name %q: got %v", bad, err)
 		}
 	}
@@ -105,7 +122,7 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if err != nil || r.Status != Pending || r.FileCount != 1 || r.SizeBytes != 3 {
 		t.Fatalf("submit: %+v %v", r, err)
 	}
-	if _, err := f.s.Upload(ctx, f.friend, r.ID, "more.txt", 1, strings.NewReader("x")); !errors.Is(err, ErrNotDraft) {
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "more.txt", 1); !errors.Is(err, ErrNotDraft) {
 		t.Fatalf("upload after submit: got %v", err)
 	}
 	staged := filepath.Join(f.root, ".hako", "uploads", "1", "書", "第一冊.txt")

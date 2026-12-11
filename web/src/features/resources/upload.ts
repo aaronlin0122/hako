@@ -1,28 +1,85 @@
-import type { ResourceFile } from '@/api/client';
+import { api, errorMessage, type ResourceFile } from '@/api/client';
 
 /** The path a picked file gets inside the resource: its folder too, when a folder was picked. */
 export function uploadName(file: File): string {
   return file.webkitRelativePath || file.name;
 }
 
+/** Bytes per request; the server takes up to 64 MiB. */
+const pieceSize = 16 << 20;
+/** Waits before asking again after a dropped piece, in seconds; the last repeats. */
+const backoff = [1, 2, 5, 10, 30];
+/** Dropped pieces in a row before giving up. */
+const maxTries = 10;
+
+type Upload = { id: number; received: number; file?: ResourceFile | null };
+
+/** A piece that failed in a way sending it again might fix. */
+class Dropped extends Error {}
+
 /**
- * Sends one file with progress. fetch cannot report upload progress, so
- * this uses XMLHttpRequest.
+ * Sends one file in pieces with progress. A piece lost to a bad connection
+ * is sent again after asking the server where it stopped, and starting the
+ * same file again later (the 重試 button, or picking it again after
+ * leaving the page) picks up from there too.
  */
-export function uploadFile(
+export async function uploadFile(
   resourceId: number,
   file: File,
   onProgress: (sent: number) => void,
   signal: AbortSignal,
 ): Promise<ResourceFile> {
-  return new Promise((resolve, reject) => {
+  const id = { path: { id: resourceId } };
+  const { data, error } = await api.POST('/resources/{id}/uploads', {
+    params: id,
+    body: { name: uploadName(file), size: file.size },
+    signal,
+  });
+  if (error) throw new Error(errorMessage(error));
+  let up: Upload = data;
+  let tries = 0;
+  while (!up.file) {
+    signal.throwIfAborted();
+    onProgress(up.received);
+    try {
+      up = await sendPiece(resourceId, up, file, onProgress, signal);
+      tries = 0;
+    } catch (err) {
+      if (!(err instanceof Dropped) || ++tries >= maxTries) throw err;
+      await wait(backoff[Math.min(tries, backoff.length) - 1]!, signal);
+      const status = await api.GET('/resources/{id}/uploads/{uploadId}', {
+        params: { path: { id: resourceId, uploadId: up.id } },
+        signal,
+      });
+      // A failed check is retried with the next piece.
+      if (status.data) up = status.data;
+      else if (status.response.status === 404) throw new Error(errorMessage(status.error));
+    }
+  }
+  onProgress(file.size);
+  return up.file;
+}
+
+/**
+ * Sends the piece that starts where the upload stopped. fetch cannot report
+ * upload progress, so this uses XMLHttpRequest.
+ */
+function sendPiece(
+  resourceId: number,
+  up: Upload,
+  file: File,
+  onProgress: (sent: number) => void,
+  signal: AbortSignal,
+): Promise<Upload> {
+  const piece = file.slice(up.received, Math.min(up.received + pieceSize, file.size));
+  return new Promise<Upload>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('PUT', `/api/resources/${resourceId}/files?name=${encodeURIComponent(uploadName(file))}`);
+    xhr.open('PUT', `/api/resources/${resourceId}/uploads/${up.id}?offset=${up.received}`);
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-    xhr.upload.onprogress = (e) => onProgress(e.loaded);
+    xhr.upload.onprogress = (e) => onProgress(up.received + e.loaded);
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(JSON.parse(xhr.responseText) as ResourceFile);
+        resolve(JSON.parse(xhr.responseText) as Upload);
         return;
       }
       let detail = `上傳失敗（${xhr.status}）`;
@@ -32,11 +89,32 @@ export function uploadFile(
       } catch {
         // not JSON: keep the generic message
       }
-      reject(new Error(detail));
+      // 409: the piece did not start where the server stopped, or the one
+      // before is still being written. 400: the piece arrived cut short.
+      // 5xx: something in between gave up. Asking where it stopped and
+      // going on fixes all of these.
+      const again = xhr.status === 409 || xhr.status === 400 || xhr.status >= 500;
+      reject(again ? new Dropped(detail) : new Error(detail));
     };
-    xhr.onerror = () => reject(new Error('連線中斷，請再傳一次'));
+    xhr.onerror = () => reject(new Dropped('連線中斷，請再傳一次'));
     xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
-    signal.addEventListener('abort', () => xhr.abort(), { once: true });
-    xhr.send(file);
+    const stop = () => xhr.abort();
+    signal.addEventListener('abort', stop, { once: true });
+    xhr.onloadend = () => signal.removeEventListener('abort', stop);
+    xhr.send(piece);
+  });
+}
+
+function wait(seconds: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      reject(new DOMException('aborted', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', stop);
+      resolve();
+    }, seconds * 1000);
+    signal.addEventListener('abort', stop, { once: true });
   });
 }

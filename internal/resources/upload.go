@@ -1,0 +1,395 @@
+package resources
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/disk"
+	"github.com/aaronlin0122/hako/internal/place"
+)
+
+// Files come in through the browser in pieces, so a big file survives a
+// dropped connection or a closed tab: the browser asks where the upload
+// stopped and goes on from there. Starting an upload of the same name and
+// size in the same resource picks up the one already under way.
+const (
+	// MaxChunk is the largest piece one request may carry.
+	MaxChunk = 64 << 20
+	// uploadTTL is how long an upload nobody sends to is kept.
+	uploadTTL = 24 * time.Hour
+)
+
+// Errors of piecewise uploads.
+var (
+	ErrUploadNotFound = errors.New("找不到這個上傳，請重新選檔案")
+	ErrUploadBusy     = errors.New("這個檔案的上一段還在傳")
+	ErrChunkTooBig    = fmt.Errorf("每段最多 %d MB", MaxChunk>>20)
+)
+
+// OffsetError says a piece did not start where the upload stopped.
+type OffsetError struct{ Received int64 }
+
+func (e *OffsetError) Error() string {
+	return fmt.Sprintf("這一段的位置不對，伺服器已經收到 %d 位元組", e.Received)
+}
+
+// Upload is a file on its way in.
+type Upload struct {
+	ID       int64
+	Name     string
+	Size     int64
+	Received int64
+	// File is set once the last piece is in and the file is part of the
+	// resource.
+	File *File
+}
+
+func partialPath(root string, id int64) string {
+	return abs(root, partialFolder+"/"+strconv.FormatInt(id, 10))
+}
+
+// StartUpload begins sending a file of size bytes to name inside the
+// resource, or returns the upload of that file already under way. An
+// empty file is added at once.
+func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name string, size int64) (*Upload, error) {
+	r, err := s.editable(ctx, u, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := filesEditable(u, r); err != nil {
+		return nil, err
+	}
+	if name, err = cleanName(name); err != nil {
+		return nil, err
+	}
+	if size < 0 {
+		return nil, ErrIncomplete
+	}
+	// Windows names ignore case: reuse the name of a file that differs only
+	// in case, so it is replaced rather than listed twice.
+	var existing int64
+	err = s.db.QueryRowContext(ctx, `SELECT name, size_bytes FROM resource_files
+		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&name, &existing)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+
+	root, err := s.root(ctx)
+	if err != nil {
+		return nil, err
+	}
+	up := &Upload{Name: name, Size: size}
+	var ownerID int64
+	err = s.db.QueryRowContext(ctx, `SELECT id, user_id, size_bytes, received_bytes FROM uploads
+		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&up.ID, &ownerID, &up.Size, &up.Received)
+	switch {
+	case err == nil && ownerID == u.ID && up.Size == size:
+		if _, err := os.Stat(partialPath(root, up.ID)); err == nil {
+			return up, nil
+		}
+		fallthrough // the bytes are gone: start over
+	case err == nil:
+		if err := s.dropUpload(ctx, root, up.ID); err != nil {
+			return nil, err
+		}
+		up = &Upload{Name: name, Size: size}
+	case !errors.Is(err, sql.ErrNoRows):
+		return nil, err
+	}
+
+	if err := s.checkRoom(ctx, u, root, id, name, size-existing); err != nil {
+		return nil, err
+	}
+	now := s.now().Unix()
+	res, err := s.db.ExecContext(ctx, `INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, id, u.ID, name, size, now, now)
+	if err != nil {
+		return nil, err
+	}
+	if up.ID, err = res.LastInsertId(); err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(abs(root, partialFolder), 0o755); err != nil {
+		return nil, err
+	}
+	f, err := os.Create(partialPath(root, up.ID))
+	if err != nil {
+		return nil, err
+	}
+	if err := f.Close(); err != nil {
+		return nil, err
+	}
+	if size == 0 {
+		return s.finishUpload(ctx, u, root, up)
+	}
+	return up, nil
+}
+
+// checkRoom refuses an upload that would go over the user's quota, counting
+// uploads still under way, or fill the disk. grow is how much the resource
+// grows by.
+func (s *Service) checkRoom(ctx context.Context, u *auth.User, root string, id int64, name string, grow int64) error {
+	if !u.IsAdmin() && u.UploadQuotaBytes > 0 {
+		used, err := s.usedBytes(ctx, u.ID)
+		if err != nil {
+			return err
+		}
+		var coming int64
+		if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size_bytes), 0) FROM uploads
+			WHERE user_id = ? AND NOT (resource_id = ? AND lower(name) = lower(?))`, u.ID, id, name).
+			Scan(&coming); err != nil {
+			return err
+		}
+		if used+coming+grow > u.UploadQuotaBytes {
+			return ErrQuotaExceeded
+		}
+	}
+	if free, err := disk.Free(root); err == nil && grow > 0 && uint64(grow)+spaceReserve > free {
+		return place.ErrNotEnoughSpace
+	}
+	return nil
+}
+
+// UploadStatus says how far an upload got, for a browser that lost track.
+func (s *Service) UploadStatus(ctx context.Context, u *auth.User, id, uploadID int64) (*Upload, error) {
+	up, _, err := s.ownUpload(ctx, u, id, uploadID)
+	return up, err
+}
+
+func (s *Service) ownUpload(ctx context.Context, u *auth.User, id, uploadID int64) (*Upload, *Resource, error) {
+	r, err := s.editable(ctx, u, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	up := &Upload{ID: uploadID}
+	err = s.db.QueryRowContext(ctx, `SELECT name, size_bytes, received_bytes FROM uploads
+		WHERE id = ? AND resource_id = ? AND user_id = ?`, uploadID, id, u.ID).Scan(&up.Name, &up.Size, &up.Received)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, ErrUploadNotFound
+	}
+	return up, r, err
+}
+
+// WriteChunk adds the next length bytes of an upload, which must start where
+// the upload stopped. The last piece makes the file part of the resource.
+func (s *Service) WriteChunk(ctx context.Context, u *auth.User, id, uploadID, offset, length int64, body io.Reader) (*Upload, error) {
+	if length > MaxChunk {
+		return nil, ErrChunkTooBig
+	}
+	if !s.claimUpload(uploadID) {
+		return nil, ErrUploadBusy
+	}
+	defer s.releaseUpload(uploadID)
+	up, r, err := s.ownUpload(ctx, u, id, uploadID)
+	if err != nil {
+		return nil, err
+	}
+	if err := filesEditable(u, r); err != nil {
+		return nil, err
+	}
+	if offset != up.Received {
+		return nil, &OffsetError{Received: up.Received}
+	}
+	if length <= 0 || offset+length > up.Size {
+		return nil, ErrIncomplete
+	}
+	root, err := s.root(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	f, err := os.OpenFile(partialPath(root, uploadID), os.O_WRONLY, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		if err := s.dropUpload(ctx, root, uploadID); err != nil {
+			return nil, err
+		}
+		return nil, ErrUploadNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	_, err = f.Seek(offset, io.SeekStart)
+	var n int64
+	if err == nil {
+		n, err = io.Copy(f, io.LimitReader(body, length+1))
+	}
+	if err == nil && n != length {
+		err = ErrIncomplete
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		if ctx.Err() != nil || errors.Is(err, io.ErrUnexpectedEOF) {
+			return nil, ErrIncomplete
+		}
+		return nil, err
+	}
+
+	up.Received += length
+	now := s.now().Unix()
+	if _, err := s.db.ExecContext(ctx, `UPDATE uploads SET received_bytes = ?, updated_at = ? WHERE id = ?`,
+		up.Received, now, uploadID); err != nil {
+		return nil, err
+	}
+	// Sending counts as adding to the draft, so it is not cleaned up.
+	if _, err := s.db.ExecContext(ctx, `UPDATE resources SET updated_at = ? WHERE id = ?`, now, id); err != nil {
+		return nil, err
+	}
+	if up.Received < up.Size {
+		return up, nil
+	}
+	return s.finishUpload(ctx, u, root, up)
+}
+
+// finishUpload moves a complete upload into the resource's folder.
+func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, up *Upload) (*Upload, error) {
+	var id int64
+	if err := s.db.QueryRowContext(ctx, `SELECT resource_id FROM uploads WHERE id = ?`, up.ID).Scan(&id); err != nil {
+		return nil, err
+	}
+	src := partialPath(root, up.ID)
+	if err := os.Truncate(src, up.Size); err != nil {
+		return nil, err
+	}
+
+	// The resource may have been submitted or moved while the file came in.
+	s.moveMu.Lock()
+	defer s.moveMu.Unlock()
+	r, err := s.byID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := filesEditable(u, r); err != nil {
+		return nil, err
+	}
+	dst := abs(root, r.folder+"/"+up.Name)
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return nil, err
+	}
+	if err := os.Rename(src, dst); err != nil {
+		return nil, err
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM uploads WHERE id = ?`, up.ID); err != nil {
+		return nil, err
+	}
+	if up.File, err = s.recordFile(ctx, id, up.Name, up.Size, "upload", ""); err != nil {
+		return nil, err
+	}
+	return up, nil
+}
+
+// CancelUpload stops an upload and deletes what came in.
+func (s *Service) CancelUpload(ctx context.Context, u *auth.User, id, uploadID int64) error {
+	if _, _, err := s.ownUpload(ctx, u, id, uploadID); err != nil {
+		return err
+	}
+	if !s.claimUpload(uploadID) {
+		return ErrUploadBusy
+	}
+	defer s.releaseUpload(uploadID)
+	root, err := s.root(ctx)
+	if err != nil {
+		return err
+	}
+	return s.dropUpload(ctx, root, uploadID)
+}
+
+func (s *Service) dropUpload(ctx context.Context, root string, uploadID int64) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM uploads WHERE id = ?`, uploadID); err != nil {
+		return err
+	}
+	if err := os.Remove(partialPath(root, uploadID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// claimUpload lets one request at a time write to an upload.
+func (s *Service) claimUpload(id int64) bool {
+	s.uploadMu.Lock()
+	defer s.uploadMu.Unlock()
+	if s.writing[id] {
+		return false
+	}
+	if s.writing == nil {
+		s.writing = map[int64]bool{}
+	}
+	s.writing[id] = true
+	return true
+}
+
+func (s *Service) releaseUpload(id int64) {
+	s.uploadMu.Lock()
+	defer s.uploadMu.Unlock()
+	delete(s.writing, id)
+}
+
+// cleanUploads deletes uploads nobody sent to for a day, and partial files
+// left without an upload, such as those of a deleted resource.
+func (s *Service) cleanUploads(ctx context.Context, root string) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM uploads WHERE updated_at < ?`,
+		s.now().Add(-uploadTTL).Unix())
+	if err != nil {
+		return err
+	}
+	var stale []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		stale = append(stale, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range stale {
+		if err := s.dropUpload(ctx, root, id); err != nil {
+			return err
+		}
+	}
+
+	entries, err := os.ReadDir(abs(root, partialFolder))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		id, err := strconv.ParseInt(e.Name(), 10, 64)
+		var n int
+		if err == nil {
+			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM uploads WHERE id = ?`, id).Scan(&n); err != nil {
+				return err
+			}
+		}
+		if n == 0 && !s.isWriting(id) {
+			if err := os.Remove(abs(root, partialFolder+"/"+e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Service) isWriting(id int64) bool {
+	s.uploadMu.Lock()
+	defer s.uploadMu.Unlock()
+	return s.writing[id]
+}

@@ -142,6 +142,9 @@ type Service struct {
 
 	// moveMu keeps folder renames from racing each other.
 	moveMu sync.Mutex
+	// writing holds the uploads a request is writing to, under uploadMu.
+	uploadMu sync.Mutex
+	writing  map[int64]bool
 }
 
 // NewService returns a Service and registers its background jobs.

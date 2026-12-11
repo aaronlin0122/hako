@@ -106,6 +106,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
             e.target.value = '';
           }}
         />
+        <span className="text-[13px] text-fg-subtle">傳到一半斷掉或關掉頁面，再選一次同一個檔案就會接著傳。</span>
       </div>
       {items.length > 0 && (
         <ul className="flex flex-col">

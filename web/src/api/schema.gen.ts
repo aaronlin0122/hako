@@ -1067,23 +1067,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/resources/{id}/files': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /** Upload one file, replacing a file of the same name */
-    put: operations['uploadResourceFile'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/resources/{id}/files/{fileId}': {
     parameters: {
       query?: never;
@@ -1132,6 +1115,48 @@ export interface paths {
     /** Finish a draft: published at once for the admin, sent for review otherwise */
     post: operations['submitResource'];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/{id}/uploads': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start sending a file, or pick up the upload of it already under way
+     * @description A file of the same name replaces the one in the resource once the last piece is in. An empty file is added at once.
+     */
+    post: operations['startResourceUpload'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/resources/{id}/uploads/{uploadId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How much of an upload has arrived */
+    get: operations['getResourceUpload'];
+    /**
+     * Send the next piece of an upload
+     * @description The piece must start where the upload stopped, at most 64 MiB.
+     */
+    put: operations['sendResourceUploadPiece'];
+    post?: never;
+    /** Stop an upload and throw away what arrived */
+    delete: operations['cancelResourceUpload'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1912,6 +1937,20 @@ export interface components {
       /** Format: int64 */
       totalBytes: number;
     };
+    ResourceUpload: {
+      /** @description Set once the last piece is in */
+      file?: components['schemas']['ResourceFile'];
+      /** Format: int64 */
+      id: number;
+      name: string;
+      /**
+       * Format: int64
+       * @description Bytes stored so far; the next piece starts here
+       */
+      received: number;
+      /** Format: int64 */
+      size: number;
+    };
     ReviewItem: {
       /** @enum {string} */
       category: 'software' | 'book' | 'music' | 'other';
@@ -2008,6 +2047,12 @@ export interface components {
       key: string;
       label: string;
       works: components['schemas']['WorkCard'][];
+    };
+    StartUploadInputBody: {
+      /** @description Path inside the resource, '/'-separated */
+      name: string;
+      /** Format: int64 */
+      size: number;
     };
     StatusOutputBody: {
       /**
@@ -4372,44 +4417,6 @@ export interface operations {
       };
     };
   };
-  uploadResourceFile: {
-    parameters: {
-      query: {
-        /** @description Path inside the resource, '/'-separated */
-        name: string;
-      };
-      header?: never;
-      path: {
-        id: number;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/octet-stream': string;
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ResourceFile'];
-        };
-      };
-      /** @description Error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel'];
-        };
-      };
-    };
-  };
   downloadResourceFile: {
     parameters: {
       query?: never;
@@ -4557,6 +4564,142 @@ export interface operations {
         content: {
           'application/json': components['schemas']['ResourceDetail'];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  startResourceUpload: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StartUploadInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceUpload'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  getResourceUpload: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        uploadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceUpload'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  sendResourceUploadPiece: {
+    parameters: {
+      query: {
+        /** @description Where this piece starts in the file */
+        offset: number;
+      };
+      header?: never;
+      path: {
+        id: number;
+        uploadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/octet-stream': string;
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceUpload'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  cancelResourceUpload: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        uploadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

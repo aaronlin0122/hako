@@ -19,7 +19,8 @@ const (
 )
 
 // Cleanup deletes drafts nobody added to for two days, uploads rejected a
-// week ago and trash older than 30 days.
+// week ago, unfinished uploads nobody sent to for a day and trash older than
+// 30 days.
 func (s *Service) Cleanup(ctx context.Context) error {
 	now := s.now()
 	stale, err := s.query(ctx, `WHERE (r.status = 'draft' AND r.updated_at < ?)
@@ -38,6 +39,9 @@ func (s *Service) Cleanup(ctx context.Context) error {
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	if err := s.cleanUploads(ctx, root); err != nil {
 		return err
 	}
 	dir := abs(root, trashFolder)

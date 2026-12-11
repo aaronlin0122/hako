@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -39,9 +39,38 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	expect(t, w, http.StatusCreated)
 	id := decode[struct{ ID int64 }](t, w).ID
 	base := fmt.Sprintf("/api/resources/%d", id)
-	expect(t, friend.do("PUT", base+"/files?name="+url.QueryEscape("卷一/第1章.txt"), rawBody("hello world")), http.StatusOK)
-	expect(t, friend.do("PUT", base+"/files?name=b.txt", rawBody("second")), http.StatusOK)
-	expect(t, friend.do("PUT", base+"/files?name="+url.QueryEscape("../x"), rawBody("x")), http.StatusUnprocessableEntity)
+	type upload struct {
+		ID       int64
+		Received int64
+		File     *struct{ ID int64 }
+	}
+	start := func(name string, size int) upload {
+		w := friend.do("POST", base+"/uploads", map[string]any{"name": name, "size": size})
+		expect(t, w, http.StatusOK)
+		return decode[upload](t, w)
+	}
+	// One file in two pieces, with a misplaced piece in between.
+	up := start("卷一/第1章.txt", 11)
+	piece := func(offset int, body string) *httptest.ResponseRecorder {
+		return friend.do("PUT", fmt.Sprintf("%s/uploads/%d?offset=%d", base, up.ID, offset), rawBody(body))
+	}
+	expect(t, piece(0, "hello"), http.StatusOK)
+	expect(t, piece(0, "hello"), http.StatusConflict)
+	expect(t, viewer.do("GET", fmt.Sprintf("%s/uploads/%d", base, up.ID), nil), http.StatusNotFound)
+	if got := start("卷一/第1章.txt", 11); got.ID != up.ID || got.Received != 5 {
+		t.Fatalf("resume: %+v", got)
+	}
+	w = piece(5, " world")
+	expect(t, w, http.StatusOK)
+	if decode[upload](t, w).File == nil {
+		t.Fatal("finished upload has no file")
+	}
+	up = start("b.txt", 6)
+	expect(t, piece(0, "second"), http.StatusOK)
+	expect(t, friend.do("POST", base+"/uploads", map[string]any{"name": "../x", "size": 1}), http.StatusUnprocessableEntity)
+	up = start("gone.txt", 3)
+	expect(t, friend.do("DELETE", fmt.Sprintf("%s/uploads/%d", base, up.ID), nil), http.StatusNoContent)
+	expect(t, piece(0, "abc"), http.StatusNotFound)
 	expect(t, viewer.do("GET", base, nil), http.StatusNotFound)
 	expect(t, friend.do("POST", base+"/submit", nil), http.StatusOK)
 

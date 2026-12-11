@@ -3,6 +3,8 @@ package api
 import (
 	"archive/zip"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -173,14 +175,45 @@ func (in *streamInput) Resolve(ctx huma.Context) []error {
 	return nil
 }
 
-type uploadInput struct {
+// ResourceUpload is a file on its way into a resource.
+type ResourceUpload struct {
+	ID       int64         `json:"id"`
+	Name     string        `json:"name"`
+	Size     int64         `json:"size"`
+	Received int64         `json:"received" doc:"Bytes stored so far; the next piece starts here"`
+	File     *ResourceFile `json:"file,omitempty" doc:"Set once the last piece is in"`
+}
+
+func toResourceUpload(up *resources.Upload) ResourceUpload {
+	out := ResourceUpload{ID: up.ID, Name: up.Name, Size: up.Size, Received: up.Received}
+	if f := up.File; f != nil {
+		out.File = &ResourceFile{ID: f.ID, Name: f.Name, Size: f.Size, AddedAt: f.AddedAt}
+	}
+	return out
+}
+
+type startUploadInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Name string `json:"name" minLength:"1" maxLength:"400" doc:"Path inside the resource, '/'-separated"`
+		Size int64  `json:"size" minimum:"0"`
+	}
+}
+
+type uploadIDInput struct {
+	ID       int64 `path:"id"`
+	UploadID int64 `path:"uploadId"`
+}
+
+type chunkInput struct {
 	streamInput
-	ID   int64  `path:"id"`
-	Name string `query:"name" required:"true" minLength:"1" maxLength:"400" doc:"Path inside the resource, '/'-separated"`
+	ID       int64 `path:"id"`
+	UploadID int64 `path:"uploadId"`
+	Offset   int64 `query:"offset" required:"true" minimum:"0" doc:"Where this piece starts in the file"`
 }
 
 type uploadOutput struct {
-	Body ResourceFile
+	Body ResourceUpload
 }
 
 type coverInput struct {
@@ -331,19 +364,66 @@ func (s *server) registerResources() {
 	})
 
 	huma.Register(s.api, huma.Operation{
-		OperationID: "uploadResourceFile",
-		Method:      http.MethodPut,
-		Path:        "/resources/{id}/files",
-		Summary:     "Upload one file, replacing a file of the same name",
+		OperationID: "startResourceUpload",
+		Method:      http.MethodPost,
+		Path:        "/resources/{id}/uploads",
+		Summary:     "Start sending a file, or pick up the upload of it already under way",
+		Description: "A file of the same name replaces the one in the resource once the last piece is in. An empty file is added at once.",
 		Tags:        tags,
 		Middlewares: user,
-		RequestBody: binaryBody("application/octet-stream"),
-	}, func(ctx context.Context, in *uploadInput) (*uploadOutput, error) {
-		f, err := s.deps.Resources.Upload(ctx, currentUser(ctx), in.ID, in.Name, in.size, in.body)
+	}, func(ctx context.Context, in *startUploadInput) (*uploadOutput, error) {
+		up, err := s.deps.Resources.StartUpload(ctx, currentUser(ctx), in.ID, in.Body.Name, in.Body.Size)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return &uploadOutput{Body: ResourceFile{ID: f.ID, Name: f.Name, Size: f.Size, AddedAt: f.AddedAt}}, nil
+		return &uploadOutput{Body: toResourceUpload(up)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "getResourceUpload",
+		Method:      http.MethodGet,
+		Path:        "/resources/{id}/uploads/{uploadId}",
+		Summary:     "How much of an upload has arrived",
+		Tags:        tags,
+		Middlewares: user,
+	}, func(ctx context.Context, in *uploadIDInput) (*uploadOutput, error) {
+		up, err := s.deps.Resources.UploadStatus(ctx, currentUser(ctx), in.ID, in.UploadID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &uploadOutput{Body: toResourceUpload(up)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "sendResourceUploadPiece",
+		Method:      http.MethodPut,
+		Path:        "/resources/{id}/uploads/{uploadId}",
+		Summary:     "Send the next piece of an upload",
+		Description: fmt.Sprintf("The piece must start where the upload stopped, at most %d MiB.", resources.MaxChunk>>20),
+		Tags:        tags,
+		Middlewares: user,
+		RequestBody: binaryBody("application/octet-stream"),
+	}, func(ctx context.Context, in *chunkInput) (*uploadOutput, error) {
+		up, err := s.deps.Resources.WriteChunk(ctx, currentUser(ctx), in.ID, in.UploadID, in.Offset, in.size, in.body)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &uploadOutput{Body: toResourceUpload(up)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "cancelResourceUpload",
+		Method:        http.MethodDelete,
+		Path:          "/resources/{id}/uploads/{uploadId}",
+		Summary:       "Stop an upload and throw away what arrived",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *uploadIDInput) (*struct{}, error) {
+		if err := s.deps.Resources.CancelUpload(ctx, currentUser(ctx), in.ID, in.UploadID); err != nil {
+			return nil, toHTTP(err)
+		}
+		return nil, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -516,16 +596,18 @@ func attachment(name string) string {
 // toHTTP cases for the resource area and share links.
 func resourcesHTTPError(err error) (error, bool) {
 	switch {
-	case errorsIs(err, resources.ErrNotFound, resources.ErrFileNotFound, share.ErrInvalid, share.ErrLinkNotFound):
+	case errorsIs(err, resources.ErrNotFound, resources.ErrFileNotFound, resources.ErrUploadNotFound, share.ErrInvalid, share.ErrLinkNotFound):
 		return huma.Error404NotFound(err.Error()), true
 	case errorsIs(err, resources.ErrForbidden, resources.ErrCannotUpload, share.ErrLocked, share.ErrWrongPassword):
 		return huma.Error403Forbidden(err.Error()), true
 	case errorsIs(err, share.ErrTooManyAttempts):
 		return huma.Error429TooManyRequests(err.Error()), true
 	case errorsIs(err, resources.ErrLibraryNotSet, resources.ErrNotDraft, resources.ErrNoFiles, resources.ErrNotPending,
-		resources.ErrCannotUndo):
+		resources.ErrCannotUndo, resources.ErrUploadBusy):
 		return huma.Error409Conflict(err.Error()), true
-	case errorsIs(err, resources.ErrQuotaExceeded):
+	case errors.As(err, new(*resources.OffsetError)):
+		return huma.Error409Conflict(err.Error()), true
+	case errorsIs(err, resources.ErrQuotaExceeded, resources.ErrChunkTooBig):
 		return huma.Error413RequestEntityTooLarge(err.Error()), true
 	case errorsIs(err, resources.ErrIncomplete):
 		return huma.Error400BadRequest(err.Error()), true
