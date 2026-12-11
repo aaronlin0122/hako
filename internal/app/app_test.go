@@ -14,6 +14,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/api"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
@@ -137,6 +138,7 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 		Jobs:     runner,
 		Resources: resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 			CoverDir: filepath.Join(cache, "covers")}),
+		Inbox:   inbox.NewService(conn, lib),
 		Shares:  shares,
 		Public:  public,
 		Version: "test",

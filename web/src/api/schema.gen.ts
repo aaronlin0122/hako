@@ -72,6 +72,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/inbox': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What was put into the anime and files folders by hand */
+    get: operations['listInbox'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/inbox/skipped': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Leave an entry out of 待整理, or put it back */
+    put: operations['skipInboxEntry'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/invites': {
     parameters: {
       query?: never;
@@ -1584,6 +1618,36 @@ export interface components {
       /** Format: int64 */
       workId: number;
     };
+    InboxEntry: {
+      /**
+       * @description The category folder it was put in
+       * @enum {string}
+       */
+      category?: 'software' | 'book' | 'music' | 'other';
+      /** Format: int64 */
+      files: number;
+      isDir: boolean;
+      /** @enum {string} */
+      kind: 'anime' | 'resource';
+      /** Format: date-time */
+      modifiedAt: string;
+      /** @description Relative to the library root, '/'-separated */
+      path: string;
+      /** @description Something in it changed within the last minute: it may still be copying */
+      settling: boolean;
+      /** Format: int64 */
+      size: number;
+      skipped: boolean;
+      /** @description Full path, for the import */
+      source: string;
+    };
+    InboxOutputBody: {
+      entries: components['schemas']['InboxEntry'][];
+    };
+    InboxSkipInputBody: {
+      path: string;
+      skipped: boolean;
+    };
     Invite: {
       /** Format: date-time */
       createdAt: string;
@@ -1799,6 +1863,8 @@ export interface components {
       folder: string;
       /** Format: int64 */
       freeBytes: number;
+      /** @description The source is already in the library: it can only be moved */
+      inLibrary: boolean;
       /** @enum {string} */
       lastMode: 'link' | 'copy' | 'move';
       originalTitle: string;
@@ -1931,6 +1997,8 @@ export interface components {
       fileCount: number;
       /** Format: int64 */
       freeBytes: number;
+      /** @description The source is already in the library: it can only be moved */
+      inLibrary: boolean;
       sameVolume: boolean;
       /** @description The source's own name */
       title: string;
@@ -2291,6 +2359,66 @@ export interface operations {
         content: {
           'application/json': components['schemas']['BangumiSubject'][];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  listInbox: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InboxOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel'];
+        };
+      };
+    };
+  };
+  skipInboxEntry: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InboxSkipInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

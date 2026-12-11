@@ -160,6 +160,7 @@ type previewOutput struct {
 		Files         []PreviewFile `json:"files"`
 		TotalBytes    int64         `json:"totalBytes"`
 		SameVolume    bool          `json:"sameVolume"`
+		InLibrary     bool          `json:"inLibrary" doc:"The source is already in the library: it can only be moved"`
 		FreeBytes     uint64        `json:"freeBytes"`
 		LastMode      string        `json:"lastMode" enum:"link,copy,move"`
 	}
@@ -369,7 +370,7 @@ func (s *server) registerAnimeAdmin() {
 		b := &out.Body
 		b.Title, b.OriginalTitle, b.AirDate, b.Episodes = p.Title, p.OriginalTitle, p.AirDate, p.Episodes
 		b.WorkID, b.Folder, b.TotalBytes = p.WorkID, p.Folder, p.TotalBytes
-		b.SameVolume, b.FreeBytes, b.LastMode = p.SameVolume, p.FreeBytes, string(p.LastMode)
+		b.SameVolume, b.InLibrary, b.FreeBytes, b.LastMode = p.SameVolume, p.InLibrary, p.FreeBytes, string(p.LastMode)
 		b.Files = make([]PreviewFile, 0, len(p.Files))
 		for _, f := range p.Files {
 			b.Files = append(b.Files, PreviewFile{

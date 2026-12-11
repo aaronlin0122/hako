@@ -16,6 +16,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
 )
 
@@ -71,8 +72,11 @@ type Preview struct {
 	// SameVolume is true when a link would be a hard link and a move a
 	// rename; false means a symbolic link, or copy then delete.
 	SameVolume bool
-	FreeBytes  uint64
-	LastMode   place.Mode
+	// InLibrary is true when the source is already inside the library,
+	// dropped into the anime folder by hand: it can only be moved.
+	InLibrary bool
+	FreeBytes uint64
+	LastMode  place.Mode
 }
 
 // Preview scans source (a folder or one video) for episodes of a Bangumi
@@ -83,6 +87,10 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		return nil, err
 	}
 	videos, subs, err := scanSource(source)
+	if err != nil {
+		return nil, err
+	}
+	inLibrary, err := s.checkSource(ctx, source)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +169,7 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		srcDir = filepath.Dir(source)
 	}
 	p.SameVolume, _ = disk.SameVolume(srcDir, animeRoot)
+	p.InLibrary = inLibrary
 	p.FreeBytes, _ = disk.Free(animeRoot)
 	return p, nil
 }
@@ -330,8 +339,10 @@ type ImportRequest struct {
 }
 
 type importPayload struct {
-	WorkID int64        `json:"workId"`
-	Mode   place.Mode   `json:"mode"`
+	WorkID int64      `json:"workId"`
+	Mode   place.Mode `json:"mode"`
+	// Source is the folder the items came from.
+	Source string       `json:"source,omitempty"`
 	Items  []ImportItem `json:"items"`
 }
 
@@ -351,6 +362,11 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 	if !filepath.IsAbs(root) {
 		return 0, 0, ErrSourceNotAbsolute
 	}
+	if inLibrary, err := s.checkSource(ctx, root); err != nil {
+		return 0, 0, err
+	} else if inLibrary && req.Mode != place.ModeMove {
+		return 0, 0, library.ErrMoveOnly
+	}
 	numbers := map[float64]bool{}
 	for _, it := range req.Items {
 		if it.Number <= 0 || numbers[it.Number] {
@@ -358,7 +374,7 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 		}
 		numbers[it.Number] = true
 		for _, p := range []string{it.Source, it.Subtitle} {
-			if p != "" && !within(root, p) {
+			if p != "" && !library.Within(root, p) {
 				return 0, 0, ErrOutsideSource
 			}
 		}
@@ -388,14 +404,37 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 		return 0, 0, err
 	}
 	jobID, err = s.jobs.Enqueue(ctx, importJobKind, "匯入 "+title,
-		importPayload{WorkID: workID, Mode: req.Mode, Items: req.Items})
+		importPayload{WorkID: workID, Mode: req.Mode, Source: root, Items: req.Items})
 	return workID, jobID, err
 }
 
-// within reports whether path is root or inside it.
-func within(root, path string) bool {
-	rel, err := filepath.Rel(root, filepath.Clean(path))
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+// checkSource reports whether source is already inside the library.
+func (s *Service) checkSource(ctx context.Context, source string) (bool, error) {
+	st, err := s.lib.Status(ctx)
+	if err != nil {
+		return false, err
+	}
+	source = filepath.Clean(source)
+	if !st.Configured || !library.Within(st.Root, source) {
+		return false, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT folder FROM works`)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	var taken []string
+	for rows.Next() {
+		var folder string
+		if err := rows.Scan(&folder); err != nil {
+			return false, err
+		}
+		taken = append(taken, library.AnimeDir+"/"+folder)
+	}
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	return st.CheckSource(source, st.AnimeDir, taken)
 }
 
 // runImport places each file and records it on its episode. A file that
@@ -444,6 +483,9 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	}
 	if err := s.EnqueueAnalysis(ctx, w.id); err != nil {
 		slog.Warn("analysis not queued", "work", w.id, "err", err)
+	}
+	if p.Mode == place.ModeMove && p.Source != "" && library.Within(animeRoot, p.Source) {
+		place.RemoveEmptyDirs(p.Source) // what was dropped into anime and is now sorted
 	}
 	if len(failed) > 0 {
 		return fmt.Errorf("%d 個檔案沒有加入：%s", len(failed), strings.Join(failed, "；"))

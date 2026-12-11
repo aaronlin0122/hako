@@ -21,8 +21,12 @@ const (
 	FilesDir = "files"
 )
 
-// ErrRootNotAbsolute is returned for relative paths.
-var ErrRootNotAbsolute = errors.New("請填完整路徑，例如 D:\\Library")
+// Errors of the library root and of import sources.
+var (
+	ErrRootNotAbsolute = errors.New("請填完整路徑，例如 D:\\Library")
+	ErrSourceIsLibrary = errors.New("這是 hako 管理的資料夾，不能拿來匯入")
+	ErrMoveOnly        = errors.New("已經在媒體庫裡的檔案只能用「移動」整理進去")
+)
 
 // Status describes the configured root.
 type Status struct {
@@ -82,4 +86,36 @@ func (s *Service) SetRoot(ctx context.Context, root string) (Status, error) {
 		return Status{}, err
 	}
 	return s.Status(ctx)
+}
+
+// Within reports whether p is root or inside it.
+func Within(root, p string) bool {
+	rel, err := filepath.Rel(root, filepath.Clean(p))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// CheckSource reports whether an import source is already in the library.
+// Such a source must be something put by hand into dir, the anime or files
+// folder the import fills, and must neither hold nor sit inside any of
+// taken, the folders (relative to the root, '/'-separated) that hako
+// already keeps there.
+func (st Status) CheckSource(source, dir string, taken []string) (inLibrary bool, err error) {
+	if !st.Configured || !Within(st.Root, source) {
+		return false, nil
+	}
+	if !Within(dir, source) || samePath(dir, source) {
+		return true, ErrSourceIsLibrary
+	}
+	for _, t := range taken {
+		folder := filepath.Join(st.Root, filepath.FromSlash(t))
+		if Within(source, folder) || Within(folder, source) {
+			return true, ErrSourceIsLibrary
+		}
+	}
+	return true, nil
+}
+
+func samePath(a, b string) bool {
+	rel, err := filepath.Rel(a, b)
+	return err == nil && rel == "."
 }

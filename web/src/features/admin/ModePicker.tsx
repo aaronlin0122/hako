@@ -12,10 +12,21 @@ type ModePickerProps = {
   fileCount: number;
   /** Where the files go, relative to the library root. */
   target: string;
+  /** The source is already in the library, put there by hand: it can only be moved. */
+  inLibrary: boolean;
 };
 
 /** The three ways a file gets into the library, with what each costs. */
-export function ModePicker({ mode, onChange, sameVolume, totalBytes, freeBytes, fileCount, target }: ModePickerProps) {
+export function ModePicker({
+  mode,
+  onChange,
+  sameVolume,
+  totalBytes,
+  freeBytes,
+  fileCount,
+  target,
+  inLibrary,
+}: ModePickerProps) {
   const enough = freeBytes === 0 || totalBytes <= freeBytes;
   const options: { value: Mode; label: string; space: string; desc: string }[] = [
     {
@@ -55,6 +66,16 @@ export function ModePicker({ mode, onChange, sameVolume, totalBytes, freeBytes, 
     copy: '之後在 hako 刪除它：刪掉媒體庫裡的複本（先放 hako 回收區 30 天），原檔不動。',
     move: '之後在 hako 刪除它：檔案先放 hako 回收區 30 天，之後真的刪除。',
   }[mode];
+
+  if (inLibrary) {
+    return (
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">檔案怎麼放進媒體庫</h2>
+        <p className="text-fg-muted">它已經在媒體庫裡，會直接移到整理好的位置，不多佔空間。</p>
+        <span className="font-mono text-[13px] text-fg">→ {target}/</span>
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-4">

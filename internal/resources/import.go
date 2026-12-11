@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
 )
 
@@ -86,7 +88,10 @@ type ImportPreview struct {
 	// SameVolume is true when a link would be a hard link and a move a
 	// rename.
 	SameVolume bool
-	FreeBytes  uint64
+	// InLibrary is true when the source is already inside the library,
+	// dropped into the files folder by hand: it can only be moved.
+	InLibrary bool
+	FreeBytes uint64
 }
 
 // PreviewImport scans source for the admin to choose how to import it.
@@ -103,7 +108,11 @@ func (s *Service) PreviewImport(ctx context.Context, source string) (*ImportPrev
 	if err != nil {
 		return nil, err
 	}
-	p := &ImportPreview{Title: filepath.Base(source), FileCount: len(files)}
+	inLibrary, err := s.checkSource(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	p := &ImportPreview{Title: filepath.Base(source), FileCount: len(files), InLibrary: inLibrary}
 	for _, f := range files {
 		p.TotalBytes += f.size
 	}
@@ -116,6 +125,34 @@ func (s *Service) PreviewImport(ctx context.Context, source string) (*ImportPrev
 	return p, nil
 }
 
+// checkSource reports whether source is already inside the library.
+func (s *Service) checkSource(ctx context.Context, source string) (bool, error) {
+	st, err := s.lib.Status(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !st.Configured || !library.Within(st.Root, source) {
+		return false, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT folder FROM resources WHERE folder LIKE 'files/%'`)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	var taken []string
+	for rows.Next() {
+		var folder string
+		if err := rows.Scan(&folder); err != nil {
+			return false, err
+		}
+		taken = append(taken, folder)
+	}
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	return st.CheckSource(source, st.FilesDir, taken)
+}
+
 // StartImport publishes the resource now, empty, and queues placing its
 // files.
 func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportRequest) (resourceID, jobID int64, err error) {
@@ -125,6 +162,11 @@ func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportR
 	source := filepath.Clean(strings.TrimSpace(req.Source))
 	if !filepath.IsAbs(source) {
 		return 0, 0, ErrSourceNotAbsolute
+	}
+	if inLibrary, err := s.checkSource(ctx, source); err != nil {
+		return 0, 0, err
+	} else if inLibrary && req.Mode != place.ModeMove {
+		return 0, 0, library.ErrMoveOnly
 	}
 	if req.Title == "" {
 		req.Title = filepath.Base(source)
@@ -145,7 +187,7 @@ func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportR
 	}
 
 	s.moveMu.Lock()
-	folder, err := s.publishedFolder(ctx, root, req.Category, req.Title, 0)
+	folder, err := s.importFolder(ctx, root, source, req.Category, req.Title)
 	if err == nil {
 		resourceID, err = s.insert(ctx, admin.ID, req.Details, Published, folder)
 	}
@@ -215,8 +257,27 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		}
 		progress(int(done), int(total))
 	}
+	if p.Mode == place.ModeMove && library.Within(abs(root, library.FilesDir), p.Source) {
+		place.RemoveEmptyDirs(p.Source) // what was dropped into files and is now sorted
+	}
 	if len(failed) > 0 {
 		return fmt.Errorf("%d 個檔案沒有加入：%s", len(failed), strings.Join(failed, "；"))
 	}
 	return nil
+}
+
+// importFolder is where an import goes. A folder dropped into the right
+// category folder under the name it will have stays where it is.
+func (s *Service) importFolder(ctx context.Context, root, source string, c Category, title string) (string, error) {
+	want := path.Join(library.FilesDir, c.Label(), place.SafeName(title))
+	if fi, err := os.Stat(source); err == nil && fi.IsDir() && library.Within(abs(root, want), source) && library.Within(source, abs(root, want)) {
+		var n int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM resources WHERE lower(folder) = lower(?)`, want).Scan(&n); err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return want, nil
+		}
+	}
+	return s.publishedFolder(ctx, root, c, title, 0)
 }

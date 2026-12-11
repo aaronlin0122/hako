@@ -47,3 +47,29 @@ func TestSetRoot(t *testing.T) {
 		t.Fatalf("second SetRoot = %+v, %v", st, err)
 	}
 }
+
+func TestCheckSource(t *testing.T) {
+	root := t.TempDir()
+	st := Status{Configured: true, Root: root, AnimeDir: filepath.Join(root, AnimeDir), FilesDir: filepath.Join(root, FilesDir)}
+	taken := []string{"files/軟體/工具"}
+	for _, c := range []struct {
+		source    string
+		inLibrary bool
+		err       error
+	}{
+		{filepath.Join(filepath.Dir(root), "elsewhere"), false, nil},
+		{filepath.Join(root, "files", "軟體", "新的"), true, nil},
+		{filepath.Join(root, "files", "雜物.zip"), true, nil},
+		{filepath.Join(root, "files", "軟體"), true, ErrSourceIsLibrary},            // holds a resource
+		{filepath.Join(root, "files", "軟體", "工具", "a"), true, ErrSourceIsLibrary}, // inside one
+		{filepath.Join(root, "files"), true, ErrSourceIsLibrary},
+		{filepath.Join(root, "anime", "新番"), true, ErrSourceIsLibrary}, // the other import's folder
+		{root, true, ErrSourceIsLibrary},
+		{filepath.Join(root, ".hako", "trash"), true, ErrSourceIsLibrary},
+	} {
+		in, err := st.CheckSource(c.source, st.FilesDir, taken)
+		if in != c.inLibrary || !errors.Is(err, c.err) {
+			t.Errorf("%s: got %v %v", c.source, in, err)
+		}
+	}
+}

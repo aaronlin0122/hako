@@ -21,6 +21,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/bangumi"
 	"github.com/aaronlin0122/hako/internal/config"
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
@@ -93,6 +94,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Anime:     animeSvc,
 		Jobs:      runner,
 		Resources: resourceSvc,
+		Inbox:     inbox.NewService(conn, lib),
 		Shares:    shares,
 		Public:    public,
 		Version:   version,

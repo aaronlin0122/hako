@@ -57,6 +57,9 @@ func Place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)
 	}
 	if dstInfo, err := os.Stat(dst); err == nil {
 		if os.SameFile(srcInfo, dstInfo) {
+			if mode == ModeMove {
+				return StorageMove, nil // already where it belongs
+			}
 			return linkKind(dst), nil
 		}
 		if dstInfo.Size() == srcInfo.Size() {
@@ -110,6 +113,22 @@ func Place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)
 		return StorageMove, os.Remove(src)
 	}
 	return "", fmt.Errorf("unknown mode %q", mode)
+}
+
+// RemoveEmptyDirs deletes dir and the folders under it, from the bottom
+// up, as long as they hold nothing: what a move leaves behind. A folder
+// with anything left in it stays, with its parents.
+func RemoveEmptyDirs(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			RemoveEmptyDirs(filepath.Join(dir, e.Name()))
+		}
+	}
+	_ = os.Remove(dir) // fails, as it should, unless empty
 }
 
 func linkKind(dst string) Storage {

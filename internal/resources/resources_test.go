@@ -265,3 +265,62 @@ func TestImportFolder(t *testing.T) {
 		t.Fatal("file not placed")
 	}
 }
+
+// A folder dropped into the library is moved in; one already where it
+// belongs stays there, and what a move empties is removed.
+func TestImportFromLibrary(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	drop := func(rel string) string {
+		p := filepath.Join(f.root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	drop("files/電子書/三體/卷一/三體.epub")
+	drop("files/[下載] 工具/setup.exe")
+	inPlace := filepath.Join(f.root, "files", "電子書", "三體")
+	elsewhere := filepath.Join(f.root, "files", "[下載] 工具")
+
+	if _, _, err := f.s.StartImport(ctx, f.admin, ImportRequest{Source: inPlace, Mode: place.ModeLink,
+		Details: Details{Category: Book}}); !errors.Is(err, library.ErrMoveOnly) {
+		t.Fatalf("link from the library: %v", err)
+	}
+	a, _, err := f.s.StartImport(ctx, f.admin, ImportRequest{Source: inPlace, Mode: place.ModeMove,
+		Details: Details{Category: Book}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _, err := f.s.StartImport(ctx, f.admin, ImportRequest{Source: elsewhere, Mode: place.ModeMove,
+		Details: Details{Title: "工具", Category: Software}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { _ = f.jobs.Run(runCtx); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		ra, errA := f.s.Get(ctx, f.viewer, a)
+		rb, errB := f.s.Get(ctx, f.viewer, b)
+		if errA == nil && errB == nil && ra.FileCount == 1 && rb.FileCount == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("imports did not finish: %+v %v / %+v %v", ra, errA, rb, errB)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if !exists(filepath.Join(inPlace, "卷一", "三體.epub")) || exists(filepath.Join(f.root, "files", "電子書", "三體 (2)")) {
+		t.Fatal("the book did not stay where it was")
+	}
+	if !exists(filepath.Join(f.root, "files", "軟體", "工具", "setup.exe")) || exists(elsewhere) {
+		t.Fatal("the tool was not moved, or its empty folder was left")
+	}
+}

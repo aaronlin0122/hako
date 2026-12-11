@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { $api, errorMessage, type BangumiSubject, type PreviewFile } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -10,6 +10,8 @@ type Row = PreviewFile & { include: boolean; numberText: string };
 
 type ChooseFilesProps = {
   subject: BangumiSubject;
+  /** A source to read at once, from 待整理. */
+  initialSource?: string;
   onBack: () => void;
   onStarted: (workId: number, jobId: number, title: string) => void;
 };
@@ -18,16 +20,16 @@ type ChooseFilesProps = {
 const baseName = (p: string) => p.slice(Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')) + 1);
 
 /** Step 2: read a folder, check what each file is, choose how to bring it in. */
-export function ChooseFiles({ subject, onBack, onStarted }: ChooseFilesProps) {
+export function ChooseFiles({ subject, initialSource, onBack, onStarted }: ChooseFilesProps) {
   const [title, setTitle] = useState(subject.title);
-  const [source, setSource] = useState('');
+  const [source, setSource] = useState(initialSource ?? '');
   const [rows, setRows] = useState<Row[]>([]);
   const [mode, setMode] = useState<Mode>('link');
 
   const preview = $api.useMutation('post', '/admin/anime/preview', {
     onSuccess: (p) => {
       setRows(p.files.map((f) => ({ ...f, include: !f.skip, numberText: f.number > 0 ? String(f.number) : '' })));
-      setMode(p.lastMode);
+      setMode(p.inLibrary ? 'move' : p.lastMode);
     },
   });
 
@@ -42,6 +44,12 @@ export function ChooseFiles({ subject, onBack, onStarted }: ChooseFilesProps) {
 
   const update = (i: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  // A source handed over from 待整理 is read straight away.
+  const { mutate } = preview;
+  useEffect(() => {
+    if (initialSource) mutate({ body: { source: initialSource, subjectId: subject.id, title: subject.title } });
+  }, [initialSource, subject, mutate]);
 
   const p = preview.data;
   return (
@@ -173,6 +181,7 @@ export function ChooseFiles({ subject, onBack, onStarted }: ChooseFilesProps) {
             freeBytes={p.freeBytes}
             fileCount={chosen.length}
             target={`anime/${p.folder}/Season 01`}
+            inLibrary={p.inLibrary}
           />
 
           {start.isError && (

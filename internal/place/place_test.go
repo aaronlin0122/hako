@@ -136,3 +136,31 @@ func TestPlace(t *testing.T) {
 		}
 	})
 }
+
+func TestMoveOntoItselfAndEmptyDirs(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a", "b", "x.bin")
+	if err := os.MkdirAll(filepath.Join(dir, "a", "b", "c"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := Place(context.Background(), f, f, ModeMove, nil); err != nil || st != StorageMove {
+		t.Fatalf("move onto itself: %v %v", st, err)
+	}
+	RemoveEmptyDirs(filepath.Join(dir, "a"))
+	if _, err := os.Stat(f); err != nil {
+		t.Fatal("a folder with a file was removed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a", "b", "c")); err == nil {
+		t.Fatal("empty folder kept")
+	}
+	if err := os.Remove(f); err != nil {
+		t.Fatal(err)
+	}
+	RemoveEmptyDirs(filepath.Join(dir, "a"))
+	if _, err := os.Stat(filepath.Join(dir, "a")); err == nil {
+		t.Fatal("emptied folder kept")
+	}
+}

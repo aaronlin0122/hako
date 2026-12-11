@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
-import { $api, errorMessage } from '@/api/client';
+import { useEffect, useState } from 'react';
+import { $api, errorMessage, type Category } from '@/api/client';
 import { jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -10,11 +10,23 @@ import { formatBytes } from '@/lib/format';
 import { ResourceForm, type ResourceFields } from '@/features/resources/ResourceForm';
 import { ModePicker, type Mode } from './ModePicker';
 
+type ResourceImportPageProps = {
+  /** A source to read at once, from 待整理, and the category folder it was in. */
+  source?: string;
+  category?: Category;
+};
+
 /** Publish a file or folder already on this computer, without uploading it. */
-export function ResourceImportPage() {
-  const [source, setSource] = useState('');
+export function ResourceImportPage({ source: initialSource, category = 'software' }: ResourceImportPageProps) {
+  const [source, setSource] = useState(initialSource ?? '');
   const [mode, setMode] = useState<Mode>('link');
-  const preview = $api.useMutation('post', '/admin/resources/preview');
+  const preview = $api.useMutation('post', '/admin/resources/preview', {
+    onSuccess: (p) => p.inLibrary && setMode('move'),
+  });
+  const { mutate } = preview;
+  useEffect(() => {
+    if (initialSource) mutate({ body: { source: initialSource } });
+  }, [initialSource, mutate]);
   const start = $api.useMutation('post', '/admin/resources/import');
 
   if (start.data) {
@@ -74,10 +86,11 @@ export function ResourceImportPage() {
             freeBytes={p.freeBytes}
             fileCount={p.fileCount}
             target="files/分類/名稱"
+            inLibrary={p.inLibrary}
           />
           <ResourceForm
             key={p.title}
-            initial={{ title: p.title, category: 'software', description: '', note: '' }}
+            initial={{ title: p.title, category, description: '', note: '' }}
             withNote={false}
             submitLabel="加入資源區"
             pendingLabel="加入中…"

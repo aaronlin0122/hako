@@ -5,9 +5,16 @@ import { Field } from '@/components/ui/field';
 import { formatMonth } from '@/lib/format';
 
 /** Step 1: search Bangumi and pick the work. */
-export function ChooseWork({ onChoose }: { onChoose: (subject: BangumiSubject) => void }) {
-  const [text, setText] = useState('');
-  const [query, setQuery] = useState('');
+export function ChooseWork({
+  initialKeyword = '',
+  onChoose,
+}: {
+  /** Searched at once, from the name of a folder in 待整理. */
+  initialKeyword?: string;
+  onChoose: (subject: BangumiSubject) => void;
+}) {
+  const [text, setText] = useState(initialKeyword);
+  const [query, setQuery] = useState(initialKeyword);
   const results = $api.useQuery(
     'get',
     '/admin/anime/search',
