@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { cardList } from '@/components/ui/card';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
@@ -33,7 +34,7 @@ export function InboxPage() {
       {waiting.length === 0 ? (
         <p className="py-8 text-fg-subtle">{m.inbox_empty()}</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className={cardList}>
           {waiting.map((e) => (
             <Row key={e.path} e={e} />
           ))}
@@ -52,7 +53,7 @@ export function InboxPage() {
               : m.inbox_show_skipped({ count: skipped.length })}
           </button>
           {showSkipped && (
-            <ul className="flex flex-col">
+            <ul className={cardList}>
               {skipped.map((e) => (
                 <Row key={e.path} e={e} />
               ))}
@@ -86,7 +87,7 @@ function Row({ e }: { e: Entry }) {
   ];
 
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-soft py-3">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-mono text-[14px] break-all">{e.path}</span>
         <span className="text-[13px] text-fg-subtle">{details.join(' · ')}</span>

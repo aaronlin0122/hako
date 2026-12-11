@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { cardList } from '@/components/ui/card';
 import { useState } from 'react';
 import { $api, errorMessage, type AdminUser, type Invite } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -52,8 +53,8 @@ function UserTable() {
   const toggleError = disable.error ?? enable.error;
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] border-collapse text-left">
+    <div className="overflow-x-auto rounded-2xl border border-line bg-raised">
+      <table className="w-full min-w-[640px] border-collapse text-left [&_td]:px-4 [&_th]:px-4">
         <thead>
           <tr className="border-b border-line text-[13px] text-fg-subtle">
             <th className="py-2.5 font-medium">{m.users_col_name()}</th>
@@ -65,7 +66,7 @@ function UserTable() {
         </thead>
         <tbody>
           {users.map((u) => (
-            <tr key={u.id} className="border-b border-line-soft">
+            <tr key={u.id} className="border-b border-line-soft last:border-b-0">
               <td className="py-3.5">
                 <div className="flex items-center gap-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-avatar font-semibold text-on-avatar">
@@ -119,7 +120,7 @@ function PendingInvites() {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-semibold">{m.users_pending_invites()}</h2>
-      <ul className="flex flex-col">
+      <ul className={cardList}>
         {invites.map((inv) => (
           <PendingInvite key={inv.id} invite={inv} />
         ))}
@@ -134,7 +135,7 @@ function PendingInvite({ invite }: { invite: Invite }) {
     onSettled: () => invalidatePaths(queryClient, '/admin/invites'),
   });
   return (
-    <li className="flex items-center gap-4 border-b border-line-soft py-3">
+    <li className="flex items-center gap-4 px-4 py-3">
       <span className="flex-1">{invite.note || m.users_no_note()}</span>
       <span className="text-fg-subtle">{m.users_invite_expires({ days: daysUntil(invite.expiresAt) })}</span>
       <Button

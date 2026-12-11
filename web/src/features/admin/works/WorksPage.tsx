@@ -1,4 +1,5 @@
 import { buttonVariants } from '@/components/ui/button';
+import { cardList } from '@/components/ui/card';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -47,7 +48,7 @@ export function WorksPage() {
       ) : shown.length === 0 ? (
         <p className="text-fg-subtle">{m.works_no_match()}</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className={cardList}>
           {shown.map((w) => (
             <WorkRow key={w.id} work={w} onManage={() => setOpen(w)} />
           ))}
@@ -66,7 +67,7 @@ function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void 
     w.lastWatchedAt ? m.works_last_watched({ when: formatWhen(w.lastWatchedAt) }) : m.works_never_watched(),
   ];
   return (
-    <li className="flex items-center gap-4 border-b border-line-soft py-3">
+    <li className="flex items-center gap-4 px-4 py-3">
       <Poster workId={w.id} title="" hasPoster={w.hasPoster} version={w.imageVersion} className="w-11 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Link

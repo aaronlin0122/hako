@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { cardList } from '@/components/ui/card';
 import { $api, errorMessage, failureMessage, type Job } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -18,11 +19,11 @@ export function TasksPage() {
   const { data } = useSuspenseQuery(jobsQuery);
   return (
     <section className="flex max-w-[880px] flex-col gap-3">
-      <h2 className="text-xl font-semibold">{m.tasks_jobs()}</h2>
+      <h2 className="text-lg font-semibold">{m.tasks_jobs()}</h2>
       {data.jobs.length === 0 ? (
         <p className="text-fg-subtle">{m.tasks_jobs_none()}</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className={cardList}>
           {data.jobs.map((j) => (
             <JobRow key={j.id} job={j} />
           ))}
@@ -55,16 +56,25 @@ export function JobRow({ job: j }: { job: Job }) {
   const when = j.finishedAt ?? j.startedAt ?? j.createdAt;
 
   return (
-    <li className="flex flex-col gap-1.5 border-b border-line-soft py-3">
+    <li className="flex flex-col gap-1.5 px-4 py-3">
       <div className="flex items-center gap-4">
         <span className="min-w-0 flex-1 truncate">
           <span className="font-medium">{kindLabel[j.kind]()}</span>
           {j.subject && <span className="text-fg-muted">　{j.subject}</span>}
         </span>
-        <span className={cn('text-[13px]', j.status === 'failed' ? 'text-accent' : 'text-fg-subtle')}>
+        <span
+          className={cn(
+            'rounded-full px-2.5 py-0.5 text-[12px]',
+            j.status === 'failed'
+              ? 'bg-accent/15 text-accent'
+              : j.status === 'done'
+                ? 'text-fg-subtle'
+                : 'bg-surface text-fg',
+          )}
+        >
           {statusLabel[j.status]()}
         </span>
-        <span className="w-28 text-right text-[13px] text-fg-subtle">{formatWhen(when)}</span>
+        <span className="shrink-0 text-right text-[13px] text-fg-subtle sm:w-28">{formatWhen(when)}</span>
       </div>
       {j.status === 'running' && j.totalUnits > 0 && (
         <div className="flex items-center gap-3">

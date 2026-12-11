@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { IconCheck } from '@/components/ui/icons';
 import { failureMessage, type Attention } from '@/api/client';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -55,12 +56,19 @@ function AttentionAction({ item }: { item: Attention }) {
 
 /** What only the admin can deal with, each with where to deal with it. */
 export function AttentionList({ items }: { items: Attention[] }) {
-  if (items.length === 0) return <p className="text-fg-subtle">{m.attention_none()}</p>;
+  if (items.length === 0) {
+    return (
+      <p className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-4 py-3.5 text-fg-muted">
+        <IconCheck className="text-accent" />
+        {m.attention_none()}
+      </p>
+    );
+  }
   return (
-    <ul className="flex flex-col">
+    <ul className="flex flex-col divide-y divide-line-soft overflow-hidden rounded-2xl border border-accent/30 bg-raised">
       {items.map((a) => (
-        <li key={a.kind} className="flex items-center gap-4 border-b border-line-soft py-3">
-          <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
+        <li key={a.kind} className="flex items-center gap-4 px-4 py-3.5">
+          <span className="size-2 shrink-0 rounded-full bg-accent" aria-hidden />
           <span className="flex-1 text-fg">{attentionText(a)}</span>
           <AttentionAction item={a} />
         </li>

@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { cardList } from '@/components/ui/card';
 import { useState } from 'react';
 import { $api, errorMessage, type User } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -56,7 +57,7 @@ function Devices() {
           </Button>
         )}
       </div>
-      <ul className="flex flex-col divide-y divide-line-soft overflow-hidden rounded-2xl border border-line bg-raised">
+      <ul className={cardList}>
         {(all ? devices : devices.slice(0, shownDevices)).map((d) => (
           <li key={d.id} className="flex items-center gap-4 px-4 py-3">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">

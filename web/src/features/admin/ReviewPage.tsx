@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { cardList } from '@/components/ui/card';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, errorMessage, type ResourceCard, type ReviewItem } from '@/api/client';
@@ -38,7 +39,7 @@ export function ReviewPage() {
       {data.recent.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="font-semibold">{m.review_recent()}</h2>
-          <ul className="flex flex-col">
+          <ul className={cardList}>
             {data.recent.map((r) => (
               <Decided key={r.id} r={r} />
             ))}
@@ -139,7 +140,7 @@ function Pending({ r }: { r: ReviewItem }) {
 function Decided({ r }: { r: ResourceCard }) {
   const undo = $api.useMutation('post', '/admin/reviews/{id}/undo', useAfterDecision());
   return (
-    <li className="flex items-center gap-4 border-b border-line-soft py-3">
+    <li className="flex items-center gap-4 px-4 py-3">
       <span className="min-w-0 flex-1 truncate">
         {r.title}
         <span className="text-fg-subtle"> · {r.creatorName}</span>

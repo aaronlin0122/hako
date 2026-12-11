@@ -1,4 +1,5 @@
 import { buttonVariants } from '@/components/ui/button';
+import { cardList } from '@/components/ui/card';
 import type { ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
@@ -34,7 +35,7 @@ export function FileList({ files, href, actions }: FileListProps) {
       {files.length === 0 ? (
         <p className="text-fg-subtle">{m.resource_no_files()}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-line-soft overflow-hidden rounded-2xl border border-line bg-raised">
+        <ul className={cardList}>
           {files.map((f) => (
             <li key={f.id} className="flex items-center gap-4 px-4 py-3">
               <span className="min-w-0 flex-1 break-all">{f.name}</span>

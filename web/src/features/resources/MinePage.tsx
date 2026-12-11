@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { cardList } from '@/components/ui/card';
 import { $api, type ResourceCard } from '@/api/client';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { cn } from '@/lib/cn';
@@ -36,7 +37,7 @@ export function MinePage() {
       {data.resources.length === 0 ? (
         <p className="py-12 text-center text-fg-subtle">{m.mine_empty()}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-line-soft overflow-hidden rounded-2xl border border-line bg-raised">
+        <ul className={cardList}>
           {data.resources.map((r) => (
             <Row key={r.id} r={r} />
           ))}
