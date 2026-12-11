@@ -7,6 +7,7 @@ import { $api, errorMessage, failureMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes, formatWhen } from '@/lib/format';
+import { AppearanceSection } from './AppearanceSection';
 import { BackupStatus } from './BackupStatus';
 import { NetworkSection } from './NetworkSection';
 import { SecuritySection } from './SecuritySection';
@@ -23,6 +24,7 @@ const sections = [
   { id: 'network', label: m.network_title },
   { id: 'security', label: m.security_title },
   { id: 'shares', label: m.settings_shares_title },
+  { id: 'appearance', label: m.appearance_title },
   { id: 'system', label: m.settings_system },
 ];
 
@@ -64,6 +66,9 @@ export function SettingsPage() {
         </div>
         <div id="shares" className={panel}>
           <SharesSection />
+        </div>
+        <div id="appearance" className={panel}>
+          <AppearanceSection />
         </div>
         <section id="system" className={cn(panel, 'flex flex-col gap-2')}>
           <h2 className="text-xl font-semibold">{m.settings_system()}</h2>

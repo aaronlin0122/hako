@@ -789,6 +789,7 @@
   "error_invalid_host": "請填主機名稱，例如 hako.example.com，不要加 https:// 或路徑",
   "error_invalid_input": "填的內容格式不對，請檢查後再試",
   "error_invalid_lifetime": "登入有效期超出範圍",
+  "error_unknown_accent": "沒有這個顏色",
   "error_invalid_mode": "請選連結、複製或移動",
   "error_invalid_note": "備註最多 40 個字",
   "error_invalid_passkey_name": "名稱需要 1 到 40 個字",
@@ -907,5 +908,18 @@
   "settings_backup_resources_synced": "資源檔案最後備份：{when}",
   "error_backup_resources_failed": "複製資源檔案時出錯，詳情在 hako.log",
   "error_backup_resources_no_space": "備份資料夾所在的硬碟空間不夠放資源檔案",
-  "error_backup_resources_no_library": "還沒設定媒體庫，沒有資源檔案可以備份"
+  "error_backup_resources_no_library": "還沒設定媒體庫，沒有資源檔案可以備份",
+  "account_theme": "外觀",
+  "account_theme_intro": "只影響這台裝置。重點色由管理員在後台設定。",
+  "account_theme_system": "跟著系統",
+  "account_theme_light": "淺色",
+  "account_theme_dark": "深色",
+  "appearance_title": "外觀",
+  "appearance_intro": "按鈕、連結和播放進度的顏色，所有人看到的都一樣。淺色或深色由每個人在「我的」自己選。",
+  "appearance_accent": "重點色",
+  "appearance_vermilion": "朱紅",
+  "appearance_blue": "藍",
+  "appearance_teal": "青綠",
+  "appearance_purple": "紫",
+  "appearance_pink": "粉紅"
 }

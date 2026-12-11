@@ -12,6 +12,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/api"
+	"github.com/aaronlin0122/hako/internal/appearance"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/db"
@@ -136,12 +137,13 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 		t.Fatal(err)
 	}
 	return Handler(api.Deps{
-		Auth:     auth.NewService(conn, box),
-		Activity: activity.NewService(conn),
-		Library:  lib,
-		Anime:    anime.NewService(conn, opts),
-		TMDB:     tm,
-		Jobs:     runner,
+		Auth:       auth.NewService(conn, box),
+		Activity:   activity.NewService(conn),
+		Appearance: appearance.New(conn),
+		Library:    lib,
+		Anime:      anime.NewService(conn, opts),
+		TMDB:       tm,
+		Jobs:       runner,
 		Resources: resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 			CoverDir: filepath.Join(cache, "covers")}),
 		Inbox:    inbox.NewService(conn, lib),

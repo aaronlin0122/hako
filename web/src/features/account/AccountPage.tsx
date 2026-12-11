@@ -11,6 +11,8 @@ import { PasswordStrength } from '@/features/auth/PasswordStrength';
 import { displayNameSchema, firstError, passwordSchema } from '@/features/auth/schemas';
 import { formatWhen } from '@/lib/format';
 import { deviceName } from './device';
+import { Pills } from '@/components/ui/pills';
+import { setThemeChoice, themeChoice, type ThemeChoice } from '@/lib/theme';
 import { PasskeySection } from './PasskeySection';
 import { TwoFactorSection } from './TwoFactorSection';
 import { m } from '@/paraglide/messages';
@@ -28,11 +30,39 @@ export function AccountPage({ user }: { user: User }) {
         </p>
       </div>
       <DisplayName current={user.displayName} />
+      <Theme />
       <Devices />
       <ChangePassword />
       <PasskeySection />
       <TwoFactorSection />
     </main>
+  );
+}
+
+/** Light or dark on this device; the accent is the admin's choice. */
+function Theme() {
+  const [choice, setChoice] = useState(themeChoice);
+  const options: { value: ThemeChoice; label: string }[] = [
+    { value: 'system', label: m.account_theme_system() },
+    { value: 'light', label: m.account_theme_light() },
+    { value: 'dark', label: m.account_theme_dark() },
+  ];
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold">{m.account_theme()}</h2>
+        <p className="text-fg-subtle">{m.account_theme_intro()}</p>
+      </div>
+      <Pills
+        label={m.account_theme()}
+        options={options}
+        value={choice}
+        onChange={(c) => {
+          setChoice(c);
+          setThemeChoice(c);
+        }}
+      />
+    </section>
   );
 }
 

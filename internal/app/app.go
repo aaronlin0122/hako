@@ -20,6 +20,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/api"
+	"github.com/aaronlin0122/hako/internal/appearance"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/bangumi"
@@ -194,22 +195,23 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	authSvc := auth.NewService(conn, box)
 	log := activity.NewService(conn)
 	handler := Handler(api.Deps{
-		Presence:  present,
-		Auth:      authSvc,
-		Activity:  log,
-		Library:   lib,
-		Anime:     animeSvc,
-		Jobs:      runner,
-		Resources: resourceSvc,
-		Inbox:     inbox.NewService(conn, lib),
-		Shares:    shares,
-		Public:    public,
-		FFmpeg:    ffmpegMgr,
-		Update:    updater,
-		TMDB:      tmdbClient,
-		Backup:    backups,
-		Restart:   restartNow,
-		Version:   version,
+		Presence:   present,
+		Auth:       authSvc,
+		Activity:   log,
+		Appearance: appearance.New(conn),
+		Library:    lib,
+		Anime:      animeSvc,
+		Jobs:       runner,
+		Resources:  resourceSvc,
+		Inbox:      inbox.NewService(conn, lib),
+		Shares:     shares,
+		Public:     public,
+		FFmpeg:     ffmpegMgr,
+		Update:     updater,
+		TMDB:       tmdbClient,
+		Backup:     backups,
+		Restart:    restartNow,
+		Version:    version,
 	})
 
 	background.Go(func() {

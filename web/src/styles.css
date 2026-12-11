@@ -1,9 +1,11 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens. Soft paper in light, deep ink in dark, one vermilion
- * accent; the theme follows the system. Components use these names only,
- * never raw colours, so a restyle changes this file and nothing else.
+ * Design tokens. Soft paper in light, deep ink in dark, one accent the
+ * admin chooses (vermilion unless changed). Light or dark is each device's
+ * choice, the system's by default: public/theme.js sets data-theme and
+ * data-accent on <html> before the page draws. Components use these names
+ * only, never raw colours, so a restyle changes this file and nothing else.
  */
 :root {
   --c-bg: #faf9f7;
@@ -41,29 +43,59 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --c-bg: #0f1013;
-    --c-surface: #181a1e;
-    --c-raised: #1c1e23;
-    --c-hover: #24272d;
-    --c-fg: #efede9;
-    --c-fg-muted: #bdb9b2;
-    --c-fg-subtle: #8e8a84;
-    --c-fg-faint: #5e5b57;
-    --c-line: #2b2e34;
-    --c-line-soft: #212329;
-    --c-primary: #f3f1ec;
-    --c-on-primary: #121212;
-    --c-accent: #ff7148;
-    --c-on-accent: #1a0c06;
-    --c-ok: #7cc192;
-    --c-avatar: #3b2a23;
-    --c-on-avatar: #ffb59b;
-    --c-danger-bg: #3a201a;
-    --c-shadow: 0 0 0;
-    color-scheme: dark;
-  }
+:root[data-theme='dark'] {
+  --c-bg: #0f1013;
+  --c-surface: #181a1e;
+  --c-raised: #1c1e23;
+  --c-hover: #24272d;
+  --c-fg: #efede9;
+  --c-fg-muted: #bdb9b2;
+  --c-fg-subtle: #8e8a84;
+  --c-fg-faint: #5e5b57;
+  --c-line: #2b2e34;
+  --c-line-soft: #212329;
+  --c-primary: #f3f1ec;
+  --c-on-primary: #121212;
+  --c-accent: #ff7148;
+  --c-on-accent: #1a0c06;
+  --c-ok: #7cc192;
+  --c-avatar: #3b2a23;
+  --c-on-avatar: #ffb59b;
+  --c-danger-bg: #3a201a;
+  --c-shadow: 0 0 0;
+  color-scheme: dark;
+}
+
+/*
+ * Accents: each has a light value, and a dark one that the dark theme and
+ * the player (dark in both) use. All read at 4.5:1 or more on every
+ * surface of their theme. On an element as well as on <html>, so a swatch
+ * can show one that is not in force.
+ */
+[data-accent='vermilion'] {
+  --c-accent: #b83f1d;
+  --c-player-accent: #ff7148;
+}
+[data-accent='blue'] {
+  --c-accent: #2456c2;
+  --c-player-accent: #6ea8ff;
+}
+[data-accent='teal'] {
+  --c-accent: #0c7369;
+  --c-player-accent: #3ccfb9;
+}
+[data-accent='purple'] {
+  --c-accent: #6d43c2;
+  --c-player-accent: #b39cff;
+}
+[data-accent='pink'] {
+  --c-accent: #b82c69;
+  --c-player-accent: #ff80b3;
+}
+[data-theme='dark'][data-accent],
+[data-theme='dark'] [data-accent] {
+  --c-accent: var(--c-player-accent);
+  --c-on-accent: #121212;
 }
 
 @theme inline {
