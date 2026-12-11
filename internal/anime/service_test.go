@@ -376,6 +376,16 @@ func TestImportThenWatch(t *testing.T) {
 	if w.Next.ID != ep1ID || !w.Resume {
 		t.Fatalf("next after half: %+v resume=%v", w.Next, w.Resume)
 	}
+	if now, err := f.svc.WatchingNow(ctx); err != nil || len(now) != 1 || now[0].WorkID != workID ||
+		now[0].Number != 1 || now[0].Position != 700 {
+		t.Fatalf("watching now: %+v %v", now, err)
+	}
+	if _, err := f.db.Exec(`UPDATE watch_progress SET updated_at = updated_at - 120000`); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := f.svc.WatchingNow(ctx); len(now) != 0 {
+		t.Fatalf("watching two minutes after the last save: %+v", now)
+	}
 
 	// Into the credits: finished, so episode 2 is next.
 	time.Sleep(2 * time.Millisecond)

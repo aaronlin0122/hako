@@ -4,7 +4,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { $api } from '@/api/client';
 import { IconAnime, IconBox, IconUser } from '@/components/ui/icons';
-import { formatWhen } from '@/lib/format';
+import { formatClock, formatEpisode, formatWhen } from '@/lib/format';
 import { getLocale } from '@/paraglide/runtime';
 import { m } from '@/paraglide/messages';
 import { AttentionList } from './AttentionList';
@@ -19,6 +19,8 @@ export function OverviewPage() {
   return (
     <div className="flex max-w-[960px] flex-col gap-10">
       <Stats />
+
+      <WatchingNow />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{m.attention_title()}</h2>
@@ -51,6 +53,38 @@ export function OverviewPage() {
         </section>
       )}
     </div>
+  );
+}
+
+/** Who is watching what, refreshed while the page is open; nothing when nobody is. */
+function WatchingNow() {
+  const { data } = useQuery({ ...$api.queryOptions('get', '/admin/watching'), refetchInterval: 15_000 });
+  if (!data || data.items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-lg font-semibold">{m.overview_watching()}</h2>
+        <p className="text-[13px] text-fg-subtle">{m.overview_watching_hint()}</p>
+      </div>
+      <ul className={cardList}>
+        {data.items.map((w) => (
+          <li key={`${w.user}-${w.workId}-${w.number}`} className="flex items-center gap-3 px-4 py-3">
+            <span className="size-2 shrink-0 animate-pulse rounded-full bg-ok" aria-hidden />
+            <span className="font-medium">{w.user}</span>
+            <Link
+              to="/works/$workId"
+              params={{ workId: w.workId }}
+              className="min-w-0 flex-1 truncate text-fg-muted hover:text-fg hover:underline"
+            >
+              {w.title} · {formatEpisode(w.number)}
+            </Link>
+            <span className="shrink-0 text-[13px] text-fg-subtle tabular-nums">
+              {formatClock(w.position)} / {formatClock(w.duration)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -395,6 +395,8 @@
   "overview_invite": "邀請朋友",
   "overview_running": "正在進行",
   "overview_all_tasks": "全部任務",
+  "overview_watching": "正在觀看",
+  "overview_watching_hint": "這一分鐘內有在播放的人。有人在看時，更新會等他們看完。",
   "works_title": "動漫",
   "works_filter": "篩選作品",
   "works_none": "片庫裡還沒有動漫。",

@@ -38,6 +38,22 @@ type renameWorkInput struct {
 	}
 }
 
+// Watching is one person watching an episode now.
+type Watching struct {
+	User     string  `json:"user"`
+	WorkID   int64   `json:"workId"`
+	Title    string  `json:"title"`
+	Number   float64 `json:"number"`
+	Position float64 `json:"position"`
+	Duration float64 `json:"duration"`
+}
+
+type watchingOutput struct {
+	Body struct {
+		Items []Watching `json:"items"`
+	}
+}
+
 type workIDInput struct {
 	ID int64 `path:"id"`
 }
@@ -50,6 +66,27 @@ type removeWorkInput struct {
 func (s *server) registerWorksAdmin() {
 	admin := huma.Middlewares{s.requireAdmin}
 	tags := []string{"admin"}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "watchingNow",
+		Method:      http.MethodGet,
+		Path:        "/admin/watching",
+		Summary:     "Who is watching what right now",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, _ *struct{}) (*watchingOutput, error) {
+		list, err := s.deps.Anime.WatchingNow(ctx)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &watchingOutput{}
+		out.Body.Items = make([]Watching, 0, len(list))
+		for _, w := range list {
+			out.Body.Items = append(out.Body.Items, Watching{User: w.UserName, WorkID: w.WorkID, Title: w.WorkTitle,
+				Number: w.Number, Position: w.Position, Duration: w.Duration})
+		}
+		return out, nil
+	})
 
 	huma.Register(s.api, huma.Operation{
 		OperationID: "listAdminWorks",

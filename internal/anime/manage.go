@@ -328,3 +328,43 @@ func (s *Service) setSubtitles(ctx context.Context, episodeID int64, root string
 	}
 	return tx.Commit()
 }
+
+// watchingWindow is how recent a saved position must be to count as
+// watching now: players save every ten seconds while playing.
+const watchingWindow = time.Minute
+
+// Watching is one person watching an episode now.
+type Watching struct {
+	UserName  string
+	WorkID    int64
+	WorkTitle string
+	Number    float64
+	Position  float64
+	Duration  float64
+}
+
+// WatchingNow lists who is watching what, latest first.
+func (s *Service) WatchingNow(ctx context.Context) ([]Watching, error) {
+	since := time.Now().Add(-watchingWindow).UnixMilli()
+	rows, err := s.db.QueryContext(ctx, `SELECT u.display_name, w.id, w.title, e.number,
+			p.position_seconds, p.duration_seconds
+		FROM watch_progress p
+		JOIN users u ON u.id = p.user_id
+		JOIN episodes e ON e.id = p.episode_id
+		JOIN works w ON w.id = e.work_id
+		WHERE p.updated_at >= ? AND p.finished = 0
+		ORDER BY p.updated_at DESC`, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Watching{}
+	for rows.Next() {
+		var w Watching
+		if err := rows.Scan(&w.UserName, &w.WorkID, &w.WorkTitle, &w.Number, &w.Position, &w.Duration); err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
