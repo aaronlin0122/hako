@@ -42,6 +42,8 @@ type Deps struct {
 	Public    *publicnet.Service
 	TMDB      *tmdb.Client
 	Backup    *backup.Service
+	// Restart restarts hako as it is; nil where it cannot restart itself.
+	Restart func() error
 	// FFmpeg is nil where hako does not manage ffmpeg itself.
 	FFmpeg *ffmpeg.Manager
 	// Update is nil where hako does not update itself (outside Windows).

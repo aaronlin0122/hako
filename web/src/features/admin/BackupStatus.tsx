@@ -1,7 +1,8 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { $api, errorMessage, failureMessage, type BackupInfo } from '@/api/client';
+import { useEffect, useState } from 'react';
+import { $api, errorMessage, failureMessage, type BackupCopy, type BackupInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
@@ -19,6 +20,7 @@ export function BackupStatus() {
   const { data: b } = useSuspenseQuery(backupQuery);
   const queryClient = useQueryClient();
   const [picking, setPicking] = useState(false);
+  const [restoring, setRestoring] = useState<BackupCopy>();
   const set = { onSuccess: (data: BackupInfo) => queryClient.setQueryData(backupQuery.queryKey, data) };
   const setDir = $api.useMutation('put', '/admin/backup', {
     onSuccess: (data) => {
@@ -68,20 +70,33 @@ export function BackupStatus() {
           </Button>
         )}
       </div>
-      {b.copies.length > 0 && (
+      {b.restored && (
+        <p className="text-[13px] text-fg-subtle">
+          {m.settings_backup_restored({ when: formatWhen(b.restored.at), aside: b.restored.aside })}
+        </p>
+      )}
+      {b.restoreError && (
+        <p className="text-accent">{m.settings_backup_restore_failed({ reason: failureMessage(b.restoreError) })}</p>
+      )}
+      {b.restorePending && <RestorePending />}
+      {b.copies.length > 0 && !b.restorePending && (
         <details className="text-[13px] text-fg-subtle">
           <summary className="cursor-pointer">{m.settings_backup_list()}</summary>
-          <ul className="mt-2 flex flex-col gap-1">
+          <ul className="mt-2 flex flex-col">
             {b.copies.map((c) => (
-              <li key={c.name} className="flex gap-3 tabular-nums">
+              <li key={c.name} className="flex items-center gap-3 py-0.5 tabular-nums">
                 <span className="w-36">{formatWhen(c.at)}</span>
                 <span className="w-20">{kindLabel[c.kind]()}</span>
-                <span>{formatBytes(c.size)}</span>
+                <span className="w-20">{formatBytes(c.size)}</span>
+                <Button size="sm" variant="ghost" onClick={() => setRestoring(c)}>
+                  {m.settings_backup_restore()}
+                </Button>
               </li>
             ))}
           </ul>
         </details>
       )}
+      {restoring && <RestoreDialog copy={restoring} onClose={() => setRestoring(undefined)} />}
       <PathPicker
         open={picking}
         onClose={() => setPicking(false)}
@@ -90,5 +105,85 @@ export function BackupStatus() {
         title={m.settings_backup_pick_title()}
       />
     </div>
+  );
+}
+
+/** A restore waits for the next start: hako is restarting, or must be. */
+function RestorePending() {
+  const queryClient = useQueryClient();
+  const cancel = $api.useMutation('delete', '/admin/backup/restore', {
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: backupQuery.queryKey }),
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="text-accent">{m.settings_backup_restore_pending()}</p>
+      <Button size="sm" variant="ghost" disabled={cancel.isPending} onClick={() => cancel.mutate({})}>
+        {m.common_cancel()}
+      </Button>
+    </div>
+  );
+}
+
+type RestoreDialogProps = { copy: BackupCopy; onClose: () => void };
+
+/** Confirms a restore, then waits for hako to come back. */
+function RestoreDialog({ copy, onClose }: RestoreDialogProps) {
+  const queryClient = useQueryClient();
+  const restore = $api.useMutation('post', '/admin/backup/restore');
+  const restarting = restore.data?.restarting;
+
+  // Once hako answers again after the restart, the page starts afresh.
+  useEffect(() => {
+    if (!restarting) return;
+    const started = Date.now();
+    const timer = setInterval(async () => {
+      if (Date.now() - started < 3000) return;
+      try {
+        const res = await fetch('/api/admin/backup', { cache: 'no-store' });
+        if (res.status !== 502 && res.status !== 503) location.reload();
+      } catch {
+        // Still down.
+      }
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [restarting]);
+
+  return (
+    <Dialog open onClose={restarting ? () => {} : onClose} title={m.settings_backup_restore_title()}>
+      {restarting ? (
+        <p>{m.settings_backup_restore_restarting()}</p>
+      ) : restore.isSuccess ? (
+        <>
+          <p>{m.settings_backup_restore_manual()}</p>
+          <div className="flex justify-end">
+            <Button
+              onClick={() => {
+                void queryClient.invalidateQueries({ queryKey: backupQuery.queryKey });
+                onClose();
+              }}
+            >
+              {m.common_done()}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p>{m.settings_backup_restore_explain({ when: formatWhen(copy.at) })}</p>
+          {restore.error && <p className="text-accent">{errorMessage(restore.error)}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>
+              {m.common_cancel()}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={restore.isPending}
+              onClick={() => restore.mutate({ body: { name: copy.name } })}
+            >
+              {m.settings_backup_restore_confirm()}
+            </Button>
+          </div>
+        </>
+      )}
+    </Dialog>
   );
 }

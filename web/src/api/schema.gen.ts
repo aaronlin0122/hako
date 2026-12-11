@@ -211,6 +211,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/backup/restore': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restore a copy at the next start, and restart now where hako can
+     * @description The database, secret key and certificates are put back as they were in the copy; the files they replace are kept in a folder beside the database.
+     */
+    post: operations['restoreBackup'];
+    /** Forget a restore that waits for the next start */
+    delete: operations['cancelRestore'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/backup/run': {
     parameters: {
       query?: never;
@@ -1888,6 +1909,9 @@ export interface components {
       lastTry?: string;
       /** @description The next copy may not fit */
       lowSpace: boolean;
+      restoreError?: components['schemas']['Failure'];
+      restorePending: boolean;
+      restored?: components['schemas']['BackupRestored'];
       running: boolean;
       /** @description The folder is on the same physical disk as hako's data or the library */
       sameDisk: boolean;
@@ -1911,6 +1935,14 @@ export interface components {
     BackupDirInputBody: {
       /** @description An absolute folder; empty turns backups off */
       dir: string;
+    };
+    BackupRestored: {
+      /** @description The folder that keeps the files it replaced */
+      aside: string;
+      /** Format: date-time */
+      at: string;
+      /** @description The copy that was restored */
+      name: string;
     };
     BangumiSubject: {
       airDate: string;
@@ -2094,6 +2126,9 @@ export interface components {
         | 'backup_dir_unwritable'
         | 'backup_failed'
         | 'backup_no_dir'
+        | 'backup_no_such_copy'
+        | 'backup_restore_failed'
+        | 'backup_restore_pending'
         | 'bad_cover'
         | 'bad_episode_number'
         | 'bad_request'
@@ -2542,6 +2577,9 @@ export interface components {
         | 'backup_dir_unwritable'
         | 'backup_failed'
         | 'backup_no_dir'
+        | 'backup_no_such_copy'
+        | 'backup_restore_failed'
+        | 'backup_restore_pending'
         | 'bad_cover'
         | 'bad_episode_number'
         | 'bad_request'
@@ -2809,6 +2847,14 @@ export interface components {
       received: number;
       /** Format: int64 */
       size: number;
+    };
+    RestoreInputBody: {
+      /** @description The copy's folder name */
+      name: string;
+    };
+    RestoreOutputBody: {
+      /** @description hako restarts to restore it; otherwise it waits for hako to be started again */
+      restarting: boolean;
     };
     ReviewItem: {
       /** @enum {string} */
@@ -3587,6 +3633,66 @@ export interface operations {
         content: {
           'application/json': components['schemas']['Backup'];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  restoreBackup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RestoreInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RestoreOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  cancelRestore: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

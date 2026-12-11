@@ -1,0 +1,134 @@
+package backup
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/aaronlin0122/hako/internal/db"
+)
+
+func TestRestore(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	certDir := filepath.Join(f.data, "certs")
+	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	f.conn.Exec(`INSERT INTO settings (key, value) VALUES ('marker', 'old')`)
+	c, err := f.svc.Snapshot(ctx, Manual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What changes after the copy is what the restore takes back.
+	f.conn.Exec(`UPDATE settings SET value = 'new' WHERE key = 'marker'`)
+	os.WriteFile(filepath.Join(f.data, secretFile), []byte("new key"), 0o600)
+	os.WriteFile(filepath.Join(certDir, "example.com"), []byte("new cert"), 0o600)
+
+	if err := f.svc.ScheduleRestore(ctx, "../../etc"); !errors.Is(err, ErrNoSuchCopy) {
+		t.Fatalf("a name that is no copy: %v", err)
+	}
+	if err := f.svc.ScheduleRestore(ctx, "2020-01-01_000000-daily"); !errors.Is(err, ErrNoSuchCopy) {
+		t.Fatalf("a copy that is not there: %v", err)
+	}
+	if err := f.svc.ScheduleRestore(ctx, c.Name); err != nil {
+		t.Fatal(err)
+	}
+	if !f.svc.Status(ctx).RestorePending {
+		t.Fatal("not pending")
+	}
+	if err := f.svc.ScheduleRestore(ctx, c.Name); !errors.Is(err, ErrRestorePending) {
+		t.Fatalf("twice: %v", err)
+	}
+
+	// The next start: the database is closed before it is replaced.
+	f.conn.Close()
+	r, err := ApplyPending(f.data, certDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r == nil || r.Name != c.Name || !strings.HasPrefix(filepath.Base(r.Aside), asidePrefix) {
+		t.Fatalf("restored = %+v", r)
+	}
+	if r2, err := ApplyPending(f.data, certDir); r2 != nil || err != nil {
+		t.Fatalf("applied twice: %v, %v", r2, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != "key" {
+		t.Errorf("secret.key = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(certDir, "example.com")); string(b) != "cert" {
+		t.Errorf("certificate = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(r.Aside, secretFile)); string(b) != "new key" {
+		t.Errorf("kept secret.key = %q", b)
+	}
+
+	conn, err := db.Open(filepath.Join(f.data, dbFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	var v string
+	if err := conn.QueryRow(`SELECT value FROM settings WHERE key = 'marker'`).Scan(&v); err != nil || v != "old" {
+		t.Fatalf("marker = %q, %v", v, err)
+	}
+	kept, err := db.Open(filepath.Join(r.Aside, dbFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer kept.Close()
+	if err := kept.QueryRow(`SELECT value FROM settings WHERE key = 'marker'`).Scan(&v); err != nil || v != "new" {
+		t.Fatalf("kept marker = %q, %v", v, err)
+	}
+
+	svc := New(Options{DB: conn, DataDir: f.data, CertDir: certDir})
+	if err := svc.NoteRestored(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	if st := svc.Status(ctx); st.Restored == nil || st.Restored.Name != c.Name || st.RestorePending {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestRestoreRefusesBrokenCopy(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	from := t.TempDir()
+	os.WriteFile(filepath.Join(from, dbFile), []byte("not a database"), 0o600)
+	if err := SchedulePending(ctx, f.data, from, "x"); !errors.Is(err, ErrCheckFailed) {
+		t.Fatalf("broken copy: %v", err)
+	}
+	if r, err := ApplyPending(f.data, filepath.Join(f.data, "certs")); r != nil || err != nil {
+		t.Fatalf("nothing pending: %v, %v", r, err)
+	}
+}
+
+func TestRestorePutsBackOnFailure(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	from := t.TempDir()
+	if err := copyFile(filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := SchedulePending(ctx, f.data, from, "x"); err != nil {
+		t.Fatal(err)
+	}
+	// The copy goes before the next start.
+	os.RemoveAll(from)
+	f.conn.Close()
+	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs")); !errors.Is(err, ErrRestoreFailed) {
+		t.Fatalf("missing copy: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != "key" {
+		t.Errorf("secret.key not put back: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(f.data, dbFile)); err != nil {
+		t.Errorf("database not put back: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(f.data, "certs", "example.com")); string(b) != "cert" {
+		t.Errorf("certificate not put back: %q", b)
+	}
+}

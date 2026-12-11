@@ -98,6 +98,12 @@ type Status struct {
 	// not hold the next copy.
 	Free     uint64
 	LowSpace bool
+	// Restored is the last restore, if any; RestoreError is why the one
+	// tried at this start failed. RestorePending is true while a restore
+	// waits for the next start.
+	Restored       *Restored
+	RestoreError   *apperr.Error
+	RestorePending bool
 }
 
 // Options configure a Service.
@@ -119,6 +125,8 @@ type Service struct {
 	running bool
 	lastErr *apperr.Error
 	lastTry time.Time
+	// restoreErr is why the restore tried at this start failed.
+	restoreErr *apperr.Error
 }
 
 // New returns a Service. It makes nothing until Run or Snapshot.
@@ -182,8 +190,11 @@ func checkWritable(dir string) error {
 // Status reports the folder, its copies and how the last attempt went.
 func (s *Service) Status(ctx context.Context) Status {
 	s.mu.Lock()
-	st := Status{Running: s.running, LastError: s.lastErr, LastTry: s.lastTry}
+	st := Status{Running: s.running, LastError: s.lastErr, LastTry: s.lastTry, RestoreError: s.restoreErr}
 	s.mu.Unlock()
+	st.Restored = s.restored(ctx)
+	_, err := os.Stat(filepath.Join(s.opts.DataDir, pendingFile))
+	st.RestorePending = err == nil
 	st.Dir = s.Dir(ctx)
 	if st.Dir == "" {
 		return st

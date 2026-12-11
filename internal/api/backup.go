@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -28,6 +29,30 @@ type Backup struct {
 	SameDisk  bool         `json:"sameDisk" doc:"The folder is on the same physical disk as hako's data or the library"`
 	Free      uint64       `json:"free" doc:"Bytes free where the folder is"`
 	LowSpace  bool         `json:"lowSpace" doc:"The next copy may not fit"`
+	// The last restore, one that failed at this start, or one waiting for
+	// the next start.
+	Restored       *BackupRestored `json:"restored,omitempty"`
+	RestoreError   *Failure        `json:"restoreError,omitempty"`
+	RestorePending bool            `json:"restorePending"`
+}
+
+// BackupRestored is the last restore.
+type BackupRestored struct {
+	Name  string    `json:"name" doc:"The copy that was restored"`
+	At    time.Time `json:"at"`
+	Aside string    `json:"aside" doc:"The folder that keeps the files it replaced"`
+}
+
+type restoreInput struct {
+	Body struct {
+		Name string `json:"name" maxLength:"100" doc:"The copy's folder name"`
+	}
+}
+
+type restoreOutput struct {
+	Body struct {
+		Restarting bool `json:"restarting" doc:"hako restarts to restore it; otherwise it waits for hako to be started again"`
+	}
 }
 
 type backupOutput struct {
@@ -45,6 +70,10 @@ func toBackup(st backup.Status) Backup {
 		SameDisk: st.SameDisk, Free: st.Free, LowSpace: st.LowSpace}
 	for _, c := range st.Copies {
 		out.Copies = append(out.Copies, BackupCopy{Name: c.Name, Kind: c.Kind, At: c.At, Size: c.Size})
+	}
+	out.RestoreError, out.RestorePending = failure(st.RestoreError), st.RestorePending
+	if r := st.Restored; r != nil {
+		out.Restored = &BackupRestored{Name: r.Name, At: r.At, Aside: r.Aside}
 	}
 	if !st.LastTry.IsZero() {
 		out.LastTry = &st.LastTry
@@ -94,5 +123,44 @@ func (s *server) registerBackup() {
 			return nil, toHTTP(err)
 		}
 		return &backupOutput{Body: toBackup(s.deps.Backup.Status(ctx))}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "restoreBackup",
+		Method:      http.MethodPost,
+		Path:        "/admin/backup/restore",
+		Summary:     "Restore a copy at the next start, and restart now where hako can",
+		Description: "The database, secret key and certificates are put back as they were in the copy; " +
+			"the files they replace are kept in a folder beside the database.",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *restoreInput) (*restoreOutput, error) {
+		if err := s.deps.Backup.ScheduleRestore(ctx, in.Body.Name); err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &restoreOutput{}
+		if restart := s.deps.Restart; restart != nil {
+			out.Body.Restarting = true
+			// After the answer has gone out.
+			go func() {
+				time.Sleep(500 * time.Millisecond)
+				if err := restart(); err != nil {
+					slog.Error("restart for the restore failed", "err", err)
+				}
+			}()
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "cancelRestore",
+		Method:        http.MethodDelete,
+		Path:          "/admin/backup/restore",
+		Summary:       "Forget a restore that waits for the next start",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Backup.CancelPending())
 	})
 }

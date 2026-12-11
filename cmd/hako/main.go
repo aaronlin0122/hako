@@ -17,6 +17,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/api"
 	"github.com/aaronlin0122/hako/internal/app"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/config"
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/tray"
@@ -37,6 +38,7 @@ const usage = `hako %s
   hako service uninstall|start|stop|restart   管理 Windows 服務
   hako tray [--addr …]                        顯示系統匣圖示
   hako two-factor off 帳號 [--data …]         關掉這個帳號的兩步驟驗證（手機和復原碼都不見時）
+  hako restore 備份資料夾 [--data …]          把資料庫換回這份備份（先停掉 hako；換下的檔案會留著）
   hako openapi                                輸出 API 的 OpenAPI 文件
   hako version                                顯示版本
 `
@@ -70,6 +72,8 @@ func run(args []string) error {
 		return tray.Run(tray.LocalURL(cfg.Addr))
 	case "two-factor":
 		return twoFactorCmd(args)
+	case "restore":
+		return restoreCmd(args)
 	case "relaunch":
 		return relaunchCmd(args)
 	case "openapi":
@@ -221,6 +225,34 @@ func twoFactorCmd(args []string) error {
 		return err
 	}
 	fmt.Printf("已關掉 %s 的兩步驟驗證，現在只要密碼就能登入。\n", args[1])
+	return nil
+}
+
+// restoreCmd puts a backup in place while hako is stopped, for when it
+// cannot start to do it from the admin page.
+func restoreCmd(args []string) error {
+	if len(args) < 1 || args[0] == "" || args[0][0] == '-' {
+		return errors.New("用法：hako restore 備份資料夾 [--data 資料夾]（備份資料夾像 D:\\hako 備份\\database\\2026-12-11_040000-daily）")
+	}
+	cfg, err := parseConfig("restore", args[1:])
+	if err != nil {
+		return err
+	}
+	from, err := filepath.Abs(args[0])
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(from, "hako.db")); err != nil {
+		return fmt.Errorf("%s 裡沒有 hako.db，請指定 database 底下的某一份備份", from)
+	}
+	if err := backup.SchedulePending(context.Background(), cfg.DataDir, from, filepath.Base(from)); err != nil {
+		return fmt.Errorf("這份備份不能用：%w", err)
+	}
+	r, err := backup.ApplyPending(cfg.DataDir, cfg.CertDir())
+	if err != nil {
+		return fmt.Errorf("沒有還原（hako 還在執行嗎？請先停掉服務或關掉視窗）：%w", err)
+	}
+	fmt.Printf("已還原 %s。換下來的檔案留在 %s。\n", r.Name, r.Aside)
 	return nil
 }
 

@@ -64,6 +64,12 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	defer logFile.Close()
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, logFile), nil)))
 
+	// A restore the admin chose replaces the database before it is opened.
+	restored, restoreErr := backup.ApplyPending(cfg.DataDir, cfg.CertDir())
+	if restoreErr != nil {
+		slog.Error("backup not restored", "err", restoreErr)
+	}
+
 	conn, err := db.Open(cfg.DBPath())
 	if err != nil {
 		return err
@@ -95,6 +101,14 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 			st, _ := lib.Status(ctx)
 			return st.Root
 		}})
+	if restored != nil {
+		if err := backups.NoteRestored(ctx, restored); err != nil {
+			slog.Warn("restore not noted", "err", err)
+		}
+	}
+	if restoreErr != nil {
+		backups.NoteRestoreFailed(restoreErr)
+	}
 
 	// Background work stops before the database closes.
 	bgCtx, stopBackground := context.WithCancel(ctx)
@@ -105,6 +119,9 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	// uses what is installed.
 	var ffmpegMgr *ffmpeg.Manager
 	var updater *update.Manager
+	// restartNow restarts hako as it is, for a restore to take place; nil
+	// where hako cannot restart itself.
+	var restartNow func() error
 	if runtime.GOOS == "windows" {
 		exe, err := os.Executable()
 		if err != nil {
@@ -126,6 +143,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 				return nil
 			}
 		}
+		restartNow = func() error { return restart("") }
 		updater = update.New(update.Options{Current: version, Exe: exe, DB: conn, Box: box, Restart: restart,
 			Prepare: func(ctx context.Context) error {
 				// Before migrations change it; no folder, no copy.
@@ -185,6 +203,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Update:    updater,
 		TMDB:      tmdbClient,
 		Backup:    backups,
+		Restart:   restartNow,
 		Version:   version,
 	})
 

@@ -24,6 +24,7 @@ export type Failure = components['schemas']['Failure'];
 export type TMDBImage = components['schemas']['TMDBImage'];
 export type UpdateInfo = components['schemas']['Update'];
 export type BackupInfo = components['schemas']['Backup'];
+export type BackupCopy = components['schemas']['BackupCopy'];
 export type Attention = components['schemas']['Attention'];
 export type Job = components['schemas']['Job'];
 export type AdminWork = components['schemas']['AdminWork'];
