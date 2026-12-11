@@ -6,6 +6,8 @@ import { $api, api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { cn } from '@/lib/cn';
 import { formatEpisode } from '@/lib/format';
+import { ProgressBar } from '@/components/ui/progress-bar';
+import { watchedFraction } from './progress';
 import { PlayerStage } from './player/PlayerStage';
 import { m } from '@/paraglide/messages';
 
@@ -189,7 +191,16 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
                 >
                   {Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : e.number}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{e.title || formatEpisode(e.number)}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="truncate">{e.title || formatEpisode(e.number)}</span>
+                  {!e.finished && e.position > 0 && e.id !== episodeId && (
+                    <ProgressBar
+                      label={m.common_watch_progress()}
+                      value={watchedFraction(e.position, e.durationSeconds)}
+                      className="bg-on-scrim/15 [&>div]:bg-player-accent"
+                    />
+                  )}
+                </span>
                 <span className="text-xs text-player-muted">{e.finished ? m.player_finished() : ''}</span>
               </Link>
             ))}
