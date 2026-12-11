@@ -79,8 +79,8 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
         <p className="py-12 text-center text-fg-subtle">{m.activity_empty()}</p>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-line bg-raised">
-          <table className="w-full min-w-[640px] text-left [&_td:first-child]:pl-4 [&_th:first-child]:pl-4">
-            <thead className="text-[13px] text-fg-subtle">
+          <table className="w-full text-left max-md:block md:min-w-[640px] md:[&_td:first-child]:pl-4 md:[&_th:first-child]:pl-4">
+            <thead className="text-[13px] text-fg-subtle max-md:hidden">
               <tr className="border-b border-line">
                 <th className="py-2 pr-4 font-normal">{m.activity_col_time()}</th>
                 <th className="py-2 pr-4 font-normal">{m.activity_col_who()}</th>
@@ -88,16 +88,20 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
                 <th className="py-2 font-normal">{m.activity_col_where()}</th>
               </tr>
             </thead>
-            <tbody>
+            {/* On phones each entry stacks: when and who, what, then where. */}
+            <tbody className="max-md:block">
               {entries.map((e) => (
-                <tr key={e.id} className="border-b border-line-soft align-top last:border-b-0">
+                <tr
+                  key={e.id}
+                  className="border-b border-line-soft align-top last:border-b-0 max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0"
+                >
                   <td className="py-2.5 pr-4 whitespace-nowrap text-fg-muted tabular-nums">{formatWhen(e.at)}</td>
                   <td className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</td>
-                  <td className={cn('py-2.5 pr-4', isWarning(e) && 'text-accent')}>
+                  <td className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-accent')}>
                     {actionLabel[e.action]}
                     {subjectLabel(e) && <span className="text-fg-muted">　{subjectLabel(e)}</span>}
                   </td>
-                  <td className="py-2.5 whitespace-nowrap text-fg-muted">
+                  <td className="py-2.5 whitespace-nowrap text-fg-muted max-md:col-span-2 max-md:text-[13px]">
                     {originLabel[e.origin]}
                     <span className="ml-2 font-mono text-[12.5px] text-fg-subtle">{e.ip}</span>
                   </td>
