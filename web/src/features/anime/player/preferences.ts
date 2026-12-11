@@ -1,5 +1,16 @@
-/** Volume, mute and speed, kept in this browser so the next episode starts the same way. */
-type Preferences = { volume: number; muted: boolean; rate: number };
+import type { SubtitleTrack } from '@/api/client';
+
+/**
+ * Volume, mute, speed and the kind of subtitle, kept in this browser so the
+ * next episode starts the same way.
+ */
+type Preferences = {
+  volume: number;
+  muted: boolean;
+  rate: number;
+  /** off, or the script of the Chinese subtitle last chosen. */
+  subtitle: 'off' | 'traditional' | 'simplified';
+};
 
 const KEY = 'hako.player';
 
@@ -13,6 +24,14 @@ function load(): Partial<Preferences> {
   }
 }
 
+function save(change: Partial<Preferences>) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...load(), ...change }));
+  } catch {
+    // Nothing to do: the next episode starts at the defaults.
+  }
+}
+
 /** Puts the saved volume, mute and speed on a video that has just loaded. */
 export function applyPreferences(video: HTMLVideoElement) {
   const p = load();
@@ -23,12 +42,23 @@ export function applyPreferences(video: HTMLVideoElement) {
 
 /** Saves the video's volume, mute and speed after the viewer changes them. */
 export function savePreferences(video: HTMLVideoElement) {
-  try {
-    localStorage.setItem(
-      KEY,
-      JSON.stringify({ volume: video.volume, muted: video.muted, rate: video.playbackRate } satisfies Preferences),
-    );
-  } catch {
-    // Nothing to do: the next episode starts at the defaults.
-  }
+  save({ volume: video.volume, muted: video.muted, rate: video.playbackRate });
+}
+
+/**
+ * The subtitle to start with: none if the viewer last turned them off, one
+ * in the script they last chose, otherwise the server's default. Returns a
+ * track id, or null for none.
+ */
+export function preferredSubtitle(tracks: SubtitleTrack[]): string | null {
+  const want = load().subtitle;
+  if (want === 'off') return null;
+  const match = tracks.find((t) => t.script === want) ?? tracks.find((t) => t.default);
+  return match?.id ?? null;
+}
+
+/** Remembers the viewer's subtitle choice; one without a script leaves the last. */
+export function saveSubtitle(track: SubtitleTrack | null) {
+  if (track === null) save({ subtitle: 'off' });
+  else if (track.script === 'traditional' || track.script === 'simplified') save({ subtitle: track.script });
 }

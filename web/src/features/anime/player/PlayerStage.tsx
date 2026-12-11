@@ -19,7 +19,7 @@ import { Video, VideoPlayer } from '@videojs/react/video';
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import type { Playback } from '@/api/client';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
-import { applyPreferences, savePreferences } from './preferences';
+import { applyPreferences, preferredSubtitle, savePreferences, saveSubtitle } from './preferences';
 import { SubtitleLayer } from './SubtitleLayer';
 import { m } from '@/paraglide/messages';
 import { audioLabel, subtitleLabel } from './tracks';
@@ -79,7 +79,7 @@ const overlayButton =
 /** The video with its subtitles and controls. Mount one per episode. */
 export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, onPause, onEnded }: PlayerStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [subtitle, setSubtitle] = useState(() => playback.subtitles.find((s) => s.default)?.id ?? SUBTITLES_OFF);
+  const [subtitle, setSubtitle] = useState(() => preferredSubtitle(playback.subtitles) ?? SUBTITLES_OFF);
   const [audio, setAudio] = useState(playback.defaultAudio);
   const [subtitleDelay, setSubtitleDelay] = useState(0);
   // Switching audio reloads the stream: resume where it was.
@@ -261,7 +261,10 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
                 <SettingsMenu
                   subtitles={playback.subtitles.map((s) => ({ value: s.id, label: subtitleLabel(s) }))}
                   subtitle={subtitle}
-                  onSubtitle={setSubtitle}
+                  onSubtitle={(id) => {
+                    setSubtitle(id);
+                    saveSubtitle(playback.subtitles.find((t) => t.id === id) ?? null);
+                  }}
                   subtitleDelay={subtitleDelay}
                   onSubtitleDelay={setSubtitleDelay}
                   audio={playback.audio.map((a) => ({ value: String(a.index), label: audioLabel(a) }))}
