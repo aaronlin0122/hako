@@ -23,6 +23,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
+	"github.com/aaronlin0122/hako/internal/tmdb"
 )
 
 const (
@@ -107,7 +108,13 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 	runner := jobs.New(conn)
 	go func() { _ = runner.Run(t.Context()) }()
 	cache := t.TempDir()
-	opts := anime.Options{Library: lib, Bangumi: fakeBangumi(t), Jobs: runner,
+	box, err := secret.OpenBox(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// No key: TMDB is never asked.
+	tm := tmdb.New(conn, box)
+	opts := anime.Options{TMDB: tm, Library: lib, Bangumi: fakeBangumi(t), Jobs: runner,
 		PosterDir: filepath.Join(cache, "posters"), MediaDir: filepath.Join(cache, "media")}
 	if tools != nil {
 		st, err := media.NewStreamer(tools, filepath.Join(cache, "stream"))
@@ -126,15 +133,12 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	box, err := secret.OpenBox(cache)
-	if err != nil {
-		t.Fatal(err)
-	}
 	return Handler(api.Deps{
 		Auth:     auth.NewService(conn, box),
 		Activity: activity.NewService(conn),
 		Library:  lib,
 		Anime:    anime.NewService(conn, opts),
+		TMDB:     tm,
 		Jobs:     runner,
 		Resources: resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 			CoverDir: filepath.Join(cache, "covers")}),

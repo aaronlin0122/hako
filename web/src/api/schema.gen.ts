@@ -416,6 +416,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/tmdb': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether a TMDB key is set */
+    get: operations['getTMDB'];
+    /** Check a TMDB key with TMDB and keep it, sealed; every work's text is then read again */
+    put: operations['setTMDB'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/users': {
     parameters: {
       query?: never;
@@ -1765,6 +1783,8 @@ export interface components {
         | 'share_wrong_password'
         | 'source_is_library'
         | 'source_not_found'
+        | 'tmdb_key_rejected'
+        | 'tmdb_unavailable'
         | 'too_large'
         | 'two_factor_admin_only'
         | 'two_factor_not_set_up'
@@ -2076,6 +2096,11 @@ export interface components {
       inLibrary: boolean;
       /** @enum {string} */
       lastMode: 'link' | 'copy' | 'move';
+      /**
+       * @description Where the title and summary come from: TMDB's Traditional Chinese, or Bangumi's text as it is because TMDB has none or no key is set
+       * @enum {string}
+       */
+      metadata: 'tmdb' | 'bangumi' | 'bangumi_no_key';
       originalTitle: string;
       sameVolume: boolean;
       title: string;
@@ -2180,6 +2205,8 @@ export interface components {
         | 'share_wrong_password'
         | 'source_is_library'
         | 'source_not_found'
+        | 'tmdb_key_rejected'
+        | 'tmdb_unavailable'
         | 'too_large'
         | 'two_factor_admin_only'
         | 'two_factor_not_set_up'
@@ -2407,6 +2434,10 @@ export interface components {
       /** @description Host name only, no scheme or path; empty turns the public address off */
       host: string;
     };
+    SetTMDBInputBody: {
+      /** @description A TMDB API key or read access token; empty removes it */
+      key: string;
+    };
     SetupInputBody: {
       displayName: string;
       /** @description Absolute path, e.g. D:\Library */
@@ -2478,6 +2509,10 @@ export interface components {
        */
       script: 'traditional' | 'simplified' | '';
       title: string;
+    };
+    TMDB: {
+      /** @description An API key is set; the key itself is never sent back */
+      configured: boolean;
     };
     TwoFactor: {
       /** @description Whether this account may turn it on (the admin only, for now) */
@@ -3430,6 +3465,68 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SessionLifetimes'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getTMDB: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TMDB'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setTMDB: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetTMDBInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TMDB'];
         };
       };
       /** @description Error */

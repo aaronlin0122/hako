@@ -160,6 +160,7 @@ type previewOutput struct {
 		InLibrary     bool          `json:"inLibrary" doc:"The source is already in the library: it can only be moved"`
 		FreeBytes     uint64        `json:"freeBytes"`
 		LastMode      string        `json:"lastMode" enum:"link,copy,move"`
+		Metadata      string        `json:"metadata" enum:"tmdb,bangumi,bangumi_no_key" doc:"Where the title and summary come from: TMDB's Traditional Chinese, or Bangumi's text as it is because TMDB has none or no key is set"`
 	}
 }
 
@@ -368,6 +369,7 @@ func (s *server) registerAnimeAdmin() {
 		b.Title, b.OriginalTitle, b.AirDate, b.Episodes = p.Title, p.OriginalTitle, p.AirDate, p.Episodes
 		b.WorkID, b.Folder, b.TotalBytes = p.WorkID, p.Folder, p.TotalBytes
 		b.SameVolume, b.InLibrary, b.FreeBytes, b.LastMode = p.SameVolume, p.InLibrary, p.FreeBytes, string(p.LastMode)
+		b.Metadata = p.Metadata
 		b.Files = make([]PreviewFile, 0, len(p.Files))
 		for _, f := range p.Files {
 			b.Files = append(b.Files, PreviewFile{

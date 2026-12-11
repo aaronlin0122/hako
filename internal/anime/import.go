@@ -65,6 +65,9 @@ type Preview struct {
 	OriginalTitle string
 	AirDate       string
 	Episodes      int
+	// Metadata says where the title and summary come from: FromTMDB,
+	// FromBangumi or FromBangumiNoKey.
+	Metadata string
 	// WorkID is set when the work is already in the library.
 	WorkID     int64
 	Folder     string
@@ -81,7 +84,7 @@ type Preview struct {
 }
 
 // Preview scans source (a folder or one video) for episodes of a Bangumi
-// subject. title, if not empty, replaces the Bangumi title.
+// subject. title, if not empty, replaces the title found on TMDB or Bangumi.
 func (s *Service) Preview(ctx context.Context, source string, subjectID int64, title string) (*Preview, error) {
 	animeRoot, err := s.animeRoot(ctx)
 	if err != nil {
@@ -104,15 +107,17 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		return nil, err
 	}
 
+	md := s.metadata(ctx, subj, eps, nil)
 	p := &Preview{
 		Title:         strings.TrimSpace(title),
 		OriginalTitle: subj.Name,
 		AirDate:       subj.Date,
 		Episodes:      subj.Episodes(),
+		Metadata:      md.from,
 		LastMode:      s.lastMode(ctx),
 	}
 	if p.Title == "" {
-		p.Title = subj.Title()
+		p.Title = md.title
 	}
 	p.Folder = FolderName(p.Title, subj.Date)
 	have := map[float64]bool{}
@@ -392,11 +397,13 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 	if err != nil {
 		return 0, 0, err
 	}
+	md := s.metadata(ctx, subj, eps, nil)
 	title := strings.TrimSpace(req.Title)
+	custom := title != "" && title != md.title
 	if title == "" {
-		title = subj.Title()
+		title = md.title
 	}
-	if workID, err = s.saveWork(ctx, subj, eps, title); err != nil {
+	if workID, err = s.saveWork(ctx, subj, eps, md, title, custom); err != nil {
 		return 0, 0, err
 	}
 	s.fetchPoster(ctx, workID, subj)

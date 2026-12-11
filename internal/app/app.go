@@ -31,6 +31,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
+	"github.com/aaronlin0122/hako/internal/tmdb"
 	"github.com/aaronlin0122/hako/web"
 )
 
@@ -62,9 +63,14 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	defer conn.Close()
 
+	box, err := secret.OpenBox(cfg.DataDir)
+	if err != nil {
+		return err
+	}
 	lib := library.NewService(conn)
 	runner := jobs.New(conn)
-	opts := anime.Options{Library: lib, Bangumi: bangumi.New(version), Jobs: runner,
+	tmdbClient := tmdb.New(conn, box)
+	opts := anime.Options{Library: lib, Bangumi: bangumi.New(version), Jobs: runner, TMDB: tmdbClient,
 		PosterDir: cfg.PosterDir(), MediaDir: cfg.MediaDir()}
 	if tools, err := media.FindTools(ctx); err != nil {
 		slog.Warn("ffmpeg not found: only mp4 files will play until it is installed", "err", err)
@@ -123,10 +129,6 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	if err != nil {
 		return err
 	}
-	box, err := secret.OpenBox(cfg.DataDir)
-	if err != nil {
-		return err
-	}
 	authSvc := auth.NewService(conn, box)
 	log := activity.NewService(conn)
 	handler := Handler(api.Deps{
@@ -140,6 +142,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Shares:    shares,
 		Public:    public,
 		FFmpeg:    ffmpegMgr,
+		TMDB:      tmdbClient,
 		Version:   version,
 	})
 
@@ -150,6 +153,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		}
 	})
 	background.Go(func() { resourceSvc.RunCleanup(bgCtx) })
+	background.Go(func() { animeSvc.RunRefresh(bgCtx) })
 	background.Go(func() { forgetDaily(bgCtx, authSvc, log) })
 	if opts.Streamer != nil {
 		background.Go(func() { opts.Streamer.Run(bgCtx) })

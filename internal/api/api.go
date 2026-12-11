@@ -24,6 +24,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
+	"github.com/aaronlin0122/hako/internal/tmdb"
 )
 
 // Deps are the services the API calls into.
@@ -37,6 +38,7 @@ type Deps struct {
 	Inbox     *inbox.Service
 	Shares    *share.Service
 	Public    *publicnet.Service
+	TMDB      *tmdb.Client
 	// FFmpeg is nil where hako does not manage ffmpeg itself.
 	FFmpeg  *ffmpeg.Manager
 	Version string
@@ -83,6 +85,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerNetwork()
 	s.registerFFmpeg()
 	s.registerBrowse()
+	s.registerTMDB()
 	s.registerInbox()
 	return s.api
 }

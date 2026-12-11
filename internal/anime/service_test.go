@@ -18,10 +18,13 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
+	"github.com/aaronlin0122/hako/internal/secret"
+	"github.com/aaronlin0122/hako/internal/tmdb"
 )
 
 type fixture struct {
 	svc    *Service
+	tmdb   *tmdb.Client
 	db     *sql.DB
 	runner *jobs.Runner
 	root   string // library root
@@ -54,6 +57,36 @@ func fakeBangumi(t *testing.T) *bangumi.Client {
 	return c
 }
 
+const tmdbKey = "0123456789abcdef0123456789abcdef"
+
+// fakeTMDB has Taiwan text for subject 400602: its title, summary and the
+// first episode's title.
+func fakeTMDB(t *testing.T) string {
+	t.Helper()
+	tw := func(name, overview string) map[string]any {
+		return map[string]any{"translations": []map[string]any{{"iso_3166_1": "TW", "iso_639_1": "zh",
+			"data": map[string]any{"name": name, "overview": overview}}}}
+	}
+	routes := map[string]any{
+		"/configuration": map[string]any{},
+		"/search/tv":     map[string]any{"results": []map[string]any{{"id": 1, "first_air_date": "2023-09-29"}}},
+		"/tv/1": map[string]any{"seasons": []map[string]any{{"season_number": 1, "air_date": "2023-09-29"}},
+			"translations": tw("葬送的芙莉蓮", "勇者一行人打倒魔王之後。")},
+		"/tv/1/season/1": map[string]any{"episodes": []map[string]any{{"episode_number": 1, "name": "冒險的結束"}},
+			"translations": tw("", "")},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := routes[r.URL.Path]
+		if !ok || r.URL.Query().Get("api_key") != tmdbKey {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	dir := t.TempDir()
@@ -74,9 +107,15 @@ func newFixture(t *testing.T) *fixture {
 	}
 	user, _ := res.LastInsertId()
 	runner := jobs.New(conn)
-	svc := NewService(conn, Options{Library: lib, Bangumi: fakeBangumi(t), Jobs: runner,
+	box, err := secret.OpenBox(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm := tmdb.New(conn, box)
+	tm.BaseURL = fakeTMDB(t)
+	svc := NewService(conn, Options{Library: lib, Bangumi: fakeBangumi(t), Jobs: runner, TMDB: tm,
 		PosterDir: filepath.Join(dir, "cache", "posters"), MediaDir: filepath.Join(dir, "cache", "media")})
-	return &fixture{svc: svc, db: conn, runner: runner, root: root, src: filepath.Join(dir, "Downloads"), user: user}
+	return &fixture{svc: svc, tmdb: tm, db: conn, runner: runner, root: root, src: filepath.Join(dir, "Downloads"), user: user}
 }
 
 func (f *fixture) runJobs(t *testing.T, id int64) *jobs.Job {

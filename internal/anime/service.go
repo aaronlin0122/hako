@@ -19,6 +19,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/tmdb"
 )
 
 // Errors shown to the user.
@@ -38,7 +39,10 @@ type Service struct {
 	mediaDir  string
 	// ffmpeg is nil while ffmpeg is missing: only browser-ready files play.
 	ffmpeg atomic.Pointer[toolset]
-	locks  sync.Map // episode ID → *sync.Mutex
+	tmdb   *tmdb.Client
+	// refreshNow wakes RunRefresh.
+	refreshNow chan struct{}
+	locks      sync.Map // episode ID → *sync.Mutex
 }
 
 type toolset struct {
@@ -55,6 +59,8 @@ type Options struct {
 	// episode files. Both lie outside the media library.
 	PosterDir string
 	MediaDir  string
+	// TMDB gives Traditional Chinese text once its key is set.
+	TMDB *tmdb.Client
 	// Tools and Streamer are nil when ffmpeg is missing.
 	Tools    *media.Tools
 	Streamer *media.Streamer
@@ -63,7 +69,7 @@ type Options struct {
 // NewService returns a Service and registers its jobs with opts.Jobs.
 func NewService(db *sql.DB, opts Options) *Service {
 	s := &Service{db: db, lib: opts.Library, bgm: opts.Bangumi, jobs: opts.Jobs, posterDir: opts.PosterDir,
-		mediaDir: opts.MediaDir}
+		mediaDir: opts.MediaDir, tmdb: opts.TMDB, refreshNow: make(chan struct{}, 1)}
 	if opts.Tools != nil {
 		s.UseTools(opts.Tools, opts.Streamer)
 	}
@@ -134,10 +140,17 @@ func (s *Service) workByID(ctx context.Context, id int64) (*workRow, error) {
 }
 
 // saveWork creates or updates the work for a Bangumi subject with its
-// episode list. An existing work keeps its folder, so files stay where they
-// are; title only renames it on the site.
-func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []bangumi.Episode, title string) (int64, error) {
+// episode list and text. An existing work keeps its folder, so files stay
+// where they are; title only renames it on the site, and "" keeps the one
+// it has. custom marks a title the admin typed, which refreshes keep.
+func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []bangumi.Episode, md metadata, title string, custom bool) (int64, error) {
 	now := time.Now().Unix()
+	var tmdbKind string
+	var tmdbID int64
+	var tmdbSeason int
+	if md.match != nil {
+		tmdbKind, tmdbID, tmdbSeason = md.match.Kind, md.match.ID, md.match.Season
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -158,9 +171,11 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 			folder += " [" + strconv.FormatInt(subj.ID, 10) + "]"
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO works
-			(bangumi_id, title, original_title, summary, air_date, total_episodes, folder, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			subj.ID, title, subj.Name, subj.Summary, subj.Date, subj.Episodes(), folder, now, now)
+			(bangumi_id, title, original_title, summary, air_date, total_episodes, folder, created_at, updated_at,
+			 tmdb_kind, tmdb_id, tmdb_season, custom_title, refreshed_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			subj.ID, title, subj.Name, md.summary, subj.Date, subj.Episodes(), folder, now, now,
+			tmdbKind, tmdbID, tmdbSeason, custom, now)
 		if err != nil {
 			return 0, err
 		}
@@ -170,9 +185,11 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 	case err != nil:
 		return 0, err
 	default:
-		if _, err := tx.ExecContext(ctx, `UPDATE works SET title = ?, original_title = ?, summary = ?,
-			air_date = ?, total_episodes = ?, updated_at = ? WHERE id = ?`,
-			title, subj.Name, subj.Summary, subj.Date, subj.Episodes(), now, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE works SET title = coalesce(nullif(?, ''), title),
+			original_title = ?, summary = ?, air_date = ?, total_episodes = ?, updated_at = ?,
+			tmdb_kind = ?, tmdb_id = ?, tmdb_season = ?, custom_title = ? WHERE id = ?`,
+			title, subj.Name, md.summary, subj.Date, subj.Episodes(), now,
+			tmdbKind, tmdbID, tmdbSeason, custom, id); err != nil {
 			return 0, err
 		}
 	}
@@ -186,7 +203,7 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 			VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT (work_id, number) DO UPDATE SET
 				title = excluded.title, air_date = excluded.air_date, duration_seconds = excluded.duration_seconds`,
-			id, e.Ep, e.Title(), e.AirDate, e.DurationSeconds); err != nil {
+			id, e.Ep, md.episodes[e.Ep], e.AirDate, e.DurationSeconds); err != nil {
 			return 0, err
 		}
 	}

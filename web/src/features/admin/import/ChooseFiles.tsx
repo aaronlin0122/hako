@@ -15,6 +15,12 @@ const reasonLabel: Record<PreviewFile['reason'], string> = {
   '': '',
 };
 
+const metadataLabel = {
+  tmdb: m.import_metadata_tmdb(),
+  bangumi: m.import_metadata_bangumi(),
+  bangumi_no_key: m.import_metadata_bangumi_no_key(),
+};
+
 type Row = PreviewFile & { include: boolean; numberText: string };
 
 type ChooseFilesProps = {
@@ -30,7 +36,8 @@ const baseName = (p: string) => p.slice(Math.max(p.lastIndexOf('\\'), p.lastInde
 
 /** Step 3: check what each file is and choose how to bring it in. */
 export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesProps) {
-  const [title, setTitle] = useState(subject.title);
+  // The name hako suggests (TMDB's or Bangumi's) arrives with the preview.
+  const [title, setTitle] = useState<string>();
   const [rows, setRows] = useState<Row[]>([]);
   const [mode, setMode] = useState<Mode>('link');
 
@@ -38,6 +45,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
     onSuccess: (p) => {
       setRows(p.files.map((f) => ({ ...f, include: !f.skip, numberText: f.number > 0 ? String(f.number) : '' })));
       setMode(p.inLibrary ? 'move' : p.lastMode);
+      setTitle((t) => t ?? p.title);
     },
   });
 
@@ -47,7 +55,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
   const totalBytes = chosen.reduce((sum, r) => sum + r.size, 0);
 
   const start = $api.useMutation('post', '/admin/anime/import', {
-    onSuccess: (r) => onStarted(r.workId, r.jobId, title.trim() || subject.title),
+    onSuccess: (r) => onStarted(r.workId, r.jobId, title?.trim() || p?.title || subject.title),
   });
 
   const update = (i: number, patch: Partial<Row>) =>
@@ -56,7 +64,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
   // The files are read straight away; a new name only changes the folder.
   const { mutate } = preview;
   useEffect(() => {
-    mutate({ body: { source, subjectId: subject.id, title: subject.title } });
+    mutate({ body: { source, subjectId: subject.id } });
   }, [source, subject, mutate]);
 
   const p = preview.data;
@@ -74,7 +82,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
             {[
               formatMonth(subject.airDate),
               subject.episodes > 0 ? m.anime_episodes({ count: subject.episodes }) : '',
-              m.import_from_bangumi(),
+              p && metadataLabel[p.metadata],
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -88,11 +96,11 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
       <div className="flex max-w-[440px] flex-col gap-4">
         <Field
           label={m.import_display_name()}
-          hint={m.import_display_name_hint()}
-          value={title}
+          value={title ?? ''}
+          disabled={title === undefined}
           onValueChange={setTitle}
           onBlur={() => {
-            if (p && title.trim() && title.trim() !== p.title) {
+            if (p && title?.trim() && title.trim() !== p.title) {
               preview.mutate({ body: { source, subjectId: subject.id, title: title.trim() } });
             }
           }}
@@ -199,7 +207,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                 start.mutate({
                   body: {
                     subjectId: subject.id,
-                    title: title.trim(),
+                    title: title?.trim() ?? '',
                     source,
                     mode,
                     items: chosen.map((r) => ({

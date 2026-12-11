@@ -1,0 +1,74 @@
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { $api, errorMessage } from '@/api/client';
+import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { m } from '@/paraglide/messages';
+
+const tmdbQuery = $api.queryOptions('get', '/admin/tmdb');
+
+/** The TMDB key that gives works their Traditional Chinese text. */
+export function TmdbSection() {
+  const { data: tmdb } = useSuspenseQuery(tmdbQuery);
+  const [key, setKey] = useState('');
+  const queryClient = useQueryClient();
+  const save = $api.useMutation('put', '/admin/tmdb', {
+    onSuccess: (data) => {
+      queryClient.setQueryData(tmdbQuery.queryKey, data);
+      setKey('');
+    },
+  });
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold">{m.tmdb_title()}</h2>
+        <p className="text-fg-subtle">{m.tmdb_intro()}</p>
+        <a
+          href="https://www.themoviedb.org/settings/api"
+          target="_blank"
+          rel="noreferrer"
+          className="self-start text-fg underline underline-offset-4"
+        >
+          {m.tmdb_get_key()}
+        </a>
+      </div>
+      {tmdb.configured ? (
+        <div className="flex items-center gap-3">
+          <span className="text-fg">{m.tmdb_configured()}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={save.isPending}
+            onClick={() => save.mutate({ body: { key: '' } })}
+          >
+            {m.tmdb_remove()}
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="flex items-start gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate({ body: { key: key.trim() } });
+          }}
+        >
+          <Field
+            label={m.tmdb_key()}
+            type="password"
+            autoComplete="off"
+            mono
+            className="flex-1"
+            value={key}
+            onValueChange={setKey}
+            hint={m.tmdb_key_hint()}
+            error={save.isError ? errorMessage(save.error) : undefined}
+          />
+          <Button type="submit" className="mt-[27px] h-11" disabled={!key.trim() || save.isPending}>
+            {save.isPending ? m.tmdb_checking() : m.common_save()}
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}

@@ -7,6 +7,7 @@ import { Field } from '@/components/ui/field';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { NetworkSection } from './NetworkSection';
 import { SecuritySection } from './SecuritySection';
+import { TmdbSection } from './TmdbSection';
 import { m } from '@/paraglide/messages';
 
 export function SettingsPage() {
@@ -14,6 +15,7 @@ export function SettingsPage() {
   return (
     <div className="flex max-w-[720px] flex-col gap-10">
       <LibrarySection />
+      <TmdbSection />
       <NetworkSection />
       <SecuritySection />
       <section className="flex flex-col gap-2">
