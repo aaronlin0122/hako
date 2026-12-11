@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
@@ -24,7 +25,6 @@ import (
 // Folders under the library root that hako keeps for itself.
 const (
 	uploadsFolder = ".hako/uploads"
-	trashFolder   = ".hako/trash"
 	partialFolder = ".hako/partial"
 )
 
@@ -142,7 +142,7 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 	}
 	dir := abs(root, r.folder)
 	if toTrash {
-		trash := abs(root, trashFolder+"/"+strconv.FormatInt(s.now().Unix(), 10)+"-"+strconv.FormatInt(r.ID, 10))
+		trash := abs(root, library.TrashDir+"/"+strconv.FormatInt(s.now().Unix(), 10)+"-"+strconv.FormatInt(r.ID, 10))
 		if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
 			return err
 		}

@@ -20,6 +20,9 @@ const settingKey = "library_root"
 const (
 	AnimeDir = "anime"
 	FilesDir = "files"
+	// TrashDir holds what hako deleted, named <unix time>-<what>, for 30
+	// days before it is deleted for good.
+	TrashDir = ".hako/trash"
 )
 
 // Errors of the library root and of import sources.

@@ -390,7 +390,7 @@
   "works_remove": "從片庫移除…",
   "works_remove_explain": "作品、每集和大家的觀看進度會從 hako 移除。資料夾會留在片庫裡，之後可以在「待整理」重新匯入。",
   "works_remove_files": "連同資料夾「{folder}」裡的檔案一起刪除",
-  "works_remove_files_warning": "檔案會直接刪除，不會進資源回收筒。用連結匯入的檔案，原本的檔案不受影響。",
+  "works_remove_files_warning": "資料夾會先移到片庫的 .hako\\trash，30 天後才真的刪除，這段期間可以從那裡拿回來。用連結匯入的檔案，原本的檔案不受影響。",
   "works_remove_confirm": "移除",
   "works_remove_with_files": "移除並刪除檔案",
   "tasks_jobs": "背景任務",

@@ -4,13 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
 )
 
@@ -155,8 +158,8 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 
 // RemoveWork takes the work out of the library: its episodes, everyone's
 // progress and what was made from its files. With deleteFiles its folder
-// is deleted too; otherwise the folder stays and shows up to be sorted
-// again. Files an import linked from elsewhere stay where they came from.
+// moves to the library's trash, deleted for good after 30 days; otherwise
+// the folder stays and shows up to be sorted again. Files an import linked from elsewhere stay where they came from.
 func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) error {
 	root, err := s.animeRoot(ctx)
 	if err != nil {
@@ -208,7 +211,25 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 	if !deleteFiles || folder == "" || !filepath.IsLocal(folder) {
 		return nil
 	}
-	return os.RemoveAll(filepath.Join(root, folder))
+	return s.toTrash(ctx, filepath.Join(root, folder), id)
+}
+
+// toTrash moves a removed work's folder into the library's trash, where the
+// resource cleanup deletes it after 30 days.
+func (s *Service) toTrash(ctx context.Context, dir string, id int64) error {
+	st, err := s.lib.Status(ctx)
+	if err != nil {
+		return err
+	}
+	trash := filepath.Join(st.Root, filepath.FromSlash(library.TrashDir),
+		strconv.FormatInt(time.Now().Unix(), 10)+"-anime-"+strconv.FormatInt(id, 10))
+	if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
+		return err
+	}
+	if err := os.Rename(dir, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // Reanalyze reads the work's files again, those that failed before too,

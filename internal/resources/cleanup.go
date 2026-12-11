@@ -46,7 +46,7 @@ func (s *Service) Cleanup(ctx context.Context) error {
 	if err := s.cleanUploads(ctx, root); err != nil {
 		return err
 	}
-	dir := abs(root, trashFolder)
+	dir := abs(root, library.TrashDir)
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -61,7 +61,7 @@ func (s *Service) Cleanup(ctx context.Context) error {
 		if err != nil || now.Sub(time.Unix(at, 0)) < trashTTL {
 			continue
 		}
-		if err := os.RemoveAll(abs(root, trashFolder+"/"+e.Name())); err != nil {
+		if err := os.RemoveAll(abs(root, library.TrashDir+"/"+e.Name())); err != nil {
 			return err
 		}
 	}
