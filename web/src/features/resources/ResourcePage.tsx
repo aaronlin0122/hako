@@ -39,6 +39,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
             rows={[
               [m.fact_size(), formatBytes(r.sizeBytes)],
               [m.fact_files(), m.fact_files_count({ count: r.fileCount })],
+              [m.fact_downloads(), m.fact_downloads_count({ count: r.downloads })],
               [m.fact_creator(), r.creatorName],
               [m.fact_added(), formatWhen(r.publishedAt ?? r.createdAt)],
             ]}

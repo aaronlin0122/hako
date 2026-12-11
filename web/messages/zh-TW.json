@@ -223,6 +223,8 @@
   "fact_size": "大小",
   "fact_files": "檔案",
   "fact_files_count": "{count} 個",
+  "fact_downloads": "下載",
+  "fact_downloads_count": "{count} 次",
   "fact_creator": "分享者",
   "fact_added": "新增",
   "share_create_title": "建立分享連結",

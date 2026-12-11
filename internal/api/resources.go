@@ -29,6 +29,7 @@ type ResourceCard struct {
 	HasCover     bool       `json:"hasCover"`
 	SizeBytes    int64      `json:"sizeBytes"`
 	FileCount    int        `json:"fileCount"`
+	Downloads    int64      `json:"downloads" doc:"File downloads started from the beginning, and ZIPs"`
 	CreatorName  string     `json:"creatorName"`
 	Note         string     `json:"note" doc:"The uploader's note to the admin"`
 	RejectReason string     `json:"rejectReason"`
@@ -59,7 +60,7 @@ type ResourceDetail struct {
 func toResourceCard(r *resources.Resource) ResourceCard {
 	return ResourceCard{
 		ID: r.ID, Title: r.Title, Category: string(r.Category), Status: string(r.Status), HasCover: r.HasCover,
-		SizeBytes: r.SizeBytes, FileCount: r.FileCount, CreatorName: r.CreatorName, Note: r.Note,
+		SizeBytes: r.SizeBytes, FileCount: r.FileCount, Downloads: r.Downloads, CreatorName: r.CreatorName, Note: r.Note,
 		RejectReason: r.RejectReason, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, PublishedAt: r.PublishedAt,
 		ReviewedAt: r.ReviewedAt,
 	}
@@ -509,6 +510,7 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID
 		// A resumed download asks for a later range: count only the start.
 		if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
 			s.record(ctx, activity.Download, r.Title+" / "+f.Name)
+			s.deps.Resources.CountDownload(ctx, r.ID)
 		}
 		hctx.SetHeader("Content-Disposition", attachment(name))
 		inner.Body(hctx)
@@ -541,6 +543,7 @@ func (s *server) zipResource(ctx context.Context, r *resources.Resource) (*huma.
 	}
 	title := r.Title
 	s.record(ctx, activity.Zip, title)
+	s.deps.Resources.CountDownload(ctx, r.ID)
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		hctx.SetHeader("Content-Type", "application/zip")
 		hctx.SetHeader("Content-Disposition", attachment(title+".zip"))

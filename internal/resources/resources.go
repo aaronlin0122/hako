@@ -11,6 +11,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -108,6 +109,7 @@ type Resource struct {
 	ReviewedAt   *time.Time
 	SizeBytes    int64
 	FileCount    int
+	Downloads    int64
 	// Files is filled in by Get only.
 	Files []File
 
@@ -171,7 +173,7 @@ func abs(root, rel string) string { return filepath.Join(root, filepath.FromSlas
 
 const resourceSelect = `SELECT r.id, r.title, r.category, r.description, r.status, r.folder, r.has_cover,
 	r.created_by, u.display_name, r.note, r.reject_reason, r.created_at, r.updated_at, r.published_at, r.reviewed_at,
-	COALESCE((SELECT SUM(f.size_bytes) FROM resource_files f WHERE f.resource_id = r.id), 0),
+	r.downloads, COALESCE((SELECT SUM(f.size_bytes) FROM resource_files f WHERE f.resource_id = r.id), 0),
 	(SELECT COUNT(*) FROM resource_files f WHERE f.resource_id = r.id)
 	FROM resources r JOIN users u ON u.id = r.created_by`
 
@@ -183,7 +185,7 @@ func scanResource(r interface{ Scan(...any) error }) (*Resource, error) {
 	)
 	if err := r.Scan(&res.ID, &res.Title, &res.Category, &res.Description, &res.Status, &res.folder, &res.HasCover,
 		&res.CreatedBy, &res.CreatorName, &res.Note, &res.RejectReason, &created, &updated, &published, &reviewed,
-		&res.SizeBytes, &res.FileCount); err != nil {
+		&res.Downloads, &res.SizeBytes, &res.FileCount); err != nil {
 		return nil, err
 	}
 	res.CreatedAt = time.Unix(created, 0)
@@ -191,6 +193,13 @@ func scanResource(r interface{ Scan(...any) error }) (*Resource, error) {
 	res.PublishedAt = unixPtr(published)
 	res.ReviewedAt = unixPtr(reviewed)
 	return &res, nil
+}
+
+// CountDownload adds one to the resource's download count.
+func (s *Service) CountDownload(ctx context.Context, id int64) {
+	if _, err := s.db.ExecContext(ctx, `UPDATE resources SET downloads = downloads + 1 WHERE id = ?`, id); err != nil {
+		slog.Warn("download not counted", "resource", id, "err", err)
+	}
 }
 
 func unixPtr(v sql.NullInt64) *time.Time {

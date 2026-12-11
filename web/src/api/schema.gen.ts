@@ -2796,6 +2796,11 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
       creatorName: string;
+      /**
+       * Format: int64
+       * @description File downloads started from the beginning, and ZIPs
+       */
+      downloads: number;
       /** Format: int64 */
       fileCount: number;
       hasCover: boolean;
@@ -2826,6 +2831,11 @@ export interface components {
       createdAt: string;
       creatorName: string;
       description: string;
+      /**
+       * Format: int64
+       * @description File downloads started from the beginning, and ZIPs
+       */
+      downloads: number;
       /** Format: int64 */
       fileCount: number;
       files: components['schemas']['ResourceFile'][];
@@ -2929,6 +2939,11 @@ export interface components {
       createdAt: string;
       creatorName: string;
       description: string;
+      /**
+       * Format: int64
+       * @description File downloads started from the beginning, and ZIPs
+       */
+      downloads: number;
       /** Format: int64 */
       fileCount: number;
       files: components['schemas']['ResourceFile'][];

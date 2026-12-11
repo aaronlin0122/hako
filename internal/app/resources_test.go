@@ -107,6 +107,10 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	if err != nil || len(zr.File) != 2 || zr.File[1].Name != "卷一/第1章.txt" {
 		t.Fatalf("zip: %v %+v", err, zr)
 	}
+	// The resumed range did not count; the ZIP did.
+	if got := decode[struct{ Downloads int }](t, viewer.do("GET", base, nil)).Downloads; got != 1 {
+		t.Fatalf("downloads = %d, want 1", got)
+	}
 
 	// Share with a password; the link needs no account.
 	expect(t, viewer.do("POST", base+"/shares", map[string]any{"expires": "7d"}), http.StatusForbidden)
