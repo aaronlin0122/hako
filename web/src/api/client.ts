@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 import createQueryClient from 'openapi-react-query';
 import type { components, paths } from './schema.gen';
+import { m } from '@/paraglide/messages';
 
 export type User = components['schemas']['User'];
 export type AdminUser = components['schemas']['AdminUser'];
@@ -28,7 +29,11 @@ export const api = createClient<paths>({ baseUrl: '/api', credentials: 'same-ori
 api.use({
   async onResponse({ response }) {
     if (response.ok || response.headers.get('Content-Type')?.includes('json')) return undefined;
-    const body: ApiProblem = { type: 'about:blank', status: response.status, detail: `連線失敗（${response.status}）` };
+    const body: ApiProblem = {
+      type: 'about:blank',
+      status: response.status,
+      detail: m.api_connection_failed({ status: response.status }),
+    };
     return new Response(JSON.stringify(body), {
       status: response.status,
       headers: { 'Content-Type': 'application/problem+json' },
@@ -55,5 +60,5 @@ export function errorStatus(err: unknown): number | undefined {
 export function errorMessage(err: unknown): string {
   if (isProblem(err) && err.detail) return err.detail;
   if (err instanceof Error && !(err instanceof TypeError)) return err.message;
-  return '連不上 hako，請確認它還在執行';
+  return m.api_unreachable();
 }

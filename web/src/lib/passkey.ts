@@ -1,3 +1,5 @@
+import { m } from '@/paraglide/messages';
+
 /**
  * Browser side of passkeys. The server sends options in WebAuthn's JSON form
  * and takes the credential back as PublicKeyCredential.toJSON(); the
@@ -41,6 +43,6 @@ function answer(cred: Credential | null): Record<string, unknown> {
 export function passkeyError(err: unknown): string | undefined {
   if (!(err instanceof DOMException)) return undefined;
   if (err.name === 'NotAllowedError' || err.name === 'AbortError') return '';
-  if (err.name === 'InvalidStateError') return '這個裝置已經有 hako 的通行金鑰了。';
-  return '這個瀏覽器沒辦法使用通行金鑰。';
+  if (err.name === 'InvalidStateError') return m.passkey_already_here();
+  return m.passkey_unsupported();
 }

@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --silent",
     "gen:api": "mkdir -p node_modules/.cache && go run ../cmd/hako openapi > node_modules/.cache/openapi.json && openapi-typescript node_modules/.cache/openapi.json -o src/api/schema.gen.ts && vp fmt src/api/schema.gen.ts"
   },
   "dependencies": {
     "@expo-google-fonts/noto-sans-tc": "0.4.4",
+    "@inlang/paraglide-js-react": "1.0.5",
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
@@ -24,6 +26,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@inlang/paraglide-js": "3.5.1",
+    "@inlang/plugin-message-format": "4.5.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/router-plugin": "^1.170.1",
     "@types/node": "^26.6.11",

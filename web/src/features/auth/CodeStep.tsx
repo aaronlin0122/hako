@@ -3,6 +3,7 @@ import { $api, errorMessage, errorStatus, type User } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
+import { m } from '@/paraglide/messages';
 
 type CodeStepProps = {
   challenge: string;
@@ -27,12 +28,7 @@ export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeSte
   const ready = recovery ? code.trim().length >= 10 : code.length === 6;
 
   return (
-    <AuthLayout
-      title="輸入驗證碼"
-      intro={
-        recovery ? '輸入一組你存下來的復原碼，每組只能用一次。' : '打開手機上的驗證器 App，輸入 hako 顯示的 6 位數字。'
-      }
-    >
+    <AuthLayout title={m.code_title()} intro={recovery ? m.code_intro_recovery() : m.code_intro_app()}>
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -43,7 +39,7 @@ export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeSte
       >
         <Field
           key={recovery ? 'recovery' : 'code'}
-          label={recovery ? '復原碼' : '驗證碼'}
+          label={recovery ? m.code_recovery_label() : m.code_app_label()}
           autoFocus
           mono={recovery}
           inputMode={recovery ? 'text' : 'numeric'}
@@ -57,7 +53,7 @@ export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeSte
           error={submit.isError ? errorMessage(submit.error) : undefined}
         />
         <Button type="submit" disabled={!ready || submit.isPending} className="h-11">
-          {submit.isPending ? '確認中…' : '登入'}
+          {submit.isPending ? m.code_checking() : m.login_submit()}
         </Button>
       </form>
       <AuthFootnote>
@@ -70,7 +66,7 @@ export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeSte
             submit.reset();
           }}
         >
-          {recovery ? '改用驗證器 App 的數字' : '手機不在身邊？改用復原碼'}
+          {recovery ? m.code_use_app() : m.code_use_recovery()}
         </button>
       </AuthFootnote>
     </AuthLayout>

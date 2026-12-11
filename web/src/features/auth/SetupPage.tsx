@@ -10,12 +10,13 @@ import { Field } from '@/components/ui/field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
 import { PasswordStrength } from './PasswordStrength';
 import { displayNameSchema, firstError, passwordSchema, usernameSchema } from './schemas';
+import { m } from '@/paraglide/messages';
 
 const setupSchema = z.object({
   username: usernameSchema,
   displayName: displayNameSchema,
   password: passwordSchema,
-  libraryRoot: z.string().trim().min(1, '請填媒體庫的位置'),
+  libraryRoot: z.string().trim().min(1, m.setup_library_required()),
 });
 
 /** First run: create the admin and choose the library root. */
@@ -43,16 +44,16 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
 
   if (!allowedHere) {
     return (
-      <AuthLayout title="還沒設定好" intro="hako 還沒有管理員。第一次設定只能在執行 hako 的那台電腦上進行。">
+      <AuthLayout title={m.setup_not_here_title()} intro={m.setup_not_here_intro()}>
         <AuthFootnote>
-          <span>請在那台電腦打開 http://localhost:8080。</span>
+          <span>{m.setup_open_local({ url: 'http://localhost:8080' })}</span>
         </AuthFootnote>
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout title="第一次設定" intro="建立管理員帳號，並選好媒體庫要放哪裡。這一頁只有在這台電腦上打開才看得到。">
+    <AuthLayout title={m.setup_title()} intro={m.setup_intro()}>
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -64,8 +65,8 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
         <form.Field name="displayName">
           {(field) => (
             <Field
-              label="你的名字"
-              hint="朋友看到的名字。"
+              label={m.setup_name()}
+              hint={m.setup_name_hint()}
               autoFocus
               value={field.state.value}
               onValueChange={field.handleChange}
@@ -77,8 +78,8 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
         <form.Field name="username">
           {(field) => (
             <Field
-              label="管理員帳號"
-              hint="登入用，英文字母、數字或底線。"
+              label={m.setup_username()}
+              hint={m.field_username_hint()}
               autoComplete="username"
               value={field.state.value}
               onValueChange={field.handleChange}
@@ -90,7 +91,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
         <form.Field name="password">
           {(field) => (
             <Field
-              label="密碼"
+              label={m.field_password()}
               type="password"
               autoComplete="new-password"
               value={field.state.value}
@@ -104,8 +105,8 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
         <form.Field name="libraryRoot">
           {(field) => (
             <Field
-              label="媒體庫根目錄"
-              hint="會在底下建立 anime 和 files 兩個資料夾，原本的檔案不會被動到。"
+              label={m.setup_library()}
+              hint={m.setup_library_hint()}
               mono
               value={field.state.value}
               onValueChange={field.handleChange}
@@ -122,7 +123,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(submitting) => (
             <Button type="submit" disabled={submitting} className="h-11">
-              {submitting ? '設定中…' : '完成設定'}
+              {submitting ? m.common_setting() : m.setup_submit()}
             </Button>
           )}
         </form.Subscribe>

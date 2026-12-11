@@ -9,6 +9,7 @@ import { Field } from '@/components/ui/field';
 import { Pills } from '@/components/ui/pills';
 import { GB, quotaOptions } from './quota';
 import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
+import { m } from '@/paraglide/messages';
 
 type InviteDialogProps = { open: boolean; onClose: () => void };
 
@@ -44,23 +45,23 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
   };
 
   return (
-    <Dialog open={open} onClose={close} title={create.data ? '邀請連結' : '邀請朋友'}>
+    <Dialog open={open} onClose={close} title={create.data ? m.invite_link() : m.users_invite()}>
       {create.data ? (
         <>
-          <p className="text-fg-muted">把這個連結傳給朋友。連結只會顯示這一次，7 天後失效，用過一次就不能再用。</p>
+          <p className="text-fg-muted">{m.invite_link_intro()}</p>
           <input
             readOnly
             value={link}
-            aria-label="邀請連結"
+            aria-label={m.invite_link()}
             onFocus={(e) => e.target.select()}
             className="h-11 rounded-lg border border-line bg-surface px-3 font-mono text-[13px]"
           />
           <HomeOnlyNote show={homeOnly} />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={close}>
-              完成
+              {m.common_done()}
             </Button>
-            <Button onClick={() => void copy()}>{copied ? '已複製' : '複製連結'}</Button>
+            <Button onClick={() => void copy()}>{copied ? m.common_copied() : m.common_copy_link()}</Button>
           </div>
         </>
       ) : (
@@ -77,28 +78,28 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
           }}
         >
           <Field
-            label="備註"
-            hint="只有你看得到，用來記得這是給誰的。"
+            label={m.invite_note()}
+            hint={m.invite_note_hint()}
             maxLength={40}
             value={note}
             onValueChange={setNote}
           />
           <fieldset className="flex flex-col gap-3">
-            <legend className="pb-3 font-medium">可以做什麼</legend>
+            <legend className="pb-3 font-medium">{m.perm_title()}</legend>
             <Checkbox checked disabled>
-              下載資源
+              {m.perm_download()}
             </Checkbox>
             <Checkbox checked={canWatchAnime} onCheckedChange={setCanWatchAnime}>
-              看動漫
+              {m.perm_watch()}
             </Checkbox>
             <Checkbox checked={canUpload} onCheckedChange={setCanUpload}>
-              上傳檔案（要你核准才會公開）
+              {m.perm_upload()}
             </Checkbox>
           </fieldset>
           {canUpload && (
             <div className="flex flex-col gap-2">
-              <span className="font-medium">上傳上限</span>
-              <Pills label="上傳上限" options={quotaOptions} value={quota} onChange={setQuota} />
+              <span className="font-medium">{m.perm_quota()}</span>
+              <Pills label={m.perm_quota()} options={quotaOptions} value={quota} onChange={setQuota} />
             </div>
           )}
           {create.isError && (
@@ -108,10 +109,10 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
           )}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={close}>
-              取消
+              {m.common_cancel()}
             </Button>
             <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? '建立中…' : '建立邀請連結'}
+              {create.isPending ? m.common_creating() : m.invite_create_link()}
             </Button>
           </div>
         </form>

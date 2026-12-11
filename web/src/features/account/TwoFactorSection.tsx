@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { QrCode } from './QrCode';
+import { m } from '@/paraglide/messages';
 
 export const twoFactorQuery = $api.queryOptions('get', '/auth/two-factor');
 
@@ -21,11 +22,8 @@ export function TwoFactorSection() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">兩步驟驗證</h2>
-        <p className="text-fg-subtle">
-          登入時除了密碼，還要輸入手機驗證器 App（例如 Google Authenticator、Microsoft Authenticator）上的 6
-          位數字。就算密碼外流，別人也登不進來。
-        </p>
+        <h2 className="text-xl font-semibold">{m.twofactor_title()}</h2>
+        <p className="text-fg-subtle">{m.twofactor_intro()}</p>
       </div>
       {codes ? (
         <RecoveryCodes
@@ -38,15 +36,15 @@ export function TwoFactorSection() {
       ) : st.enabled ? (
         <div className="flex flex-col gap-3">
           <p>
-            <span className="font-medium text-ok">已開啟</span>
-            <span className="text-fg-muted"> · 還有 {st.recoveryLeft} 組復原碼可用</span>
+            <span className="font-medium text-ok">{m.twofactor_on()}</span>
+            <span className="text-fg-muted">{m.twofactor_recovery_left({ count: st.recoveryLeft })}</span>
           </p>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setAsking('recovery')}>
-              重新產生復原碼
+              {m.twofactor_renew()}
             </Button>
             <Button variant="outline" onClick={() => setAsking('disable')}>
-              關閉兩步驟驗證
+              {m.twofactor_disable()}
             </Button>
           </div>
         </div>
@@ -82,7 +80,7 @@ function Setup({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
     return (
       <div className="flex flex-col gap-2">
         <Button className="self-start" disabled={begin.isPending} onClick={() => begin.mutate({})}>
-          開啟兩步驟驗證
+          {m.twofactor_enable()}
         </Button>
         {begin.isError && (
           <span role="alert" className="text-accent">
@@ -95,14 +93,14 @@ function Setup({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
   return (
     <div className="flex flex-col gap-5 rounded-lg border border-line p-5">
       <div className="flex flex-wrap items-start gap-6">
-        <QrCode text={begin.data.uri} label="加入驗證器 App 的 QR code" />
+        <QrCode text={begin.data.uri} label={m.twofactor_qr_label()} />
         <ol className="flex min-w-[240px] flex-1 list-decimal flex-col gap-2 pl-5 text-fg-muted">
-          <li>在手機打開驗證器 App，選「加入帳號」或「掃描 QR code」。</li>
+          <li>{m.twofactor_step_open()}</li>
           <li>
-            掃左邊的 QR code。不能掃的話，改成手動輸入這串金鑰：
+            {m.twofactor_step_scan()}
             <code className="mt-1.5 block font-mono text-[13px] break-all text-fg select-all">{begin.data.key}</code>
           </li>
-          <li>App 會出現「hako」，把上面的 6 位數字填到下面。</li>
+          <li>{m.twofactor_step_code()}</li>
         </ol>
       </div>
       <form
@@ -113,7 +111,7 @@ function Setup({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
         }}
       >
         <Field
-          label="驗證碼"
+          label={m.code_app_label()}
           inputMode="numeric"
           autoComplete="one-time-code"
           className="w-40"
@@ -126,7 +124,7 @@ function Setup({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
           error={enable.isError ? errorMessage(enable.error) : undefined}
         />
         <Button type="submit" className="h-11" disabled={code.length !== 6 || enable.isPending}>
-          {enable.isPending ? '確認中…' : '確認並開啟'}
+          {enable.isPending ? m.code_checking() : m.twofactor_confirm()}
         </Button>
       </form>
     </div>
@@ -138,20 +136,18 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   const [copied, setCopied] = useState(false);
   const text = codes.join('\n');
   const download = () => {
-    const url = URL.createObjectURL(new Blob([`hako 復原碼（每組只能用一次）\n\n${text}\n`], { type: 'text/plain' }));
+    const url = URL.createObjectURL(new Blob([`${m.twofactor_codes_file()}\n\n${text}\n`], { type: 'text/plain' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'hako-復原碼.txt';
+    a.download = m.twofactor_codes_filename();
     a.click();
     URL.revokeObjectURL(url);
   };
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-line p-5">
       <div className="flex flex-col gap-1">
-        <span className="font-semibold">請把這些復原碼存好</span>
-        <span className="text-fg-muted">
-          手機不見時，可以用其中一組代替驗證碼登入，每組只能用一次。離開這一頁後就看不到了。
-        </span>
+        <span className="font-semibold">{m.twofactor_codes_title()}</span>
+        <span className="text-fg-muted">{m.twofactor_codes_intro()}</span>
       </div>
       <ul className="grid grid-cols-2 gap-x-8 gap-y-1.5 font-mono text-[15px] sm:grid-cols-[repeat(2,max-content)]">
         {codes.map((c) => (
@@ -160,12 +156,12 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       </ul>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={download}>
-          下載文字檔
+          {m.twofactor_codes_download()}
         </Button>
         <Button variant="outline" onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}>
-          {copied ? '已複製' : '複製'}
+          {copied ? m.common_copied() : m.common_copy()}
         </Button>
-        <Button onClick={onDone}>我已經存好了</Button>
+        <Button onClick={onDone}>{m.twofactor_codes_done()}</Button>
       </div>
     </div>
   );
@@ -184,7 +180,7 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled }: Password
   const [password, setPassword] = useState('');
   const disable = $api.useMutation('post', '/auth/two-factor/disable', { onSuccess: onDisabled });
   const renew = $api.useMutation('post', '/auth/two-factor/recovery-codes', { onSuccess: (r) => onCodes(r.codes) });
-  const m = action === 'disable' ? disable : renew;
+  const mutation = action === 'disable' ? disable : renew;
   const close = () => {
     setPassword('');
     disable.reset();
@@ -193,7 +189,7 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled }: Password
   };
 
   return (
-    <Dialog open={open} onClose={close} title={action === 'disable' ? '關閉兩步驟驗證' : '重新產生復原碼'}>
+    <Dialog open={open} onClose={close} title={action === 'disable' ? m.twofactor_disable() : m.twofactor_renew()}>
       <form
         className="flex flex-col gap-5"
         onSubmit={(e) => {
@@ -204,26 +200,24 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled }: Password
           setPassword('');
         }}
       >
-        <p className="text-fg-muted">
-          {action === 'disable' ? '關閉後，登入只需要密碼。' : '舊的復原碼會全部失效，換成 10 組新的。'}
-        </p>
+        <p className="text-fg-muted">{action === 'disable' ? m.twofactor_disable_note() : m.twofactor_renew_note()}</p>
         <Field
-          label="目前的密碼"
+          label={m.field_current_password()}
           type="password"
           autoComplete="current-password"
           value={password}
           onValueChange={(v) => {
             setPassword(v);
-            m.reset();
+            mutation.reset();
           }}
-          error={m.isError ? errorMessage(m.error) : undefined}
+          error={mutation.isError ? errorMessage(mutation.error) : undefined}
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={close}>
-            取消
+            {m.common_cancel()}
           </Button>
-          <Button type="submit" disabled={!password || m.isPending}>
-            {action === 'disable' ? '確定關閉' : '產生新的復原碼'}
+          <Button type="submit" disabled={!password || mutation.isPending}>
+            {action === 'disable' ? m.twofactor_disable_confirm() : m.twofactor_renew_confirm()}
           </Button>
         </div>
       </form>

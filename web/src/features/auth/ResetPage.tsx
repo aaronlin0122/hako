@@ -8,6 +8,7 @@ import { Field } from '@/components/ui/field';
 import { AuthLayout } from './AuthLayout';
 import { PasswordStrength } from './PasswordStrength';
 import { firstError, passwordSchema } from './schemas';
+import { m } from '@/paraglide/messages';
 
 /** Set a new password through the one-time link the admin made. */
 export function ResetPage({ token }: { token: string }) {
@@ -23,12 +24,12 @@ export function ResetPage({ token }: { token: string }) {
     },
   });
 
-  if (reset.isPending) return <AuthLayout title="讀取中…">{null}</AuthLayout>;
+  if (reset.isPending) return <AuthLayout title={m.common_loading()}>{null}</AuthLayout>;
   if (reset.isError) {
     return (
-      <AuthLayout title="這個連結不能用了" intro="重設密碼連結可能已經過期或用過了。請跟管理員要一個新的。">
+      <AuthLayout title={m.link_unusable()} intro={m.reset_unusable_intro()}>
         <Link to="/login" className="self-start rounded-lg border border-line px-4 py-2.5 hover:bg-hover">
-          回到登入
+          {m.auth_back_to_login()}
         </Link>
       </AuthLayout>
     );
@@ -36,8 +37,8 @@ export function ResetPage({ token }: { token: string }) {
 
   return (
     <AuthLayout
-      title="設定新密碼"
-      intro={`帳號 ${reset.data.username}（${reset.data.displayName}）。設好後，其他裝置都會登出。`}
+      title={m.reset_title()}
+      intro={m.reset_intro({ username: reset.data.username, name: reset.data.displayName })}
     >
       <form
         noValidate
@@ -55,7 +56,7 @@ export function ResetPage({ token }: { token: string }) {
       >
         <input type="text" autoComplete="username" value={reset.data.username} readOnly hidden />
         <Field
-          label="新密碼"
+          label={m.field_new_password()}
           type="password"
           autoComplete="new-password"
           autoFocus
@@ -65,7 +66,7 @@ export function ResetPage({ token }: { token: string }) {
           hint={<PasswordStrength password={password} />}
         />
         <Button type="submit" disabled={submit.isPending} className="h-11">
-          {submit.isPending ? '設定中…' : '設定密碼並登入'}
+          {submit.isPending ? m.common_setting() : m.reset_submit()}
         </Button>
       </form>
     </AuthLayout>

@@ -6,11 +6,12 @@ import { statusQuery } from '@/api/queries';
 import { canWatchAnime } from '@/features/auth/guard';
 import { cn } from '@/lib/cn';
 import { initial } from '@/lib/text';
+import { m } from '@/paraglide/messages';
 
 const originLabel = {
-  loopback: '這台電腦',
-  lan: '家中網路連線',
-  tailscale: 'Tailscale 連線',
+  loopback: m.origin_loopback(),
+  lan: m.origin_lan(),
+  tailscale: m.origin_tailscale(),
   public: '',
 } as const;
 
@@ -26,18 +27,18 @@ export function AppHeader({ user }: { user: User }) {
       <Link to={canWatchAnime(user) ? '/' : '/resources'} className="text-xl font-bold tracking-tight">
         hako
       </Link>
-      <nav aria-label="主選單" className="flex flex-1 gap-6">
+      <nav aria-label={m.nav_main()} className="flex flex-1 gap-6">
         {canWatchAnime(user) && (
           <Link to="/" activeOptions={{ exact: true }} className={navLink}>
-            動漫
+            {m.nav_anime()}
           </Link>
         )}
         <Link to="/resources" className={navLink}>
-          資源
+          {m.nav_resources()}
         </Link>
         {showAdmin && (
           <Link to="/admin" className={navLink}>
-            後台
+            {m.nav_admin()}
           </Link>
         )}
       </nav>
@@ -66,7 +67,7 @@ function AccountMenu({ user }: { user: User }) {
     <div className="relative">
       <button
         type="button"
-        aria-label={`${user.displayName} 的帳號選單`}
+        aria-label={m.nav_account_menu({ name: user.displayName })}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="grid size-8 cursor-pointer place-items-center rounded-full bg-avatar font-semibold text-on-avatar"
@@ -81,14 +82,14 @@ function AccountMenu({ user }: { user: User }) {
       >
         <span className="px-3 py-2 text-fg-subtle">{user.displayName}</span>
         <Link to="/account" onClick={() => setOpen(false)} className="rounded-md px-3 py-2 hover:bg-hover">
-          帳號與裝置
+          {m.nav_account()}
         </Link>
         <button
           type="button"
           onClick={() => void logout()}
           className="cursor-pointer rounded-md px-3 py-2 text-left hover:bg-hover"
         >
-          登出
+          {m.nav_logout()}
         </button>
       </div>
     </div>

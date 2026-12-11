@@ -5,6 +5,7 @@ import { formatBytes, formatClock, formatEpisode } from '@/lib/format';
 import { Poster } from './Poster';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { episodeSummary } from './progress';
+import { m } from '@/paraglide/messages';
 
 /** Poster and play buttons on the left, details and episodes on the right. */
 export function WorkPage({ workId }: { workId: number }) {
@@ -26,7 +27,7 @@ export function WorkPage({ workId }: { workId: number }) {
             <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M7 4l13 8-13 8z" />
             </svg>
-            {work.resume ? `繼續觀看${formatEpisode(work.next.number)}` : '開始觀看'}
+            {work.resume ? m.anime_resume({ episode: formatEpisode(work.next.number) }) : m.anime_start()}
           </Link>
         )}
         {work.resume && first && (
@@ -36,7 +37,7 @@ export function WorkPage({ workId }: { workId: number }) {
             search={{ from: 'start' }}
             className="rounded-lg border border-line p-2.5 text-center hover:bg-hover"
           >
-            從頭播放
+            {m.anime_from_start()}
           </Link>
         )}
       </aside>
@@ -52,7 +53,7 @@ export function WorkPage({ workId }: { workId: number }) {
           <div className="flex items-center gap-3.5">
             <ProgressBar value={finished / Math.max(work.total, work.episodes.length)} className="flex-[0_1_280px]" />
             <span className="text-fg-muted">
-              看完 {finished} 集，共 {Math.max(work.total, work.episodes.length)} 集
+              {m.anime_finished_count({ finished, total: Math.max(work.total, work.episodes.length) })}
             </span>
           </div>
         )}
@@ -62,7 +63,7 @@ export function WorkPage({ workId }: { workId: number }) {
 
         <section className="flex flex-col">
           <div className="mb-1 flex items-baseline gap-4 border-b border-line pb-2.5">
-            <h2 className="text-xl font-semibold">集數</h2>
+            <h2 className="text-xl font-semibold">{m.anime_episode_list()}</h2>
           </div>
           {work.episodes.map((e) => (
             <EpisodeRow key={e.id} episode={e} current={e.id === work.next?.id && work.resume} params={params(e)} />
@@ -92,8 +93,12 @@ function EpisodeRow({ episode: e, current, params }: EpisodeRowProps) {
     ? [e.durationSeconds > 0 ? formatClock(e.durationSeconds) : '', e.format, formatBytes(e.sizeBytes)]
         .filter(Boolean)
         .join(' · ')
-    : '還沒有檔案';
-  const state = e.finished ? '已看完' : e.position > 0 ? `看到 ${formatClock(e.position)}` : '';
+    : m.anime_no_file();
+  const state = e.finished
+    ? m.anime_watched()
+    : e.position > 0
+      ? m.anime_watched_to({ time: formatClock(e.position) })
+      : '';
   const body = (
     <>
       {number}

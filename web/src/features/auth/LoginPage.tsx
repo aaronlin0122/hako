@@ -11,10 +11,11 @@ import { AuthFootnote, AuthLayout } from './AuthLayout';
 import { CodeStep } from './CodeStep';
 import { PasskeyLogin } from './PasskeyLogin';
 import { firstError, safeRedirect } from './schemas';
+import { m } from '@/paraglide/messages';
 
 const loginSchema = z.object({
-  username: z.string().trim().min(1, '請填帳號'),
-  password: z.string().min(1, '請填密碼'),
+  username: z.string().trim().min(1, m.login_username_required()),
+  password: z.string().min(1, m.login_password_required()),
 });
 
 export function LoginPage({ redirect }: { redirect?: string | undefined }) {
@@ -47,7 +48,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
 
   if (locked) {
     return (
-      <AuthLayout title="暫時鎖住了" intro={`${locked}。為了防止有人猜密碼，錯越多次要等越久。`}>
+      <AuthLayout title={m.login_locked_title()} intro={m.login_locked_intro({ reason: locked })}>
         <Button
           variant="outline"
           className="self-start"
@@ -56,10 +57,10 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
             setSubmitError(undefined);
           }}
         >
-          回到登入
+          {m.auth_back_to_login()}
         </Button>
         <AuthFootnote>
-          <span>忘記密碼的話，請管理員給你一個重設連結。</span>
+          <span>{m.login_forgot_short()}</span>
         </AuthFootnote>
       </AuthLayout>
     );
@@ -83,7 +84,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
   }
 
   return (
-    <AuthLayout title="登入">
+    <AuthLayout title={m.login_title()}>
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -95,7 +96,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
         <form.Field name="username">
           {(field) => (
             <Field
-              label="帳號"
+              label={m.field_username()}
               autoComplete="username"
               autoFocus
               value={field.state.value}
@@ -108,7 +109,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
         <form.Field name="password">
           {(field) => (
             <Field
-              label="密碼"
+              label={m.field_password()}
               type="password"
               autoComplete="current-password"
               value={field.state.value}
@@ -126,15 +127,15 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(submitting) => (
             <Button type="submit" disabled={submitting} className="h-11">
-              {submitting ? '登入中…' : '登入'}
+              {submitting ? m.login_submitting() : m.login_submit()}
             </Button>
           )}
         </form.Subscribe>
       </form>
       <PasskeyLogin onLoggedIn={(user) => void loggedIn(user)} />
       <AuthFootnote>
-        <span>還沒有帳號？hako 只能用邀請加入，請跟管理員要邀請連結。</span>
-        <span>忘記密碼？請管理員給你一個重設連結。</span>
+        <span>{m.login_no_account()}</span>
+        <span>{m.login_forgot()}</span>
       </AuthFootnote>
     </AuthLayout>
   );

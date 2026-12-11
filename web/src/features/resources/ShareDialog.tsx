@@ -8,14 +8,15 @@ import { Field } from '@/components/ui/field';
 import { Pills } from '@/components/ui/pills';
 import { formatDate } from '@/lib/format';
 import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
+import { m } from '@/paraglide/messages';
 
 type Expiry = '1d' | '7d' | '30d' | 'never';
 
 const expiryOptions: readonly { value: Expiry; label: string }[] = [
-  { value: '1d', label: '1 天' },
-  { value: '7d', label: '7 天' },
-  { value: '30d', label: '30 天' },
-  { value: 'never', label: '永久' },
+  { value: '1d', label: m.share_expiry_1d() },
+  { value: '7d', label: m.share_expiry_7d() },
+  { value: '30d', label: m.share_expiry_30d() },
+  { value: 'never', label: m.share_expiry_never() },
 ];
 
 type ShareDialogProps = { resourceId: number; title: string; open: boolean; onClose: () => void };
@@ -49,31 +50,30 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
   const link = create.data ? `${base}/s/${create.data.token}` : '';
 
   return (
-    <Dialog open={open} onClose={close} title="建立分享連結">
+    <Dialog open={open} onClose={close} title={m.share_create_title()}>
       {create.data ? (
         <>
           <p className="text-fg-muted">
-            拿到連結的人不用帳號就能下載「{title}」，但只看得到這一項。連結只會顯示這一次
-            {password ? '，記得另外告訴對方密碼' : ''}。
+            {m.share_created({ title, password: password ? m.share_created_password() : '' })}
           </p>
           <input
             readOnly
             value={link}
-            aria-label="分享連結"
+            aria-label={m.share_link()}
             onFocus={(e) => e.target.select()}
             className="h-11 rounded-lg border border-line bg-surface px-3 font-mono text-[13px]"
           />
           <HomeOnlyNote show={homeOnly} />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={close}>
-              完成
+              {m.common_done()}
             </Button>
             <Button
               onClick={() => {
                 void navigator.clipboard.writeText(link).then(() => setCopied(true));
               }}
             >
-              {copied ? '已複製' : '複製連結'}
+              {copied ? m.common_copied() : m.common_copy_link()}
             </Button>
           </div>
         </>
@@ -89,17 +89,17 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
           }}
         >
           <div className="flex flex-col gap-2">
-            <span className="font-medium">有效期限</span>
-            <Pills label="有效期限" options={expiryOptions} value={expires} onChange={setExpires} />
+            <span className="font-medium">{m.share_expiry()}</span>
+            <Pills label={m.share_expiry()} options={expiryOptions} value={expires} onChange={setExpires} />
           </div>
           <Field
-            label="密碼（可不填）"
+            label={m.share_password()}
             type="text"
             autoComplete="off"
             maxLength={64}
             value={password}
             onValueChange={setPassword}
-            hint="有密碼的話，打開連結要先輸入。"
+            hint={m.share_password_hint()}
           />
           {create.isError && (
             <p role="alert" className="text-accent">
@@ -108,17 +108,17 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
           )}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={close}>
-              取消
+              {m.common_cancel()}
             </Button>
             <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? '建立中…' : '建立連結'}
+              {create.isPending ? m.common_creating() : m.share_create()}
             </Button>
           </div>
         </form>
       )}
       {links.data && links.data.length > 0 && (
         <section className="flex flex-col gap-2 border-t border-line-soft pt-4">
-          <h3 className="font-medium">還能用的連結</h3>
+          <h3 className="font-medium">{m.share_active()}</h3>
           <ul className="flex flex-col">
             {links.data.map((l) => (
               <LiveLink key={l.id} link={l} />
@@ -138,8 +138,9 @@ function LiveLink({ link }: { link: ShareLink }) {
   return (
     <li className="flex items-center gap-3 border-b border-line-soft py-2 text-fg-muted last:border-b-0">
       <span className="flex-1">
-        {formatDate(link.createdAt)}建立 · {link.expiresAt ? `${formatDate(link.expiresAt)}到期` : '永久'}
-        {link.hasPassword ? ' · 有密碼' : ''}
+        {m.share_link_created({ date: formatDate(link.createdAt) })} ·{' '}
+        {link.expiresAt ? m.share_link_expires({ date: formatDate(link.expiresAt) }) : m.share_expiry_never()}
+        {link.hasPassword ? m.share_link_has_password() : ''}
       </span>
       <Button
         size="sm"
@@ -147,7 +148,7 @@ function LiveLink({ link }: { link: ShareLink }) {
         disabled={revoke.isPending}
         onClick={() => revoke.mutate({ params: { path: { id: link.id } } })}
       >
-        停用
+        {m.common_disable()}
       </Button>
     </li>
   );

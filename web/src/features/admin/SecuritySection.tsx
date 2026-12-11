@@ -5,20 +5,21 @@ import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Pills } from '@/components/ui/pills';
 import { formatWhen } from '@/lib/format';
+import { m } from '@/paraglide/messages';
 
 export const locksQuery = $api.queryOptions('get', '/admin/login-locks');
 export const lifetimesQuery = $api.queryOptions('get', '/admin/session-lifetimes');
 
 const friendDays = [
-  { value: 7, label: '7 天' },
-  { value: 30, label: '30 天' },
-  { value: 90, label: '90 天' },
-  { value: 365, label: '1 年' },
+  { value: 7, label: m.common_days({ count: 7 }) },
+  { value: 30, label: m.common_days({ count: 30 }) },
+  { value: 90, label: m.common_days({ count: 90 }) },
+  { value: 365, label: m.common_one_year() },
 ] as const;
 const adminDays = [
-  { value: 1, label: '1 天' },
-  { value: 7, label: '7 天' },
-  { value: 30, label: '30 天' },
+  { value: 1, label: m.common_days({ count: 1 }) },
+  { value: 7, label: m.common_days({ count: 7 }) },
+  { value: 30, label: m.common_days({ count: 30 }) },
 ] as const;
 
 /** Password, login lifetimes, login locks and the access log. */
@@ -31,32 +32,29 @@ export function SecuritySection() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">帳號安全</h2>
+      <h2 className="text-xl font-semibold">{m.security_title()}</h2>
       <dl className="grid grid-cols-[120px_1fr] gap-y-3 text-fg-muted">
-        <dt>密碼與裝置</dt>
+        <dt>{m.security_password()}</dt>
         <dd>
           <Link to="/account" className="text-fg underline underline-offset-4">
-            改密碼、看登入中的裝置、兩步驟驗證
+            {m.security_password_link()}
           </Link>
         </dd>
-        <dt>登入有效期</dt>
+        <dt>{m.security_lifetime()}</dt>
         <dd>
           <Lifetimes />
         </dd>
-        <dt>存取紀錄</dt>
+        <dt>{m.security_activity()}</dt>
         <dd>
           <Link to="/admin/activity" className="text-fg underline underline-offset-4">
-            誰在什麼時候登入、看了或下載了什麼
+            {m.security_activity_link()}
           </Link>
         </dd>
-        <dt>登入封鎖</dt>
+        <dt>{m.security_locks()}</dt>
         <dd className="flex flex-col gap-3">
-          <span>
-            從外網登入時，同一個位址或帳號連續錯 5 次會鎖 1 分鐘，之後每錯一次時間加倍（位址最多 1 小時，帳號最多 15
-            分鐘）。這台電腦、家中網路和 Tailscale 不會被鎖。
-          </span>
+          <span>{m.security_locks_rule()}</span>
           {locks.length === 0 ? (
-            <span className="text-fg-subtle">目前沒有被鎖住的位址或帳號。</span>
+            <span className="text-fg-subtle">{m.security_no_locks()}</span>
           ) : (
             <ul className="flex flex-col">
               {locks.map((l) => (
@@ -65,9 +63,9 @@ export function SecuritySection() {
                   className="flex items-center gap-3 border-b border-line-soft py-2 last:border-b-0"
                 >
                   <span className="flex-1 text-fg">
-                    {l.kind === 'ip' ? '位址 ' : '帳號 '}
+                    {l.kind === 'ip' ? m.security_lock_ip() : m.security_lock_account()}{' '}
                     <span className="font-mono text-[13px]">{l.value}</span>
-                    <span className="text-fg-subtle"> · 到 {formatWhen(l.until)}</span>
+                    <span className="text-fg-subtle">{m.security_lock_until({ when: formatWhen(l.until) })}</span>
                   </span>
                   <Button
                     size="sm"
@@ -75,7 +73,7 @@ export function SecuritySection() {
                     disabled={lift.isPending}
                     onClick={() => lift.mutate({ body: { kind: l.kind, value: l.value } })}
                   >
-                    解除
+                    {m.security_unlock()}
                   </Button>
                 </li>
               ))}
@@ -103,20 +101,20 @@ function Lifetimes() {
 
   return (
     <div className="flex flex-col gap-3">
-      <span>多久沒來就要重新登入。每天有用到就重新計算；改短會立刻套用到已登入的裝置。</span>
+      <span>{m.security_lifetime_intro()}</span>
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] text-fg-subtle">朋友</span>
+        <span className="text-[13px] text-fg-subtle">{m.security_friend()}</span>
         <Pills
-          label="朋友的登入有效期"
+          label={m.security_friend_lifetime()}
           options={friendDays}
           value={data.friendDays}
           onChange={(v) => pick({ friendDays: v })}
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] text-fg-subtle">管理者</span>
+        <span className="text-[13px] text-fg-subtle">{m.security_admin()}</span>
         <Pills
-          label="管理者的登入有效期"
+          label={m.security_admin_lifetime()}
           options={adminDays}
           value={data.adminDays}
           onChange={(v) => pick({ adminDays: v })}

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { daysUntil, formatDate, formatWhen } from '@/lib/format';
+import { m } from '@/paraglide/messages';
 
 // While a certificate is being requested, look again every few seconds.
 export const networkQuery = $api.queryOptions('get', '/admin/network', undefined, {
@@ -35,11 +36,8 @@ export function NetworkSection() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">網路與分享</h2>
-        <p className="text-fg-subtle">
-          朋友從外面用這個網址連進來。路由器要把 TCP 443 轉到這台電腦，不用開 80；憑證由 hako 自動向 Let’s Encrypt
-          申請和續期。
-        </p>
+        <h2 className="text-xl font-semibold">{m.network_title()}</h2>
+        <p className="text-fg-subtle">{m.network_intro()}</p>
       </div>
       <form
         className="flex flex-col gap-4"
@@ -49,41 +47,47 @@ export function NetworkSection() {
         }}
       >
         <Field
-          label="對外網址"
+          label={m.network_host()}
           mono
-          placeholder="例如 hako.asuscomm.com"
+          placeholder={m.network_host_placeholder()}
           value={host}
           onValueChange={setHost}
           error={save.isError ? errorMessage(save.error) : undefined}
-          hint="填路由器的 DDNS 主機名稱，不用加 https://。邀請、重設密碼和分享連結都會用這個網址。"
+          hint={m.network_host_hint()}
         />
         {changed && (
           <div className="flex gap-2">
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? '儲存中…' : network.host && !host.trim() ? '關閉對外網址' : '儲存'}
+              {save.isPending
+                ? m.common_saving()
+                : network.host && !host.trim()
+                  ? m.network_turn_off()
+                  : m.common_save()}
             </Button>
             <Button variant="outline" onClick={() => setHost(network.host)}>
-              還原
+              {m.common_revert()}
             </Button>
           </div>
         )}
       </form>
 
       <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
-        <dt>HTTPS 連接埠</dt>
-        <dd className={cn(network.listenError ? 'text-accent' : 'text-fg')}>{network.listenError || '已開啟'}</dd>
-        <dt>憑證</dt>
+        <dt>{m.network_port()}</dt>
+        <dd className={cn(network.listenError ? 'text-accent' : 'text-fg')}>
+          {network.listenError || m.network_port_open()}
+        </dd>
+        <dt>{m.network_cert()}</dt>
         <dd className="text-fg">
           <CertStatus network={network} />
         </dd>
-        <dt>後台</dt>
-        <dd className="text-fg">只能從這台電腦、家中網路或 Tailscale 開啟（固定，不能改）</dd>
+        <dt>{m.network_admin()}</dt>
+        <dd className="text-fg">{m.network_admin_rule()}</dd>
       </dl>
 
       {network.host && (
         <div className="flex flex-col gap-3">
           <Button variant="outline" className="self-start" disabled={test.isPending} onClick={() => test.mutate({})}>
-            {test.isPending ? '測試中…' : '測試連線'}
+            {test.isPending ? m.network_testing() : m.network_test()}
           </Button>
           {test.isError && (
             <p role="alert" className="text-accent">
@@ -94,19 +98,19 @@ export function NetworkSection() {
             <ul className="flex flex-col gap-1.5 rounded-lg bg-surface px-4 py-3 text-fg-muted">
               <li>
                 {test.data.resolveError
-                  ? `找不到 ${network.host}：${test.data.resolveError}`
-                  : `${network.host} 指向 ${test.data.addresses.join('、')}`}
+                  ? m.network_not_found({ host: network.host, error: test.data.resolveError })
+                  : m.network_points_to({
+                      host: network.host,
+                      addresses: test.data.addresses.join(m.list_separator()),
+                    })}
               </li>
               {!test.data.resolveError && (
                 <li className={test.data.reached ? 'text-ok' : 'text-accent'}>
-                  {test.data.reached ? '從這台電腦用 HTTPS 連得上，憑證有效。' : `連不上：${test.data.connectError}`}
+                  {test.data.reached ? m.network_reached() : m.network_unreachable({ error: test.data.connectError })}
                 </li>
               )}
               {!test.data.reached && !test.data.resolveError && (
-                <li className="text-[13px] text-fg-subtle">
-                  有些路由器不支援從家裡連自己的外部網址，所以這裡失敗不一定代表朋友連不到；可以用手機關掉 Wi-Fi
-                  再開一次網址確認。
-                </li>
+                <li className="text-[13px] text-fg-subtle">{m.network_hairpin()}</li>
               )}
             </ul>
           )}
@@ -119,11 +123,11 @@ export function NetworkSection() {
 type Network = components['schemas']['Network'];
 
 function CertStatus({ network }: { network: Network }) {
-  if (!network.host) return <span className="text-fg-muted">還沒設定對外網址</span>;
+  if (!network.host) return <span className="text-fg-muted">{m.network_no_host()}</span>;
   if (network.certExpires) {
     return (
       <span>
-        有效到 {formatDate(network.certExpires)}（還有 {daysUntil(network.certExpires)} 天，會自動續期）
+        {m.network_cert_valid({ date: formatDate(network.certExpires), days: daysUntil(network.certExpires) })}
         {network.certIssuer && <span className="text-fg-subtle"> · {network.certIssuer}</span>}
       </span>
     );
@@ -131,10 +135,13 @@ function CertStatus({ network }: { network: Network }) {
   if (network.lastError) {
     return (
       <span className="text-accent">
-        申請失敗（{network.lastErrorAt ? formatWhen(network.lastErrorAt) : ''}）：{network.lastError}
+        {m.network_cert_failed({
+          when: network.lastErrorAt ? formatWhen(network.lastErrorAt) : '',
+          error: network.lastError,
+        })}
       </span>
     );
   }
-  if (network.listenError) return <span className="text-fg-muted">HTTPS 連接埠沒開，無法申請</span>;
-  return <span className="text-fg-muted">申請中…</span>;
+  if (network.listenError) return <span className="text-fg-muted">{m.network_cert_no_port()}</span>;
+  return <span className="text-fg-muted">{m.network_cert_pending()}</span>;
 }

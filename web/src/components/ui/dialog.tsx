@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { m } from '@/paraglide/messages';
 
 type DialogProps = {
   open: boolean;
@@ -29,7 +30,7 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
           <h2 className="flex-1 text-xl font-semibold">{title}</h2>
           <button
             type="button"
-            aria-label="關閉"
+            aria-label={m.common_close()}
             onClick={onClose}
             className="grid size-8 cursor-pointer place-items-center rounded-md text-lg text-fg-subtle hover:bg-hover"
           >

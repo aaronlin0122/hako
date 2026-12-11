@@ -4,6 +4,8 @@ import { $api, type ContinueItem, type User } from '@/api/client';
 import { Poster } from './Poster';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { continueLabel, episodeSummary, watchedFraction } from './progress';
+import { ParaglideMessage } from '@inlang/paraglide-js-react';
+import { m } from '@/paraglide/messages';
 
 /** The bookshelf: where you left off, then one shelf per broadcast season. */
 export function HomePage({ user }: { user: User }) {
@@ -12,17 +14,22 @@ export function HomePage({ user }: { user: User }) {
   if (data.shelves.length === 0) {
     return (
       <main className="mx-auto flex max-w-[1240px] flex-col gap-3 px-6 pt-16 pb-24 md:px-12">
-        <h1 className="text-[28px] font-bold">媒體庫還是空的</h1>
+        <h1 className="text-[28px] font-bold">{m.home_empty_title()}</h1>
         {user.role === 'admin' ? (
           <p className="max-w-[560px] leading-relaxed text-fg-muted">
-            到
-            <Link to="/admin/import" className="mx-1 underline underline-offset-4 hover:text-fg">
-              後台的匯入
-            </Link>
-            加入第一部作品。
+            <ParaglideMessage
+              message={m.home_empty_admin}
+              markup={{
+                link: ({ children }) => (
+                  <Link to="/admin/import" className="mx-1 underline underline-offset-4 hover:text-fg">
+                    {children}
+                  </Link>
+                ),
+              }}
+            />
           </p>
         ) : (
-          <p className="text-fg-muted">還沒有放進任何作品，晚點再來看看。</p>
+          <p className="text-fg-muted">{m.home_empty_friend()}</p>
         )}
       </main>
     );
@@ -35,7 +42,7 @@ export function HomePage({ user }: { user: User }) {
         <section key={shelf.key || 'other'} className="flex flex-col gap-[18px]">
           <div className="flex items-baseline gap-3 border-b border-line pb-2.5">
             <h2 className="text-xl font-semibold">{shelf.label}</h2>
-            <span className="text-fg-subtle">{shelf.works.length} 部</span>
+            <span className="text-fg-subtle">{m.anime_work_count({ count: shelf.works.length })}</span>
           </div>
           <div className="-mx-1 flex gap-6 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
             {shelf.works.map((w) => (
@@ -70,10 +77,11 @@ function ContinueWatching({ items }: { items: ContinueItem[] }) {
   const watch = { workId: item.work.id, episodeId: item.episode.id };
 
   return (
-    <section aria-label="繼續觀看" className="flex flex-wrap items-center gap-12">
+    <section aria-label={m.anime_continue()} className="flex flex-wrap items-center gap-12">
       <div className="flex flex-[1_1_340px] flex-col gap-3.5">
         <span className="text-[13px] tracking-[0.04em] text-fg-subtle">
-          繼續觀看{items.length > 1 && ` · ${index + 1} / ${items.length}`}
+          {m.anime_continue()}
+          {items.length > 1 && ` · ${index + 1} / ${items.length}`}
         </span>
         <h1 className="text-[44px] leading-[1.15] font-bold tracking-[-0.01em]">{item.work.title}</h1>
         <span className="text-[15px] text-fg-muted">
@@ -86,20 +94,20 @@ function ContinueWatching({ items }: { items: ContinueItem[] }) {
             params={watch}
             className="rounded-lg bg-primary px-[18px] py-2.5 font-medium text-on-primary hover:opacity-90"
           >
-            {item.position > 0 ? '繼續播放' : '開始播放'}
+            {item.position > 0 ? m.anime_play_resume() : m.anime_play_start()}
           </Link>
           <Link
             to="/works/$workId"
             params={{ workId: watch.workId }}
             className="rounded-lg px-3.5 py-2.5 hover:bg-hover"
           >
-            作品頁
+            {m.anime_work_page()}
           </Link>
         </div>
         {items.length > 1 && (
           <div className="mt-3 flex gap-1.5">
-            <RoundButton label="上一部" onClick={() => step(-1)} path="M15 5l-7 7 7 7" />
-            <RoundButton label="下一部" onClick={() => step(1)} path="M9 5l7 7-7 7" />
+            <RoundButton label={m.anime_prev()} onClick={() => step(-1)} path="M15 5l-7 7 7 7" />
+            <RoundButton label={m.anime_next()} onClick={() => step(1)} path="M9 5l7 7-7 7" />
           </div>
         )}
       </div>

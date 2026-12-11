@@ -7,3 +7,4 @@ web/src/routeTree.gen.ts
 /dist/
 *.log
 .env*
+web/src/paraglide/

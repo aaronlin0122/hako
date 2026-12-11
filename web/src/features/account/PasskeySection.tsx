@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths, statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,8 @@ import { Field } from '@/components/ui/field';
 import { formatWhen } from '@/lib/format';
 import { createPasskey, passkeyError, passkeysSupported } from '@/lib/passkey';
 import { deviceName } from './device';
+import { ParaglideMessage } from '@inlang/paraglide-js-react';
+import { m } from '@/paraglide/messages';
 
 export const passkeysQuery = $api.queryOptions('get', '/auth/passkeys');
 
@@ -21,10 +23,8 @@ export function PasskeySection() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">通行金鑰</h2>
-        <p className="text-fg-subtle">
-          用手機或電腦的指紋、臉部辨識或螢幕鎖登入，不用打密碼，也不用兩步驟驗證碼。每把金鑰只能在加入它的網址上使用。
-        </p>
+        <h2 className="text-xl font-semibold">{m.passkey_title()}</h2>
+        <p className="text-fg-subtle">{m.passkey_intro()}</p>
       </div>
       {data.passkeys.length > 0 && (
         <ul className="flex flex-col">
@@ -33,8 +33,8 @@ export function PasskeySection() {
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="font-medium">{p.name}</span>
                 <span className="text-[13px] text-fg-subtle">
-                  {p.site} · {formatWhen(p.createdAt)}加入 ·{' '}
-                  {p.lastUsedAt ? `最後使用 ${formatWhen(p.lastUsedAt)}` : '還沒用過'}
+                  {m.passkey_added({ site: p.site, date: formatWhen(p.createdAt) })} ·{' '}
+                  {p.lastUsedAt ? m.passkey_last_used({ date: formatWhen(p.lastUsedAt) }) : m.passkey_never_used()}
                 </span>
               </div>
               <Button
@@ -43,7 +43,7 @@ export function PasskeySection() {
                 disabled={remove.isPending && remove.variables.params.path.id === p.id}
                 onClick={() => remove.mutate({ params: { path: { id: p.id } } })}
               >
-                移除
+                {m.passkey_remove()}
               </Button>
             </li>
           ))}
@@ -91,9 +91,9 @@ function AddPasskey({ site }: { site: string }) {
       }}
     >
       <div className="flex items-end gap-2">
-        <Field label="這把金鑰的名稱" className="flex-1" maxLength={40} value={name} onValueChange={setName} />
+        <Field label={m.passkey_name()} className="flex-1" maxLength={40} value={name} onValueChange={setName} />
         <Button type="submit" className="h-11" disabled={busy || !name.trim()}>
-          {busy ? '等待裝置…' : '新增通行金鑰'}
+          {busy ? m.passkey_waiting() : m.passkey_add()}
         </Button>
       </div>
       {error ? (
@@ -101,9 +101,18 @@ function AddPasskey({ site }: { site: string }) {
           {error}
         </span>
       ) : (
-        <span className="text-[12.5px] text-fg-subtle">會加在 {site} 上。</span>
+        <span className="text-[12.5px] text-fg-subtle">{m.passkey_add_where({ site })}</span>
       )}
     </form>
+  );
+}
+
+/** A link to the account page at another address. */
+function accountLink(base: string) {
+  return ({ children }: { children?: ReactNode }) => (
+    <a href={`${base}/account`} className="text-fg underline underline-offset-4">
+      {children}
+    </a>
   );
 }
 
@@ -115,26 +124,18 @@ function NotHere() {
     status?.origin === 'loopback' ? `http://localhost${window.location.port ? `:${window.location.port}` : ''}` : '';
   return (
     <p className="text-fg-muted">
-      這個網址不能使用通行金鑰（瀏覽器只允許 https 網址和 localhost）。
+      {m.passkey_not_here()}
       {local && (
-        <>
-          在這台電腦可以改用{' '}
-          <a href={`${local}/account`} className="text-fg underline underline-offset-4">
-            {local}
-          </a>{' '}
-          開啟。
-        </>
+        <ParaglideMessage message={m.passkey_try_local} inputs={{ url: local }} markup={{ link: accountLink(local) }} />
       )}
       {publicUrl ? (
-        <>
-          請從{' '}
-          <a href={`${publicUrl}/account`} className="text-fg underline underline-offset-4">
-            {publicUrl}
-          </a>{' '}
-          開啟 hako 再加入。
-        </>
+        <ParaglideMessage
+          message={m.passkey_try_public}
+          inputs={{ url: publicUrl }}
+          markup={{ link: accountLink(publicUrl) }}
+        />
       ) : (
-        '設定對外網址後，從對外網址開啟 hako 就能加入。'
+        m.passkey_set_public()
       )}
     </p>
   );

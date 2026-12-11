@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite-plus';
@@ -16,7 +17,20 @@ const keepDist: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss(), keepDist],
+  plugins: [
+    // Messages live in messages/<locale>.json and compile to src/paraglide.
+    // Only Traditional Chinese for now; the locale a visitor gets is kept in
+    // the browser, then their language, then zh-TW.
+    paraglideVitePlugin({
+      project: './project.inlang',
+      outdir: './src/paraglide',
+      strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
+    }),
+    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+    keepDist,
+  ],
   resolve: {
     alias: { '@': resolve(import.meta.dirname, 'src') },
   },
@@ -29,12 +43,12 @@ export default defineConfig({
     emptyOutDir: true,
   },
   fmt: {
-    ignorePatterns: ['dist/**', 'src/routeTree.gen.ts'],
+    ignorePatterns: ['dist/**', 'src/routeTree.gen.ts', 'src/paraglide/**'],
     singleQuote: true,
     printWidth: 120,
   },
   lint: {
-    ignorePatterns: ['dist/**', 'src/routeTree.gen.ts', 'src/api/schema.gen.ts'],
+    ignorePatterns: ['dist/**', 'src/routeTree.gen.ts', 'src/api/schema.gen.ts', 'src/paraglide/**'],
     options: { typeAware: true, typeCheck: true },
   },
 });

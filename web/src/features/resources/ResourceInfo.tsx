@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
+import { m } from '@/paraglide/messages';
 
 /** The facts next to the cover: 大小, 檔案, 分享者, 新增. */
 export function Facts({ rows }: { rows: [string, ReactNode][] }) {
@@ -28,9 +29,9 @@ type FileListProps = {
 export function FileList({ files, href, actions }: FileListProps) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-semibold">檔案</h2>
+      <h2 className="font-semibold">{m.resource_files()}</h2>
       {files.length === 0 ? (
-        <p className="text-fg-subtle">還沒有檔案。</p>
+        <p className="text-fg-subtle">{m.resource_no_files()}</p>
       ) : (
         <ul className="flex flex-col">
           {files.map((f) => (
@@ -38,7 +39,7 @@ export function FileList({ files, href, actions }: FileListProps) {
               <span className="min-w-0 flex-1 break-all">{f.name}</span>
               <span className="text-[13px] text-fg-subtle tabular-nums">{formatBytes(f.size)}</span>
               <a href={href(f)} download className="text-[13px] font-medium hover:underline">
-                下載
+                {m.resource_download()}
               </a>
               {actions?.(f)}
             </li>
@@ -53,7 +54,7 @@ export function Description({ text }: { text: string }) {
   if (!text) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-semibold">說明</h2>
+      <h2 className="font-semibold">{m.resource_description()}</h2>
       <p className="whitespace-pre-wrap text-fg-muted">{text}</p>
     </section>
   );
@@ -68,7 +69,7 @@ export function ZipLink({ href, disabled }: { href: string; disabled: boolean })
       download
       className="inline-flex h-10 items-center rounded-lg bg-primary px-4 font-medium text-on-primary hover:opacity-90"
     >
-      全部下載
+      {m.resource_download_all()}
     </a>
   );
 }

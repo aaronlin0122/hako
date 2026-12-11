@@ -1,5 +1,6 @@
 import { Menu, useQualityOptions } from '@videojs/react';
 import type { ReactNode } from 'react';
+import { m } from '@/paraglide/messages';
 
 export const SUBTITLES_OFF = 'off';
 
@@ -18,12 +19,12 @@ type SettingsMenuProps = {
 export function SettingsMenu({ subtitles, subtitle, onSubtitle, audio, audioValue, onAudio }: SettingsMenuProps) {
   const quality = useQualityOptions();
   const hasQuality = quality?.state.availability === 'available';
-  const subtitleChoices = [{ value: SUBTITLES_OFF, label: '關閉' }, ...subtitles];
+  const subtitleChoices = [{ value: SUBTITLES_OFF, label: m.player_subtitles_off() }, ...subtitles];
 
   return (
     <Menu.Root side="top" align="end">
       <Menu.Trigger
-        aria-label="設定"
+        aria-label={m.player_settings()}
         render={
           <button
             type="button"
@@ -40,7 +41,7 @@ export function SettingsMenu({ subtitles, subtitle, onSubtitle, audio, audioValu
         <Menu.Content className="flex flex-col">
           {hasQuality && (
             <Submenu
-              title="畫質"
+              title={m.player_quality()}
               value={quality.value}
               valueLabel={quality.selectedLabel}
               choices={quality.options.map((o) => ({ value: o.value, label: o.label }))}
@@ -49,7 +50,7 @@ export function SettingsMenu({ subtitles, subtitle, onSubtitle, audio, audioValu
           )}
           {subtitles.length > 0 && (
             <Submenu
-              title="字幕"
+              title={m.player_subtitles()}
               value={subtitle}
               valueLabel={subtitleChoices.find((c) => c.value === subtitle)?.label ?? ''}
               choices={subtitleChoices}
@@ -58,7 +59,7 @@ export function SettingsMenu({ subtitles, subtitle, onSubtitle, audio, audioValu
           )}
           {audio.length > 1 && (
             <Submenu
-              title="音軌"
+              title={m.player_audio()}
               value={audioValue}
               valueLabel={audio.find((c) => c.value === audioValue)?.label ?? ''}
               choices={audio}

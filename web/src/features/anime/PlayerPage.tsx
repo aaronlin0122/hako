@@ -6,6 +6,7 @@ import { invalidatePaths } from '@/api/queries';
 import { cn } from '@/lib/cn';
 import { formatEpisode } from '@/lib/format';
 import { PlayerStage } from './player/PlayerStage';
+import { m } from '@/paraglide/messages';
 
 type PlayerPageProps = { workId: number; episodeId: number; fromStart: boolean };
 
@@ -67,7 +68,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
   if (!episode?.available) {
     return (
       <PlayerShell title={work.title} subtitle="" workId={workId}>
-        <p className="p-6 text-player-muted">這一集還沒有檔案。</p>
+        <p className="p-6 text-player-muted">{m.player_no_file()}</p>
       </PlayerShell>
     );
   }
@@ -95,7 +96,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
                   <Link
                     to="/watch/$workId/$episodeId"
                     params={{ workId, episodeId: next.id }}
-                    aria-label="下一集"
+                    aria-label={m.player_next()}
                     className="grid size-10 place-items-center rounded-md hover:bg-white/10"
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -118,22 +119,20 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
             />
           ) : (
             <div className="grid aspect-video place-items-center rounded-lg bg-black p-8 text-center text-player-muted">
-              {playback.error ? errorMessage(playback.error) : '準備中…'}
+              {playback.error ? errorMessage(playback.error) : m.common_preparing()}
             </div>
           )}
-          <p className="mx-0.5 mt-3.5 text-[13px] text-player-muted">
-            空白鍵暫停 · ← → 快轉 10 秒 · F 全螢幕 · 字幕和畫質在右下角的設定
-          </p>
+          <p className="mx-0.5 mt-3.5 text-[13px] text-player-muted">{m.player_keys()}</p>
         </div>
 
         {panel && (
           <aside
-            aria-label="集數"
+            aria-label={m.anime_episode_list()}
             className="flex max-w-[360px] flex-[1_1_300px] flex-col gap-1 self-start rounded-lg bg-player-panel p-3"
           >
             <div className="flex justify-between px-1.5 pt-1 pb-2.5">
-              <span className="font-semibold">集數</span>
-              <span className="text-[13px] text-player-muted">{playable.length} 集可看</span>
+              <span className="font-semibold">{m.anime_episode_list()}</span>
+              <span className="text-[13px] text-player-muted">{m.player_playable({ count: playable.length })}</span>
             </div>
             {playable.map((e) => (
               <Link
@@ -149,7 +148,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
                   {Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : e.number}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{e.title || formatEpisode(e.number)}</span>
-                <span className="text-xs text-player-muted">{e.finished ? '看完' : ''}</span>
+                <span className="text-xs text-player-muted">{e.finished ? m.player_finished() : ''}</span>
               </Link>
             ))}
           </aside>
@@ -176,7 +175,7 @@ function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, childr
           <Link
             to="/works/$workId"
             params={{ workId }}
-            aria-label="返回作品頁"
+            aria-label={m.player_back()}
             className="grid size-9 place-items-center rounded-md hover:bg-white/10"
           >
             <svg
@@ -201,7 +200,7 @@ function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, childr
             onClick={onTogglePanel}
             className="cursor-pointer rounded-md px-3 py-2 hover:bg-white/10"
           >
-            {panelOpen ? '收起集數' : '集數'}
+            {panelOpen ? m.player_hide_episodes() : m.anime_episode_list()}
           </button>
         )}
       </div>

@@ -5,13 +5,14 @@ import { ChooseFiles } from './ChooseFiles';
 import { ChooseWork } from './ChooseWork';
 import { ImportProgress } from './ImportProgress';
 import { keywordFromPath } from './keyword';
+import { m } from '@/paraglide/messages';
 
 type Step =
   | { at: 'work' }
   | { at: 'files'; subject: BangumiSubject }
   | { at: 'progress'; workId: number; jobId: number; title: string };
 
-const steps = ['選擇作品', '選擇檔案', '開始匯入'] as const;
+const steps = [m.import_step_work(), m.import_step_files(), m.import_step_start()];
 
 /** Import anime in three steps: pick the Bangumi work, the files, then watch it run. */
 export function ImportPage({ source }: { source?: string }) {
@@ -21,7 +22,7 @@ export function ImportPage({ source }: { source?: string }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
-        <h1 className="text-xl font-semibold">匯入動漫</h1>
+        <h1 className="text-xl font-semibold">{m.admin_tab_import()}</h1>
         <ol className="flex gap-6">
           {steps.map((label, i) => (
             <li

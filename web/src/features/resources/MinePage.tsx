@@ -4,8 +4,14 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from './categories';
+import { m } from '@/paraglide/messages';
 
-const statusLabel = { draft: '草稿', pending: '待審核', published: '已公開', rejected: '沒有通過' } as const;
+const statusLabel = {
+  draft: m.status_draft(),
+  pending: m.status_pending(),
+  published: m.status_published(),
+  rejected: m.status_rejected(),
+} as const;
 
 /** The viewer's own uploads with their review status and the quota they use. */
 export function MinePage() {
@@ -13,13 +19,13 @@ export function MinePage() {
   return (
     <main className="mx-auto flex max-w-[880px] flex-col gap-7 px-6 pt-4 pb-24">
       <Link to="/resources" className="self-start text-fg-subtle hover:text-fg">
-        ← 資源
+        {m.back_to_resources()}
       </Link>
-      <h1 className="text-[28px] font-bold">我的上傳</h1>
+      <h1 className="text-[28px] font-bold">{m.mine_title()}</h1>
       {data.quotaBytes > 0 && (
         <div className="flex flex-col gap-2">
           <div className="flex justify-between text-fg-muted">
-            <span>上傳容量</span>
+            <span>{m.mine_quota()}</span>
             <span className="tabular-nums">
               {formatBytes(data.usedBytes)} / {formatBytes(data.quotaBytes)}
             </span>
@@ -28,7 +34,7 @@ export function MinePage() {
         </div>
       )}
       {data.resources.length === 0 ? (
-        <p className="py-12 text-center text-fg-subtle">還沒有上傳過東西。</p>
+        <p className="py-12 text-center text-fg-subtle">{m.mine_empty()}</p>
       ) : (
         <ul className="flex flex-col">
           {data.resources.map((r) => (
@@ -56,10 +62,11 @@ function Row({ r }: { r: ResourceCard }) {
           </span>
         </div>
         <span className="text-[13px] text-fg-subtle">
-          {categoryLabel(r.category)} · {formatBytes(r.sizeBytes)} · {r.fileCount} 個檔案 · {formatWhen(r.updatedAt)}
+          {categoryLabel(r.category)} · {formatBytes(r.sizeBytes)} · {m.resource_file_count({ count: r.fileCount })} ·{' '}
+          {formatWhen(r.updatedAt)}
         </span>
         {r.status === 'rejected' && r.rejectReason && (
-          <span className="text-[13px] text-accent">原因：{r.rejectReason}</span>
+          <span className="text-[13px] text-accent">{m.mine_reason({ reason: r.rejectReason })}</span>
         )}
       </Link>
     </li>

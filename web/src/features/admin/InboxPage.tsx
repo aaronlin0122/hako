@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from '@/features/resources/categories';
 import type { components } from '@/api/schema.gen';
+import { m } from '@/paraglide/messages';
 
 type Entry = components['schemas']['InboxEntry'];
 
@@ -26,13 +27,11 @@ export function InboxPage() {
   return (
     <div className="flex max-w-[960px] flex-col gap-8">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">待整理</h1>
-        <p className="text-fg-subtle">
-          直接放進媒體庫 anime 或 files 資料夾、還沒變成作品或資源的東西。整理時會移到正確的位置，不多佔空間。
-        </p>
+        <h1 className="text-xl font-semibold">{m.admin_tab_inbox()}</h1>
+        <p className="text-fg-subtle">{m.inbox_intro()}</p>
       </div>
       {waiting.length === 0 ? (
-        <p className="py-8 text-fg-subtle">沒有要整理的東西。</p>
+        <p className="py-8 text-fg-subtle">{m.inbox_empty()}</p>
       ) : (
         <ul className="flex flex-col">
           {waiting.map((e) => (
@@ -48,7 +47,9 @@ export function InboxPage() {
             onClick={() => setShowSkipped((v) => !v)}
             className="cursor-pointer self-start text-fg-muted hover:text-fg"
           >
-            {showSkipped ? '收起' : '顯示'}已略過的 {skipped.length} 項
+            {showSkipped
+              ? m.inbox_hide_skipped({ count: skipped.length })
+              : m.inbox_show_skipped({ count: skipped.length })}
           </button>
           {showSkipped && (
             <ul className="flex flex-col">
@@ -71,15 +72,25 @@ function Row({ e }: { e: Entry }) {
   const skip = $api.useMutation('put', '/admin/inbox/skipped', {
     onSettled: () => invalidatePaths(queryClient, '/admin/inbox'),
   });
-  const where = e.kind === 'anime' ? '動漫' : e.category ? `資源 · ${categoryLabel(e.category)}` : '資源';
-  const details = [where, e.isDir ? `${e.files} 個檔案` : '單一檔案', formatBytes(e.size), formatWhen(e.modifiedAt)];
+  const where =
+    e.kind === 'anime'
+      ? m.nav_anime()
+      : e.category
+        ? m.inbox_resource_in({ category: categoryLabel(e.category) })
+        : m.nav_resources();
+  const details = [
+    where,
+    e.isDir ? m.resource_file_count({ count: e.files }) : m.inbox_single_file(),
+    formatBytes(e.size),
+    formatWhen(e.modifiedAt),
+  ];
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-soft py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-mono text-[14px] break-all">{e.path}</span>
         <span className="text-[13px] text-fg-subtle">{details.join(' · ')}</span>
-        {e.settling && <span className="text-[13px] text-accent">還在變動，可能正在複製進來；等一分鐘再整理。</span>}
+        {e.settling && <span className="text-[13px] text-accent">{m.inbox_settling()}</span>}
         {skip.isError && (
           <span role="alert" className="text-[13px] text-accent">
             {errorMessage(skip.error)}
@@ -93,7 +104,7 @@ function Row({ e }: { e: Entry }) {
           disabled={skip.isPending}
           onClick={() => skip.mutate({ body: { path: e.path, skipped: false } })}
         >
-          不再略過
+          {m.inbox_unskip()}
         </Button>
       ) : (
         <>
@@ -103,19 +114,19 @@ function Row({ e }: { e: Entry }) {
             disabled={skip.isPending}
             onClick={() => skip.mutate({ body: { path: e.path, skipped: true } })}
           >
-            略過
+            {m.inbox_skip()}
           </Button>
           {e.settling ? (
             <Button size="sm" variant="outline" disabled>
-              {e.kind === 'anime' ? '匯入動漫' : '加入資源'}
+              {e.kind === 'anime' ? m.admin_tab_import() : m.admin_tab_resources()}
             </Button>
           ) : e.kind === 'anime' ? (
             <Link to="/admin/import" search={{ source: e.source }} className={linkButton}>
-              匯入動漫
+              {m.admin_tab_import()}
             </Link>
           ) : (
             <Link to="/admin/resources" search={{ source: e.source, category: e.category }} className={linkButton}>
-              加入資源
+              {m.admin_tab_resources()}
             </Link>
           )}
         </>

@@ -3,6 +3,7 @@ import { $api, errorMessage, type BangumiSubject } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatMonth } from '@/lib/format';
+import { m } from '@/paraglide/messages';
 
 /** Step 1: search Bangumi and pick the work. */
 export function ChooseWork({
@@ -32,25 +33,25 @@ export function ChooseWork({
         }}
       >
         <Field
-          label="在 Bangumi 搜尋作品"
-          hint="中文、日文或英文名稱都可以。"
+          label={m.import_search_label()}
+          hint={m.import_search_hint()}
           autoFocus
           value={text}
           onValueChange={setText}
           className="flex-1"
         />
         <Button type="submit" className="mb-[22px] h-11">
-          搜尋
+          {m.common_search()}
         </Button>
       </form>
 
-      {results.isFetching && <p className="text-fg-subtle">搜尋中…</p>}
+      {results.isFetching && <p className="text-fg-subtle">{m.common_searching()}</p>}
       {results.isError && (
         <p role="alert" className="text-accent">
           {errorMessage(results.error)}
         </p>
       )}
-      {results.data?.length === 0 && <p className="text-fg-subtle">找不到「{query}」，換個名稱試試。</p>}
+      {results.data?.length === 0 && <p className="text-fg-subtle">{m.import_search_empty({ query })}</p>}
       {results.data && results.data.length > 0 && (
         <ul className="flex flex-col">
           {results.data.map((r) => (
@@ -72,7 +73,7 @@ export function ChooseWork({
                   {[
                     r.platform,
                     formatMonth(r.airDate),
-                    r.episodes > 0 ? `${r.episodes} 集` : '',
+                    r.episodes > 0 ? m.anime_episodes({ count: r.episodes }) : '',
                     r.originalTitle !== r.title ? r.originalTitle : '',
                   ]
                     .filter(Boolean)
@@ -80,7 +81,7 @@ export function ChooseWork({
                 </span>
               </div>
               <Button variant="outline" size="sm" onClick={() => onChoose(r)}>
-                選擇
+                {m.import_choose()}
               </Button>
             </li>
           ))}

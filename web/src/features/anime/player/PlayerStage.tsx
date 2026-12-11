@@ -17,6 +17,7 @@ import { useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from '
 import type { Playback } from '@/api/client';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
 import { SubtitleLayer } from './SubtitleLayer';
+import { m } from '@/paraglide/messages';
 
 type PlayerStageProps = {
   episodeId: number;
@@ -77,7 +78,7 @@ export function PlayerStage({
       onProgress(e.currentTarget);
       onEnded();
     },
-    onError: () => setError('影片讀不到，檔案可能被移走或刪掉了。'),
+    onError: () => setError(m.player_unreadable()),
   };
   const storyboard = playback.storyboard && (
     <track kind="metadata" label="thumbnails" src={`${base}/storyboard/storyboard.vtt`} default />
@@ -129,7 +130,7 @@ export function PlayerStage({
                 <PlayButton
                   className={button}
                   render={(props, state) => (
-                    <button {...props} aria-label={state.paused ? '播放' : '暫停'}>
+                    <button {...props} aria-label={state.paused ? m.player_play() : m.player_pause()}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                         {state.paused ? <path d="M7 4l13 8-13 8z" /> : <path d="M7 5h3v14H7zM14 5h3v14h-3z" />}
                       </svg>
@@ -152,7 +153,7 @@ export function PlayerStage({
                     setAudio(Number(value));
                   }}
                 />
-                <FullscreenButton className={button} aria-label="全螢幕">
+                <FullscreenButton className={button} aria-label={m.player_fullscreen()}>
                   <svg
                     width="18"
                     height="18"

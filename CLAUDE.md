@@ -12,6 +12,7 @@ A home media server that runs as a Windows service on one always-on PC: an anime
   - `src/features/<feature>`: pages and components for one feature.
   - `src/components/ui`: shared primitives only.
   - `src/api/schema.gen.ts`: generated from the Go server by `pnpm run gen:api`. Never edit by hand.
+  - `messages/zh-TW.json`: every user-facing string, managed by Paraglide JS (`project.inlang/settings.json`). `src/paraglide` is compiled from it on `pnpm install` and by the Vite plugin, and is not committed.
 
 ## Commands
 
@@ -27,7 +28,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o hako.exe ./cmd/hako
 Front end, from `web/`:
 
 ```
-pnpm install
+pnpm install            # also compiles messages into src/paraglide
 pnpm run gen:api        # after changing any API type or route
 pnpm exec vp dev        # proxies /api to a running `go run ./cmd/hako run`
 pnpm exec vp check      # format, lint, type check
@@ -46,6 +47,7 @@ CI runs all of these, plus `staticcheck` and `deadcode` for both GOOS values. A 
 - Front-end code is grouped by feature, not by kind. A component used by one feature lives in that feature's folder.
 - Styles use the design tokens in `web/src/styles.css` (`bg`, `surface`, `fg`, `fg-muted`, `line`, `primary`, `accent`, …). No raw colours in components.
 - User-facing text is Traditional Chinese. Code, comments, identifiers and commit messages are English.
+- No literal UI strings in front-end code: add the message to `web/messages/zh-TW.json` (snake_case key with a feature prefix, `{name}` parameters, `common_` for text several features share) and use `m.key()` from `@/paraglide/messages`. Text with a link or other markup uses `ParaglideMessage`. Dates and numbers format with `getLocale()`. Delete a message when its last use goes. Server error messages are still written in Go.
 - Every API input is validated by huma's schema; the server never trusts the client's checks.
 - Admin endpoints require the admin role **and** a non-public origin (loopback, LAN or Tailscale). Keep both checks when adding one.
 - Secrets (passwords, session and invite tokens, recovery codes) are stored only as hashes. A secret the server must read back (a TOTP key) is sealed with `secret.Box`, never stored plain.

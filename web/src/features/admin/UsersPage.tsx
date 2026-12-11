@@ -7,6 +7,7 @@ import { daysUntil, formatBytes, formatWhen } from '@/lib/format';
 import { initial } from '@/lib/text';
 import { InviteDialog } from './InviteDialog';
 import { UserDialog } from './UserDialog';
+import { m } from '@/paraglide/messages';
 
 export function UsersPage() {
   const [inviting, setInviting] = useState(false);
@@ -15,10 +16,10 @@ export function UsersPage() {
       <section className="flex flex-col gap-4">
         <div className="flex items-end gap-4">
           <div className="flex flex-1 flex-col gap-1">
-            <h1 className="text-xl font-semibold">使用者</h1>
-            <p className="text-fg-subtle">朋友要有邀請連結才能建立帳號。</p>
+            <h1 className="text-xl font-semibold">{m.admin_tab_users()}</h1>
+            <p className="text-fg-subtle">{m.users_intro()}</p>
           </div>
-          <Button onClick={() => setInviting(true)}>邀請朋友</Button>
+          <Button onClick={() => setInviting(true)}>{m.users_invite()}</Button>
         </div>
         <UserTable />
       </section>
@@ -29,10 +30,14 @@ export function UsersPage() {
 }
 
 function permissionSummary(u: AdminUser): string {
-  if (u.role === 'admin') return '全部';
-  const parts = [u.canWatchAnime ? '看動漫' : null, '下載', u.canUpload ? '上傳' : null].filter(Boolean);
-  let text = parts.join('、');
-  if (u.canUpload && u.uploadQuotaBytes > 0) text += `（${formatBytes(u.uploadQuotaBytes)}）`;
+  if (u.role === 'admin') return m.resources_all();
+  const parts = [
+    u.canWatchAnime ? m.perm_watch() : null,
+    m.resource_download(),
+    u.canUpload ? m.new_resource_friend() : null,
+  ].filter(Boolean);
+  let text: string = parts.join(m.list_separator());
+  if (u.canUpload && u.uploadQuotaBytes > 0) text += m.users_quota({ size: formatBytes(u.uploadQuotaBytes) });
   return text;
 }
 
@@ -51,10 +56,10 @@ function UserTable() {
       <table className="w-full min-w-[640px] border-collapse text-left">
         <thead>
           <tr className="border-b border-line text-[13px] text-fg-subtle">
-            <th className="py-2.5 font-medium">名字</th>
-            <th className="py-2.5 font-medium">權限</th>
-            <th className="py-2.5 font-medium">最後登入</th>
-            <th className="py-2.5 font-medium">登入中的裝置</th>
+            <th className="py-2.5 font-medium">{m.users_col_name()}</th>
+            <th className="py-2.5 font-medium">{m.users_col_permissions()}</th>
+            <th className="py-2.5 font-medium">{m.users_col_last_login()}</th>
+            <th className="py-2.5 font-medium">{m.users_col_devices()}</th>
             <th className="py-2.5" />
           </tr>
         </thead>
@@ -72,13 +77,15 @@ function UserTable() {
                   </div>
                 </div>
               </td>
-              <td className="py-3.5 text-fg-muted">{u.disabled ? '已停用' : permissionSummary(u)}</td>
-              <td className="py-3.5 text-fg-muted">{u.lastLoginAt ? formatWhen(u.lastLoginAt) : '還沒登入過'}</td>
+              <td className="py-3.5 text-fg-muted">{u.disabled ? m.users_disabled() : permissionSummary(u)}</td>
+              <td className="py-3.5 text-fg-muted">
+                {u.lastLoginAt ? formatWhen(u.lastLoginAt) : m.users_never_logged_in()}
+              </td>
               <td className="py-3.5 text-fg-muted">{u.activeSessions}</td>
               <td className="py-3.5 text-right">
                 {u.role === 'friend' && (
                   <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>
-                    編輯
+                    {m.common_edit()}
                   </Button>
                 )}
                 {u.role === 'friend' && (
@@ -88,7 +95,7 @@ function UserTable() {
                     disabled={busy?.params.path.id === u.id}
                     onClick={() => (u.disabled ? enable : disable).mutate({ params: { path: { id: u.id } } })}
                   >
-                    {u.disabled ? '重新啟用' : '停用'}
+                    {u.disabled ? m.users_enable() : m.common_disable()}
                   </Button>
                 )}
               </td>
@@ -111,7 +118,7 @@ function PendingInvites() {
   if (invites.length === 0) return null;
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-semibold">還沒用掉的邀請</h2>
+      <h2 className="font-semibold">{m.users_pending_invites()}</h2>
       <ul className="flex flex-col">
         {invites.map((inv) => (
           <PendingInvite key={inv.id} invite={inv} />
@@ -128,15 +135,15 @@ function PendingInvite({ invite }: { invite: Invite }) {
   });
   return (
     <li className="flex items-center gap-4 border-b border-line-soft py-3">
-      <span className="flex-1">{invite.note || '沒有備註'}</span>
-      <span className="text-fg-subtle">{daysUntil(invite.expiresAt)} 天後失效</span>
+      <span className="flex-1">{invite.note || m.users_no_note()}</span>
+      <span className="text-fg-subtle">{m.users_invite_expires({ days: daysUntil(invite.expiresAt) })}</span>
       <Button
         size="sm"
         variant="danger"
         disabled={revoke.isPending}
         onClick={() => revoke.mutate({ params: { path: { id: invite.id } } })}
       >
-        作廢
+        {m.users_revoke()}
       </Button>
     </li>
   );

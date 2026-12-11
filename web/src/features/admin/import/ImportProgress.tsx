@@ -5,6 +5,7 @@ import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { formatBytes } from '@/lib/format';
+import { m } from '@/paraglide/messages';
 
 type ImportProgressProps = { workId: number; jobId: number; title: string; onAgain: () => void };
 
@@ -24,16 +25,20 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
     <div className="flex max-w-[640px] flex-col gap-6">
       <p className="text-[15px]">
         {status === 'done'
-          ? `${title}已加入媒體庫，現在就可以看。`
+          ? m.import_done({ title })
           : status === 'failed'
-            ? `${title}已加入媒體庫，但有些檔案沒有放進去。`
-            : `${title}已加入媒體庫，檔案正在背景放進去。`}
+            ? m.import_failed({ title })
+            : m.import_running({ title })}
       </p>
       <div className="flex flex-col gap-2">
         <div className="flex justify-between text-fg-muted">
-          <span>放進媒體庫</span>
+          <span>{m.progress_placing()}</span>
           <span className="tabular-nums">
-            {status === 'done' ? '完成' : total > 0 ? `${formatBytes(done)} / ${formatBytes(total)}` : '等待中'}
+            {status === 'done'
+              ? m.common_done()
+              : total > 0
+                ? `${formatBytes(done)} / ${formatBytes(total)}`
+                : m.progress_waiting()}
           </span>
         </div>
         <ProgressBar value={status === 'done' ? 1 : total > 0 ? done / total : 0} />
@@ -49,10 +54,10 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
           params={{ workId }}
           className="rounded-lg bg-primary px-4 py-2.5 font-medium text-on-primary hover:opacity-90"
         >
-          打開作品頁
+          {m.import_open_work()}
         </Link>
         <Button variant="ghost" onClick={onAgain}>
-          再匯入一部
+          {m.import_again()}
         </Button>
       </div>
     </div>

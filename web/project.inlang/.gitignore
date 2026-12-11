@@ -1,0 +1,4 @@
+# Inlang keeps a local database next to the settings; only the settings are tracked.
+*
+!settings.json
+!.gitignore

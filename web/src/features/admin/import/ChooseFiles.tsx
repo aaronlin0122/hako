@@ -5,6 +5,7 @@ import { Field } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatMonth } from '@/lib/format';
 import { ModePicker, type Mode } from '../ModePicker';
+import { m } from '@/paraglide/messages';
 
 type Row = PreviewFile & { include: boolean; numberText: string };
 
@@ -65,15 +66,15 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
           <span className="text-[13px] text-fg-subtle">
             {[
               formatMonth(subject.airDate),
-              subject.episodes > 0 ? `${subject.episodes} 集` : '',
-              '海報與簡介會從 Bangumi 帶入',
+              subject.episodes > 0 ? m.anime_episodes({ count: subject.episodes }) : '',
+              m.import_from_bangumi(),
             ]
               .filter(Boolean)
               .join(' · ')}
           </span>
         </div>
         <Button variant="ghost" size="sm" onClick={onBack}>
-          更換作品
+          {m.import_change_work()}
         </Button>
       </div>
 
@@ -85,16 +86,16 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
         }}
       >
         <Field
-          label="在 hako 顯示的名稱"
-          hint="Bangumi 多半是簡體，可以改成繁體。"
+          label={m.import_display_name()}
+          hint={m.import_display_name_hint()}
           value={title}
           onValueChange={setTitle}
         />
         <Field
-          label="來源資料夾（這台電腦上的路徑）"
-          hint="資料夾或單一影片都可以，子資料夾也會找。"
+          label={m.import_source()}
+          hint={m.import_source_hint()}
           mono
-          placeholder="E:\Downloads\[字幕組] 作品名 [1080p]"
+          placeholder={m.import_source_placeholder()}
           value={source}
           onValueChange={setSource}
           error={preview.isError ? errorMessage(preview.error) : undefined}
@@ -105,7 +106,7 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
           disabled={!source.trim() || preview.isPending}
           className="h-11 md:mt-[27px]"
         >
-          {preview.isPending ? '讀取中…' : p ? '重新讀取' : '讀取'}
+          {preview.isPending ? m.common_loading() : p ? m.common_reread() : m.common_read()}
         </Button>
       </form>
 
@@ -113,9 +114,13 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
         <>
           <section className="flex flex-col gap-3">
             <div className="flex items-baseline gap-3">
-              <h2 className="font-semibold">辨識結果</h2>
+              <h2 className="font-semibold">{m.import_result()}</h2>
               <span className="text-fg-subtle">
-                {rows.length} 個影片：{chosen.length} 個要加入，{rows.length - chosen.length} 個略過
+                {m.import_result_count({
+                  total: rows.length,
+                  chosen: chosen.length,
+                  skipped: rows.length - chosen.length,
+                })}
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -123,12 +128,12 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
                 <thead>
                   <tr className="border-b border-line text-[13px] text-fg-subtle">
                     <th className="w-10 py-2.5 font-medium">
-                      <span className="sr-only">加入</span>
+                      <span className="sr-only">{m.import_include()}</span>
                     </th>
-                    <th className="py-2.5 font-medium">原始檔名</th>
-                    <th className="w-28 py-2.5 font-medium">第幾集</th>
-                    <th className="py-2.5 font-medium">字幕</th>
-                    <th className="w-24 py-2.5 text-right font-medium">大小</th>
+                    <th className="py-2.5 font-medium">{m.import_col_file()}</th>
+                    <th className="w-28 py-2.5 font-medium">{m.import_col_episode()}</th>
+                    <th className="py-2.5 font-medium">{m.import_col_subtitles()}</th>
+                    <th className="w-24 py-2.5 text-right font-medium">{m.import_col_size()}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -137,7 +142,7 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
                       <td className="py-2.5">
                         <input
                           type="checkbox"
-                          aria-label={`加入 ${baseName(r.source)}`}
+                          aria-label={m.import_include_file({ name: baseName(r.source) })}
                           checked={r.include}
                           onChange={(e) => update(i, { include: e.target.checked })}
                           className="size-4 accent-primary"
@@ -152,7 +157,7 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
                       <td className="py-2.5">
                         <input
                           inputMode="decimal"
-                          aria-label={`${baseName(r.source)} 是第幾集`}
+                          aria-label={m.import_episode_of({ name: baseName(r.source) })}
                           value={r.numberText}
                           placeholder="—"
                           onChange={(e) => update(i, { numberText: e.target.value, include: true })}
@@ -168,7 +173,7 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
             </div>
             {badNumber && chosen.length > 0 && (
               <p role="alert" className="text-accent">
-                每個要加入的檔案都要填集數，而且不能重複。
+                {m.import_bad_number()}
               </p>
             )}
           </section>
@@ -191,7 +196,7 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
           )}
           <div className="flex gap-2">
             <Button variant="ghost" onClick={onBack}>
-              上一步
+              {m.common_back()}
             </Button>
             <Button
               disabled={chosen.length === 0 || badNumber || start.isPending}
@@ -211,7 +216,7 @@ export function ChooseFiles({ subject, initialSource, onBack, onStarted }: Choos
                 })
               }
             >
-              {start.isPending ? '準備中…' : `匯入 ${chosen.length} 集`}
+              {start.isPending ? m.common_preparing() : m.import_submit({ count: chosen.length })}
             </Button>
           </div>
         </>

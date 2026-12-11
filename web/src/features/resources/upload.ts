@@ -1,4 +1,5 @@
 import { api, errorMessage, type ResourceFile } from '@/api/client';
+import { m } from '@/paraglide/messages';
 
 /** The path a picked file gets inside the resource: its folder too, when a folder was picked. */
 export function uploadName(file: File): string {
@@ -82,7 +83,7 @@ function sendPiece(
         resolve(JSON.parse(xhr.responseText) as Upload);
         return;
       }
-      let detail = `上傳失敗（${xhr.status}）`;
+      let detail: string = m.upload_failed_status({ status: xhr.status });
       try {
         const body = JSON.parse(xhr.responseText) as { detail?: unknown };
         if (typeof body.detail === 'string') detail = body.detail;
@@ -96,7 +97,7 @@ function sendPiece(
       const again = xhr.status === 409 || xhr.status === 400 || xhr.status >= 500;
       reject(again ? new Dropped(detail) : new Error(detail));
     };
-    xhr.onerror = () => reject(new Dropped('連線中斷，請再傳一次'));
+    xhr.onerror = () => reject(new Dropped(m.upload_dropped()));
     xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
     const stop = () => xhr.abort();
     signal.addEventListener('abort', stop, { once: true });

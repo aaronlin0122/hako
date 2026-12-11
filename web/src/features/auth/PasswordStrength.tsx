@@ -1,11 +1,12 @@
 import { cn } from '@/lib/cn';
 import { charCount } from '@/lib/text';
 import { MIN_PASSWORD } from './schemas';
+import { m } from '@/paraglide/messages';
 
 /** Four bars and a sentence about the password's length. */
 export function PasswordStrength({ password }: { password: string }) {
   const n = charCount(password);
-  if (n === 0) return <span className="text-[12.5px] text-fg-subtle">至少 {MIN_PASSWORD} 個字。</span>;
+  if (n === 0) return <span className="text-[12.5px] text-fg-subtle">{m.password_min({ min: MIN_PASSWORD })}</span>;
   const level = n < MIN_PASSWORD ? 1 : n < 16 ? 3 : 4;
   const color = level === 1 ? 'bg-accent' : 'bg-ok';
   return (
@@ -16,7 +17,7 @@ export function PasswordStrength({ password }: { password: string }) {
         ))}
       </span>
       <span className={cn('text-[12.5px]', level === 1 ? 'text-accent' : 'text-fg-subtle')}>
-        {level === 1 ? `還差 ${MIN_PASSWORD - n} 個字（至少 ${MIN_PASSWORD} 個字）。` : `${n} 個字，夠安全。`}
+        {level === 1 ? m.password_short({ missing: MIN_PASSWORD - n, min: MIN_PASSWORD }) : m.password_ok({ count: n })}
       </span>
     </span>
   );

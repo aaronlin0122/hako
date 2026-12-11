@@ -1,9 +1,11 @@
+import { m } from '@/paraglide/messages';
+
 /** "Chrome · Windows" from a User-Agent header; "未知的裝置" when it says nothing useful. */
 export function deviceName(userAgent: string): string {
   const browser = [
     ['Edg/', 'Edge'],
     ['OPR/', 'Opera'],
-    ['SamsungBrowser/', 'Samsung 瀏覽器'],
+    ['SamsungBrowser/', m.device_samsung()],
     ['Firefox/', 'Firefox'],
     ['CriOS/', 'Chrome'],
     ['Chrome/', 'Chrome'],
@@ -19,5 +21,5 @@ export function deviceName(userAgent: string): string {
     [/Linux/, 'Linux'],
   ].find(([re]) => (re as RegExp).test(userAgent))?.[1] as string | undefined;
   const parts = [browser, system].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : '未知的裝置';
+  return parts.length > 0 ? parts.join(' · ') : m.device_unknown();
 }

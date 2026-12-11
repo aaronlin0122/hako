@@ -11,6 +11,7 @@ import { FileUploader } from './FileUploader';
 import { Description, Facts, FileList, ZipLink } from './ResourceInfo';
 import { ResourceForm } from './ResourceForm';
 import { ShareDialog } from './ShareDialog';
+import { m } from '@/paraglide/messages';
 
 const detailQuery = (id: number) => $api.queryOptions('get', '/resources/{id}', { params: { path: { id } } });
 
@@ -24,7 +25,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
   return (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-8 px-6 pt-4 pb-24 md:px-12">
       <Link to="/resources" className="self-start text-fg-subtle hover:text-fg">
-        ← 資源
+        {m.back_to_resources()}
       </Link>
       <StatusNote r={r} />
       <div className="grid gap-8 md:grid-cols-[minmax(0,440px)_1fr]">
@@ -36,22 +37,22 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
           <h1 className="text-[28px] leading-tight font-bold break-words">{r.title}</h1>
           <Facts
             rows={[
-              ['大小', formatBytes(r.sizeBytes)],
-              ['檔案', `${r.fileCount} 個`],
-              ['分享者', r.creatorName],
-              ['新增', formatWhen(r.publishedAt ?? r.createdAt)],
+              [m.fact_size(), formatBytes(r.sizeBytes)],
+              [m.fact_files(), m.fact_files_count({ count: r.fileCount })],
+              [m.fact_creator(), r.creatorName],
+              [m.fact_added(), formatWhen(r.publishedAt ?? r.createdAt)],
             ]}
           />
           <div className="flex flex-wrap gap-2">
             <ZipLink href={`${base}/zip`} disabled={r.fileCount === 0} />
             {r.canShare && (
               <Button variant="outline" onClick={() => setSharing(true)}>
-                建立分享連結
+                {m.share_create_title()}
               </Button>
             )}
             {r.canEdit && (
               <Button variant="ghost" onClick={() => setEditing(true)}>
-                編輯
+                {m.common_edit()}
               </Button>
             )}
             {r.canEdit && <DeleteButton r={r} />}
@@ -69,7 +70,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
       <Description text={r.description} />
 
       {r.canShare && <ShareDialog resourceId={r.id} title={r.title} open={sharing} onClose={() => setSharing(false)} />}
-      <Dialog open={editing} onClose={() => setEditing(false)} title="編輯">
+      <Dialog open={editing} onClose={() => setEditing(false)} title={m.common_edit()}>
         {editing && <EditForm r={r} user={user} onDone={() => setEditing(false)} />}
       </Dialog>
     </main>
@@ -78,9 +79,9 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
 
 function StatusNote({ r }: { r: ResourceDetail }) {
   const text = {
-    draft: '還沒送出：放好檔案後按「送出」。',
-    pending: '等待管理員審核，核准後才會公開。',
-    rejected: `沒有通過審核${r.rejectReason ? `：${r.rejectReason}` : '。'}這份上傳 7 天後會刪除。`,
+    draft: m.resource_note_draft(),
+    pending: m.resource_note_pending(),
+    rejected: m.resource_note_rejected({ reason: r.rejectReason ? `：${r.rejectReason}` : '。' }),
     published: '',
   }[r.status];
   if (!text) return null;
@@ -99,7 +100,7 @@ function SubmitBar({ r, user }: { r: ResourceDetail; user: User }) {
   return (
     <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5">
       <span className="flex-1 text-fg-muted">
-        {admin ? '送出後會出現在資源區。' : '送出後就不能再改檔案，等管理員核准。'}
+        {admin ? m.resource_submit_admin_note() : m.resource_submit_friend_note()}
       </span>
       {submit.isError && (
         <span role="alert" className="text-accent">
@@ -110,7 +111,7 @@ function SubmitBar({ r, user }: { r: ResourceDetail; user: User }) {
         disabled={submit.isPending || r.fileCount === 0}
         onClick={() => submit.mutate({ params: { path: { id: r.id } } })}
       >
-        {admin ? '發布' : '送出審核'}
+        {admin ? m.resource_publish() : m.resource_submit()}
       </Button>
     </div>
   );
@@ -123,8 +124,8 @@ function EditForm({ r, user, onDone }: { r: ResourceDetail; user: User; onDone: 
     <ResourceForm
       initial={{ title: r.title, category: r.category, description: r.description, note: r.note }}
       withNote={user.role !== 'admin'}
-      submitLabel="儲存"
-      pendingLabel="儲存中…"
+      submitLabel={m.common_save()}
+      pendingLabel={m.common_saving()}
       onCancel={onDone}
       onSubmit={async (fields) => {
         const detail = await update.mutateAsync({ params: { path: { id: r.id } }, body: fields });
@@ -155,7 +156,7 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
         onClick={() => (confirming ? remove.mutate({ params: { path: { id: r.id } } }) : setConfirming(true))}
         onBlur={() => setConfirming(false)}
       >
-        {confirming ? '確定刪除？' : '刪除'}
+        {confirming ? m.common_confirm_delete() : m.common_delete()}
       </Button>
       {remove.isError && (
         <span role="alert" className="self-center text-accent">
@@ -178,7 +179,7 @@ function RemoveFile({ resourceId, fileId }: { resourceId: number; fileId: number
       disabled={remove.isPending}
       onClick={() => remove.mutate({ params: { path: { id: resourceId, fileId } } })}
     >
-      刪除
+      {m.common_delete()}
     </Button>
   );
 }
@@ -191,7 +192,7 @@ function CoverPicker({ id }: { id: number }) {
       const res = await fetch(`/api/resources/${id}/cover`, { method: 'PUT', body: file });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { detail?: string };
-        throw new Error(body.detail ?? `上傳失敗（${res.status}）`);
+        throw new Error(body.detail ?? m.upload_failed_status({ status: res.status }));
       }
     },
     onSuccess: () => invalidatePaths(queryClient, '/resources'),
@@ -199,7 +200,7 @@ function CoverPicker({ id }: { id: number }) {
   return (
     <div className="flex items-center gap-3">
       <Button size="sm" variant="ghost" disabled={set.isPending} onClick={() => input.current?.click()}>
-        {set.isPending ? '上傳中…' : '換封面'}
+        {set.isPending ? m.cover_uploading() : m.cover_change()}
       </Button>
       <input
         ref={input}

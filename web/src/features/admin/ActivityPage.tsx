@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { formatWhen } from '@/lib/format';
 import { actionLabel, activityGroups, actorLabel, isWarning, originLabel, type ActivityGroup } from './activity';
+import { m } from '@/paraglide/messages';
 
 const PAGE = 100;
 
@@ -48,12 +49,12 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
           ))}
         </div>
         <select
-          aria-label="只看某個人"
+          aria-label={m.activity_only_user()}
           value={user ?? 0}
           onChange={(e) => onFilter({ user: Number(e.target.value) || undefined })}
           className="mb-2 h-9 rounded-lg border border-line bg-bg px-2 text-fg"
         >
-          <option value={0}>所有人</option>
+          <option value={0}>{m.activity_everyone()}</option>
           {users.map((u) => (
             <option key={u.id} value={u.id}>
               {u.displayName}
@@ -63,21 +64,21 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
       </div>
 
       {log.isPending ? (
-        <p className="text-fg-subtle">讀取中…</p>
+        <p className="text-fg-subtle">{m.common_loading()}</p>
       ) : log.isError ? (
         <p role="alert" className="text-accent">
           {errorMessage(log.error)}
         </p>
       ) : entries.length === 0 ? (
-        <p className="py-12 text-center text-fg-subtle">沒有紀錄。</p>
+        <p className="py-12 text-center text-fg-subtle">{m.activity_empty()}</p>
       ) : (
         <table className="w-full text-left">
           <thead className="text-[13px] text-fg-subtle">
             <tr className="border-b border-line">
-              <th className="py-2 pr-4 font-normal">時間</th>
-              <th className="py-2 pr-4 font-normal">誰</th>
-              <th className="py-2 pr-4 font-normal">做了什麼</th>
-              <th className="py-2 font-normal">從哪裡</th>
+              <th className="py-2 pr-4 font-normal">{m.activity_col_time()}</th>
+              <th className="py-2 pr-4 font-normal">{m.activity_col_who()}</th>
+              <th className="py-2 pr-4 font-normal">{m.activity_col_what()}</th>
+              <th className="py-2 font-normal">{m.activity_col_where()}</th>
             </tr>
           </thead>
           <tbody>
@@ -105,10 +106,10 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
           disabled={log.isFetchingNextPage}
           onClick={() => void log.fetchNextPage()}
         >
-          {log.isFetchingNextPage ? '讀取中…' : '更早的紀錄'}
+          {log.isFetchingNextPage ? m.common_loading() : m.activity_older()}
         </Button>
       )}
-      <p className="text-[13px] text-fg-subtle">紀錄保留一年。</p>
+      <p className="text-[13px] text-fg-subtle">{m.activity_kept()}</p>
     </div>
   );
 }

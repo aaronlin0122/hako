@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { $api, errorMessage, type User } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { passkeyError, passkeysSupported, signInWithPasskey } from '@/lib/passkey';
+import { m } from '@/paraglide/messages';
 
 /** Log in with a passkey instead of the password; hidden where browsers refuse them. */
 export function PasskeyLogin({ onLoggedIn }: { onLoggedIn: (user: User) => void }) {
@@ -28,7 +29,7 @@ export function PasskeyLogin({ onLoggedIn }: { onLoggedIn: (user: User) => void 
   return (
     <div className="flex flex-col gap-2">
       <Button variant="outline" className="h-11" disabled={busy} onClick={() => void login()}>
-        {busy ? '等待裝置…' : '用通行金鑰登入'}
+        {busy ? m.passkey_waiting() : m.passkey_login()}
       </Button>
       {error && (
         <p role="alert" className="text-accent">

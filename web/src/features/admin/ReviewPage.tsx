@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from '@/features/resources/categories';
+import { m } from '@/paraglide/messages';
 
 /** Friends' uploads waiting for the admin, and the decisions just made. */
 export function ReviewPage() {
@@ -16,16 +17,16 @@ export function ReviewPage() {
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-1 flex-col gap-1">
-            <h1 className="text-xl font-semibold">待審核</h1>
-            <p className="text-fg-subtle">朋友上傳的東西，核准後才會出現在資源區。</p>
+            <h1 className="text-xl font-semibold">{m.admin_tab_review()}</h1>
+            <p className="text-fg-subtle">{m.review_intro()}</p>
           </div>
           <span className="text-fg-muted">
-            暫存 {formatBytes(data.stagingBytes)}
-            {data.freeBytes > 0 && ` · 硬碟剩 ${formatBytes(data.freeBytes)}`}
+            {m.review_staging({ size: formatBytes(data.stagingBytes) })}
+            {data.freeBytes > 0 && m.review_free({ size: formatBytes(data.freeBytes) })}
           </span>
         </div>
         {data.pending.length === 0 ? (
-          <p className="py-8 text-fg-subtle">沒有等待審核的上傳。</p>
+          <p className="py-8 text-fg-subtle">{m.review_empty()}</p>
         ) : (
           <ul className="flex flex-col gap-4">
             {data.pending.map((r) => (
@@ -36,7 +37,7 @@ export function ReviewPage() {
       </section>
       {data.recent.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="font-semibold">最近的決定</h2>
+          <h2 className="font-semibold">{m.review_recent()}</h2>
           <ul className="flex flex-col">
             {data.recent.map((r) => (
               <Decided key={r.id} r={r} />
@@ -69,13 +70,13 @@ function Pending({ r }: { r: ReviewItem }) {
           {r.title}
         </Link>
         <span className="text-[13px] text-fg-subtle">
-          {r.creatorName} · {formatWhen(r.updatedAt)} · {categoryLabel(r.category)} · {r.fileCount} 個檔案 ·{' '}
-          {formatBytes(r.sizeBytes)}
+          {r.creatorName} · {formatWhen(r.updatedAt)} · {categoryLabel(r.category)} ·{' '}
+          {m.resource_file_count({ count: r.fileCount })} · {formatBytes(r.sizeBytes)}
         </span>
       </div>
       {r.note && <p className="rounded-md bg-surface px-3 py-2 text-fg-muted">「{r.note}」</p>}
       <details>
-        <summary className="cursor-pointer text-fg-muted">預覽檔案</summary>
+        <summary className="cursor-pointer text-fg-muted">{m.review_preview()}</summary>
         <ul className="flex flex-col pt-2">
           {r.files.map((f) => (
             <li key={f.id} className="flex gap-4 py-1 text-[13px]">
@@ -100,8 +101,8 @@ function Pending({ r }: { r: ReviewItem }) {
           }}
         >
           <Field
-            label="拒絕的原因"
-            hint="會讓上傳的人看到。"
+            label={m.review_reason()}
+            hint={m.review_reason_hint()}
             maxLength={200}
             autoFocus
             value={reason}
@@ -109,20 +110,20 @@ function Pending({ r }: { r: ReviewItem }) {
           />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setRejecting(false)}>
-              取消
+              {m.common_cancel()}
             </Button>
             <Button type="submit" variant="danger" disabled={reject.isPending}>
-              確定拒絕
+              {m.review_confirm_reject()}
             </Button>
           </div>
         </form>
       ) : (
         <div className="flex justify-end gap-2">
           <Button variant="danger" onClick={() => setRejecting(true)}>
-            拒絕
+            {m.review_reject()}
           </Button>
           <Button disabled={approve.isPending} onClick={() => approve.mutate({ params: { path: { id: r.id } } })}>
-            {approve.isPending ? '核准中…' : '核准'}
+            {approve.isPending ? m.review_approving() : m.review_approve()}
           </Button>
         </div>
       )}
@@ -144,7 +145,11 @@ function Decided({ r }: { r: ResourceCard }) {
         <span className="text-fg-subtle"> · {r.creatorName}</span>
       </span>
       <span className={r.status === 'rejected' ? 'text-accent' : 'text-ok'}>
-        {r.status === 'rejected' ? `已拒絕${r.rejectReason ? `：${r.rejectReason}` : ''}` : '已核准'}
+        {r.status === 'rejected'
+          ? r.rejectReason
+            ? m.review_rejected_reason({ reason: r.rejectReason })
+            : m.review_rejected()
+          : m.review_approved()}
       </span>
       {r.reviewedAt && <span className="text-fg-subtle">{formatWhen(r.reviewedAt)}</span>}
       <Button
@@ -153,7 +158,7 @@ function Decided({ r }: { r: ResourceCard }) {
         disabled={undo.isPending}
         onClick={() => undo.mutate({ params: { path: { id: r.id } } })}
       >
-        復原
+        {m.review_undo()}
       </Button>
       {undo.isError && (
         <span role="alert" className="text-accent">

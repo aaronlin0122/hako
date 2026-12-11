@@ -6,6 +6,7 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { cn } from '@/lib/cn';
 import { formatBytes } from '@/lib/format';
 import { uploadFile, uploadName } from './upload';
+import { m } from '@/paraglide/messages';
 
 type Item = { file: File; sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
 
@@ -41,7 +42,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        update({ state: 'failed', error: err instanceof Error ? err.message : '上傳失敗' });
+        update({ state: 'failed', error: err instanceof Error ? err.message : m.upload_failed() });
       })
       .finally(() => {
         busy.current = false;
@@ -78,13 +79,13 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
           dragging ? 'border-fg bg-hover' : 'border-line',
         )}
       >
-        <span className="text-fg-muted">把檔案拖到這裡，或</span>
+        <span className="text-fg-muted">{m.upload_drop_here()}</span>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => filesInput.current?.click()}>
-            選檔案
+            {m.upload_pick_files()}
           </Button>
           <Button variant="outline" size="sm" onClick={() => folderInput.current?.click()}>
-            選資料夾
+            {m.upload_pick_folder()}
           </Button>
         </div>
         <input
@@ -106,7 +107,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
             e.target.value = '';
           }}
         />
-        <span className="text-[13px] text-fg-subtle">傳到一半斷掉或關掉頁面，再選一次同一個檔案就會接著傳。</span>
+        <span className="text-[13px] text-fg-subtle">{m.upload_resume_hint()}</span>
       </div>
       {items.length > 0 && (
         <ul className="flex flex-col">
@@ -116,14 +117,14 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
                 <span className="min-w-0 flex-1 truncate">{uploadName(it.file)}</span>
                 <span className="text-[13px] text-fg-subtle tabular-nums">
                   {it.state === 'done'
-                    ? '完成'
+                    ? m.common_done()
                     : it.state === 'waiting'
-                      ? `等待中 · ${formatBytes(it.file.size)}`
+                      ? m.upload_waiting({ size: formatBytes(it.file.size) })
                       : `${formatBytes(it.sent)} / ${formatBytes(it.file.size)}`}
                 </span>
                 {it.state === 'failed' && (
                   <Button size="sm" variant="ghost" onClick={() => retry(i)}>
-                    重試
+                    {m.upload_retry()}
                   </Button>
                 )}
               </div>

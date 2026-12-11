@@ -10,6 +10,7 @@ import { formatWhen } from '@/lib/format';
 import { deviceName } from './device';
 import { PasskeySection } from './PasskeySection';
 import { TwoFactorSection } from './TwoFactorSection';
+import { m } from '@/paraglide/messages';
 
 export const devicesQuery = $api.queryOptions('get', '/auth/sessions');
 
@@ -18,7 +19,7 @@ export function AccountPage({ user }: { user: User }) {
   return (
     <main className="mx-auto flex max-w-[720px] flex-col gap-12 px-6 pt-4 pb-24">
       <div className="flex flex-col gap-1">
-        <h1 className="text-[28px] font-bold">帳號</h1>
+        <h1 className="text-[28px] font-bold">{m.account_title()}</h1>
         <p className="text-fg-muted">
           {user.displayName}（{user.username}）
         </p>
@@ -40,8 +41,8 @@ function Devices() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">登入中的裝置</h2>
-        <p className="text-fg-subtle">手機掉了或在別人的電腦登入過，可以在這裡把它登出。</p>
+        <h2 className="text-xl font-semibold">{m.account_devices()}</h2>
+        <p className="text-fg-subtle">{m.account_devices_intro()}</p>
       </div>
       <ul className="flex flex-col">
         {devices.map((d) => (
@@ -51,12 +52,16 @@ function Devices() {
                 {deviceName(d.userAgent)}
                 {d.current && (
                   <span className="ml-2 rounded-full bg-surface px-2 py-0.5 text-xs font-normal text-fg-muted">
-                    這台裝置
+                    {m.account_this_device()}
                   </span>
                 )}
               </span>
               <span className="text-[13px] text-fg-subtle">
-                {d.ip} · 最後使用 {formatWhen(d.lastSeenAt)} · {formatWhen(d.createdAt)}登入
+                {m.account_device_detail({
+                  ip: d.ip,
+                  lastSeen: formatWhen(d.lastSeenAt),
+                  since: formatWhen(d.createdAt),
+                })}
               </span>
             </div>
             {!d.current && (
@@ -66,7 +71,7 @@ function Devices() {
                 disabled={end.isPending && end.variables.params.path.id === d.id}
                 onClick={() => end.mutate({ params: { path: { id: d.id } } })}
               >
-                登出
+                {m.nav_logout()}
               </Button>
             )}
           </li>
@@ -96,8 +101,8 @@ function ChangePassword() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">改密碼</h2>
-        <p className="text-fg-subtle">改好後，除了這台以外的裝置都會登出。</p>
+        <h2 className="text-xl font-semibold">{m.account_password()}</h2>
+        <p className="text-fg-subtle">{m.account_password_intro()}</p>
       </div>
       <form
         noValidate
@@ -114,7 +119,7 @@ function ChangePassword() {
         }}
       >
         <Field
-          label="目前的密碼"
+          label={m.field_current_password()}
           type="password"
           autoComplete="current-password"
           value={current}
@@ -125,7 +130,7 @@ function ChangePassword() {
           error={change.isError ? errorMessage(change.error) : undefined}
         />
         <Field
-          label="新密碼"
+          label={m.field_new_password()}
           type="password"
           autoComplete="new-password"
           value={next}
@@ -138,9 +143,9 @@ function ChangePassword() {
         />
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={change.isPending || !current || !next}>
-            {change.isPending ? '更新中…' : '更新密碼'}
+            {change.isPending ? m.account_password_saving() : m.account_password_save()}
           </Button>
-          {change.isSuccess && <span className="text-fg-muted">密碼已更新。</span>}
+          {change.isSuccess && <span className="text-fg-muted">{m.account_password_done()}</span>}
         </div>
       </form>
     </section>

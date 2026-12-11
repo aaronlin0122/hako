@@ -1,5 +1,6 @@
 import { cn } from '@/lib/cn';
 import { formatBytes } from '@/lib/format';
+import { m } from '@/paraglide/messages';
 
 export type Mode = 'link' | 'copy' | 'move';
 
@@ -31,47 +32,48 @@ export function ModePicker({
   const options: { value: Mode; label: string; space: string; desc: string }[] = [
     {
       value: 'link',
-      label: '連結',
-      space: '不多佔空間',
-      desc: '原檔留在原處，媒體庫裡放的是連結。同一顆硬碟用硬連結；跨硬碟用符號連結，原檔被移走就會「來源遺失」。',
+      label: m.mode_link(),
+      space: m.mode_no_space(),
+      desc: m.mode_link_desc(),
     },
     {
       value: 'copy',
-      label: '複製',
-      space: `多佔 ${formatBytes(totalBytes)}`,
-      desc: '複製一份進媒體庫，原檔留著。兩邊各自獨立，刪哪一邊都不影響另一邊。',
+      label: m.mode_copy(),
+      space: m.mode_copy_space({ size: formatBytes(totalBytes) }),
+      desc: m.mode_copy_desc(),
     },
     {
       value: 'move',
-      label: '移動',
-      space: '不多佔空間',
-      desc: '把原檔搬進媒體庫，原本的資料夾裡就沒有了。同一顆硬碟瞬間完成；跨硬碟會先複製、核對完才刪原檔。',
+      label: m.mode_move(),
+      space: m.mode_no_space(),
+      desc: m.mode_move_desc(),
     },
   ];
 
   const note = {
-    link: sameVolume
-      ? '來源和媒體庫在同一顆硬碟，會用硬連結：不多佔空間，原檔也保留。'
-      : '來源在另一顆硬碟，會用符號連結：原檔被刪除或搬走，這裡就會顯示「來源遺失」。',
-    copy: `會複製 ${fileCount} 個檔案，共 ${formatBytes(totalBytes)}；媒體庫那顆硬碟${
-      freeBytes > 0 ? `剩 ${formatBytes(freeBytes)}，${enough ? '夠用' : '不夠'}` : '的剩餘空間不明'
-    }。`,
-    move: sameVolume
-      ? '來源和媒體庫在同一顆硬碟，搬移是瞬間完成。匯入後原資料夾裡的這些檔案就沒有了。'
-      : '跨硬碟會先複製、核對完才刪原檔，中途失敗原檔不動。',
+    link: sameVolume ? m.mode_link_same() : m.mode_link_other(),
+    copy:
+      freeBytes > 0
+        ? (enough ? m.mode_copy_enough : m.mode_copy_short)({
+            count: fileCount,
+            size: formatBytes(totalBytes),
+            free: formatBytes(freeBytes),
+          })
+        : m.mode_copy_unknown({ count: fileCount, size: formatBytes(totalBytes) }),
+    move: sameVolume ? m.mode_move_same() : m.mode_move_other(),
   }[mode];
 
   const afterDelete = {
-    link: '之後在 hako 刪除它：只移除連結，原檔不動。',
-    copy: '之後在 hako 刪除它：刪掉媒體庫裡的複本（先放 hako 回收區 30 天），原檔不動。',
-    move: '之後在 hako 刪除它：檔案先放 hako 回收區 30 天，之後真的刪除。',
+    link: m.mode_delete_link(),
+    copy: m.mode_delete_copy(),
+    move: m.mode_delete_move(),
   }[mode];
 
   if (inLibrary) {
     return (
       <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">檔案怎麼放進媒體庫</h2>
-        <p className="text-fg-muted">它已經在媒體庫裡，會直接移到整理好的位置，不多佔空間。</p>
+        <h2 className="font-semibold">{m.mode_title()}</h2>
+        <p className="text-fg-muted">{m.mode_in_library()}</p>
         <span className="font-mono text-[13px] text-fg">→ {target}/</span>
       </section>
     );
@@ -79,8 +81,8 @@ export function ModePicker({
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="font-semibold">檔案怎麼放進媒體庫</h2>
-      <div role="radiogroup" aria-label="匯入方式" className="grid gap-3 md:grid-cols-3">
+      <h2 className="font-semibold">{m.mode_title()}</h2>
+      <div role="radiogroup" aria-label={m.mode_label()} className="grid gap-3 md:grid-cols-3">
         {options.map((o) => {
           const on = o.value === mode;
           return (

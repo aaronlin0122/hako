@@ -11,6 +11,7 @@ import { formatBytes, formatDate } from '@/lib/format';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
 import { PasswordStrength } from './PasswordStrength';
 import { displayNameSchema, firstError, passwordSchema, usernameSchema } from './schemas';
+import { m } from '@/paraglide/messages';
 
 const acceptSchema = z.object({
   displayName: displayNameSchema,
@@ -19,14 +20,13 @@ const acceptSchema = z.object({
 });
 
 function describePermissions(p: Permissions): string {
-  const can = ['下載資源'];
-  if (p.canWatchAnime) can.unshift('看動漫');
-  let text = `你可以${can.join('、')}`;
+  const what = p.canWatchAnime ? m.invite_what_watch() : m.perm_download();
+  let upload = '';
   if (p.canUpload) {
-    const limit = p.uploadQuotaBytes > 0 ? `最多 ${formatBytes(p.uploadQuotaBytes)}，` : '';
-    text += `，也可以上傳檔案（${limit}核准後才會公開）`;
+    upload =
+      p.uploadQuotaBytes > 0 ? m.invite_upload_quota({ quota: formatBytes(p.uploadQuotaBytes) }) : m.invite_upload();
   }
-  return text + '。';
+  return m.invite_permissions({ what, upload });
 }
 
 export function InvitePage({ token }: { token: string }) {
@@ -51,22 +51,22 @@ export function InvitePage({ token }: { token: string }) {
     },
   });
 
-  if (invite.isPending) return <AuthLayout title="讀取邀請中…">{null}</AuthLayout>;
+  if (invite.isPending) return <AuthLayout title={m.invite_loading()}>{null}</AuthLayout>;
   if (invite.isError) {
     return (
-      <AuthLayout
-        title="這個連結不能用了"
-        intro="邀請連結可能已經過期、被用過，或被管理員作廢。請跟邀請你的人要一個新的。"
-      >
+      <AuthLayout title={m.link_unusable()} intro={m.invite_unusable_intro()}>
         <Link to="/login" className="self-start rounded-lg border border-line px-4 py-2.5 hover:bg-hover">
-          回到登入
+          {m.auth_back_to_login()}
         </Link>
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout title={`${invite.data.invitedBy} 邀請你加入`} intro={describePermissions(invite.data.permissions)}>
+    <AuthLayout
+      title={m.invite_title({ name: invite.data.invitedBy })}
+      intro={describePermissions(invite.data.permissions)}
+    >
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -78,8 +78,8 @@ export function InvitePage({ token }: { token: string }) {
         <form.Field name="displayName">
           {(field) => (
             <Field
-              label="顯示名稱"
-              hint="別人看到的名字，之後可以改。"
+              label={m.field_display_name()}
+              hint={m.field_display_name_hint()}
               autoFocus
               value={field.state.value}
               onValueChange={field.handleChange}
@@ -91,8 +91,8 @@ export function InvitePage({ token }: { token: string }) {
         <form.Field name="username">
           {(field) => (
             <Field
-              label="帳號"
-              hint="登入用，英文字母、數字或底線。"
+              label={m.field_username()}
+              hint={m.field_username_hint()}
               autoComplete="username"
               value={field.state.value}
               onValueChange={field.handleChange}
@@ -104,7 +104,7 @@ export function InvitePage({ token }: { token: string }) {
         <form.Field name="password">
           {(field) => (
             <Field
-              label="密碼"
+              label={m.field_password()}
               type="password"
               autoComplete="new-password"
               value={field.state.value}
@@ -123,13 +123,13 @@ export function InvitePage({ token }: { token: string }) {
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(submitting) => (
             <Button type="submit" disabled={submitting} className="h-11">
-              {submitting ? '建立中…' : '建立帳號'}
+              {submitting ? m.common_creating() : m.invite_create()}
             </Button>
           )}
         </form.Subscribe>
       </form>
       <AuthFootnote>
-        <span>這個連結只能用一次，{formatDate(invite.data.expiresAt)}失效。</span>
+        <span>{m.invite_once({ date: formatDate(invite.data.expiresAt) })}</span>
       </AuthFootnote>
     </AuthLayout>
   );

@@ -3,6 +3,7 @@
   "entry": ["src/main.tsx", "src/routes/**/*.tsx"],
   "project": ["src/**/*.{ts,tsx,css}"],
   "ignore": ["src/api/schema.gen.ts"],
+  "ignoreDependencies": ["@inlang/plugin-message-format"],
   "ignoreBinaries": ["go"],
   "ignoreExportsUsedInFile": true
 }

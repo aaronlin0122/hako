@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Pills } from '@/components/ui/pills';
 import { categories } from './categories';
+import { m } from '@/paraglide/messages';
 
 export type ResourceFields = { title: string; category: Category; description: string; note: string };
 
@@ -32,7 +33,7 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
       onSubmit={(e) => {
         e.preventDefault();
         if (!fields.title.trim()) {
-          setError('請填名稱');
+          setError(m.resource_title_required());
           return;
         }
         setError(undefined);
@@ -42,14 +43,25 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
           .finally(() => setPending(false));
       }}
     >
-      <Field label="名稱" maxLength={100} value={fields.title} onValueChange={(title) => set({ title })} autoFocus />
+      <Field
+        label={m.resource_title()}
+        maxLength={100}
+        value={fields.title}
+        onValueChange={(title) => set({ title })}
+        autoFocus
+      />
       <div className="flex flex-col gap-2">
-        <span className="font-medium">分類</span>
-        <Pills label="分類" options={categories} value={fields.category} onChange={(category) => set({ category })} />
+        <span className="font-medium">{m.resource_category()}</span>
+        <Pills
+          label={m.resource_category()}
+          options={categories}
+          value={fields.category}
+          onChange={(category) => set({ category })}
+        />
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={descId} className="font-medium">
-          說明
+          {m.resource_description()}
         </label>
         <textarea
           id={descId}
@@ -62,8 +74,8 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
       </div>
       {withNote && (
         <Field
-          label="給管理員的話"
-          hint="只有管理員審核時看得到。"
+          label={m.resource_note()}
+          hint={m.resource_note_hint()}
           maxLength={200}
           value={fields.note}
           onValueChange={(note) => set({ note })}
@@ -77,7 +89,7 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
       <div className="flex justify-end gap-2">
         {onCancel && (
           <Button variant="outline" onClick={onCancel}>
-            取消
+            {m.common_cancel()}
           </Button>
         )}
         <Button type="submit" disabled={pending}>

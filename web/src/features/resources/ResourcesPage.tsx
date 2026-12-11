@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categories, categoryLabel } from './categories';
 import { Cover, coverURL } from './Cover';
+import { m } from '@/paraglide/messages';
 
 type ResourcesPageProps = {
   user: User;
@@ -31,18 +32,18 @@ export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProp
   return (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-7 px-6 pt-4 pb-24 md:px-12">
       <div className="flex flex-wrap items-end gap-4">
-        <h1 className="flex-1 text-[28px] font-bold">資源</h1>
+        <h1 className="flex-1 text-[28px] font-bold">{m.resources_title()}</h1>
         <input
           type="search"
-          aria-label="搜尋資源"
-          placeholder="搜尋名稱或說明"
+          aria-label={m.resources_search()}
+          placeholder={m.resources_search_placeholder()}
           value={q}
           onChange={(e) => onSearch({ q: e.target.value })}
           className="h-10 w-64 max-w-full rounded-lg border border-line bg-bg px-3 outline-none placeholder:text-fg-faint focus:border-fg"
         />
         {canUpload && (
           <Link to="/resources/mine" className="h-10 content-center rounded-lg border border-line px-4 hover:bg-hover">
-            我的上傳
+            {m.mine_title()}
           </Link>
         )}
         {canUpload && (
@@ -50,20 +51,20 @@ export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProp
             to="/resources/new"
             className="h-10 content-center rounded-lg bg-primary px-4 font-medium text-on-primary hover:opacity-90"
           >
-            {user.role === 'admin' ? '新增資源' : '上傳'}
+            {user.role === 'admin' ? m.new_resource_admin() : m.new_resource_friend()}
           </Link>
         )}
       </div>
 
       {(list.data?.myPending ?? 0) > 0 && (
         <Link to="/resources/mine" className="rounded-lg bg-surface px-4 py-3 text-fg-muted hover:bg-hover">
-          你有 {list.data?.myPending} 個上傳在等管理員審核，核准後就會出現在這裡。
+          {m.resources_my_pending({ count: list.data?.myPending ?? 0 })}
         </Link>
       )}
 
-      <nav aria-label="分類" className="flex flex-wrap gap-7 border-b border-line">
+      <nav aria-label={m.resource_category()} className="flex flex-wrap gap-7 border-b border-line">
         {[
-          { value: undefined, label: '全部', count: total },
+          { value: undefined, label: m.resources_all(), count: total },
           ...categories.map((c) => ({ ...c, count: counts?.[c.value] })),
         ].map((c) => {
           const on = c.value === category;
@@ -88,10 +89,12 @@ export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProp
 
       {list.isError ? (
         <p role="alert" className="text-accent">
-          讀不到資源列表。
+          {m.resources_unreadable()}
         </p>
       ) : list.data && list.data.resources.length === 0 ? (
-        <p className="py-16 text-center text-fg-subtle">{q.trim() ? `找不到「${q.trim()}」。` : '這裡還沒有東西。'}</p>
+        <p className="py-16 text-center text-fg-subtle">
+          {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}
+        </p>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-x-6 gap-y-9">
           {list.data?.resources.map((r) => (
@@ -108,7 +111,12 @@ export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProp
 /** "電子書 · 1.2 GB · 3 個檔案 · 今天 14:20" */
 export function metaLine(r: ResourceCard): string {
   const when = r.publishedAt ?? r.updatedAt;
-  return [categoryLabel(r.category), formatBytes(r.sizeBytes), `${r.fileCount} 個檔案`, formatWhen(when)].join(' · ');
+  return [
+    categoryLabel(r.category),
+    formatBytes(r.sizeBytes),
+    m.resource_file_count({ count: r.fileCount }),
+    formatWhen(when),
+  ].join(' · ');
 }
 
 function Card({ resource: r }: { resource: ResourceCard }) {
