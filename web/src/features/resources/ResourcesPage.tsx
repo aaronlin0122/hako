@@ -2,6 +2,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
+import { chip } from '@/components/ui/pills';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categories, categoryLabel } from './categories';
@@ -76,10 +77,7 @@ export function ResourcesPage({ user, category, q, onSearch }: ResourcesPageProp
               type="button"
               aria-current={on ? 'page' : undefined}
               onClick={() => onSearch({ category: c.value })}
-              className={cn(
-                'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 transition-colors',
-                on ? 'border-fg bg-fg font-semibold text-bg' : 'border-line bg-raised text-fg-muted hover:text-fg',
-              )}
+              className={chip(on)}
             >
               {c.label}
               {c.count !== undefined && (

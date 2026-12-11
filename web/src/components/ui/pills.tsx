@@ -7,6 +7,14 @@ type PillsProps<T extends string | number> = {
   onChange: (value: T) => void;
 };
 
+/** The look of one rounded choice: filled when on. */
+export function chip(on: boolean): string {
+  return cn(
+    'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
+    on ? 'border-fg bg-fg font-semibold text-bg' : 'border-line bg-raised text-fg-muted hover:text-fg',
+  );
+}
+
 /** A row of rounded buttons where exactly one is selected. */
 export function Pills<T extends string | number>({ label, options, value, onChange }: PillsProps<T>) {
   return (
@@ -20,10 +28,7 @@ export function Pills<T extends string | number>({ label, options, value, onChan
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={cn(
-              'h-9 cursor-pointer rounded-full border px-4 outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-              on ? 'border-primary bg-primary text-on-primary' : 'border-line bg-bg text-fg hover:bg-hover',
-            )}
+            className={chip(on)}
           >
             {o.label}
           </button>

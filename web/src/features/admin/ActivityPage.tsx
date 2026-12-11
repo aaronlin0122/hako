@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { chip } from '@/components/ui/pills';
 import { cn } from '@/lib/cn';
 import { formatWhen } from '@/lib/format';
 import {
@@ -22,9 +23,6 @@ type ActivityPageProps = {
   onFilter: (next: { group?: ActivityGroup | undefined; user?: number | undefined }) => void;
 };
 
-const tab =
-  '-mb-px border-b-2 pt-2 pb-2.5 text-[14px] data-[on=true]:border-fg data-[on=true]:font-semibold data-[on=true]:text-fg border-transparent text-fg-subtle hover:text-fg cursor-pointer';
-
 /** The access log: who did what, when and from where. */
 export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
   const { data: users } = useSuspenseQuery($api.queryOptions('get', '/admin/users'));
@@ -42,14 +40,14 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end gap-6 border-b border-line">
-        <div className="flex flex-1 flex-wrap gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-1 flex-wrap gap-2">
           {activityGroups.map((g) => (
             <button
               key={g.label}
               type="button"
-              data-on={g.value === group}
-              className={tab}
+              aria-pressed={g.value === group}
+              className={chip(g.value === group)}
               onClick={() => onFilter({ group: g.value })}
             >
               {g.label}
@@ -60,7 +58,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
           aria-label={m.activity_only_user()}
           value={user ?? 0}
           onChange={(e) => onFilter({ user: Number(e.target.value) || undefined })}
-          className="mb-2 h-9 rounded-lg border border-line bg-bg px-2 text-fg"
+          className="h-9 rounded-full border border-line bg-raised px-3 text-fg"
         >
           <option value={0}>{m.activity_everyone()}</option>
           {users.map((u) => (
@@ -80,32 +78,34 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
       ) : entries.length === 0 ? (
         <p className="py-12 text-center text-fg-subtle">{m.activity_empty()}</p>
       ) : (
-        <table className="w-full text-left">
-          <thead className="text-[13px] text-fg-subtle">
-            <tr className="border-b border-line">
-              <th className="py-2 pr-4 font-normal">{m.activity_col_time()}</th>
-              <th className="py-2 pr-4 font-normal">{m.activity_col_who()}</th>
-              <th className="py-2 pr-4 font-normal">{m.activity_col_what()}</th>
-              <th className="py-2 font-normal">{m.activity_col_where()}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((e) => (
-              <tr key={e.id} className="border-b border-line-soft align-top">
-                <td className="py-2.5 pr-4 whitespace-nowrap text-fg-muted tabular-nums">{formatWhen(e.at)}</td>
-                <td className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</td>
-                <td className={cn('py-2.5 pr-4', isWarning(e) && 'text-accent')}>
-                  {actionLabel[e.action]}
-                  {subjectLabel(e) && <span className="text-fg-muted">　{subjectLabel(e)}</span>}
-                </td>
-                <td className="py-2.5 whitespace-nowrap text-fg-muted">
-                  {originLabel[e.origin]}
-                  <span className="ml-2 font-mono text-[12.5px] text-fg-subtle">{e.ip}</span>
-                </td>
+        <div className="overflow-x-auto rounded-2xl border border-line bg-raised">
+          <table className="w-full min-w-[640px] text-left [&_td:first-child]:pl-4 [&_th:first-child]:pl-4">
+            <thead className="text-[13px] text-fg-subtle">
+              <tr className="border-b border-line">
+                <th className="py-2 pr-4 font-normal">{m.activity_col_time()}</th>
+                <th className="py-2 pr-4 font-normal">{m.activity_col_who()}</th>
+                <th className="py-2 pr-4 font-normal">{m.activity_col_what()}</th>
+                <th className="py-2 font-normal">{m.activity_col_where()}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {entries.map((e) => (
+                <tr key={e.id} className="border-b border-line-soft align-top last:border-b-0">
+                  <td className="py-2.5 pr-4 whitespace-nowrap text-fg-muted tabular-nums">{formatWhen(e.at)}</td>
+                  <td className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</td>
+                  <td className={cn('py-2.5 pr-4', isWarning(e) && 'text-accent')}>
+                    {actionLabel[e.action]}
+                    {subjectLabel(e) && <span className="text-fg-muted">　{subjectLabel(e)}</span>}
+                  </td>
+                  <td className="py-2.5 whitespace-nowrap text-fg-muted">
+                    {originLabel[e.origin]}
+                    <span className="ml-2 font-mono text-[12.5px] text-fg-subtle">{e.ip}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {log.hasNextPage && (
         <Button
