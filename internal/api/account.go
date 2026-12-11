@@ -75,6 +75,12 @@ type changePasswordInput struct {
 	}
 }
 
+type displayNameInput struct {
+	Body struct {
+		DisplayName string `json:"displayName" maxLength:"200" doc:"1 to 40 characters once trimmed"`
+	}
+}
+
 func (s *server) registerAccount() {
 	user := huma.Middlewares{s.requireUser}
 	tags := []string{"account"}
@@ -147,6 +153,26 @@ func (s *server) registerAccount() {
 			return nil, toHTTP(err)
 		}
 		s.record(ctx, activity.PasswordChanged, u.DisplayName)
+		return nil, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "setDisplayName",
+		Method:        http.MethodPut,
+		Path:          "/auth/display-name",
+		Summary:       "Change the name others see",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *displayNameInput) (*struct{}, error) {
+		u := currentUser(ctx)
+		name, err := s.deps.Auth.SetDisplayName(ctx, u.ID, in.Body.DisplayName)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		if name != u.DisplayName {
+			s.record(ctx, activity.DisplayNameChanged, name) // the actor is still the old name
+		}
 		return nil, nil
 	})
 }

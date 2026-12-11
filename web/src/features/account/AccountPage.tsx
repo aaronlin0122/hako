@@ -1,12 +1,13 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { cardList } from '@/components/ui/card';
 import { useState } from 'react';
 import { $api, errorMessage, type User } from '@/api/client';
-import { invalidatePaths } from '@/api/queries';
+import { invalidatePaths, meQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { PasswordStrength } from '@/features/auth/PasswordStrength';
-import { firstError, passwordSchema } from '@/features/auth/schemas';
+import { displayNameSchema, firstError, passwordSchema } from '@/features/auth/schemas';
 import { formatWhen } from '@/lib/format';
 import { deviceName } from './device';
 import { PasskeySection } from './PasskeySection';
@@ -15,7 +16,7 @@ import { m } from '@/paraglide/messages';
 
 export const devicesQuery = $api.queryOptions('get', '/auth/sessions');
 
-/** The viewer's own account: devices, password, passkeys and two-step verification. */
+/** The viewer's own account: name, devices, password, passkeys and two-step verification. */
 export function AccountPage({ user }: { user: User }) {
   return (
     <main className="mx-auto flex max-w-[720px] flex-col gap-12 px-5 pt-6 pb-24 md:pt-8">
@@ -25,6 +26,7 @@ export function AccountPage({ user }: { user: User }) {
           {user.displayName}（{user.username}）
         </p>
       </div>
+      <DisplayName current={user.displayName} />
       <Devices />
       <ChangePassword />
       <PasskeySection />
@@ -106,6 +108,58 @@ function Devices() {
           {errorMessage(error)}
         </p>
       )}
+    </section>
+  );
+}
+
+function DisplayName({ current }: { current: string }) {
+  const [name, setName] = useState(current);
+  const [invalid, setInvalid] = useState<string>();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  // The user comes from the route context: refetch it, then load the routes again.
+  const save = $api.useMutation('put', '/auth/display-name', {
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: meQuery.queryKey });
+      await router.invalidate();
+    },
+  });
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold">{m.field_display_name()}</h2>
+        <p className="text-fg-subtle">{m.account_name_intro()}</p>
+      </div>
+      <form
+        noValidate
+        className="flex flex-wrap items-start gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const checked = displayNameSchema.safeParse(name);
+          if (!checked.success) {
+            setInvalid(firstError(checked.error.issues));
+            return;
+          }
+          setInvalid(undefined);
+          save.mutate({ body: { displayName: checked.data } });
+        }}
+      >
+        <Field
+          label={m.field_display_name()}
+          hideLabel
+          className="min-w-0 flex-[1_1_240px]"
+          value={name}
+          onValueChange={(v) => {
+            setName(v);
+            save.reset();
+          }}
+          error={invalid ?? (save.isError ? errorMessage(save.error) : undefined)}
+        />
+        <Button type="submit" disabled={save.isPending || name.trim() === current}>
+          {m.common_save()}
+        </Button>
+        {save.isSuccess && <span className="self-center text-fg-muted">{m.account_name_done()}</span>}
+      </form>
     </section>
   );
 }

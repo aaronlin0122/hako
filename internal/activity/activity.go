@@ -36,6 +36,7 @@ const (
 	ResetLinkCreated   Action = "reset_link_created"
 	PasswordReset      Action = "password_reset"
 	PasswordChanged    Action = "password_changed"
+	DisplayNameChanged Action = "display_name_changed"
 	LockLifted         Action = "lock_lifted"
 
 	SessionLifetimesChanged Action = "session_lifetimes_changed"
@@ -72,7 +73,7 @@ const (
 
 var groups = map[Group][]Action{
 	GroupLogins: {Login, LoginFailed, LoginLocked, Logout, SessionEnded},
-	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, UserDisabled, UserEnabled, ResetLinkCreated, PasswordReset, PasswordChanged, LockLifted, SessionLifetimesChanged,
+	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, UserDisabled, UserEnabled, ResetLinkCreated, PasswordReset, PasswordChanged, DisplayNameChanged, LockLifted, SessionLifetimesChanged,
 		TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRenewed, PasskeyAdded, PasskeyRemoved},
 	GroupMedia: {Watch, Download, Zip},
 	GroupResources: {ResourceSubmitted, ResourceApproved, ResourceRejected, ReviewUndone, ResourceDeleted,

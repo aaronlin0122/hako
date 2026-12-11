@@ -142,4 +142,13 @@ func TestDevicesAndPassword(t *testing.T) {
 	expect(t, laptop.do("PUT", "/api/auth/password", map[string]string{"current": pw, "next": "another long one"}),
 		http.StatusNoContent)
 	expect(t, laptop.do("GET", "/api/auth/me", nil), http.StatusOK)
+
+	// The display name can change; blank is refused.
+	expect(t, laptop.do("PUT", "/api/auth/display-name", map[string]string{"displayName": "   "}),
+		http.StatusUnprocessableEntity)
+	expect(t, laptop.do("PUT", "/api/auth/display-name", map[string]string{"displayName": " 小明 "}),
+		http.StatusNoContent)
+	if name := decode[struct{ DisplayName string }](t, laptop.do("GET", "/api/auth/me", nil)).DisplayName; name != "小明" {
+		t.Fatalf("display name = %q", name)
+	}
 }

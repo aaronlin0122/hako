@@ -29,6 +29,7 @@ export const actionLabel: Record<Entry['action'], string> = {
   reset_link_created: m.activity_reset_link_created(),
   password_reset: m.activity_password_reset(),
   password_changed: m.activity_password_changed(),
+  display_name_changed: m.activity_display_name_changed(),
   lock_lifted: m.activity_lock_lifted(),
   session_lifetimes_changed: m.activity_session_lifetimes_changed(),
   two_factor_enabled: m.activity_two_factor_enabled(),

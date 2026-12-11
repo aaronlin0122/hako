@@ -3,6 +3,8 @@ import { cn } from '@/lib/cn';
 
 type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> & {
   label: string;
+  /** Keeps the label for screen readers only, when a heading already says it. */
+  hideLabel?: boolean;
   hint?: ReactNode;
   error?: string | undefined;
   mono?: boolean;
@@ -10,12 +12,12 @@ type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> & {
 };
 
 /** A labelled text input with an optional hint and error message. */
-export function Field({ label, hint, error, mono, className, onValueChange, ...input }: FieldProps) {
+export function Field({ label, hideLabel, hint, error, mono, className, onValueChange, ...input }: FieldProps) {
   const id = useId();
   const describedBy = `${id}-desc`;
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'font-medium'}>
         {label}
       </label>
       <input

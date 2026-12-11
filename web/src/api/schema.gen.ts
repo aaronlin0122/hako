@@ -1091,6 +1091,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/auth/display-name': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change the name others see */
+    put: operations['setDisplayName'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/auth/login': {
     parameters: {
       query?: never;
@@ -1827,6 +1844,7 @@ export interface components {
         | 'reset_link_created'
         | 'password_reset'
         | 'password_changed'
+        | 'display_name_changed'
         | 'lock_lifted'
         | 'session_lifetimes_changed'
         | 'two_factor_enabled'
@@ -2134,6 +2152,10 @@ export interface components {
       /** Format: date-time */
       lastSeenAt: string;
       userAgent: string;
+    };
+    DisplayNameInputBody: {
+      /** @description 1 to 40 characters once trimmed */
+      displayName: string;
     };
     Episode: {
       airDate: string;
@@ -5567,6 +5589,37 @@ export interface operations {
         content: {
           'image/jpeg': unknown;
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setDisplayName: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DisplayNameInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

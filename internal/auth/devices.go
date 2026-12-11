@@ -128,3 +128,13 @@ func (s *Service) confirmPassword(ctx context.Context, userID int64, password st
 	}
 	return nil
 }
+
+// SetDisplayName changes the name others see for the user.
+func (s *Service) SetDisplayName(ctx context.Context, userID int64, name string) (string, error) {
+	name, err := normalizeDisplayName(name)
+	if err != nil {
+		return "", err
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE users SET display_name = ? WHERE id = ?`, name, userID)
+	return name, err
+}
