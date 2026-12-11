@@ -9,7 +9,34 @@ import { Pills } from '@/components/ui/pills';
 import { Poster } from '@/features/anime/Poster';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { getLocale } from '@/paraglide/runtime';
 import { WorkDialog } from './WorkDialog';
+
+type WorkSort = 'added' | 'title' | 'size' | 'watched';
+
+const sorts: { value: WorkSort; label: () => string }[] = [
+  { value: 'added', label: m.works_sort_added },
+  { value: 'title', label: m.works_sort_title },
+  { value: 'size', label: m.works_sort_size },
+  { value: 'watched', label: m.works_sort_watched },
+];
+
+const byTitle = new Intl.Collator(getLocale());
+
+/** Orders works newest first, by name, largest first or last watched first. */
+function compare(sort: WorkSort): (a: AdminWork, b: AdminWork) => number {
+  switch (sort) {
+    case 'title':
+      return (a, b) => byTitle.compare(a.title, b.title);
+    case 'size':
+      return (a, b) => b.sizeBytes - a.sizeBytes;
+    case 'watched':
+      // Never watched goes last.
+      return (a, b) => (b.lastWatchedAt ?? '').localeCompare(a.lastWatchedAt ?? '');
+    case 'added':
+      return (a, b) => b.createdAt.localeCompare(a.createdAt);
+  }
+}
 
 type WorksPageProps = {
   /** A work whose dialog starts open. */
@@ -22,13 +49,14 @@ type WorksPageProps = {
 export function WorksPage({ manage, onManaged }: WorksPageProps) {
   const { data: works } = useSuspenseQuery($api.queryOptions('get', '/admin/anime/works'));
   const [filter, setFilter] = useState('');
+  const [sort, setSort] = useState<WorkSort>('added');
   const [onlyTrouble, setOnlyTrouble] = useState(false);
   const [open, setOpen] = useState<AdminWork | undefined>(() => works.find((w) => w.id === manage));
   const trouble = works.filter(inTrouble);
   const needle = filter.trim().toLowerCase();
-  const shown = (onlyTrouble ? trouble : works).filter(
-    (w) => !needle || `${w.title} ${w.originalTitle} ${w.folder}`.toLowerCase().includes(needle),
-  );
+  const shown = (onlyTrouble ? trouble : works)
+    .filter((w) => !needle || `${w.title} ${w.originalTitle} ${w.folder}`.toLowerCase().includes(needle))
+    .toSorted(compare(sort));
 
   return (
     <div className="flex max-w-[880px] flex-col gap-5">
@@ -53,16 +81,33 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
         </Link>
       </div>
 
-      {trouble.length > 0 && (
-        <Pills
-          label={m.works_show()}
-          options={[
-            { value: 'all', label: m.works_show_all(), count: works.length },
-            { value: 'trouble', label: m.works_show_trouble(), count: trouble.length },
-          ]}
-          value={onlyTrouble && trouble.length > 0 ? 'trouble' : 'all'}
-          onChange={(v) => setOnlyTrouble(v === 'trouble')}
-        />
+      {works.length > 1 && (
+        <div className="flex flex-wrap items-center gap-3">
+          {trouble.length > 0 && (
+            <Pills
+              label={m.works_show()}
+              options={[
+                { value: 'all', label: m.works_show_all(), count: works.length },
+                { value: 'trouble', label: m.works_show_trouble(), count: trouble.length },
+              ]}
+              value={onlyTrouble && trouble.length > 0 ? 'trouble' : 'all'}
+              onChange={(v) => setOnlyTrouble(v === 'trouble')}
+            />
+          )}
+          <span className="flex-1" />
+          <select
+            aria-label={m.works_sort()}
+            value={sort}
+            onChange={(e) => setSort(e.target.value as WorkSort)}
+            className="h-9 cursor-pointer rounded-full border border-line bg-raised px-3 text-[14px] outline-none focus:border-accent"
+          >
+            {sorts.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label()}
+              </option>
+            ))}
+          </select>
+        </div>
       )}
       {works.length === 0 ? (
         <p className="text-fg-subtle">{m.works_none()}</p>
