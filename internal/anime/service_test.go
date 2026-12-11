@@ -18,6 +18,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/tmdb"
@@ -260,6 +261,39 @@ func TestImportThenWatch(t *testing.T) {
 	}
 	if _, err := f.svc.SubtitleFile(ctx, ep1ID, "f2"); !errors.Is(err, ErrNoSuchTrack) {
 		t.Errorf("a file that is not there: %v", err)
+	}
+
+	// Subtitles put beside the videos later, or taken away, are found when
+	// the work is analysed again.
+	writeFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E02.cht.srt"), "later")
+	writeFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E020.ass"), "another episode's")
+	if err := os.Remove(filepath.Join(dir, "葬送的芙莉蓮 - S01E01.sc.ass")); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Reanalyze(ctx, workID); err != nil && !errors.Is(err, media.ErrNoFFmpeg) {
+		t.Fatal(err)
+	}
+	subsOf := func(number int) []string {
+		t.Helper()
+		rows, err := f.db.Query(`SELECT s.path FROM episode_subtitles s JOIN episodes e ON e.id = s.episode_id
+			WHERE e.number = ? ORDER BY s.position`, number)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var p string
+			_ = rows.Scan(&p)
+			out = append(out, filepath.Base(p))
+		}
+		return out
+	}
+	if got := subsOf(1); len(got) != 1 || got[0] != "葬送的芙莉蓮 - S01E01.tc.ass" {
+		t.Errorf("episode 1 subtitles: %v", got)
+	}
+	if got := subsOf(2); len(got) != 1 || got[0] != "葬送的芙莉蓮 - S01E02.cht.srt" {
+		t.Errorf("episode 2 subtitles: %v", got)
 	}
 	if f.svc.lastMode(ctx) != place.ModeCopy {
 		t.Error("mode not remembered")

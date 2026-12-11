@@ -234,7 +234,8 @@ func (s *Service) toTrash(ctx context.Context, dir string, id int64) error {
 }
 
 // Reanalyze reads the work's files again, those that failed before too,
-// in a background job.
+// in a background job. Subtitle files put beside an episode's video since
+// it was imported are taken up now.
 func (s *Service) Reanalyze(ctx context.Context, id int64) error {
 	var exists bool
 	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE id = ?)`, id).Scan(&exists); err != nil {
@@ -242,6 +243,9 @@ func (s *Service) Reanalyze(ctx context.Context, id int64) error {
 	}
 	if !exists {
 		return ErrWorkNotFound
+	}
+	if err := s.findSubtitles(ctx, id); err != nil {
+		return err
 	}
 	if s.tools() == nil {
 		return media.ErrNoFFmpeg
@@ -251,4 +255,76 @@ func (s *Service) Reanalyze(ctx context.Context, id int64) error {
 		return err
 	}
 	return s.EnqueueAnalysis(ctx, id)
+}
+
+// findSubtitles sets each episode's subtitles to the subtitle files beside
+// its video that are named after it ("<video>.sc.ass"), as import names
+// them.
+func (s *Service) findSubtitles(ctx context.Context, workID int64) error {
+	root, err := s.animeRoot(ctx)
+	if err != nil {
+		return err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, path FROM episodes WHERE work_id = ? AND path IS NOT NULL`, workID)
+	if err != nil {
+		return err
+	}
+	type episode struct {
+		id   int64
+		path string
+	}
+	var eps []episode
+	for rows.Next() {
+		var e episode
+		if err := rows.Scan(&e.id, &e.path); err != nil {
+			rows.Close()
+			return err
+		}
+		eps = append(eps, e)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, e := range eps {
+		video := filepath.Join(root, filepath.FromSlash(e.path))
+		entries, err := os.ReadDir(filepath.Dir(video))
+		if err != nil {
+			continue // the folder is gone: the episode shows as missing
+		}
+		var subs []string
+		for _, en := range entries {
+			if p := filepath.Join(filepath.Dir(video), en.Name()); !en.IsDir() && IsSubtitle(p) {
+				subs = append(subs, p)
+			}
+		}
+		subs = matchSubtitles(video, 0, subs)
+		if err := s.setSubtitles(ctx, e.id, root, subs); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setSubtitles replaces an episode's subtitles with files under root.
+func (s *Service) setSubtitles(ctx context.Context, episodeID int64, root string, subs []string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM episode_subtitles WHERE episode_id = ?`, episodeID); err != nil {
+		return err
+	}
+	for i, sub := range subs {
+		rel, err := filepath.Rel(root, sub)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO episode_subtitles (episode_id, position, path) VALUES (?, ?, ?)`,
+			episodeID, i, filepath.ToSlash(rel)); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

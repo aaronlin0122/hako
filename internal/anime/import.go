@@ -544,21 +544,16 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 	}
 	var subs []string
 	for _, sub := range it.Subtitles {
-		r := subtitleTarget(rel, it.Source, sub)
-		if slices.Contains(subs, r) {
+		dst := filepath.Join(animeRoot, filepath.FromSlash(subtitleTarget(rel, it.Source, sub)))
+		if slices.Contains(subs, dst) {
 			continue // two sources that would get one name
 		}
-		if _, err := place.Place(ctx, sub, filepath.Join(animeRoot, filepath.FromSlash(r)), mode, nil); err == nil {
-			subs = append(subs, r)
+		if _, err := place.Place(ctx, sub, dst, mode, nil); err == nil {
+			subs = append(subs, dst)
 		}
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
 	var episodeID int64
-	err = tx.QueryRowContext(ctx, `INSERT INTO episodes
+	err = s.db.QueryRowContext(ctx, `INSERT INTO episodes
 		(work_id, number, path, size_bytes, storage, source_path, added_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (work_id, number) DO UPDATE SET path = excluded.path, size_bytes = excluded.size_bytes,
@@ -568,14 +563,5 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM episode_subtitles WHERE episode_id = ?`, episodeID); err != nil {
-		return err
-	}
-	for i, r := range subs {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO episode_subtitles (episode_id, position, path) VALUES (?, ?, ?)`,
-			episodeID, i, r); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+	return s.setSubtitles(ctx, episodeID, animeRoot, subs)
 }

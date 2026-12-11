@@ -416,7 +416,7 @@
   "works_refresh_hint": "從 Bangumi 和 TMDB 重新讀取簡介、集數和每集標題。",
   "works_refresh_done": "已更新簡介、集數和每集標題。",
   "works_analyze": "重新分析影片",
-  "works_analyze_hint": "重新讀取每集的檔案，做縮圖和預覽圖；之前讀不出來的也會再試一次。",
+  "works_analyze_hint": "重新讀取每集的檔案，做縮圖和預覽圖；之前讀不出來的也會再試一次。之後放到影片旁、以影片檔名開頭的字幕檔（例如「… - S01E01.sc.ass」）也會一併加入。",
   "works_analyze_queued": "已排入背景任務。",
   "works_images_hint": "從 TMDB 的海報和背景圖裡挑一張。",
   "works_remove": "從片庫移除…",
