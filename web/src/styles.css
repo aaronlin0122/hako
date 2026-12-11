@@ -23,8 +23,9 @@
   --c-accent: #b83f1d;
   --c-on-accent: #ffffff;
   --c-ok: #3a7a4c;
-  --c-avatar: #f0ddd3;
-  --c-on-avatar: #8a3d22;
+  /* The avatar takes the accent's hue: a tint behind, a deep shade in front. */
+  --c-avatar: color-mix(in srgb, var(--c-accent) 16%, var(--c-raised));
+  --c-on-avatar: color-mix(in srgb, var(--c-accent) 80%, var(--c-fg));
   --c-danger-bg: #fbe9e3;
   --c-shadow: 28 20 12;
   /* The player is dark in both themes. */
@@ -59,8 +60,8 @@
   --c-accent: #ff7148;
   --c-on-accent: #1a0c06;
   --c-ok: #7cc192;
-  --c-avatar: #3b2a23;
-  --c-on-avatar: #ffb59b;
+  --c-avatar: color-mix(in srgb, var(--c-accent) 20%, var(--c-bg));
+  --c-on-avatar: var(--c-accent);
   --c-danger-bg: #3a201a;
   --c-shadow: 0 0 0;
   color-scheme: dark;
