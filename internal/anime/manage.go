@@ -321,6 +321,7 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 		_ = os.RemoveAll(s.cacheDir(e))
 	}
 	_ = os.Remove(s.posterPath(id))
+	_ = os.Remove(s.smallPosterPath(id))
 	_ = os.Remove(s.backdropPath(id))
 	if !deleteFiles || folder == "" || !filepath.IsLocal(folder) {
 		return nil

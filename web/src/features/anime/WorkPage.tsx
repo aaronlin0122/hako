@@ -44,7 +44,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
       <main className="mx-auto flex max-w-[1320px] flex-col gap-10 px-5 pt-20 pb-24 md:gap-12 md:px-10 md:pt-40">
         <section className="flex flex-col gap-5 md:flex-row md:items-end md:gap-10">
           <div className="flex items-end gap-4 md:contents">
-            <Poster {...poster} className="w-[104px] shrink-0 shadow-lift md:w-[230px]" />
+            <Poster {...poster} full className="w-[104px] shrink-0 shadow-lift md:w-[230px]" />
             <h1 className="min-w-0 text-[24px] leading-tight font-bold tracking-tight md:hidden">{work.title}</h1>
           </div>
           <div className="flex min-w-0 flex-col gap-4">

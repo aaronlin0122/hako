@@ -5768,6 +5768,8 @@ export interface operations {
       query?: {
         /** @description The work's imageVersion, so a new image is not hidden by the cache */
         v?: number;
+        /** @description small is scaled down for tiles and lists */
+        size?: 'full' | 'small';
       };
       header?: never;
       path: {

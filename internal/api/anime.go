@@ -104,6 +104,12 @@ type WorkDetail struct {
 	Resume        bool        `json:"resume" doc:"True when the user has watched some of the work"`
 }
 
+type posterInput struct {
+	ID   int64  `path:"id"`
+	V    int64  `query:"v" doc:"The work's imageVersion, so a new image is not hidden by the cache"`
+	Size string `query:"size" enum:"full,small" default:"full" doc:"small is scaled down for tiles and lists"`
+}
+
 type imageInput struct {
 	ID int64 `path:"id"`
 	V  int64 `query:"v" doc:"The work's imageVersion, so a new image is not hidden by the cache"`
@@ -305,8 +311,12 @@ func (s *server) registerAnime() {
 		Tags:        tags,
 		Middlewares: watcher,
 		Responses:   binaryResponse("image/jpeg"),
-	}, func(ctx context.Context, in *imageInput) (*huma.StreamResponse, error) {
-		path, err := s.deps.Anime.PosterFile(ctx, in.ID)
+	}, func(ctx context.Context, in *posterInput) (*huma.StreamResponse, error) {
+		get := s.deps.Anime.PosterFile
+		if in.Size == "small" {
+			get = s.deps.Anime.SmallPosterFile
+		}
+		path, err := get(ctx, in.ID)
 		if err != nil {
 			return nil, toHTTP(err)
 		}

@@ -521,11 +521,7 @@ func (s *Service) storeFonts(ctx context.Context, f *episodeFile, info *media.In
 	if err != nil {
 		return err
 	}
-	part := index + ".part"
-	if err := os.WriteFile(part, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(part, index)
+	return writeFileAtomic(index, data)
 }
 
 // fontExt is the font file's extension, lower case, when it is a plain one.

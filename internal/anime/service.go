@@ -216,6 +216,11 @@ func (s *Service) posterPath(workID int64) string {
 	return filepath.Join(s.posterDir, strconv.FormatInt(workID, 10)+".jpg")
 }
 
+// smallPosterPath is where the poster scaled down for tiles is kept.
+func (s *Service) smallPosterPath(workID int64) string {
+	return filepath.Join(s.posterDir, strconv.FormatInt(workID, 10)+".small.jpg")
+}
+
 // PosterFile returns the cached poster's path, or ErrWorkNotFound.
 func (s *Service) PosterFile(ctx context.Context, workID int64) (string, error) {
 	var has bool

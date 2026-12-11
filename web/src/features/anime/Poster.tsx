@@ -1,14 +1,22 @@
 import { cn } from '@/lib/cn';
 
-type PosterProps = { workId: number; title: string; hasPoster: boolean; version: number; className?: string };
+type PosterProps = {
+  workId: number;
+  title: string;
+  hasPoster: boolean;
+  version: number;
+  /** The poster as large as it comes; otherwise one scaled down for tiles. */
+  full?: boolean;
+  className?: string;
+};
 
 /** A 2:3 cover; works without a poster show their title instead. */
-export function Poster({ workId, title, hasPoster, version, className }: PosterProps) {
+export function Poster({ workId, title, hasPoster, version, full, className }: PosterProps) {
   return (
     <div className={cn('aspect-[2/3] overflow-hidden rounded-lg bg-surface', className)}>
       {hasPoster ? (
         <img
-          src={`/api/anime/works/${workId}/poster?v=${version}`}
+          src={`/api/anime/works/${workId}/poster?v=${version}${full ? '' : '&size=small'}`}
           alt=""
           loading="lazy"
           className="size-full object-cover"
