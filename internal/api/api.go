@@ -61,6 +61,9 @@ const Prefix = "/api"
 type server struct {
 	deps Deps
 	api  huma.API
+	// watches remembers when each person last had an episode's watch
+	// recorded, so reloading the player does not record it again.
+	watches watchLog
 }
 
 // New registers every operation on mux under Prefix and returns the API so

@@ -5,12 +5,45 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
 	"github.com/aaronlin0122/hako/internal/activity"
 )
+
+// watchAgain is how long after a recorded watch the same person opening
+// the same episode counts as watching it again.
+const watchAgain = 30 * time.Minute
+
+// watchLog keeps the last recorded watch per person and episode.
+type watchLog struct {
+	mu   sync.Mutex
+	last map[[2]int64]time.Time
+}
+
+// first reports whether a watch of episode by user at now should be
+// recorded, and if so notes it.
+func (l *watchLog) first(user, episode int64, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.last == nil {
+		l.last = map[[2]int64]time.Time{}
+	}
+	key := [2]int64{user, episode}
+	if at, ok := l.last[key]; ok && now.Sub(at) < watchAgain {
+		return false
+	}
+	for k, at := range l.last {
+		if now.Sub(at) >= watchAgain {
+			delete(l.last, k)
+		}
+	}
+	l.last[key] = now
+	return true
+}
 
 // Playback tells the player how to play an episode.
 type Playback struct {
@@ -92,9 +125,11 @@ func (s *server) registerPlayback() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		if title, number, err := s.deps.Anime.EpisodeOf(ctx, in.ID); err == nil {
-			u := currentUser(ctx)
-			s.recordAs(ctx, u.ID, u.DisplayName, activity.Watch, title, activity.Detail{Episode: number})
+		u := currentUser(ctx)
+		if s.watches.first(u.ID, in.ID, time.Now()) {
+			if title, number, err := s.deps.Anime.EpisodeOf(ctx, in.ID); err == nil {
+				s.recordAs(ctx, u.ID, u.DisplayName, activity.Watch, title, activity.Detail{Episode: number})
+			}
 		}
 		out := Playback{Mode: "direct", Duration: p.Duration, DefaultAudio: p.DefaultAudio, Storyboard: p.Storyboard,
 			Audio: make([]AudioTrack, 0, len(p.Audio)), Subtitles: make([]SubtitleTrack, 0, len(p.Subtitles)),
