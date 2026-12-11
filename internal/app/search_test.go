@@ -36,6 +36,11 @@ func TestSearch(t *testing.T) {
 	if r := decode[result](t, w); len(r.Works) != 1 || r.Works[0].ID != started.WorkID {
 		t.Fatalf("admin search: %s", w.Body.String())
 	}
+	// Simplified finds Traditional and the other way round.
+	w = admin.do("GET", "/api/search?q="+url.QueryEscape("测试"), nil)
+	if r := decode[result](t, w); len(r.Works) != 1 {
+		t.Fatalf("simplified search: %s", w.Body.String())
+	}
 	w = admin.do("GET", "/api/search?q=nothing-like-this", nil)
 	if r := decode[result](t, w); len(r.Works) != 0 || len(r.Resources) != 0 {
 		t.Fatalf("search for nothing: %s", w.Body.String())

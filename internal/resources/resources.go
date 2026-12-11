@@ -22,6 +22,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/share"
+	"github.com/aaronlin0122/hako/internal/textfold"
 )
 
 // Errors shown to the user.
@@ -296,7 +297,7 @@ type Wall struct {
 }
 
 // List returns published resources, newest first, in category (all when
-// empty) whose title or description contains q.
+// empty) whose title or description contains q, as textfold compares them.
 func (s *Service) List(ctx context.Context, u *auth.User, category Category, q string) (*Wall, error) {
 	where := `WHERE r.status = 'published'`
 	var args []any
@@ -304,14 +305,11 @@ func (s *Service) List(ctx context.Context, u *auth.User, category Category, q s
 		where += ` AND r.category = ?`
 		args = append(args, category)
 	}
-	if q = strings.TrimSpace(q); q != "" {
-		where += ` AND (instr(lower(r.title), lower(?)) > 0 OR instr(lower(r.description), lower(?)) > 0)`
-		args = append(args, q, q)
-	}
 	list, err := s.query(ctx, where+` ORDER BY r.published_at DESC, r.id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
+	list = matching(list, q, len(list))
 	w := &Wall{Resources: list, Counts: map[Category]int{}}
 	rows, err := s.db.QueryContext(ctx, `SELECT category, COUNT(*) FROM resources WHERE status = 'published' GROUP BY category`)
 	if err != nil {
@@ -339,9 +337,27 @@ func (s *Service) List(ctx context.Context, u *auth.User, category Category, q s
 // Search finds up to limit published resources whose title or description
 // contains q, newest first.
 func (s *Service) Search(ctx context.Context, q string, limit int) ([]Resource, error) {
-	return s.query(ctx, `WHERE r.status = 'published'
-		AND (instr(lower(r.title), lower(?)) > 0 OR instr(lower(r.description), lower(?)) > 0)
-		ORDER BY r.published_at DESC, r.id DESC LIMIT ?`, q, q, limit)
+	list, err := s.query(ctx, `WHERE r.status = 'published' ORDER BY r.published_at DESC, r.id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	return matching(list, q, limit), nil
+}
+
+// matching keeps up to limit resources whose title or description contains
+// q, as textfold compares them; a blank q keeps them all.
+func matching(list []Resource, q string, limit int) []Resource {
+	q = strings.TrimSpace(q)
+	out := list[:0]
+	for _, r := range list {
+		if len(out) == limit {
+			break
+		}
+		if q == "" || textfold.Contains(r.Title, q) || textfold.Contains(r.Description, q) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // Mine returns the viewer's own resources, newest first, and how much of

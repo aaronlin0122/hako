@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/textfold"
 )
 
 // WorkCard is a work as the shelf shows it.
@@ -147,26 +149,36 @@ func (s *Service) Home(ctx context.Context, userID int64) (*Home, error) {
 }
 
 // Find finds up to limit works with a file whose title or original title
-// contains q, ignoring case, the newest first.
+// contains q, as textfold compares them, the newest first.
 func (s *Service) Find(ctx context.Context, q string, limit int) ([]WorkCard, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+` FROM works w
+	rows, err := s.db.QueryContext(ctx, `SELECT w.original_title, `+cardColumns+` FROM works w
 		WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL)
-		AND (instr(lower(w.title), lower(?1)) > 0 OR instr(lower(w.original_title), lower(?1)) > 0)
-		ORDER BY w.air_date DESC, w.title LIMIT ?2`, q, limit)
+		ORDER BY w.air_date DESC, w.title`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []WorkCard{}
-	for rows.Next() {
-		c, err := scanCard(rows)
+	for rows.Next() && len(out) < limit {
+		var original string
+		c, err := scanCard(prefixed{rows, &original})
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, c)
+		if textfold.Contains(c.Title, q) || textfold.Contains(original, q) {
+			out = append(out, c)
+		}
 	}
 	return out, rows.Err()
 }
+
+// prefixed scans one extra column before the ones scanCard reads.
+type prefixed struct {
+	rows  interface{ Scan(...any) error }
+	first any
+}
+
+func (p prefixed) Scan(dest ...any) error { return p.rows.Scan(append([]any{p.first}, dest...)...) }
 
 // season groups an air date into the quarter it belongs to, named by its
 // first month ("2023-10"); "" when the date is unknown. Shows that start in
