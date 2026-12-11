@@ -128,7 +128,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
           <aside
             ref={list}
             aria-label={m.anime_episode_list()}
-            className="relative flex max-w-[360px] flex-[1_1_300px] flex-col gap-1 self-start rounded-lg bg-player-panel p-3 md:max-h-[calc(100dvh-88px)] md:overflow-y-auto"
+            className="relative flex min-w-0 flex-[1_1_300px] flex-col md:max-w-[360px] gap-1 self-start rounded-lg bg-player-panel p-3 md:max-h-[calc(100dvh-88px)] md:overflow-y-auto"
           >
             <div className="sticky -top-3 z-10 -mx-3 -mt-3 flex justify-between bg-player-panel px-4.5 pt-4 pb-2.5">
               <span className="font-semibold">{m.anime_episode_list()}</span>

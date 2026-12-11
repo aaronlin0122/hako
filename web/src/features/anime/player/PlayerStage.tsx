@@ -281,14 +281,19 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
                     <VolumeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-fg" />
                   </VolumeSlider.Root>
                 </div>
-                <span className="ml-1 tabular-nums">
-                  <Time.Value type="current" /> / <Time.Value type="duration" />
+                {/* The narrowest phones have room for where it is, not how long. */}
+                <span className="ml-1 whitespace-nowrap tabular-nums">
+                  <Time.Value type="current" />
+                  <span className="max-[380px]:hidden">
+                    {' / '}
+                    <Time.Value type="duration" />
+                  </span>
                 </span>
                 <span className="flex-1" />
                 <button
                   type="button"
                   onClick={() => skipOpening(videoRef.current, opening)}
-                  className="h-8 cursor-pointer rounded-full border border-on-scrim/25 px-3 text-sm hover:bg-on-scrim/10"
+                  className="h-8 shrink-0 cursor-pointer rounded-full border border-on-scrim/25 px-3 text-sm whitespace-nowrap hover:bg-on-scrim/10"
                   title={inOpening ? undefined : m.player_skip_opening({ seconds: SKIP_OPENING })}
                   aria-label={inOpening ? undefined : m.player_skip_opening({ seconds: SKIP_OPENING })}
                 >

@@ -67,7 +67,7 @@ export function SettingsPage() {
         </div>
         <section id="system" className={cn(panel, 'flex flex-col gap-2')}>
           <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
-          <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-y-2 text-fg-muted">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-fg-muted md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
             <dt>{m.settings_version()}</dt>
             <dd>
               <UpdateStatus />
@@ -186,7 +186,7 @@ function LibrarySection() {
           error={save.isError ? errorMessage(save.error) : undefined}
           hint={library.freeBytes > 0 ? m.settings_free({ size: formatBytes(library.freeBytes) }) : undefined}
         />
-        <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-y-2 text-fg-muted">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-fg-muted md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
           <dt>{m.nav_anime()}</dt>
           <dd className="font-mono text-[13px] break-all text-fg">{library.animeDir}</dd>
           <dt>{m.nav_resources()}</dt>
