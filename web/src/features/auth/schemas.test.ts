@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { firstError, passwordSchema, safeRedirect, usernameSchema } from './schemas';
+import { safeRedirect } from './redirect';
+import { firstError, passwordSchema, usernameSchema } from './schemas';
 
 describe('safeRedirect', () => {
   it('keeps same-site paths only', () => {

@@ -6,9 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Pills } from '@/components/ui/pills';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
-
-export const locksQuery = $api.queryOptions('get', '/admin/login-locks');
-export const lifetimesQuery = $api.queryOptions('get', '/admin/session-lifetimes');
+import { lifetimesQuery, locksQuery } from './settingsQueries';
 
 const friendDays = [
   { value: 7, label: m.common_days({ count: 7 }) },

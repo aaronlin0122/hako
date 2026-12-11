@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { $api } from '@/api/client';
-import { networkQuery } from '@/features/admin/NetworkSection';
-import { lifetimesQuery, locksQuery } from '@/features/admin/SecuritySection';
+import { lifetimesQuery, locksQuery, networkQuery } from '@/features/admin/settingsQueries';
 import { SettingsPage } from '@/features/admin/SettingsPage';
 
 export const Route = createFileRoute('/_app/admin/settings')({

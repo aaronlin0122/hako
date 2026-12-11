@@ -8,8 +8,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { QrCode } from './QrCode';
 import { m } from '@/paraglide/messages';
-
-export const twoFactorQuery = $api.queryOptions('get', '/auth/two-factor');
+import { twoFactorQuery } from './queries';
 
 /** Two-step verification with an authenticator app, for the admin. */
 export function TwoFactorSection() {

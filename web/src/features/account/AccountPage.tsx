@@ -14,8 +14,7 @@ import { deviceName } from './device';
 import { PasskeySection } from './PasskeySection';
 import { TwoFactorSection } from './TwoFactorSection';
 import { m } from '@/paraglide/messages';
-
-export const devicesQuery = $api.queryOptions('get', '/auth/sessions');
+import { devicesQuery } from './queries';
 
 /** The viewer's own account: name, devices, password, passkeys and two-step verification. */
 export function AccountPage({ user }: { user: User }) {

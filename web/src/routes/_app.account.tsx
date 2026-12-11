@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AccountPage, devicesQuery } from '@/features/account/AccountPage';
-import { passkeysQuery } from '@/features/account/PasskeySection';
-import { twoFactorQuery } from '@/features/account/TwoFactorSection';
+import { AccountPage } from '@/features/account/AccountPage';
+import { devicesQuery, passkeysQuery, twoFactorQuery } from '@/features/account/queries';
 
 export const Route = createFileRoute('/_app/account')({
   loader: ({ context }) =>

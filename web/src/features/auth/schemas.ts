@@ -21,12 +21,6 @@ export const passwordSchema = z
   .refine((s) => charCount(s) >= MIN_PASSWORD, m.schema_password_short({ min: MIN_PASSWORD }))
   .refine((s) => charCount(s) <= 256, m.schema_password_long());
 
-/** A same-site path to return to after login; anything else becomes "/". */
-export function safeRedirect(target: string | undefined): string {
-  if (!target || !target.startsWith('/') || target.startsWith('//') || target.startsWith('/\\')) return '/';
-  return target;
-}
-
 /** The first message from a TanStack Form field's error list. */
 export function firstError(errors: readonly unknown[]): string | undefined {
   for (const e of errors) {

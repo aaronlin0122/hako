@@ -1,11 +1,11 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { meQuery, statusQuery } from '@/api/queries';
 import { LoginPage } from '@/features/auth/LoginPage';
-import { safeRedirect } from '@/features/auth/schemas';
+import { safeRedirect } from '@/features/auth/redirect';
 
 export const Route = createFileRoute('/login')({
-  validateSearch: z.object({ redirect: z.string().optional() }),
+  validateSearch: z.object({ redirect: z.optional(z.string()) }),
   beforeLoad: async ({ context, search }) => {
     const status = await context.queryClient.ensureQueryData(statusQuery);
     if (status.setupRequired) throw redirect({ to: '/setup' });

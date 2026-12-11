@@ -8,14 +8,7 @@ import { Field } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { daysUntil, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
-
-// While a certificate is being requested, look again every few seconds.
-export const networkQuery = $api.queryOptions('get', '/admin/network', undefined, {
-  refetchInterval: (q) => {
-    const n = q.state.data;
-    return n?.host && !n.certExpires && !n.lastError && !n.listenError ? 3000 : false;
-  },
-});
+import { networkQuery } from './settingsQueries';
 
 /** The public address friends use, its certificate and a connection test. */
 export function NetworkSection() {

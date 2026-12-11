@@ -10,7 +10,8 @@ import { Field } from '@/components/ui/field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
 import { CodeStep } from './CodeStep';
 import { PasskeyLogin } from './PasskeyLogin';
-import { firstError, safeRedirect } from './schemas';
+import { safeRedirect } from './redirect';
+import { firstError } from './schemas';
 import { m } from '@/paraglide/messages';
 
 const loginSchema = z.object({

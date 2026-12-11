@@ -9,8 +9,7 @@ import { createPasskey, passkeyError, passkeysSupported } from '@/lib/passkey';
 import { deviceName } from './device';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import { m } from '@/paraglide/messages';
-
-export const passkeysQuery = $api.queryOptions('get', '/auth/passkeys');
+import { passkeysQuery } from './queries';
 
 /** Passkeys: log in with the phone's or computer's lock instead of a password. */
 export function PasskeySection() {
