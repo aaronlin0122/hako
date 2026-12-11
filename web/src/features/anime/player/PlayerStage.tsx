@@ -1,4 +1,15 @@
 import {
+  Maximize,
+  Pause,
+  PictureInPicture2,
+  Play,
+  SkipBack,
+  SkipForward,
+  Volume1,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
   BufferingIndicator,
   Container,
   Controls,
@@ -19,6 +30,7 @@ import { HlsJsVideo } from '@videojs/react/media/hlsjs-video';
 import { Video, VideoPlayer } from '@videojs/react/video';
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import type { Playback } from '@/api/client';
+import { Button } from '@/components/ui/button';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
 import {
   applyPreferences,
@@ -90,7 +102,7 @@ const START_ESTIMATE = 8_000_000;
 const button = 'grid size-10 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
 /** A button over the picture, above the controls: skip the opening, or the next episode at the ending. */
 const overlayButton =
-  'absolute right-4 bottom-24 cursor-pointer rounded-md border border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80';
+  'absolute right-4 bottom-24 h-auto rounded-md border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80 hover:text-player-fg';
 
 /** The video with its subtitles and controls. Mount one per episode. */
 export function PlayerStage({
@@ -246,14 +258,14 @@ export function PlayerStage({
             <span className="size-10 animate-spin rounded-full border-4 border-on-scrim/25 border-t-player-fg" />
           </BufferingIndicator>
           {inOpening && (
-            <button type="button" onClick={() => skipOpening(videoRef.current, opening)} className={overlayButton}>
+            <Button variant="outline" onClick={() => skipOpening(videoRef.current, opening)} className={overlayButton}>
               {m.player_skip_intro()} ›
-            </button>
+            </Button>
           )}
           {inEnding && onNext && (
-            <button type="button" onClick={onNext} className={overlayButton}>
+            <Button variant="outline" onClick={onNext} className={overlayButton}>
               {m.player_next()} ›
-            </button>
+            </Button>
           )}
           {error && (
             <div className="absolute inset-0 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">
@@ -283,26 +295,24 @@ export function PlayerStage({
                     aria-label={m.player_previous()}
                     className={`${button} max-[380px]:hidden`}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                      <path d="M19 4L8 12l11 8zM4 5h3v14H4z" />
-                    </svg>
+                    <SkipBack size={18} fill="currentColor" aria-hidden />
                   </button>
                 )}
                 <PlayButton
                   className={button}
                   render={(props, state) => (
                     <button {...props} aria-label={state.paused ? m.player_play() : m.player_pause()}>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                        {state.paused ? <path d="M7 4l13 8-13 8z" /> : <path d="M7 5h3v14H7zM14 5h3v14h-3z" />}
-                      </svg>
+                      {state.paused ? (
+                        <Play size={18} fill="currentColor" aria-hidden />
+                      ) : (
+                        <Pause size={18} fill="currentColor" aria-hidden />
+                      )}
                     </button>
                   )}
                 />
                 {onNext && (
                   <button type="button" onClick={onNext} aria-label={m.player_next()} className={button}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                      <path d="M5 4l11 8-11 8zM17 5h3v14h-3z" />
-                    </svg>
+                    <SkipForward size={18} fill="currentColor" aria-hidden />
                   </button>
                 )}
                 <div className="group/volume hidden items-center md:flex">
@@ -310,25 +320,13 @@ export function PlayerStage({
                     className={button}
                     render={(props, state) => (
                       <button {...props} aria-label={state.muted ? m.player_unmute() : m.player_mute()}>
-                        <svg
-                          width="18"
-                          height="18"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          aria-hidden
-                        >
-                          <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" />
-                          {state.muted || state.volumeLevel === 'off' ? (
-                            <path d="m16 9 5 6M21 9l-5 6" />
-                          ) : (
-                            <>
-                              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-                              {state.volumeLevel === 'high' && <path d="M18.5 5.5a9 9 0 0 1 0 13" />}
-                            </>
-                          )}
-                        </svg>
+                        {state.muted || state.volumeLevel === 'off' ? (
+                          <VolumeX size={18} aria-hidden />
+                        ) : state.volumeLevel === 'high' ? (
+                          <Volume2 size={18} aria-hidden />
+                        ) : (
+                          <Volume1 size={18} aria-hidden />
+                        )}
                       </button>
                     )}
                   />
@@ -354,14 +352,15 @@ export function PlayerStage({
                 {/* With the opening marked, the button over the picture skips it.
                     Without, a guess is offered only while an opening may still come. */}
                 {!opening && early && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() => skipOpening(videoRef.current, opening)}
-                    className="h-8 shrink-0 cursor-pointer rounded-full border border-on-scrim/25 px-3 text-sm whitespace-nowrap hover:bg-on-scrim/10"
+                    className="shrink-0 border-on-scrim/25 bg-transparent text-sm text-player-fg hover:bg-on-scrim/10 hover:text-player-fg"
                     title={m.player_skip_opening({ seconds: SKIP_OPENING })}
                   >
                     {m.player_skip_intro()}
-                  </button>
+                  </Button>
                 )}
                 <SettingsMenu
                   subtitles={playback.subtitles.map((s) => ({ value: s.id, label: subtitleLabel(s) }))}
@@ -387,31 +386,10 @@ export function PlayerStage({
                 />
                 {/* Only where the browser offers it: not in an iPhone home-screen app. */}
                 <PiPButton className={button} aria-label={m.player_pip()}>
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden
-                  >
-                    <rect x="3" y="5" width="18" height="14" rx="2" />
-                    <rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" />
-                  </svg>
+                  <PictureInPicture2 size={18} aria-hidden />
                 </PiPButton>
                 <FullscreenButton className={button} aria-label={m.player_fullscreen()}>
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden
-                  >
-                    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
-                  </svg>
+                  <Maximize size={18} aria-hidden />
                 </FullscreenButton>
               </Controls.Group>
             </Controls.Content>

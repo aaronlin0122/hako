@@ -3,6 +3,7 @@ import { $api, errorMessage, type BangumiSubject, type PreviewFile } from '@/api
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TextField } from '@/components/ui/text-field';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatMonth } from '@/lib/format';
@@ -128,63 +129,58 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                 })}
               </span>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-border text-[13px] text-subtle-foreground">
-                    <th className="w-10 py-2.5 font-medium">
-                      <span className="sr-only">{m.import_include()}</span>
-                    </th>
-                    <th className="py-2.5 font-medium">{m.import_col_file()}</th>
-                    <th className="w-28 py-2.5 font-medium">{m.import_col_episode()}</th>
-                    <th className="py-2.5 font-medium">{m.import_col_subtitles()}</th>
-                    <th className="w-24 py-2.5 text-right font-medium">{m.import_col_size()}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr
-                      key={r.source}
-                      className={cn('border-b border-border-soft', !r.include && 'text-subtle-foreground')}
-                    >
-                      <td className="py-2.5">
-                        <Checkbox
-                          aria-label={m.import_include_file({ name: baseName(r.source) })}
-                          checked={r.include}
-                          onCheckedChange={(include) => update(i, { include })}
-                        />
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        <div className="flex flex-col">
-                          <span className="font-mono text-[13px] break-all">{baseName(r.source)}</span>
-                          {r.reason && <span className="text-[12.5px] text-primary">{reasonLabel[r.reason]}</span>}
-                        </div>
-                      </td>
-                      <td className="py-2.5">
-                        <Input
-                          inputMode="decimal"
-                          aria-label={m.import_episode_of({ name: baseName(r.source) })}
-                          value={r.numberText}
-                          placeholder="—"
-                          onChange={(e) => update(i, { numberText: e.target.value, include: true })}
-                          className="h-8 w-20 rounded-md bg-background px-2 tabular-nums"
-                        />
-                      </td>
-                      <td className="py-2.5 pr-4 text-[13px]">
-                        {r.subtitles.length > 0
-                          ? r.subtitles.map((sub) => (
-                              <span key={sub} className="block">
-                                {baseName(sub)}
-                              </span>
-                            ))
-                          : '—'}
-                      </td>
-                      <td className="py-2.5 text-right text-[13px] tabular-nums">{formatBytes(r.size)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table className="min-w-[760px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10 py-2.5 font-medium">
+                    <span className="sr-only">{m.import_include()}</span>
+                  </TableHead>
+                  <TableHead className="py-2.5 font-medium">{m.import_col_file()}</TableHead>
+                  <TableHead className="w-28 py-2.5 font-medium">{m.import_col_episode()}</TableHead>
+                  <TableHead className="py-2.5 font-medium">{m.import_col_subtitles()}</TableHead>
+                  <TableHead className="w-24 py-2.5 text-right font-medium">{m.import_col_size()}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r, i) => (
+                  <TableRow key={r.source} className={cn(!r.include && 'text-subtle-foreground')}>
+                    <TableCell className="py-2.5">
+                      <Checkbox
+                        aria-label={m.import_include_file({ name: baseName(r.source) })}
+                        checked={r.include}
+                        onCheckedChange={(include) => update(i, { include })}
+                      />
+                    </TableCell>
+                    <TableCell className="py-2.5 pr-4">
+                      <div className="flex flex-col">
+                        <span className="font-mono text-[13px] break-all">{baseName(r.source)}</span>
+                        {r.reason && <span className="text-[12.5px] text-primary">{reasonLabel[r.reason]}</span>}
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-2.5">
+                      <Input
+                        inputMode="decimal"
+                        aria-label={m.import_episode_of({ name: baseName(r.source) })}
+                        value={r.numberText}
+                        placeholder="—"
+                        onChange={(e) => update(i, { numberText: e.target.value, include: true })}
+                        className="h-8 w-20 rounded-md bg-background px-2 tabular-nums"
+                      />
+                    </TableCell>
+                    <TableCell className="py-2.5 pr-4 text-[13px]">
+                      {r.subtitles.length > 0
+                        ? r.subtitles.map((sub) => (
+                            <span key={sub} className="block">
+                              {baseName(sub)}
+                            </span>
+                          ))
+                        : '—'}
+                    </TableCell>
+                    <TableCell className="py-2.5 text-right text-[13px] tabular-nums">{formatBytes(r.size)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
             {badNumber && chosen.length > 0 && (
               <p role="alert" className="text-primary">
                 {m.import_bad_number()}

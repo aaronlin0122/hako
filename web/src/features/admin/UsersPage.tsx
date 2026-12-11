@@ -1,5 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Card } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useState } from 'react';
 import { $api, errorMessage, type AdminUser, type Invite } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -53,28 +54,28 @@ function UserTable() {
   const toggleError = disable.error ?? enable.error;
 
   return (
-    <Card className="overflow-x-auto">
-      <table className="w-full border-collapse text-left max-md:block md:min-w-[640px] md:[&_td]:px-4 md:[&_th]:px-4">
-        <thead className="max-md:hidden">
-          <tr className="border-b border-border text-[13px] text-subtle-foreground">
-            <th className="py-2.5 font-medium">{m.users_col_name()}</th>
-            <th className="py-2.5 font-medium">{m.users_col_permissions()}</th>
-            <th className="py-2.5 font-medium">{m.users_col_last_login()}</th>
-            <th className="py-2.5 font-medium">{m.users_col_devices()}</th>
-            <th className="py-2.5">
+    <Card className="overflow-hidden">
+      <Table className="max-md:block md:min-w-[640px] md:[&_td]:px-4 md:[&_th]:px-4">
+        <TableHeader className="max-md:hidden">
+          <TableRow>
+            <TableHead className="py-2.5 font-medium">{m.users_col_name()}</TableHead>
+            <TableHead className="py-2.5 font-medium">{m.users_col_permissions()}</TableHead>
+            <TableHead className="py-2.5 font-medium">{m.users_col_last_login()}</TableHead>
+            <TableHead className="py-2.5 font-medium">{m.users_col_devices()}</TableHead>
+            <TableHead className="py-2.5">
               <span className="sr-only">{m.users_col_actions()}</span>
-            </th>
-          </tr>
-        </thead>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
         {/* On phones each person stacks: name beside the buttons, then what
             they may do, then when they last logged in and on how many devices. */}
-        <tbody className="max-md:block">
+        <TableBody className="max-md:block">
           {users.map((u) => (
-            <tr
+            <TableRow
               key={u.id}
-              className="border-b border-border-soft last:border-b-0 max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3 max-md:[&>td]:p-0"
+              className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3 max-md:[&>td]:p-0"
             >
-              <td className="py-3.5 max-md:col-start-1 max-md:row-start-1">
+              <TableCell className="py-3.5 max-md:col-start-1 max-md:row-start-1">
                 <div className="flex items-center gap-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-avatar font-semibold text-on-avatar">
                     {initial(u.displayName)}
@@ -86,11 +87,11 @@ function UserTable() {
                     <span className="font-mono text-[12.5px] text-subtle-foreground">{u.username}</span>
                   </div>
                 </div>
-              </td>
-              <td className="py-3.5 text-muted-foreground max-md:col-span-2 max-md:pt-1.5">
+              </TableCell>
+              <TableCell className="py-3.5 text-muted-foreground max-md:col-span-2 max-md:pt-1.5">
                 {u.disabled ? m.users_disabled() : permissionSummary(u)}
-              </td>
-              <td className="py-3.5 text-muted-foreground max-md:text-[13px]">
+              </TableCell>
+              <TableCell className="py-3.5 text-muted-foreground max-md:text-[13px]">
                 {u.lastLoginAt ? (
                   <>
                     <span className="md:hidden">{m.users_last_login_at({ when: formatWhen(u.lastLoginAt) })}</span>
@@ -99,12 +100,12 @@ function UserTable() {
                 ) : (
                   m.users_never_logged_in()
                 )}
-              </td>
-              <td className="py-3.5 text-muted-foreground max-md:text-right max-md:text-[13px]">
+              </TableCell>
+              <TableCell className="py-3.5 text-muted-foreground max-md:text-right max-md:text-[13px]">
                 <span className="md:hidden">{m.users_devices_count({ count: u.activeSessions })}</span>
                 <span className="max-md:hidden">{u.activeSessions}</span>
-              </td>
-              <td className="py-3.5 text-right max-md:col-start-2 max-md:row-start-1">
+              </TableCell>
+              <TableCell className="py-3.5 text-right max-md:col-start-2 max-md:row-start-1">
                 {u.role === 'friend' && (
                   <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>
                     {m.common_edit()}
@@ -120,11 +121,11 @@ function UserTable() {
                     {u.disabled ? m.users_enable() : m.common_disable()}
                   </Button>
                 )}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       {editing && <UserDialog user={editing} onClose={() => setEditing(undefined)} />}
       {toggleError && (
         <p role="alert" className="pt-3 text-primary">

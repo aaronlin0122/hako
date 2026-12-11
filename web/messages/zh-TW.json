@@ -617,6 +617,7 @@
   "list_separator": "、",
   "common_days": "{count} 天",
   "common_one_year": "1 年",
+  "common_download_progress": "下載進度",
   "common_import_progress": "匯入進度",
   "common_watch_progress": "觀看進度",
   "security_title": "帳號安全",

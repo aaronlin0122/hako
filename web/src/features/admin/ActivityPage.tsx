@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Pills } from '@/components/ui/pills';
 import { cn } from '@/lib/cn';
@@ -82,39 +83,39 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
       ) : entries.length === 0 ? (
         <p className="py-12 text-center text-subtle-foreground">{m.activity_empty()}</p>
       ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-left max-md:block md:min-w-[640px] md:[&_td:first-child]:pl-4 md:[&_th:first-child]:pl-4">
-            <thead className="text-[13px] text-subtle-foreground max-md:hidden">
-              <tr className="border-b border-border">
-                <th className="py-2 pr-4 font-normal">{m.activity_col_time()}</th>
-                <th className="py-2 pr-4 font-normal">{m.activity_col_who()}</th>
-                <th className="py-2 pr-4 font-normal">{m.activity_col_what()}</th>
-                <th className="py-2 font-normal">{m.activity_col_where()}</th>
-              </tr>
-            </thead>
+        <Card className="overflow-hidden">
+          <Table className="max-md:block md:min-w-[640px] md:[&_td:first-child]:pl-4 md:[&_th:first-child]:pl-4">
+            <TableHeader className="max-md:hidden">
+              <TableRow>
+                <TableHead className="py-2 pr-4 font-normal">{m.activity_col_time()}</TableHead>
+                <TableHead className="py-2 pr-4 font-normal">{m.activity_col_who()}</TableHead>
+                <TableHead className="py-2 pr-4 font-normal">{m.activity_col_what()}</TableHead>
+                <TableHead className="py-2 font-normal">{m.activity_col_where()}</TableHead>
+              </TableRow>
+            </TableHeader>
             {/* On phones each entry stacks: when and who, what, then where. */}
-            <tbody className="max-md:block">
+            <TableBody className="max-md:block">
               {entries.map((e) => (
-                <tr
+                <TableRow
                   key={e.id}
-                  className="border-b border-border-soft align-top last:border-b-0 max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0"
+                  className="align-top max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0"
                 >
-                  <td className="py-2.5 pr-4 whitespace-nowrap text-muted-foreground tabular-nums">
+                  <TableCell className="py-2.5 pr-4 whitespace-nowrap text-muted-foreground tabular-nums">
                     {formatWhen(e.at)}
-                  </td>
-                  <td className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</td>
-                  <td className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-primary')}>
+                  </TableCell>
+                  <TableCell className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</TableCell>
+                  <TableCell className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-primary')}>
                     {actionLabel[e.action]}
                     {subjectLabel(e) && <span className="text-muted-foreground">　{subjectLabel(e)}</span>}
-                  </td>
-                  <td className="py-2.5 whitespace-nowrap text-muted-foreground max-md:col-span-2 max-md:text-[13px]">
+                  </TableCell>
+                  <TableCell className="py-2.5 whitespace-nowrap text-muted-foreground max-md:col-span-2 max-md:text-[13px]">
                     {originLabel[e.origin]}
                     <span className="ml-2 font-mono text-[12.5px] text-subtle-foreground">{e.ip}</span>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </Card>
       )}
       {log.hasNextPage && (

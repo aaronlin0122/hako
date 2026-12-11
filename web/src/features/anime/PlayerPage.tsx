@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft } from 'lucide-react';
 import { useTitle } from '@/components/ui/use-title';
 import { Button } from '@/components/ui/button';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -234,18 +235,7 @@ function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, childr
             aria-label={m.player_back()}
             className="grid size-9 place-items-center rounded-md hover:bg-on-scrim/10"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden
-            >
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
+            <ChevronLeft size={20} aria-hidden />
           </Link>
           <h1 className="truncate font-semibold">{title}</h1>
           <span className="text-player-muted">{subtitle}</span>

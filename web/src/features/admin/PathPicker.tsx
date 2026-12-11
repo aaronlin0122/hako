@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { File, Folder } from 'lucide-react';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -162,22 +163,11 @@ function Row({ icon, label, disabled, selected, onOpen, onSelect, children }: Ro
         selected && 'bg-accent',
       )}
     >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        aria-hidden
-        className="shrink-0 text-subtle-foreground"
-      >
-        {icon === 'folder' ? (
-          <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h9A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />
-        ) : (
-          <path d="M6 3h8l4 4v14H6zM14 3v4h4" />
-        )}
-      </svg>
+      {icon === 'folder' ? (
+        <Folder size={16} strokeWidth={1.8} aria-hidden className="shrink-0 text-subtle-foreground" />
+      ) : (
+        <File size={16} strokeWidth={1.8} aria-hidden className="shrink-0 text-subtle-foreground" />
+      )}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {children}
     </Button>

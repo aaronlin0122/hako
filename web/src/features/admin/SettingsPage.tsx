@@ -5,6 +5,7 @@ import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { AppearanceSection } from './AppearanceSection';
@@ -140,7 +141,11 @@ function FFmpegStatus() {
         )}
       </div>
       {ffmpeg.state === 'downloading' && ffmpeg.total > 0 && (
-        <progress className="h-1.5 w-full max-w-[320px] accent-foreground" max={ffmpeg.total} value={ffmpeg.done} />
+        <Progress
+          aria-label={m.common_download_progress()}
+          className="h-1.5 max-w-[320px] **:data-[slot=progress-indicator]:bg-foreground"
+          value={(ffmpeg.done / ffmpeg.total) * 100}
+        />
       )}
       {ffmpeg.error && ffmpeg.state === 'failed' && <p className="text-primary">{failureMessage(ffmpeg.error)}</p>}
       {update.isError && <p className="text-primary">{errorMessage(update.error)}</p>}

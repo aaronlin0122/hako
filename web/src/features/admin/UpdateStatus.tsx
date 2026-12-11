@@ -3,6 +3,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, type UpdateInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -75,7 +76,11 @@ export function UpdateStatus() {
               : m.settings_update_downloading_size_unknown({ done: formatBytes(u.done) })}
           </span>
           {u.total > 0 && (
-            <progress className="h-1.5 w-full max-w-[320px] accent-foreground" max={u.total} value={u.done} />
+            <Progress
+              aria-label={m.common_download_progress()}
+              className="h-1.5 max-w-[320px] **:data-[slot=progress-indicator]:bg-foreground"
+              value={(u.done / u.total) * 100}
+            />
           )}
         </>
       )}
