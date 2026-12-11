@@ -275,6 +275,16 @@ func TestFontsAreStoredOnce(t *testing.T) {
 	if len(stored) != 2 {
 		t.Errorf("%d fonts stored, want 2", len(stored))
 	}
+	// A cleared shared folder is filled again on the next play.
+	if err := os.RemoveAll(filepath.Join(f.svc.mediaDir, fontsDir)); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := f.svc.Playback(ctx, episodes[1]); err != nil || len(p.Fonts) != 2 {
+		t.Fatalf("after clearing: %v %v", p, err)
+	}
+	if _, err := f.svc.FontFile(fonts[1][1]); err != nil {
+		t.Errorf("not stored again: %v", err)
+	}
 	for _, name := range []string{"../fonts.json", "Shared.TTF", strings.Repeat("0", 64)} {
 		if _, err := f.svc.FontFile(name); !errors.Is(err, ErrNoSuchTrack) {
 			t.Errorf("FontFile(%q) = %v", name, err)

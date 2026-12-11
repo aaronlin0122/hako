@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -444,12 +445,37 @@ func (s *Service) storedFonts(ctx context.Context, f *episodeFile, info *media.I
 	if err := s.ensure(f.id, index, func() error { return s.storeFonts(ctx, f, info, index) }); err != nil {
 		return nil, err
 	}
+	names, err := s.readFontIndex(index)
+	if err == nil {
+		return names, nil
+	}
+	// The shared folder was cleared, or the index is damaged: store again.
+	if err := os.Remove(index); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if err := s.ensure(f.id, index, func() error { return s.storeFonts(ctx, f, info, index) }); err != nil {
+		return nil, err
+	}
+	return s.readFontIndex(index)
+}
+
+// readFontIndex reads an episode's font names, failing when one of the
+// fonts is no longer stored.
+func (s *Service) readFontIndex(index string) ([]string, error) {
 	raw, err := os.ReadFile(index)
 	if err != nil {
 		return nil, err
 	}
 	var names []string
-	return names, json.Unmarshal(raw, &names)
+	if err := json.Unmarshal(raw, &names); err != nil {
+		return nil, err
+	}
+	for _, name := range names {
+		if _, err := s.FontFile(name); err != nil {
+			return nil, err
+		}
+	}
+	return names, nil
 }
 
 // storeFonts extracts the episode's fonts, moves each into the shared
