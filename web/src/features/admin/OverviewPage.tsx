@@ -3,7 +3,7 @@ import { card, cardList } from '@/components/ui/card';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { $api } from '@/api/client';
-import { IconAnime, IconBox, IconUser } from '@/components/ui/icons';
+import { Box, TvMinimalPlay, User } from 'lucide-react';
 import { formatBytes, formatClock, formatEpisode, formatWhen } from '@/lib/format';
 import { getLocale } from '@/paraglide/runtime';
 import { m } from '@/paraglide/messages';
@@ -31,10 +31,10 @@ export function OverviewPage() {
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{m.overview_actions()}</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Action to="/admin/anime/import" icon={<IconAnime />} label={m.admin_import_anime()} />
-          <Action to="/admin/resources" icon={<IconBox />} label={m.admin_tab_resources()} />
-          <Action to="/admin/anime" icon={<IconAnime />} label={m.overview_manage_anime()} />
-          <Action to="/admin/users" icon={<IconUser />} label={m.overview_invite()} />
+          <Action to="/admin/anime/import" icon={<TvMinimalPlay size={20} />} label={m.admin_import_anime()} />
+          <Action to="/admin/resources" icon={<Box size={20} />} label={m.admin_tab_resources()} />
+          <Action to="/admin/anime" icon={<TvMinimalPlay size={20} />} label={m.overview_manage_anime()} />
+          <Action to="/admin/users" icon={<User size={20} />} label={m.overview_invite()} />
         </div>
       </section>
 

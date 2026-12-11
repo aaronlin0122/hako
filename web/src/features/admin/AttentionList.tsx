@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { IconCheck } from '@/components/ui/icons';
+import { Check } from 'lucide-react';
 import { failureMessage, type Attention } from '@/api/client';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -69,7 +69,7 @@ export function AttentionList({ items }: { items: Attention[] }) {
   if (items.length === 0) {
     return (
       <p className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 text-muted-foreground">
-        <IconCheck className="text-primary" />
+        <Check size={20} className="text-primary" />
         {m.attention_none()}
       </p>
     );

@@ -1,4 +1,5 @@
 import { buttonVariants } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { cardList } from '@/components/ui/card';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -96,18 +97,22 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
             />
           )}
           <span className="flex-1" />
-          <select
-            aria-label={m.works_sort()}
+          <Select
+            items={sorts.map((s) => ({ value: s.value, label: s.label() }))}
             value={sort}
-            onChange={(e) => setSort(e.target.value as WorkSort)}
-            className="h-9 cursor-pointer rounded-full border border-border bg-card px-3 text-[14px] outline-none focus:border-primary"
+            onValueChange={(v) => v && setSort(v)}
           >
-            {sorts.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label()}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label={m.works_sort()}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sorts.map((s) => (
+                <SelectItem key={s.value} value={s.value}>
+                  {s.label()}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
       {works.length === 0 ? (

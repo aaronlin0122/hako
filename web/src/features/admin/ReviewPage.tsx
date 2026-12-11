@@ -1,5 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { cardList } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, errorMessage, type ResourceCard, type ReviewItem } from '@/api/client';
@@ -77,23 +78,25 @@ function Pending({ r }: { r: ReviewItem }) {
         </span>
       </div>
       {r.note && <p className="rounded-md bg-muted px-3 py-2 text-muted-foreground">「{r.note}」</p>}
-      <details>
-        <summary className="cursor-pointer text-muted-foreground">{m.review_preview()}</summary>
-        <ul className="flex flex-col pt-2">
-          {r.files.map((f) => (
-            <li key={f.id} className="flex gap-4 py-1 text-[13px]">
-              <a
-                href={`/api/resources/${r.id}/files/${f.id}`}
-                download
-                className="min-w-0 flex-1 break-all hover:underline"
-              >
-                <FilePath name={f.name} />
-              </a>
-              <span className="text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
-            </li>
-          ))}
-        </ul>
-      </details>
+      <Collapsible>
+        <CollapsibleTrigger className="text-muted-foreground">{m.review_preview()}</CollapsibleTrigger>
+        <CollapsibleContent>
+          <ul className="flex flex-col pt-2">
+            {r.files.map((f) => (
+              <li key={f.id} className="flex gap-4 py-1 text-[13px]">
+                <a
+                  href={`/api/resources/${r.id}/files/${f.id}`}
+                  download
+                  className="min-w-0 flex-1 break-all hover:underline"
+                >
+                  <FilePath name={f.name} />
+                </a>
+                <span className="text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
+              </li>
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </Collapsible>
       {rejecting ? (
         <form
           className="flex flex-col gap-3"

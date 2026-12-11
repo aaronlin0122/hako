@@ -1,5 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Check } from 'lucide-react';
 import { $api, errorMessage, type Accent } from '@/api/client';
 import { invalidatePaths, statusQuery } from '@/api/queries';
 import { cn } from '@/lib/cn';
@@ -30,48 +33,37 @@ export function AppearanceSection() {
           <InfoTip>{m.appearance_more()}</InfoTip>
         </p>
       </div>
-      <div role="radiogroup" aria-label={m.appearance_accent()} className="flex flex-wrap gap-3">
-        {accents.map((a) => {
-          const on = a.value === current;
-          return (
-            <button
-              key={a.value}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              disabled={choose.isPending}
-              onClick={() => choose.mutate({ body: { accent: a.value } })}
+      <RadioGroup
+        aria-label={m.appearance_accent()}
+        value={current}
+        disabled={choose.isPending}
+        onValueChange={(accent) => choose.mutate({ body: { accent } })}
+        className="flex flex-wrap gap-3"
+      >
+        {accents.map((a) => (
+          <Label
+            key={a.value}
+            className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-border px-4 py-3 font-normal hover:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-data-checked:border-foreground has-data-checked:hover:bg-transparent"
+          >
+            <RadioGroupItem value={a.value} className="sr-only" />
+            {/* The swatch takes its colour from its own data-accent. */}
+            <span
+              data-accent={a.value}
+              className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground"
+            >
+              {a.value === current && <Check size={16} strokeWidth={3} />}
+            </span>
+            <span
               className={cn(
-                'flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-                on ? 'border-foreground' : 'border-border hover:bg-accent',
+                'text-[13px]',
+                a.value === current ? 'font-semibold text-foreground' : 'text-muted-foreground',
               )}
             >
-              {/* The swatch takes its colour from its own data-accent. */}
-              <span
-                data-accent={a.value}
-                className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground"
-              >
-                {on && (
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="3"
-                    aria-hidden
-                  >
-                    <path d="m5 12 5 5 9-10" />
-                  </svg>
-                )}
-              </span>
-              <span className={cn('text-[13px]', on ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
-                {a.label()}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+              {a.label()}
+            </span>
+          </Label>
+        ))}
+      </RadioGroup>
       {choose.error && <p className="text-primary">{errorMessage(choose.error)}</p>}
     </section>
   );

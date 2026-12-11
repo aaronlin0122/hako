@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { $api, type ContinueItem, type User } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
-import { IconClose, IconPlay } from '@/components/ui/icons';
+import { Play, X } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import { m } from '@/paraglide/messages';
@@ -163,7 +163,7 @@ function Hero({ item }: { item: ContinueItem }) {
               params={watch}
               className="flex items-center gap-2 rounded-full bg-on-scrim px-5 py-2.5 font-semibold text-scrim transition hover:bg-on-scrim/90"
             >
-              <IconPlay size={16} />
+              <Play size={16} fill="currentColor" />
               {item.position > 0 ? m.anime_play_resume() : m.anime_play_start()}
             </Link>
             <Link
@@ -220,7 +220,7 @@ function ContinueCard({ item }: { item: ContinueItem }) {
         label={m.anime_continue_hide()}
         className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-scrim/60 text-on-scrim opacity-0 backdrop-blur transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-scrim/80 [@media(hover:none)]:opacity-100"
       >
-        <IconClose size={14} />
+        <X size={14} />
       </HideButton>
     </div>
   );
@@ -254,7 +254,7 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
         )}
         <span className="absolute inset-0 grid place-items-center bg-scrim/0 transition group-hover:bg-scrim/30">
           <span className="grid size-11 place-items-center rounded-full bg-on-scrim/90 text-scrim opacity-0 transition group-hover:opacity-100">
-            <IconPlay size={18} />
+            <Play size={18} fill="currentColor" />
           </span>
         </span>
         {item.position > 0 && (

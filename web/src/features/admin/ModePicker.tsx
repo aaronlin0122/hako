@@ -1,5 +1,7 @@
 import { cn } from '@/lib/cn';
 import { InfoTip } from '@/components/ui/info-tip';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
@@ -83,38 +85,26 @@ export function ModePicker({
   return (
     <section className="flex flex-col gap-4">
       <h2 className="font-semibold">{m.mode_title()}</h2>
-      <div role="radiogroup" aria-label={m.mode_label()} className="grid gap-3 md:grid-cols-3">
-        {options.map((o) => {
-          const on = o.value === mode;
-          return (
-            <button
-              key={o.value}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => onChange(o.value)}
-              className={cn(
-                'flex cursor-pointer flex-col gap-2 rounded-lg border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-                on ? 'border-foreground' : 'border-border hover:bg-accent',
-              )}
-            >
-              <span className="flex items-center gap-2.5">
-                <span
-                  className={cn(
-                    'grid size-4 place-items-center rounded-full border',
-                    on ? 'border-foreground' : 'border-faint-foreground',
-                  )}
-                >
-                  {on && <span className="size-2 rounded-full bg-foreground" />}
-                </span>
-                <span className="font-semibold">{o.label}</span>
-                <span className="ml-auto text-[13px] text-subtle-foreground">{o.space}</span>
-              </span>
-              <span className="text-[13px] leading-relaxed text-muted-foreground">{o.desc}</span>
-            </button>
-          );
-        })}
-      </div>
+      <RadioGroup
+        aria-label={m.mode_label()}
+        value={mode}
+        onValueChange={(v) => onChange(v)}
+        className="gap-3 md:grid-cols-3"
+      >
+        {options.map((o) => (
+          <Label
+            key={o.value}
+            className="flex cursor-pointer flex-col items-stretch gap-2 rounded-lg border border-border p-4 leading-normal font-normal hover:bg-accent has-data-checked:border-foreground has-data-checked:hover:bg-transparent"
+          >
+            <span className="flex items-center gap-2.5">
+              <RadioGroupItem value={o.value} />
+              <span className="font-semibold">{o.label}</span>
+              <span className="ml-auto text-[13px] text-subtle-foreground">{o.space}</span>
+            </span>
+            <span className="text-[13px] leading-relaxed text-muted-foreground">{o.desc}</span>
+          </Label>
+        ))}
+      </RadioGroup>
       <div className="flex flex-col gap-1 text-[13px] text-muted-foreground">
         <span className="font-mono text-foreground">→ {target}/</span>
         <span className={cn(mode === 'copy' && !enough && 'text-primary')}>

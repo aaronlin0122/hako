@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Pills } from '@/components/ui/pills';
 import { cn } from '@/lib/cn';
 import { formatWhen } from '@/lib/format';
@@ -49,19 +50,26 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
           onChange={(g) => onFilter({ group: g })}
           className="flex-1"
         />
-        <select
-          aria-label={m.activity_only_user()}
+        <Select
+          items={[
+            { value: 0, label: m.activity_everyone() },
+            ...users.map((u) => ({ value: u.id, label: u.displayName })),
+          ]}
           value={user ?? 0}
-          onChange={(e) => onFilter({ user: Number(e.target.value) || undefined })}
-          className="h-9 rounded-full border border-border bg-card px-3 text-foreground"
+          onValueChange={(v) => onFilter({ user: v || undefined })}
         >
-          <option value={0}>{m.activity_everyone()}</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.displayName}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label={m.activity_only_user()}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={0}>{m.activity_everyone()}</SelectItem>
+            {users.map((u) => (
+              <SelectItem key={u.id} value={u.id}>
+                {u.displayName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {log.isPending ? (

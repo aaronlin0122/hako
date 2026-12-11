@@ -1,5 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, type BackupCopy, type BackupInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -103,21 +104,23 @@ export function BackupStatus() {
       )}
       {b.restorePending && <RestorePending />}
       {b.copies.length > 0 && !b.restorePending && (
-        <details className="text-[13px] text-subtle-foreground">
-          <summary className="cursor-pointer">{m.settings_backup_list()}</summary>
-          <ul className="mt-2 flex flex-col">
-            {b.copies.map((c) => (
-              <li key={c.name} className="flex items-center gap-3 py-0.5 tabular-nums">
-                <span className="w-36">{formatWhen(c.at)}</span>
-                <span className="w-20">{kindLabel[c.kind]()}</span>
-                <span className="w-20">{formatBytes(c.size)}</span>
-                <Button size="sm" variant="ghost" onClick={() => setRestoring(c)}>
-                  {m.settings_backup_restore()}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </details>
+        <Collapsible className="text-[13px] text-subtle-foreground">
+          <CollapsibleTrigger>{m.settings_backup_list()}</CollapsibleTrigger>
+          <CollapsibleContent>
+            <ul className="mt-2 flex flex-col">
+              {b.copies.map((c) => (
+                <li key={c.name} className="flex items-center gap-3 py-0.5 tabular-nums">
+                  <span className="w-36">{formatWhen(c.at)}</span>
+                  <span className="w-20">{kindLabel[c.kind]()}</span>
+                  <span className="w-20">{formatBytes(c.size)}</span>
+                  <Button size="sm" variant="ghost" onClick={() => setRestoring(c)}>
+                    {m.settings_backup_restore()}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
       )}
       {restoring && <RestoreDialog copy={restoring} onClose={() => setRestoring(undefined)} />}
       <PathPicker

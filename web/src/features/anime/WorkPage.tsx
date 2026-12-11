@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useTitle } from '@/components/ui/use-title';
 import { useState } from 'react';
 import { $api, type Episode } from '@/api/client';
-import { IconCheck, IconPlay } from '@/components/ui/icons';
+import { Check, Play } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatClock, formatEpisode, upcomingDay } from '@/lib/format';
@@ -65,7 +65,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                   params={params(work.next)}
                   className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition hover:opacity-90"
                 >
-                  <IconPlay size={16} />
+                  <Play size={16} fill="currentColor" />
                   {work.resume ? m.anime_resume({ episode: formatEpisode(work.next.number) }) : m.anime_start()}
                 </Link>
               )}
@@ -199,13 +199,13 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
         {e.available && (
           <span className="absolute inset-0 grid place-items-center bg-scrim/0 transition group-hover:bg-scrim/30">
             <span className="grid size-11 place-items-center rounded-full bg-on-scrim/90 text-scrim opacity-0 transition group-hover:opacity-100">
-              <IconPlay size={18} />
+              <Play size={18} fill="currentColor" />
             </span>
           </span>
         )}
         {e.finished && (
           <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-scrim/65 px-2 py-0.5 text-[11px] text-on-scrim">
-            <IconCheck size={12} />
+            <Check size={12} />
             {m.anime_watched()}
           </span>
         )}

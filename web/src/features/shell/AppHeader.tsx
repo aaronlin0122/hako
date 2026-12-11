@@ -1,14 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { api, type User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
 import { Logo } from '@/components/ui/logo';
-import { IconAdmin, IconAnime, IconBox, IconLogout, IconSearch, IconUser } from '@/components/ui/icons';
-import { useDismiss } from '@/components/ui/use-dismiss';
+import { Box, LogOut, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { SearchDialog, useSearchHotkey } from '@/features/search/SearchDialog';
 import { canWatchAnime } from '@/features/auth/guard';
-import { cn } from '@/lib/cn';
 import { initial } from '@/lib/text';
 import { m } from '@/paraglide/messages';
 
@@ -78,22 +85,22 @@ export function MobileNav({ user }: { user: User }) {
     >
       {anime && (
         <Link to="/" activeOptions={{ exact: true }} className={tab}>
-          <IconAnime size={22} />
+          <TvMinimalPlay size={22} />
           {m.nav_anime()}
         </Link>
       )}
       <Link to="/resources" className={tab}>
-        <IconBox size={22} />
+        <Box size={22} />
         {m.nav_resources()}
       </Link>
       {admin && (
         <Link to="/admin" className={tab}>
-          <IconAdmin size={22} />
+          <SlidersHorizontal size={22} />
           {m.nav_admin()}
         </Link>
       )}
       <Link to="/account" className={tab}>
-        <IconUser size={22} />
+        <UserIcon size={22} />
         {m.nav_me()}
       </Link>
     </nav>
@@ -112,7 +119,7 @@ function SearchButton() {
         onClick={() => setOpen(true)}
         className="flex h-9 cursor-pointer items-center gap-2 rounded-full text-subtle-foreground transition-colors hover:text-foreground max-md:w-9 max-md:justify-center md:w-56 md:border md:border-border md:bg-card md:px-3"
       >
-        <IconSearch size={18} />
+        <Search size={18} />
         <span className="flex-1 text-left text-[14px] max-md:sr-only">{m.search_title()}</span>
         <kbd aria-hidden className="hidden rounded border border-border px-1.5 text-[11px] md:inline">
           Ctrl K
@@ -124,13 +131,8 @@ function SearchButton() {
 }
 
 function AccountMenu({ user }: { user: User }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-
-  const close = useCallback(() => setOpen(false), []);
-  useDismiss(ref, open, close);
 
   const logout = async () => {
     await api.POST('/auth/logout');
@@ -138,38 +140,31 @@ function AccountMenu({ user }: { user: User }) {
     await navigate({ to: '/login' });
   };
 
-  const item = 'flex items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-accent';
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
+    <DropdownMenu>
+      <DropdownMenuTrigger
         aria-label={m.nav_account_menu({ name: user.displayName })}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="grid size-9 cursor-pointer place-items-center rounded-full bg-avatar font-semibold text-on-avatar ring-primary/40 transition hover:ring-2"
+        className="grid size-9 cursor-pointer place-items-center rounded-full bg-avatar font-semibold text-on-avatar ring-primary/40 transition hover:ring-2 data-popup-open:ring-2"
       >
         {initial(user.displayName)}
-      </button>
-      <div
-        className={cn(
-          'absolute top-11 right-0 z-40 w-56 flex-col rounded-xl border border-border bg-card p-1.5 shadow-lift',
-          open ? 'flex' : 'hidden',
-        )}
-      >
-        <div className="flex flex-col px-3 pt-2 pb-2.5">
-          <span className="font-semibold">{user.displayName}</span>
-          <span className="text-[13px] text-subtle-foreground">{user.username}</span>
-        </div>
-        <div className="my-1 border-t border-border-soft" />
-        <Link to="/account" onClick={() => setOpen(false)} className={item}>
-          <IconUser size={18} className="text-subtle-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex flex-col pb-2.5">
+            <span className="font-semibold text-foreground">{user.displayName}</span>
+            <span className="text-[13px] text-subtle-foreground">{user.username}</span>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link to="/account" />}>
+          <UserIcon />
           {m.nav_account()}
-        </Link>
-        <button type="button" onClick={() => void logout()} className={cn(item, 'cursor-pointer')}>
-          <IconLogout size={18} className="text-subtle-foreground" />
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void logout()}>
+          <LogOut />
           {m.nav_logout()}
-        </button>
-      </div>
-    </div>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
