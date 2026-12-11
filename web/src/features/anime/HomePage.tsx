@@ -22,7 +22,7 @@ export function HomePage({ user }: { user: User }) {
               message={m.home_empty_admin}
               markup={{
                 link: ({ children }) => (
-                  <Link to="/admin/import" className="mx-1 underline underline-offset-4 hover:text-fg">
+                  <Link to="/admin/anime/import" className="mx-1 underline underline-offset-4 hover:text-fg">
                     {children}
                   </Link>
                 ),

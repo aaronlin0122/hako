@@ -1,7 +1,12 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
+import { $api } from '@/api/client';
+import { OverviewPage } from '@/features/admin/OverviewPage';
 
 export const Route = createFileRoute('/_app/admin/')({
-  beforeLoad: () => {
-    throw redirect({ to: '/admin/import' });
-  },
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData($api.queryOptions('get', '/admin/attention')),
+      context.queryClient.ensureQueryData($api.queryOptions('get', '/admin/jobs')),
+    ]),
+  component: OverviewPage,
 });

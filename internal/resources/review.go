@@ -121,3 +121,10 @@ func (s *Service) Undo(ctx context.Context, id int64) error {
 	}
 	return s.moveFolder(ctx, root, r, stagingFolder(r.ID), back)
 }
+
+// CountPending returns how many uploads wait for the admin's review.
+func (s *Service) CountPending(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM resources WHERE status = 'pending'`).Scan(&n)
+	return n, err
+}

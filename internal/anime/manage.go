@@ -1,0 +1,232 @@
+package anime
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/media"
+)
+
+// ErrWorkBusy is returned while an import into the work is queued or running.
+var ErrWorkBusy = apperr.New(apperr.Conflict, "work_busy")
+
+// WorkSummary is one work as the admin's list shows it.
+type WorkSummary struct {
+	ID            int64
+	Title         string
+	OriginalTitle string
+	AirDate       string
+	// Folder is the work's folder under the library's anime folder.
+	Folder string
+	// CustomTitle is true when the admin typed the title.
+	CustomTitle bool
+	// Episodes counts the episodes that have a file; Missing those whose
+	// file is no longer there.
+	Episodes      int
+	Missing       int
+	TotalEpisodes int
+	// Unreadable counts episodes whose file analysis could not read.
+	Unreadable int
+	SizeBytes  int64
+	HasPoster  bool
+	ImagesAt   int64
+	CreatedAt  time.Time
+	// LastWatchedAt is when anyone last watched it; nil if nobody has.
+	LastWatchedAt *time.Time
+}
+
+// Works lists every work, newest first, with how its files stand.
+func (s *Service) Works(ctx context.Context) ([]WorkSummary, error) {
+	root, err := s.animeRoot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT w.id, w.title, w.original_title, w.air_date, w.folder, w.custom_title,
+			w.total_episodes, w.has_poster, w.images_at, w.created_at,
+			(SELECT COUNT(*) FROM analysis_failures f JOIN episodes e ON e.id = f.episode_id WHERE e.work_id = w.id),
+			(SELECT MAX(p.updated_at) FROM watch_progress p JOIN episodes e ON e.id = p.episode_id WHERE e.work_id = w.id)
+		FROM works w ORDER BY w.created_at DESC, w.id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	var works []WorkSummary
+	for rows.Next() {
+		var w WorkSummary
+		var created int64
+		var watched sql.NullInt64
+		if err := rows.Scan(&w.ID, &w.Title, &w.OriginalTitle, &w.AirDate, &w.Folder, &w.CustomTitle,
+			&w.TotalEpisodes, &w.HasPoster, &w.ImagesAt, &created, &w.Unreadable, &watched); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		w.CreatedAt = time.Unix(created, 0)
+		if watched.Valid {
+			t := time.UnixMilli(watched.Int64)
+			w.LastWatchedAt = &t
+		}
+		works = append(works, w)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range works {
+		if err := s.countFiles(ctx, root, &works[i]); err != nil {
+			return nil, err
+		}
+	}
+	return works, nil
+}
+
+// countFiles fills in how many of the work's episode files are there.
+func (s *Service) countFiles(ctx context.Context, root string, w *WorkSummary) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT path FROM episodes WHERE work_id = ? AND path IS NOT NULL`, w.ID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return err
+		}
+		w.Episodes++
+		fi, err := os.Stat(filepath.Join(root, filepath.FromSlash(path)))
+		if err != nil {
+			w.Missing++
+			continue
+		}
+		w.SizeBytes += fi.Size()
+	}
+	return rows.Err()
+}
+
+// Rename sets the title the work shows. An empty title goes back to the
+// one from TMDB or Bangumi, read again soon. The folder keeps its name.
+func (s *Service) Rename(ctx context.Context, id int64, title string) error {
+	title = strings.TrimSpace(title)
+	var res sql.Result
+	var err error
+	if title == "" {
+		res, err = s.db.ExecContext(ctx, `UPDATE works SET custom_title = 0, refreshed_at = 0 WHERE id = ?`, id)
+	} else {
+		res, err = s.db.ExecContext(ctx, `UPDATE works SET title = ?, custom_title = 1, updated_at = ? WHERE id = ?`,
+			title, time.Now().Unix(), id)
+	}
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return ErrWorkNotFound
+	}
+	if title == "" {
+		s.wakeRefresh()
+	}
+	return nil
+}
+
+func (s *Service) wakeRefresh() {
+	select {
+	case s.refreshNow <- struct{}{}:
+	default:
+	}
+}
+
+// Refresh reads the work's text and images again from Bangumi and TMDB now.
+func (s *Service) Refresh(ctx context.Context, id int64) error {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE id = ?)`, id).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrWorkNotFound
+	}
+	return s.refreshWork(ctx, id)
+}
+
+// RemoveWork takes the work out of the library: its episodes, everyone's
+// progress and what was made from its files. With deleteFiles its folder
+// is deleted too; otherwise the folder stays and shows up to be sorted
+// again. Files an import linked from elsewhere stay where they came from.
+func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) error {
+	root, err := s.animeRoot(ctx)
+	if err != nil {
+		return err
+	}
+	var folder string
+	err = s.db.QueryRowContext(ctx, `SELECT folder FROM works WHERE id = ?`, id).Scan(&folder)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrWorkNotFound
+	} else if err != nil {
+		return err
+	}
+	var busy bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN (?, ?)
+		AND json_extract(payload, '$.workId') = ?)`, importJobKind, jobs.Queued, jobs.Running, id).Scan(&busy); err != nil {
+		return err
+	}
+	if busy {
+		return ErrWorkBusy
+	}
+	var episodes []int64
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM episodes WHERE work_id = ?`, id)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var e int64
+		if err := rows.Scan(&e); err != nil {
+			rows.Close()
+			return err
+		}
+		episodes = append(episodes, e)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM works WHERE id = ?`, id); err != nil {
+		return err
+	}
+	// What was made from the files is only a cache: failing to clear it
+	// leaves files nobody reads.
+	for _, e := range episodes {
+		_ = os.RemoveAll(s.cacheDir(e))
+	}
+	_ = os.Remove(s.posterPath(id))
+	_ = os.Remove(s.backdropPath(id))
+	if !deleteFiles || folder == "" || !filepath.IsLocal(folder) {
+		return nil
+	}
+	return os.RemoveAll(filepath.Join(root, folder))
+}
+
+// Reanalyze reads the work's files again, those that failed before too,
+// in a background job.
+func (s *Service) Reanalyze(ctx context.Context, id int64) error {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE id = ?)`, id).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrWorkNotFound
+	}
+	if s.tools() == nil {
+		return media.ErrNoFFmpeg
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM analysis_failures
+		WHERE episode_id IN (SELECT id FROM episodes WHERE work_id = ?)`, id); err != nil {
+		return err
+	}
+	return s.EnqueueAnalysis(ctx, id)
+}

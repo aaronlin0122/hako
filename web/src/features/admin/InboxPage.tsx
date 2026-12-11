@@ -118,11 +118,11 @@ function Row({ e }: { e: Entry }) {
           </Button>
           {e.settling ? (
             <Button size="sm" variant="outline" disabled>
-              {e.kind === 'anime' ? m.admin_tab_import() : m.admin_tab_resources()}
+              {e.kind === 'anime' ? m.admin_import_anime() : m.admin_tab_resources()}
             </Button>
           ) : e.kind === 'anime' ? (
-            <Link to="/admin/import" search={{ source: e.source }} className={linkButton}>
-              {m.admin_tab_import()}
+            <Link to="/admin/anime/import" search={{ source: e.source }} className={linkButton}>
+              {m.admin_import_anime()}
             </Link>
           ) : (
             <Link to="/admin/resources" search={{ source: e.source, category: e.category }} className={linkButton}>

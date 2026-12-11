@@ -72,6 +72,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/anime/works': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every work, with how its files stand */
+    get: operations['listAdminWorks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/anime/works/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Take a work out of the library */
+    delete: operations['removeWork'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/anime/works/{id}/analyze': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Read the work's files again for previews */
+    post: operations['analyzeWork'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/anime/works/{id}/images': {
     parameters: {
       query?: never;
@@ -86,6 +137,40 @@ export interface paths {
     post?: never;
     /** Go back to the poster and backdrop hako picks */
     delete: operations['defaultWorkImages'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/anime/works/{id}/refresh': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Read a work's text and images again now */
+    post: operations['refreshWork'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/anime/works/{id}/title': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set the title a work shows */
+    put: operations['renameWork'];
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -1708,6 +1793,47 @@ export interface components {
       uploadQuotaBytes: number;
       username: string;
     };
+    AdminWork: {
+      /** @description YYYY-MM-DD, or empty */
+      airDate: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** @description The admin typed the title */
+      customTitle: boolean;
+      /**
+       * Format: int64
+       * @description Episodes with a file
+       */
+      episodes: number;
+      /** @description Its folder under the library's anime folder */
+      folder: string;
+      hasPoster: boolean;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      imageVersion: number;
+      /** Format: date-time */
+      lastWatchedAt?: string;
+      /**
+       * Format: int64
+       * @description Episodes whose file is gone
+       */
+      missing: number;
+      originalTitle: string;
+      /** Format: int64 */
+      sizeBytes: number;
+      title: string;
+      /**
+       * Format: int64
+       * @description Episodes Bangumi lists
+       */
+      total: number;
+      /**
+       * Format: int64
+       * @description Episodes whose file could not be read
+       */
+      unreadable: number;
+    };
     Attention: {
       /** Format: int64 */
       count?: number;
@@ -1716,6 +1842,7 @@ export interface components {
       error?: components['schemas']['Failure'];
       /** @enum {string} */
       kind:
+        | 'reviews_waiting'
         | 'jobs_failed'
         | 'backup_off'
         | 'backup_failed'
@@ -2075,6 +2202,7 @@ export interface components {
         | 'upload_offset'
         | 'user_not_found'
         | 'username_taken'
+        | 'work_busy'
         | 'work_not_found'
         | 'wrong_code'
         | 'wrong_current_password';
@@ -2522,6 +2650,7 @@ export interface components {
         | 'upload_offset'
         | 'user_not_found'
         | 'username_taken'
+        | 'work_busy'
         | 'work_not_found'
         | 'wrong_code'
         | 'wrong_current_password';
@@ -2549,6 +2678,10 @@ export interface components {
     RejectInputBody: {
       /** @description Shown to the uploader */
       reason: string;
+    };
+    RenameWorkInputBody: {
+      /** @description Empty goes back to the title from TMDB or Bangumi */
+      title: string;
     };
     ResetPasswordInputBody: {
       password: string;
@@ -3126,6 +3259,96 @@ export interface operations {
       };
     };
   };
+  listAdminWorks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminWork'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  removeWork: {
+    parameters: {
+      query?: {
+        /** @description Also delete the work's folder; otherwise it waits to be sorted again */
+        deleteFiles?: boolean;
+      };
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  analyzeWork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   getWorkImages: {
     parameters: {
       query?: never;
@@ -3211,6 +3434,68 @@ export interface operations {
         content: {
           'application/json': components['schemas']['WorkImages'];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  refreshWork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  renameWork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RenameWorkInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

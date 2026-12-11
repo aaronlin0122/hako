@@ -1,0 +1,125 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+// AdminWork is one work in the admin's list.
+type AdminWork struct {
+	ID            int64      `json:"id"`
+	Title         string     `json:"title"`
+	OriginalTitle string     `json:"originalTitle"`
+	AirDate       string     `json:"airDate" doc:"YYYY-MM-DD, or empty"`
+	Folder        string     `json:"folder" doc:"Its folder under the library's anime folder"`
+	CustomTitle   bool       `json:"customTitle" doc:"The admin typed the title"`
+	Episodes      int        `json:"episodes" doc:"Episodes with a file"`
+	Missing       int        `json:"missing" doc:"Episodes whose file is gone"`
+	Unreadable    int        `json:"unreadable" doc:"Episodes whose file could not be read"`
+	Total         int        `json:"total" doc:"Episodes Bangumi lists"`
+	SizeBytes     int64      `json:"sizeBytes"`
+	HasPoster     bool       `json:"hasPoster"`
+	ImageVersion  int64      `json:"imageVersion"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	LastWatchedAt *time.Time `json:"lastWatchedAt,omitempty"`
+}
+
+type adminWorksOutput struct {
+	Body []AdminWork
+}
+
+type renameWorkInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Title string `json:"title" maxLength:"200" doc:"Empty goes back to the title from TMDB or Bangumi"`
+	}
+}
+
+type workIDInput struct {
+	ID int64 `path:"id"`
+}
+
+type removeWorkInput struct {
+	ID          int64 `path:"id"`
+	DeleteFiles bool  `query:"deleteFiles" doc:"Also delete the work's folder; otherwise it waits to be sorted again"`
+}
+
+func (s *server) registerWorksAdmin() {
+	admin := huma.Middlewares{s.requireAdmin}
+	tags := []string{"admin"}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "listAdminWorks",
+		Method:      http.MethodGet,
+		Path:        "/admin/anime/works",
+		Summary:     "Every work, with how its files stand",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, _ *struct{}) (*adminWorksOutput, error) {
+		works, err := s.deps.Anime.Works(ctx)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &adminWorksOutput{Body: make([]AdminWork, 0, len(works))}
+		for _, w := range works {
+			out.Body = append(out.Body, AdminWork{
+				ID: w.ID, Title: w.Title, OriginalTitle: w.OriginalTitle, AirDate: w.AirDate, Folder: w.Folder,
+				CustomTitle: w.CustomTitle, Episodes: w.Episodes, Missing: w.Missing, Unreadable: w.Unreadable,
+				Total: w.TotalEpisodes, SizeBytes: w.SizeBytes, HasPoster: w.HasPoster, ImageVersion: w.ImagesAt,
+				CreatedAt: w.CreatedAt, LastWatchedAt: w.LastWatchedAt,
+			})
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "renameWork",
+		Method:        http.MethodPut,
+		Path:          "/admin/anime/works/{id}/title",
+		Summary:       "Set the title a work shows",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *renameWorkInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Anime.Rename(ctx, in.ID, in.Body.Title))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "refreshWork",
+		Method:        http.MethodPost,
+		Path:          "/admin/anime/works/{id}/refresh",
+		Summary:       "Read a work's text and images again now",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *workIDInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Anime.Refresh(ctx, in.ID))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "analyzeWork",
+		Method:        http.MethodPost,
+		Path:          "/admin/anime/works/{id}/analyze",
+		Summary:       "Read the work's files again for previews",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusAccepted,
+	}, func(ctx context.Context, in *workIDInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Anime.Reanalyze(ctx, in.ID))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "removeWork",
+		Method:        http.MethodDelete,
+		Path:          "/admin/anime/works/{id}",
+		Summary:       "Take a work out of the library",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *removeWorkInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Anime.RemoveWork(ctx, in.ID, in.DeleteFiles))
+	})
+}

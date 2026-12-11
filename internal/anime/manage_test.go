@@ -1,0 +1,122 @@
+package anime
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/place"
+)
+
+func (f *fixture) importOne(t *testing.T, name string) int64 {
+	t.Helper()
+	ep := filepath.Join(f.src, name)
+	writeFile(t, ep, "episode one")
+	workID, jobID, err := f.svc.StartImport(context.Background(), ImportRequest{
+		SubjectID: 400602, Title: "葬送的芙莉蓮", Source: f.src, Mode: place.ModeCopy,
+		Items: []ImportItem{{Source: ep, Number: 1}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := f.runJobs(t, jobID); j.Status != jobs.Done {
+		t.Fatalf("import: %+v", j)
+	}
+	return workID
+}
+
+func TestManageWorks(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	id := f.importOne(t, "Frieren - 01.mp4")
+
+	works, err := f.svc.Works(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(works) != 1 || works[0].ID != id || works[0].Episodes != 1 || works[0].Missing != 0 ||
+		works[0].TotalEpisodes != 4 || works[0].SizeBytes != int64(len("episode one")) {
+		t.Fatalf("works: %+v", works)
+	}
+	folder := filepath.Join(f.root, "anime", works[0].Folder)
+
+	if err := f.svc.Rename(ctx, id, "  芙莉蓮  "); err != nil {
+		t.Fatal(err)
+	}
+	works, _ = f.svc.Works(ctx)
+	if works[0].Title != "芙莉蓮" || !works[0].CustomTitle {
+		t.Fatalf("renamed: %+v", works[0])
+	}
+	if err := f.svc.Rename(ctx, 999, "x"); !errors.Is(err, ErrWorkNotFound) {
+		t.Fatalf("rename unknown: %v", err)
+	}
+	if err := f.svc.Rename(ctx, id, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Refresh(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	works, _ = f.svc.Works(ctx)
+	if works[0].Title != "葬送的芙莉莲" || works[0].CustomTitle {
+		t.Fatalf("title back from Bangumi: %+v", works[0])
+	}
+
+	// A file gone from the library counts as missing.
+	ep := filepath.Join(folder, "Season 01", "葬送的芙莉蓮 - S01E01.mp4")
+	if err := os.Rename(ep, ep+".bak"); err != nil {
+		t.Fatal(err)
+	}
+	works, _ = f.svc.Works(ctx)
+	if works[0].Missing != 1 {
+		t.Fatalf("missing: %+v", works[0])
+	}
+	_ = os.Rename(ep+".bak", ep)
+
+	// Removed but kept: the folder stays to be sorted again.
+	if err := f.svc.RemoveWork(ctx, id, false); err != nil {
+		t.Fatal(err)
+	}
+	if works, _ = f.svc.Works(ctx); len(works) != 0 {
+		t.Fatalf("still listed: %+v", works)
+	}
+	if _, err := os.Stat(ep); err != nil {
+		t.Fatalf("kept file: %v", err)
+	}
+	if err := f.svc.RemoveWork(ctx, id, false); !errors.Is(err, ErrWorkNotFound) {
+		t.Fatalf("remove twice: %v", err)
+	}
+
+	// Removed with its files: the folder goes, the source stays.
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	id = f.importOne(t, "Frieren - 01 again.mp4")
+	if err := f.svc.RemoveWork(ctx, id, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(folder); !os.IsNotExist(err) {
+		t.Fatalf("folder not deleted: %v", err)
+	}
+	if readFile(t, filepath.Join(f.src, "Frieren - 01 again.mp4")) != "episode one" {
+		t.Fatal("the source was touched")
+	}
+}
+
+func TestRemoveWorkWaitsForImport(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ep := filepath.Join(f.src, "a - 01.mp4")
+	writeFile(t, ep, "x")
+	// The runner is not running, so the import stays queued.
+	id, _, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeCopy,
+		Items: []ImportItem{{Source: ep, Number: 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.RemoveWork(ctx, id, true); !errors.Is(err, ErrWorkBusy) {
+		t.Fatalf("remove during import: %v", err)
+	}
+}

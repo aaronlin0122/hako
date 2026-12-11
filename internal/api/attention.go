@@ -12,8 +12,8 @@ import (
 
 // Attention is something only the admin can deal with.
 type Attention struct {
-	Kind string `json:"kind" enum:"jobs_failed,backup_off,backup_failed,backup_overdue,backup_low_space,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
-	// Count is the number of failed jobs, for jobs_failed.
+	Kind string `json:"kind" enum:"reviews_waiting,jobs_failed,backup_off,backup_failed,backup_overdue,backup_low_space,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
+	// Count is the number of uploads to review, or of failed jobs.
 	Count int `json:"count,omitempty"`
 	// Version is the new version, for update_available.
 	Version string `json:"version,omitempty"`
@@ -35,6 +35,13 @@ const backupOverdue = 48 * time.Hour
 
 func (s *server) attention(ctx context.Context) ([]Attention, error) {
 	items := []Attention{}
+	waiting, err := s.deps.Resources.CountPending(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if waiting > 0 {
+		items = append(items, Attention{Kind: "reviews_waiting", Count: waiting})
+	}
 	failed, err := s.deps.Jobs.CountFailed(ctx)
 	if err != nil {
 		return nil, err

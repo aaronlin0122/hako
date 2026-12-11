@@ -1,0 +1,151 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { $api, errorMessage, type AdminWork } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { ImagesDialog } from '@/features/anime/ImagesDialog';
+import { m } from '@/paraglide/messages';
+
+type WorkDialogProps = { work: AdminWork; onClose: () => void };
+
+/** Everything the admin can do to one work. */
+export function WorkDialog({ work: w, onClose }: WorkDialogProps) {
+  const [images, setImages] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  return (
+    <>
+      <Dialog open onClose={onClose} title={w.title}>
+        {removing ? (
+          <Remove work={w} onBack={() => setRemoving(false)} onDone={onClose} />
+        ) : (
+          <div className="flex flex-col gap-6">
+            <p className="text-[13px] text-fg-subtle">{m.works_folder({ folder: w.folder })}</p>
+            <Rename work={w} />
+            <Actions work={w} onImages={() => setImages(true)} />
+            <div className="flex justify-end border-t border-line-soft pt-5">
+              <Button variant="danger" onClick={() => setRemoving(true)}>
+                {m.works_remove()}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
+      <ImagesDialog workId={w.id} open={images} onClose={() => setImages(false)} />
+    </>
+  );
+}
+
+function useRefreshLists() {
+  const queryClient = useQueryClient();
+  return () => invalidatePaths(queryClient, '/admin/anime', '/anime', '/admin/jobs', '/admin/attention');
+}
+
+function Rename({ work: w }: { work: AdminWork }) {
+  const [title, setTitle] = useState(w.title);
+  const refresh = useRefreshLists();
+  const rename = $api.useMutation('put', '/admin/anime/works/{id}/title', { onSuccess: refresh });
+  const submit = (e: FormEvent, value: string) => {
+    e.preventDefault();
+    rename.mutate({ params: { path: { id: w.id } }, body: { title: value } });
+  };
+  return (
+    <form onSubmit={(e) => submit(e, title)} className="flex flex-col gap-2">
+      <Field
+        label={m.works_rename_label()}
+        value={title}
+        maxLength={200}
+        onValueChange={setTitle}
+        hint={w.customTitle ? m.works_rename_custom() : m.works_rename_hint()}
+        error={rename.error ? errorMessage(rename.error) : undefined}
+      />
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={rename.isPending || !title.trim() || title.trim() === w.title}>
+          {rename.isPending ? m.common_saving() : m.common_save()}
+        </Button>
+        {w.customTitle && (
+          <Button size="sm" variant="ghost" disabled={rename.isPending} onClick={(e) => submit(e, '')}>
+            {m.works_rename_auto()}
+          </Button>
+        )}
+        {rename.isSuccess && <span className="self-center text-[13px] text-fg-subtle">{m.works_saved()}</span>}
+      </div>
+    </form>
+  );
+}
+
+function Actions({ work: w, onImages }: { work: AdminWork; onImages: () => void }) {
+  const refresh = useRefreshLists();
+  const params = { params: { path: { id: w.id } } };
+  const reread = $api.useMutation('post', '/admin/anime/works/{id}/refresh', { onSuccess: refresh });
+  const analyze = $api.useMutation('post', '/admin/anime/works/{id}/analyze', { onSuccess: refresh });
+  const failed = reread.error ?? analyze.error;
+  return (
+    <div className="flex flex-col gap-3">
+      <Row
+        label={m.works_refresh()}
+        hint={reread.isSuccess ? m.works_refresh_done() : m.works_refresh_hint()}
+        busy={reread.isPending}
+        onClick={() => reread.mutate(params)}
+      />
+      <Row
+        label={m.works_analyze()}
+        hint={analyze.isSuccess ? m.works_analyze_queued() : m.works_analyze_hint()}
+        busy={analyze.isPending}
+        onClick={() => analyze.mutate(params)}
+      />
+      <Row label={m.work_images_title()} hint={m.works_images_hint()} onClick={onImages} />
+      {failed && <p className="text-[13px] text-accent">{errorMessage(failed)}</p>}
+    </div>
+  );
+}
+
+type RowProps = { label: string; hint: string; busy?: boolean; onClick: () => void };
+
+function Row({ label, hint, busy, onClick }: RowProps) {
+  return (
+    <div className="flex items-center gap-4">
+      <span className="flex-1 text-[13px] text-fg-muted">{hint}</span>
+      <Button size="sm" variant="outline" disabled={busy} onClick={onClick} className="w-32">
+        {label}
+      </Button>
+    </div>
+  );
+}
+
+type RemoveProps = { work: AdminWork; onBack: () => void; onDone: () => void };
+
+function Remove({ work: w, onBack, onDone }: RemoveProps) {
+  const [deleteFiles, setDeleteFiles] = useState(false);
+  const refresh = useRefreshLists();
+  const remove = $api.useMutation('delete', '/admin/anime/works/{id}', {
+    onSuccess: async () => {
+      await refresh();
+      onDone();
+    },
+  });
+  return (
+    <div className="flex flex-col gap-5">
+      <p>{m.works_remove_explain()}</p>
+      <Checkbox checked={deleteFiles} onCheckedChange={setDeleteFiles}>
+        {m.works_remove_files({ folder: w.folder })}
+      </Checkbox>
+      {deleteFiles && <p className="text-[13px] text-accent">{m.works_remove_files_warning()}</p>}
+      {remove.error && <p className="text-[13px] text-accent">{errorMessage(remove.error)}</p>}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" onClick={onBack}>
+          {m.common_back()}
+        </Button>
+        <Button
+          variant="danger"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate({ params: { path: { id: w.id }, query: { deleteFiles } } })}
+        >
+          {deleteFiles ? m.works_remove_with_files() : m.works_remove_confirm()}
+        </Button>
+      </div>
+    </div>
+  );
+}
