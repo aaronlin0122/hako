@@ -20,6 +20,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/api"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/bangumi"
 	"github.com/aaronlin0122/hako/internal/config"
 	"github.com/aaronlin0122/hako/internal/db"
@@ -89,6 +90,12 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	animeSvc := anime.NewService(conn, opts)
 
+	backups := backup.New(backup.Options{DB: conn, DataDir: cfg.DataDir, CertDir: cfg.CertDir(),
+		Library: func(ctx context.Context) string {
+			st, _ := lib.Status(ctx)
+			return st.Root
+		}})
+
 	// Background work stops before the database closes.
 	bgCtx, stopBackground := context.WithCancel(ctx)
 	var background sync.WaitGroup
@@ -119,7 +126,15 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 				return nil
 			}
 		}
-		updater = update.New(update.Options{Current: version, Exe: exe, DB: conn, Box: box, Restart: restart})
+		updater = update.New(update.Options{Current: version, Exe: exe, DB: conn, Box: box, Restart: restart,
+			Prepare: func(ctx context.Context) error {
+				// Before migrations change it; no folder, no copy.
+				if backups.Dir(ctx) == "" {
+					return nil
+				}
+				_, err := backups.Snapshot(ctx, backup.Update)
+				return err
+			}})
 		background.Go(func() { updater.Run(bgCtx) })
 		ffmpegMgr = ffmpeg.New(ffmpeg.Options{Dir: filepath.Dir(exe), StateFile: cfg.FFmpegState(),
 			WorkDir: cfg.DownloadDir(), Installed: func() {
@@ -169,6 +184,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		FFmpeg:    ffmpegMgr,
 		Update:    updater,
 		TMDB:      tmdbClient,
+		Backup:    backups,
 		Version:   version,
 	})
 
@@ -179,6 +195,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		}
 	})
 	background.Go(func() { resourceSvc.RunCleanup(bgCtx) })
+	background.Go(func() { backups.Run(bgCtx) })
 	background.Go(func() { animeSvc.RunRefresh(bgCtx) })
 	background.Go(func() { forgetDaily(bgCtx, authSvc, log) })
 	if opts.Streamer != nil {

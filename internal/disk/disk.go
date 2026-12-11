@@ -17,3 +17,25 @@ func SameVolume(a, b string) (bool, error) {
 	}
 	return va == vb, nil
 }
+
+// SameDisk reports whether a and b, which must exist, are on the same
+// physical disk, so a broken disk would take both. Where the system does not
+// say, it falls back to whether they are on the same volume.
+func SameDisk(a, b string) (bool, error) {
+	da, err := disks(a)
+	if err != nil {
+		return false, err
+	}
+	db, err := disks(b)
+	if err != nil {
+		return false, err
+	}
+	for _, x := range da {
+		for _, y := range db {
+			if x == y {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}

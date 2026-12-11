@@ -91,6 +91,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/backup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Where the database is backed up, the copies there and how the last one went */
+    get: operations['getBackup'];
+    /** Choose the folder backups go to, or turn them off */
+    put: operations['setBackupDir'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/backup/run': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Back up the database now */
+    post: operations['runBackup'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/browse': {
     parameters: {
       query?: never;
@@ -1633,6 +1668,49 @@ export interface components {
       number: number;
       title: string;
     };
+    Backup: {
+      /** @description Newest first */
+      copies: components['schemas']['BackupCopy'][];
+      /** @description The chosen folder; empty when backups are off */
+      dir: string;
+      /**
+       * Format: int64
+       * @description Bytes free where the folder is
+       */
+      free: number;
+      /** @description Why the last attempt failed */
+      lastError?: components['schemas']['Failure'];
+      /**
+       * Format: date-time
+       * @description When the last backup was attempted since hako started
+       */
+      lastTry?: string;
+      /** @description The next copy may not fit */
+      lowSpace: boolean;
+      running: boolean;
+      /** @description The folder is on the same physical disk as hako's data or the library */
+      sameDisk: boolean;
+    };
+    BackupCopy: {
+      /** Format: date-time */
+      at: string;
+      /**
+       * @description What made it
+       * @enum {string}
+       */
+      kind: 'daily' | 'manual' | 'update';
+      /** @description Its folder's name */
+      name: string;
+      /**
+       * Format: int64
+       * @description Bytes
+       */
+      size: number;
+    };
+    BackupDirInputBody: {
+      /** @description An absolute folder; empty turns backups off */
+      dir: string;
+    };
     BangumiSubject: {
       airDate: string;
       /** Format: int64 */
@@ -1808,6 +1886,13 @@ export interface components {
         | 'already_set_up'
         | 'analysis_failed'
         | 'anime_source_not_absolute'
+        | 'backup_busy'
+        | 'backup_check_failed'
+        | 'backup_dir_in_data'
+        | 'backup_dir_not_absolute'
+        | 'backup_dir_unwritable'
+        | 'backup_failed'
+        | 'backup_no_dir'
         | 'bad_cover'
         | 'bad_episode_number'
         | 'bad_request'
@@ -2238,6 +2323,13 @@ export interface components {
         | 'already_set_up'
         | 'analysis_failed'
         | 'anime_source_not_absolute'
+        | 'backup_busy'
+        | 'backup_check_failed'
+        | 'backup_dir_in_data'
+        | 'backup_dir_not_absolute'
+        | 'backup_dir_unwritable'
+        | 'backup_failed'
+        | 'backup_no_dir'
         | 'bad_cover'
         | 'bad_episode_number'
         | 'bad_request'
@@ -3033,6 +3125,97 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['WorkImages'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getBackup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Backup'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setBackupDir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BackupDirInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Backup'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  runBackup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Backup'];
         };
       };
       /** @description Error */

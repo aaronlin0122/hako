@@ -248,3 +248,19 @@ func TestNewer(t *testing.T) {
 		}
 	}
 }
+
+func TestPrepareFailureStopsUpdate(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "hako.exe")
+	os.WriteFile(exe, []byte("old"), 0o755)
+	srv := fakeGitHub(t, "v1.3.0", []byte("new"), "")
+	stop := errors.New("backup failed")
+	m := withToken(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
+		Prepare: func(context.Context) error { return stop },
+		Restart: func(string) error { t.Error("restarted after a failed backup"); return nil }})
+	m.Install(context.Background())
+	waitState(t, m, Failed)
+	if b, _ := os.ReadFile(exe); string(b) != "old" {
+		t.Errorf("hako.exe = %q, want it untouched", b)
+	}
+}

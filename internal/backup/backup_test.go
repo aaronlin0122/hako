@@ -1,0 +1,168 @@
+package backup
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/db"
+)
+
+type fixture struct {
+	svc  *Service
+	conn *sql.DB
+	data string
+	now  time.Time
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	data := t.TempDir()
+	conn, err := db.Open(filepath.Join(data, "hako.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	os.WriteFile(filepath.Join(data, secretFile), []byte("key"), 0o600)
+	os.MkdirAll(filepath.Join(data, "certs"), 0o700)
+	os.WriteFile(filepath.Join(data, "certs", "example.com"), []byte("cert"), 0o600)
+	f := &fixture{conn: conn, data: data, now: time.Date(2026, 12, 11, 4, 0, 0, 0, time.Local)}
+	f.svc = New(Options{DB: conn, DataDir: data, CertDir: filepath.Join(data, "certs"), Now: func() time.Time { return f.now }})
+	return f
+}
+
+func TestSnapshot(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	if _, err := f.svc.Snapshot(ctx, Manual); !errors.Is(err, ErrNoDir) {
+		t.Fatalf("without a folder: %v", err)
+	}
+	if _, err := f.conn.Exec(`INSERT INTO settings (key, value) VALUES ('marker', 'kept')`); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	st, err := f.svc.SetDir(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Dir != dir || len(st.Copies) != 0 {
+		t.Fatalf("status = %+v", st)
+	}
+	c, err := f.svc.Snapshot(ctx, Manual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Name != "2026-12-11_040000-manual" || c.Size == 0 {
+		t.Errorf("copy = %+v", c)
+	}
+	copyDir := filepath.Join(dir, DatabaseDir, c.Name)
+	if b, _ := os.ReadFile(filepath.Join(copyDir, secretFile)); string(b) != "key" {
+		t.Errorf("secret.key = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(copyDir, "certs", "example.com")); string(b) != "cert" {
+		t.Errorf("certificate = %q", b)
+	}
+	snap, err := sql.Open("sqlite", "file:"+filepath.Join(copyDir, dbFile)+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer snap.Close()
+	var v string
+	if err := snap.QueryRow(`SELECT value FROM settings WHERE key = 'marker'`).Scan(&v); err != nil || v != "kept" {
+		t.Errorf("snapshot marker = %q, %v", v, err)
+	}
+
+	st = f.svc.Status(ctx)
+	if len(st.Copies) != 1 || st.LastError != nil || st.Running || !st.SameDisk {
+		// Temp folders share the test machine's disk.
+		t.Errorf("status after a copy = %+v", st)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, DatabaseDir, ".tmp-*")); len(left) != 0 {
+		t.Errorf("temporary folders left: %v", left)
+	}
+}
+
+func TestSetDir(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	if _, err := f.svc.SetDir(ctx, "relative"); !errors.Is(err, ErrDirNotAbsolute) {
+		t.Errorf("relative: %v", err)
+	}
+	if _, err := f.svc.SetDir(ctx, filepath.Join(f.data, "backups")); !errors.Is(err, ErrDirInData) {
+		t.Errorf("inside the data folder: %v", err)
+	}
+	file := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(file, nil, 0o644)
+	if _, err := f.svc.SetDir(ctx, file); !errors.Is(err, ErrDirUnwritable) {
+		t.Errorf("a file: %v", err)
+	}
+	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := f.svc.SetDir(ctx, ""); err != nil || st.Dir != "" {
+		t.Errorf("turning off: %+v, %v", st, err)
+	}
+}
+
+func TestPrune(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	dir := t.TempDir()
+	if _, err := f.svc.SetDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	// A daily copy for 400 days, and a copy before an update 20 days ago.
+	start := f.now.AddDate(0, 0, -400)
+	var update string
+	for d := 0; d <= 400; d++ {
+		f.now = start.AddDate(0, 0, d)
+		kind := Daily
+		if d == 380 {
+			kind = Update
+		}
+		c, err := f.svc.Snapshot(ctx, kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kind == Update {
+			update = c.Name
+		}
+	}
+	copies, err := list(filepath.Join(dir, DatabaseDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	for _, c := range copies {
+		names[c.Name] = true
+	}
+	if !names[update] {
+		t.Error("the copy made before an update was removed within 30 days")
+	}
+	// 7 days, then weekly and monthly ones: the end of each of the 5 months
+	// before this one is the oldest.
+	if len(copies) < 13 || len(copies) > 18 {
+		t.Errorf("%d copies kept", len(copies))
+	}
+	oldest := copies[len(copies)-1].At
+	if age := f.now.Sub(oldest); age < 120*24*time.Hour || age > 160*24*time.Hour {
+		t.Errorf("oldest copy is %v old", age)
+	}
+}
+
+func TestUntilNext(t *testing.T) {
+	f := newFixture(t)
+	f.now = time.Date(2026, 12, 11, 3, 30, 0, 0, time.Local)
+	if got := f.svc.untilNext(); got != 30*time.Minute {
+		t.Errorf("before 4:00: %v", got)
+	}
+	f.now = time.Date(2026, 12, 11, 4, 0, 0, 0, time.Local)
+	if got := f.svc.untilNext(); got != 24*time.Hour {
+		t.Errorf("at 4:00: %v", got)
+	}
+}

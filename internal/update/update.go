@@ -106,6 +106,9 @@ type Options struct {
 	// DB keeps the token, sealed with Box.
 	DB  *sql.DB
 	Box *secret.Box
+	// Prepare runs once the new file is downloaded and checked, before it
+	// is put in place (a backup of the database); an error stops the update.
+	Prepare func(ctx context.Context) error
 	// Restart has hako restarted on the new file; previous is where the old
 	// one was moved, to be put back if the new one does not start.
 	Restart func(previous string) error
@@ -392,6 +395,11 @@ func (m *Manager) install(ctx context.Context, r release, token string) (err err
 	defer os.Remove(next) // gone already once renamed
 	if err := m.download(ctx, r.asset(Asset), token, next, sum); err != nil {
 		return err
+	}
+	if m.opts.Prepare != nil {
+		if err := m.opts.Prepare(ctx); err != nil {
+			return err
+		}
 	}
 	// Windows lets a running program be renamed, not replaced, so the old
 	// file moves aside; it is removed on the next start.

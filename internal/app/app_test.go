@@ -13,6 +13,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/api"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
@@ -145,6 +146,7 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 		Inbox:   inbox.NewService(conn, lib),
 		Shares:  shares,
 		Public:  public,
+		Backup:  backup.New(backup.Options{DB: conn, DataDir: cache, CertDir: filepath.Join(cache, "certs")}),
 		Version: "test",
 	})
 }

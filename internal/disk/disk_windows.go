@@ -2,7 +2,13 @@
 
 package disk
 
-import "golang.org/x/sys/windows"
+import (
+	"encoding/binary"
+	"strconv"
+	"strings"
+
+	"golang.org/x/sys/windows"
+)
 
 func free(path string) (uint64, error) {
 	p, err := windows.UTF16PtrFromString(path)
@@ -32,4 +38,41 @@ func volumeID(path string) (string, error) {
 		return "", err
 	}
 	return windows.UTF16ToString(name), nil
+}
+
+// ioctlVolumeGetVolumeDiskExtents asks a volume which disks it lies on.
+const ioctlVolumeGetVolumeDiskExtents = 0x00560000
+
+// disks lists the physical disk numbers the volume holding path lies on
+// (more than one for a spanned volume).
+func disks(path string) ([]string, error) {
+	id, err := volumeID(path) // \\?\Volume{...}\
+	if err != nil {
+		return nil, err
+	}
+	p, err := windows.UTF16PtrFromString(strings.TrimSuffix(id, `\`))
+	if err != nil {
+		return nil, err
+	}
+	h, err := windows.CreateFile(p, 0, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
+	if err != nil {
+		return []string{id}, nil // not a disk volume (a network drive): compare volumes
+	}
+	defer windows.CloseHandle(h)
+	// VOLUME_DISK_EXTENTS: a count, padded to 8, then 24-byte extents
+	// whose first field is the disk number.
+	buf := make([]byte, 8+24*16)
+	var n uint32
+	if err := windows.DeviceIoControl(h, ioctlVolumeGetVolumeDiskExtents, nil, 0, &buf[0], uint32(len(buf)), &n, nil); err != nil {
+		return []string{id}, nil
+	}
+	count := int(binary.LittleEndian.Uint32(buf))
+	var out []string
+	for i := 0; i < count && 8+24*(i+1) <= int(n); i++ {
+		out = append(out, "disk"+strconv.FormatUint(uint64(binary.LittleEndian.Uint32(buf[8+24*i:])), 10))
+	}
+	if len(out) == 0 {
+		return []string{id}, nil
+	}
+	return out, nil
 }

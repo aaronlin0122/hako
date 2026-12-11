@@ -1,0 +1,457 @@
+// Package backup keeps copies of hako's database in a folder the admin
+// chooses: one a day, early in the morning, and one before each update.
+// A copy is a consistent snapshot made while hako runs (SQLite's VACUUM
+// INTO), checked with an integrity check before it counts, together with
+// the key that opens the database's sealed secrets and the HTTPS
+// certificates. Older copies thin out: the last of each of the latest 7
+// days, 4 weeks and 6 months stay.
+package backup
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	_ "modernc.org/sqlite" // the snapshot is opened on its own to be checked
+
+	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/disk"
+	"github.com/aaronlin0122/hako/internal/library"
+)
+
+// Kinds of backup, by what made them.
+const (
+	Daily  = "daily"
+	Manual = "manual"
+	Update = "update" // before an update is installed
+)
+
+// DatabaseDir is the folder under the chosen one that holds the copies.
+const DatabaseDir = "database"
+
+// The files of a copy.
+const (
+	dbFile     = "hako.db"
+	secretFile = "secret.key"
+	certsDir   = "certs"
+)
+
+// Errors a person can act on.
+var (
+	ErrDirNotAbsolute = apperr.New(apperr.Invalid, "backup_dir_not_absolute")
+	ErrDirUnwritable  = apperr.New(apperr.Invalid, "backup_dir_unwritable")
+	ErrDirInData      = apperr.New(apperr.Invalid, "backup_dir_in_data")
+	ErrNoDir          = apperr.New(apperr.Conflict, "backup_no_dir")
+	ErrBusy           = apperr.New(apperr.Conflict, "backup_busy")
+	ErrFailed         = apperr.New(apperr.Internal, "backup_failed")
+	ErrCheckFailed    = apperr.New(apperr.Internal, "backup_check_failed")
+)
+
+const dirSetting = "backup_dir"
+
+// The daily copy is made at this hour, local time; one is made soon after
+// start when the last is older than a day (the PC was off).
+const (
+	dailyHour  = 4
+	catchUpIn  = 5 * time.Minute
+	keepDays   = 7
+	keepWeeks  = 4
+	keepMonths = 6
+	// Copies made before an update are kept this long whatever the rules
+	// above say: they hold the database as it was before its migrations.
+	keepUpdates = 30 * 24 * time.Hour
+)
+
+// Copy is one backup.
+type Copy struct {
+	Name string
+	Kind string
+	At   time.Time
+	Size int64
+}
+
+// Status is what the admin sees.
+type Status struct {
+	// Dir is the chosen folder; empty when backups are off.
+	Dir    string
+	Copies []Copy // newest first
+	// Running is true while a copy is being made.
+	Running bool
+	// LastError is why the last attempt failed; nil when it worked.
+	LastError *apperr.Error
+	LastTry   time.Time
+	// SameDisk is true when Dir is on the same physical disk as hako's
+	// data or the library: a broken disk would take both.
+	SameDisk bool
+	// Free is the space left where Dir is; LowSpace is true when it may
+	// not hold the next copy.
+	Free     uint64
+	LowSpace bool
+}
+
+// Options configure a Service.
+type Options struct {
+	DB *sql.DB
+	// DataDir holds secret.key; CertDir the HTTPS certificates.
+	DataDir, CertDir string
+	// Library returns the library root, for the same-disk warning; empty
+	// when none is set.
+	Library func(ctx context.Context) string
+	Now     func() time.Time
+}
+
+// Service makes and lists backups.
+type Service struct {
+	opts Options
+
+	mu      sync.Mutex
+	running bool
+	lastErr *apperr.Error
+	lastTry time.Time
+}
+
+// New returns a Service. It makes nothing until Run or Snapshot.
+func New(opts Options) *Service {
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	return &Service{opts: opts}
+}
+
+// Dir returns the chosen folder, or "" when backups are off.
+func (s *Service) Dir(ctx context.Context) string {
+	var dir string
+	_ = s.opts.DB.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, dirSetting).Scan(&dir)
+	return dir
+}
+
+// SetDir chooses the folder backups go to, after checking hako can write
+// there; an empty dir turns backups off. Copies already made stay.
+func (s *Service) SetDir(ctx context.Context, dir string) (Status, error) {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		_, err := s.opts.DB.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, dirSetting)
+		if err != nil {
+			return Status{}, err
+		}
+		return s.Status(ctx), nil
+	}
+	if !filepath.IsAbs(dir) {
+		return Status{}, ErrDirNotAbsolute
+	}
+	dir = filepath.Clean(dir)
+	if library.Within(s.opts.DataDir, dir) {
+		return Status{}, ErrDirInData
+	}
+	if err := checkWritable(filepath.Join(dir, DatabaseDir)); err != nil {
+		return Status{}, errors.Join(ErrDirUnwritable, err)
+	}
+	_, err := s.opts.DB.ExecContext(ctx,
+		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+		dirSetting, dir)
+	if err != nil {
+		return Status{}, err
+	}
+	return s.Status(ctx), nil
+}
+
+func checkWritable(dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".write-test-*")
+	if err != nil {
+		return err
+	}
+	name := f.Name()
+	f.Close()
+	return os.Remove(name)
+}
+
+// Status reports the folder, its copies and how the last attempt went.
+func (s *Service) Status(ctx context.Context) Status {
+	s.mu.Lock()
+	st := Status{Running: s.running, LastError: s.lastErr, LastTry: s.lastTry}
+	s.mu.Unlock()
+	st.Dir = s.Dir(ctx)
+	if st.Dir == "" {
+		return st
+	}
+	st.Copies, _ = list(filepath.Join(st.Dir, DatabaseDir))
+	if free, err := disk.Free(st.Dir); err == nil {
+		st.Free = free
+		if len(st.Copies) > 0 {
+			st.LowSpace = free < uint64(st.Copies[0].Size)*2
+		}
+	}
+	for _, other := range []string{s.opts.DataDir, s.library(ctx)} {
+		if other == "" {
+			continue
+		}
+		if same, err := disk.SameDisk(st.Dir, other); err == nil && same {
+			st.SameDisk = true
+		}
+	}
+	return st
+}
+
+func (s *Service) library(ctx context.Context) string {
+	if s.opts.Library == nil {
+		return ""
+	}
+	return s.opts.Library(ctx)
+}
+
+// Run makes the daily copy at dailyHour, and one soon after start when the
+// last is more than a day old, until ctx ends.
+func (s *Service) Run(ctx context.Context) {
+	wait := s.untilNext()
+	if s.overdue(ctx) {
+		wait = catchUpIn
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		if s.Dir(ctx) != "" {
+			if _, err := s.Snapshot(ctx, Daily); err != nil && ctx.Err() == nil {
+				slog.Warn("daily backup failed", "err", err)
+			}
+		}
+		wait = s.untilNext()
+	}
+}
+
+func (s *Service) overdue(ctx context.Context) bool {
+	dir := s.Dir(ctx)
+	if dir == "" {
+		return false
+	}
+	copies, _ := list(filepath.Join(dir, DatabaseDir))
+	return len(copies) == 0 || s.opts.Now().Sub(copies[0].At) > 24*time.Hour
+}
+
+func (s *Service) untilNext() time.Duration {
+	now := s.opts.Now()
+	next := time.Date(now.Year(), now.Month(), now.Day(), dailyHour, 0, 0, 0, now.Location())
+	if !next.After(now) {
+		next = next.AddDate(0, 0, 1)
+	}
+	return next.Sub(now)
+}
+
+// Snapshot makes a copy now, checks it and thins out the older ones. With
+// no folder chosen it returns ErrNoDir.
+func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error) {
+	dir := s.Dir(ctx)
+	if dir == "" {
+		return Copy{}, ErrNoDir
+	}
+	s.mu.Lock()
+	if s.running {
+		s.mu.Unlock()
+		return Copy{}, ErrBusy
+	}
+	s.running = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.running, s.lastTry, s.lastErr = false, s.opts.Now(), nil
+		if err != nil {
+			s.lastErr = ErrFailed
+			if e, ok := apperr.From(err); ok {
+				s.lastErr = e
+			}
+		}
+	}()
+
+	root := filepath.Join(dir, DatabaseDir)
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return Copy{}, errors.Join(ErrDirUnwritable, err)
+	}
+	at := s.opts.Now()
+	name := at.Format(nameLayout) + "-" + kind
+	tmp := filepath.Join(root, ".tmp-"+name)
+	defer os.RemoveAll(tmp) // gone once renamed
+	if err := os.MkdirAll(tmp, 0o755); err != nil {
+		return Copy{}, errors.Join(ErrDirUnwritable, err)
+	}
+	if _, err := s.opts.DB.ExecContext(ctx, `VACUUM INTO ?`, filepath.Join(tmp, dbFile)); err != nil {
+		return Copy{}, errors.Join(ErrFailed, err)
+	}
+	if err := check(ctx, filepath.Join(tmp, dbFile)); err != nil {
+		return Copy{}, errors.Join(ErrCheckFailed, err)
+	}
+	if err := copyFile(filepath.Join(s.opts.DataDir, secretFile), filepath.Join(tmp, secretFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return Copy{}, errors.Join(ErrFailed, err)
+	}
+	if err := copyTree(s.opts.CertDir, filepath.Join(tmp, certsDir)); err != nil {
+		return Copy{}, errors.Join(ErrFailed, err)
+	}
+	if err := os.Rename(tmp, filepath.Join(root, name)); err != nil {
+		return Copy{}, errors.Join(ErrFailed, err)
+	}
+	c = Copy{Name: name, Kind: kind, At: at, Size: size(filepath.Join(root, name))}
+	slog.Info("backup made", "name", name, "bytes", c.Size)
+	s.prune(root)
+	return c, nil
+}
+
+// check opens a copy read-only and runs SQLite's integrity check on it.
+func check(ctx context.Context, path string) error {
+	conn, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro")
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	var result string
+	if err := conn.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&result); err != nil {
+		return err
+	}
+	if result != "ok" {
+		return fmt.Errorf("integrity check: %s", result)
+	}
+	return nil
+}
+
+// prune removes the copies the keep rules no longer want.
+func (s *Service) prune(root string) {
+	copies, err := list(root)
+	if err != nil {
+		return
+	}
+	keep := keepSet(copies, s.opts.Now())
+	for _, c := range copies {
+		if !keep[c.Name] {
+			if err := os.RemoveAll(filepath.Join(root, c.Name)); err != nil {
+				slog.Warn("old backup not removed", "name", c.Name, "err", err)
+			}
+		}
+	}
+}
+
+// keepSet picks, from copies newest first, the last copy of each of the
+// latest keepDays days, keepWeeks weeks and keepMonths months, and every
+// copy made before an update within keepUpdates.
+func keepSet(copies []Copy, now time.Time) map[string]bool {
+	keep := map[string]bool{}
+	pick := func(limit int, period func(time.Time) string) {
+		seen := map[string]bool{}
+		for _, c := range copies {
+			p := period(c.At)
+			if seen[p] {
+				continue
+			}
+			if len(seen) == limit {
+				return
+			}
+			seen[p] = true
+			keep[c.Name] = true
+		}
+	}
+	pick(keepDays, func(t time.Time) string { return t.Format("2006-01-02") })
+	pick(keepWeeks, func(t time.Time) string { y, w := t.ISOWeek(); return fmt.Sprint(y, w) })
+	pick(keepMonths, func(t time.Time) string { return t.Format("2006-01") })
+	for _, c := range copies {
+		if c.Kind == Update && now.Sub(c.At) < keepUpdates {
+			keep[c.Name] = true
+		}
+	}
+	return keep
+}
+
+const nameLayout = "2006-01-02_150405"
+
+var nameRE = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}_\d{6})-(daily|manual|update)$`)
+
+// list returns the copies in root, newest first. Folders it did not make
+// are left out.
+func list(root string) ([]Copy, error) {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil, err
+	}
+	var copies []Copy
+	for _, e := range entries {
+		m := nameRE.FindStringSubmatch(e.Name())
+		if !e.IsDir() || m == nil {
+			continue
+		}
+		at, err := time.ParseInLocation(nameLayout, m[1], time.Local)
+		if err != nil {
+			continue
+		}
+		copies = append(copies, Copy{Name: e.Name(), Kind: m[2], At: at, Size: size(filepath.Join(root, e.Name()))})
+	}
+	sort.Slice(copies, func(i, j int) bool { return copies[i].At.After(copies[j].At) })
+	return copies, nil
+}
+
+func size(dir string) int64 {
+	var total int64
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if info, err := d.Info(); err == nil {
+				total += info.Size()
+			}
+		}
+		return nil
+	})
+	return total
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// copyTree copies the files under src to dst; a missing src copies nothing.
+func copyTree(src, dst string) error {
+	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, p)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o700)
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		return copyFile(p, target)
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}

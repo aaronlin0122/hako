@@ -4,6 +4,7 @@ import { $api, errorMessage, failureMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes, formatWhen } from '@/lib/format';
+import { BackupStatus } from './BackupStatus';
 import { NetworkSection } from './NetworkSection';
 import { SecuritySection } from './SecuritySection';
 import { TmdbSection } from './TmdbSection';
@@ -23,6 +24,10 @@ export function SettingsPage() {
           <dt>{m.settings_version()}</dt>
           <dd>
             <UpdateStatus />
+          </dd>
+          <dt>{m.settings_backup()}</dt>
+          <dd>
+            <BackupStatus />
           </dd>
           <dt>{m.settings_ffmpeg()}</dt>
           <dd>

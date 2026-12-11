@@ -23,3 +23,9 @@ func volumeID(path string) (string, error) {
 	}
 	return strconv.FormatUint(uint64(st.Dev), 10), nil
 }
+
+// disks is the volume's device on systems hako does not run on for real.
+func disks(path string) ([]string, error) {
+	id, err := volumeID(path)
+	return []string{id}, err
+}

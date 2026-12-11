@@ -12,12 +12,12 @@ type PathPickerProps = {
   open: boolean;
   onClose: () => void;
   onChoose: (path: string) => void;
-  /** video: only video files can be chosen; any: every file. Folders always can. */
-  accept: 'video' | 'any';
+  /** video: only video files can be chosen; any: every file; folder: no file. Folders always can. */
+  accept: 'video' | 'any' | 'folder';
   title: string;
 };
 
-/** A dialog that browses this computer's folders, for choosing what to import. */
+/** A dialog that browses this computer's folders, for choosing what to import or where to keep backups. */
 export function PathPicker({ open, onClose, onChoose, accept, title }: PathPickerProps) {
   // Opens where the last choice was made: downloads tend to land in one place.
   const [folder, setFolder] = useState(() => localStorage.getItem(lastFolderKey) ?? '');
@@ -34,7 +34,7 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
     if (folder) localStorage.setItem(lastFolderKey, folder);
     onChoose(path);
   };
-  const canTake = (e: { dir: boolean; video: boolean }) => e.dir || accept === 'any' || e.video;
+  const canTake = (e: { dir: boolean; video: boolean }) => e.dir || accept === 'any' || (accept === 'video' && e.video);
   const data = listing.data;
 
   return (

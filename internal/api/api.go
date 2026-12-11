@@ -16,6 +16,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/ffmpeg"
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
@@ -40,6 +41,7 @@ type Deps struct {
 	Shares    *share.Service
 	Public    *publicnet.Service
 	TMDB      *tmdb.Client
+	Backup    *backup.Service
 	// FFmpeg is nil where hako does not manage ffmpeg itself.
 	FFmpeg *ffmpeg.Manager
 	// Update is nil where hako does not update itself (outside Windows).
@@ -88,6 +90,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerNetwork()
 	s.registerFFmpeg()
 	s.registerUpdate()
+	s.registerBackup()
 	s.registerBrowse()
 	s.registerTMDB()
 	s.registerWorkImages()
