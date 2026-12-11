@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -143,7 +144,10 @@ func toHTTP(err error) error {
 	}
 	e, ok := apperr.From(err)
 	if !ok || e.Kind == apperr.Internal {
-		slog.Error("request failed", "err", err)
+		// A person who left the page before the answer is no fault.
+		if !errors.Is(err, context.Canceled) {
+			slog.Error("request failed", "err", err)
+		}
 		e = apperr.ErrInternal
 	}
 	var locked *auth.LockedError
