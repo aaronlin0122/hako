@@ -1,0 +1,68 @@
+package picture
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
+	"testing"
+)
+
+func encoded(t *testing.T, width, height int, c color.NRGBA, asPNG bool) []byte {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for y := range height {
+		for x := range width {
+			img.SetNRGBA(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	var err error
+	if asPNG {
+		err = png.Encode(&buf, img)
+	} else {
+		err = jpeg.Encode(&buf, img, nil)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestShrink(t *testing.T) {
+	red := color.NRGBA{200, 30, 30, 255}
+
+	out, ok := Shrink(encoded(t, 1600, 1000, red, true), 400, 1<<20)
+	if !ok {
+		t.Fatal("a wide PNG was not shrunk")
+	}
+	img, err := jpeg.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img.Bounds().Dx() != 400 || img.Bounds().Dy() != 250 {
+		t.Fatalf("shrunk to %v", img.Bounds())
+	}
+	if r, g, _, _ := img.At(200, 125).RGBA(); r>>8 < 180 || g>>8 > 60 {
+		t.Errorf("colour changed: %v", img.At(200, 125))
+	}
+
+	// Narrow enough and small enough: kept as it is.
+	if _, ok := Shrink(encoded(t, 300, 200, red, false), 400, 1<<20); ok {
+		t.Error("a small JPEG was re-encoded")
+	}
+	// Narrow but heavy: re-encoded at its size.
+	if out, ok := Shrink(encoded(t, 300, 200, red, true), 400, 100); !ok {
+		t.Error("a heavy image was kept")
+	} else if img, _ := jpeg.Decode(bytes.NewReader(out)); img == nil || img.Bounds().Dx() != 300 {
+		t.Errorf("heavy image re-encoded wrong")
+	}
+	// Transparency would turn black in a JPEG.
+	if _, ok := Shrink(encoded(t, 1600, 1000, color.NRGBA{200, 30, 30, 100}, true), 400, 1<<20); ok {
+		t.Error("a transparent PNG was turned into a JPEG")
+	}
+	if _, ok := Shrink([]byte("RIFF....WEBPVP8 not decodable here"), 400, 0); ok {
+		t.Error("an unreadable image was shrunk")
+	}
+}

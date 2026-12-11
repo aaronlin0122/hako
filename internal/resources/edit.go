@@ -17,6 +17,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/picture"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
@@ -33,6 +34,13 @@ const spaceReserve = 512 << 20
 
 // maxCoverBytes is the largest cover image accepted.
 const maxCoverBytes = 10 << 20
+
+// A cover wider than coverWidth, or larger than coverKeepBytes, is stored
+// scaled down to that width: twice the widest the pages show it.
+const (
+	coverWidth     = 1200
+	coverKeepBytes = 1 << 20
+)
 
 func stagingFolder(id int64) string { return uploadsFolder + "/" + strconv.FormatInt(id, 10) }
 
@@ -266,6 +274,10 @@ func (s *Service) SetCover(ctx context.Context, u *auth.User, id int64, body io.
 	}
 	if len(data) > maxCoverBytes || !coverTypes[http.DetectContentType(data)] {
 		return ErrBadCover
+	}
+	// A phone photo is megabytes; the page shows it a few hundred pixels wide.
+	if scaled, ok := picture.Shrink(data, coverWidth, coverKeepBytes); ok {
+		data = scaled
 	}
 	if err := os.MkdirAll(s.coverDir, 0o755); err != nil {
 		return err

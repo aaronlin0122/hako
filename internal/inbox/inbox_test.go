@@ -49,7 +49,9 @@ func TestList(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	// Making folders stamps them with the real time: "old" is now, and the
+	// service's clock an hour on.
+	now := time.Now().Add(time.Hour)
 	old := now.Add(-time.Hour)
 	write(t, filepath.Join(st.AnimeDir, "葬送的芙莉蓮 (2023)", "01.mkv"), "x", old) // a work
 	write(t, filepath.Join(st.AnimeDir, "[Sub] 新番", "01.mkv"), "12345", old)
