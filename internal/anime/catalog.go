@@ -146,6 +146,28 @@ func (s *Service) Home(ctx context.Context, userID int64) (*Home, error) {
 	return h, err
 }
 
+// Find finds up to limit works with a file whose title or original title
+// contains q, ignoring case, the newest first.
+func (s *Service) Find(ctx context.Context, q string, limit int) ([]WorkCard, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+` FROM works w
+		WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL)
+		AND (instr(lower(w.title), lower(?1)) > 0 OR instr(lower(w.original_title), lower(?1)) > 0)
+		ORDER BY w.air_date DESC, w.title LIMIT ?2`, q, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []WorkCard{}
+	for rows.Next() {
+		c, err := scanCard(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 // season groups an air date into the quarter it belongs to, named by its
 // first month ("2023-10"); "" when the date is unknown. Shows that start in
 // the last days of a quarter are counted in the next one, as Bangumi does

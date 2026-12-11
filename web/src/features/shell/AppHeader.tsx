@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
 import { Logo } from '@/components/ui/logo';
-import { IconAdmin, IconAnime, IconBox, IconLogout, IconUser } from '@/components/ui/icons';
+import { IconAdmin, IconAnime, IconBox, IconLogout, IconSearch, IconUser } from '@/components/ui/icons';
+import { SearchDialog, useSearchHotkey } from '@/features/search/SearchDialog';
 import { canWatchAnime } from '@/features/auth/guard';
 import { cn } from '@/lib/cn';
 import { initial } from '@/lib/text';
@@ -51,6 +52,7 @@ export function AppHeader({ user }: { user: User }) {
           )}
         </nav>
         <span className="flex-1 md:hidden" />
+        <SearchButton />
         {admin && (
           <span className="hidden rounded-full border border-line px-2.5 py-1 text-xs text-fg-subtle sm:inline">
             {originLabel[origin]}
@@ -94,6 +96,27 @@ export function MobileNav({ user }: { user: User }) {
         {m.nav_me()}
       </Link>
     </nav>
+  );
+}
+
+/** The way into search: a box-like button on wide screens, an icon on phones; also Ctrl+K and "/". */
+function SearchButton() {
+  const [open, setOpen] = useState(false);
+  useSearchHotkey(useCallback(() => setOpen(true), []));
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={m.search_title()}
+        onClick={() => setOpen(true)}
+        className="flex h-9 cursor-pointer items-center gap-2 rounded-full text-fg-subtle transition-colors hover:text-fg max-md:w-9 max-md:justify-center md:w-56 md:border md:border-line md:bg-raised md:px-3"
+      >
+        <IconSearch size={18} />
+        <span className="hidden flex-1 text-left text-[14px] md:inline">{m.search_title()}</span>
+        <kbd className="hidden rounded border border-line px-1.5 text-[11px] md:inline">Ctrl K</kbd>
+      </button>
+      <SearchDialog open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 

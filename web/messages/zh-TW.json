@@ -808,5 +808,12 @@
   "activity_method_passkey": "通行金鑰",
   "activity_method_two_factor": "兩步驟驗證",
   "activity_watch_episode": "{title} 第 {episode} 集",
-  "activity_lifetimes": "朋友 {friend} 天、管理者 {admin} 天"
+  "activity_lifetimes": "朋友 {friend} 天、管理者 {admin} 天",
+  "search_title": "搜尋",
+  "search_placeholder": "搜尋動漫或資源的名稱",
+  "search_hint": "輸入名稱，動漫和資源一起找。",
+  "search_none": "找不到「{query}」。",
+  "search_failed": "現在搜尋不了，請稍後再試。",
+  "search_work_episodes": "動漫 · {count} 集可看",
+  "search_kind_resource": "資源"
 }

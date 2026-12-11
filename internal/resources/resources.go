@@ -336,6 +336,14 @@ func (s *Service) List(ctx context.Context, u *auth.User, category Category, q s
 	return w, err
 }
 
+// Search finds up to limit published resources whose title or description
+// contains q, newest first.
+func (s *Service) Search(ctx context.Context, q string, limit int) ([]Resource, error) {
+	return s.query(ctx, `WHERE r.status = 'published'
+		AND (instr(lower(r.title), lower(?)) > 0 OR instr(lower(r.description), lower(?)) > 0)
+		ORDER BY r.published_at DESC, r.id DESC LIMIT ?`, q, q, limit)
+}
+
 // Mine returns the viewer's own resources, newest first, and how much of
 // their upload quota they use.
 func (s *Service) Mine(ctx context.Context, u *auth.User) ([]Resource, int64, error) {
