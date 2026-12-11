@@ -1,7 +1,7 @@
-import type { SubtitleTrack } from '@/api/client';
+import type { AudioTrack, SubtitleTrack } from '@/api/client';
 
 /**
- * Volume, mute, speed, the kind of subtitle and whether to skip openings,
+ * Volume, mute, speed, the kind of subtitle, the audio language and whether to skip openings,
  * kept in this browser so the next episode starts the same way.
  */
 type Preferences = {
@@ -12,6 +12,8 @@ type Preferences = {
   subtitle: 'off' | 'traditional' | 'simplified';
   /** Jump past an opening the file's chapters mark, once per episode. */
   autoSkip: boolean;
+  /** The language of the audio track last chosen, such as ja. */
+  audio: string;
 };
 
 const KEY = 'hako.player';
@@ -72,4 +74,19 @@ export function autoSkipOpening(): boolean {
 
 export function saveAutoSkip(on: boolean) {
   save({ autoSkip: on });
+}
+
+/**
+ * The audio track to start with: the first in the language the viewer last
+ * chose, otherwise the server's default. Returns a track index.
+ */
+export function preferredAudio(tracks: AudioTrack[], fallback: number): number {
+  const want = load().audio;
+  if (!want) return fallback;
+  return tracks.find((t) => t.language === want)?.index ?? fallback;
+}
+
+/** Remembers the language of the viewer's audio choice; one without a language leaves the last. */
+export function saveAudio(track: AudioTrack | undefined) {
+  if (track?.language) save({ audio: track.language });
 }

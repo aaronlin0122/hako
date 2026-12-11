@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
-import type { SubtitleTrack } from '@/api/client';
-import { autoSkipOpening, preferredSubtitle, saveAutoSkip, saveSubtitle } from './preferences';
+import type { AudioTrack, SubtitleTrack } from '@/api/client';
+import {
+  autoSkipOpening,
+  preferredAudio,
+  preferredSubtitle,
+  saveAudio,
+  saveAutoSkip,
+  saveSubtitle,
+} from './preferences';
 
 const track = (id: string, script: SubtitleTrack['script'], isDefault = false): SubtitleTrack => ({
   id,
@@ -53,5 +60,37 @@ describe('subtitle preference', () => {
     saveAutoSkip(true);
     expect(autoSkipOpening()).toBe(true);
     expect(preferredSubtitle(tracks)).toBe('f1');
+  });
+});
+
+const audio = (index: number, language: string): AudioTrack => ({ index, number: index + 1, title: '', language });
+
+describe('audio preference', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    } as Storage;
+  });
+
+  const ja = audio(1, 'ja');
+  const zh = audio(2, 'zh');
+
+  it('starts with the default until the viewer chooses', () => {
+    expect(preferredAudio([ja, zh], 1)).toBe(1);
+  });
+
+  it('keeps the language chosen last', () => {
+    saveAudio(zh);
+    expect(preferredAudio([audio(0, 'ja'), audio(3, 'zh')], 0)).toBe(3);
+    // An episode without that language falls back to its default.
+    expect(preferredAudio([ja], 1)).toBe(1);
+  });
+
+  it('ignores a track without a language', () => {
+    saveAudio(zh);
+    saveAudio(audio(4, ''));
+    expect(preferredAudio([ja, zh], 1)).toBe(2);
   });
 });

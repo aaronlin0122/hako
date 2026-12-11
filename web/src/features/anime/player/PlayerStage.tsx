@@ -22,9 +22,11 @@ import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
 import {
   applyPreferences,
   autoSkipOpening,
+  preferredAudio,
   preferredSubtitle,
   saveAutoSkip,
   savePreferences,
+  saveAudio,
   saveSubtitle,
 } from './preferences';
 import { SubtitleLayer } from './SubtitleLayer';
@@ -87,7 +89,7 @@ const overlayButton =
 export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, onPause, onEnded }: PlayerStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [subtitle, setSubtitle] = useState(() => preferredSubtitle(playback.subtitles) ?? SUBTITLES_OFF);
-  const [audio, setAudio] = useState(playback.defaultAudio);
+  const [audio, setAudio] = useState(() => preferredAudio(playback.audio, playback.defaultAudio));
   const [subtitleDelay, setSubtitleDelay] = useState(0);
   // Switching audio reloads the stream: resume where it was.
   const seekTo = useRef(startAt);
@@ -313,6 +315,7 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
                   onAudio={(value) => {
                     seekTo.current = videoRef.current?.currentTime ?? 0;
                     setAudio(Number(value));
+                    saveAudio(playback.audio.find((a) => a.index === Number(value)));
                   }}
                   autoSkip={opening ? autoSkip : undefined}
                   onAutoSkip={(on) => {
