@@ -37,7 +37,7 @@ pnpm exec vp build
 pnpm exec knip
 ```
 
-CI runs all of these, plus `staticcheck` and `deadcode` for both GOOS values. A change is done when CI would pass.
+CI runs all of these, plus `staticcheck` and `deadcode -test` for both GOOS values, at the versions pinned as tools in `go.mod` (build them for the host with `go build -o <dir>/ honnef.co/go/tools/cmd/staticcheck golang.org/x/tools/cmd/deadcode`, then run them with `GOOS` set: `go tool` would build them for `GOOS`). A change is done when CI would pass.
 
 ## Rules
 

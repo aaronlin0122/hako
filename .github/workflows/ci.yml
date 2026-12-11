@@ -9,32 +9,95 @@ permissions:
   contents: read
 
 jobs:
-  go:
+  # Lint runs once per GOOS so the Windows-only code is checked too.
+  lint:
+    strategy:
+      matrix:
+        goos: [linux, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            ~/.cache/staticcheck
+          key: go-lint-${{ matrix.goos }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          restore-keys: go-lint-${{ matrix.goos }}-${{ hashFiles('go.mod', 'go.sum') }}-
       - name: gofmt
+        if: matrix.goos == 'linux'
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-      - name: vet (linux and windows)
+      # Built for the runner, at the versions go.mod pins; they then check
+      # the code as built for matrix.goos.
+      - name: tools
+        run: |
+          go build -o "$RUNNER_TEMP/bin/" honnef.co/go/tools/cmd/staticcheck golang.org/x/tools/cmd/deadcode
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: vet, staticcheck, deadcode
+        env:
+          GOOS: ${{ matrix.goos }}
         run: |
           go vet ./...
-          GOOS=windows go vet ./...
-      - name: staticcheck
-        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
-      - name: deadcode (linux and windows)
-        run: |
-          go run golang.org/x/tools/cmd/deadcode@latest -test ./... | tee deadcode.txt
-          GOOS=windows go run golang.org/x/tools/cmd/deadcode@latest -test ./... | tee -a deadcode.txt
+          staticcheck ./...
+          deadcode -test ./... | tee deadcode.txt
           test ! -s deadcode.txt
-      - name: ffmpeg (for the media and streaming tests)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - name: test
-        run: go test -race ./...
       - name: windows build
+        if: matrix.goos == 'windows'
         run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o /dev/null ./cmd/hako
+
+  # The slowest packages get a job of their own; "rest" is everything else,
+  # so a new package is never left out.
+  test:
+    strategy:
+      matrix:
+        shard: [app, auth-media, rest]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-test-${{ matrix.shard }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          restore-keys: go-test-${{ matrix.shard }}-${{ hashFiles('go.mod', 'go.sum') }}-
+      - name: ffmpeg series
+        id: ffmpeg
+        if: matrix.shard != 'rest'
+        run: echo "series=$(grep -oP 'Series = "\K[0-9.]+' internal/ffmpeg/ffmpeg.go)" >> "$GITHUB_OUTPUT"
+      # The media and streaming tests run the same BtbN build series hako
+      # ships, cached instead of installed from apt on every run.
+      - uses: actions/cache@v5
+        id: ffmpeg-cache
+        if: matrix.shard != 'rest'
+        with:
+          path: ~/ffmpeg
+          key: ffmpeg-linux64-gpl-${{ steps.ffmpeg.outputs.series }}
+      - name: ffmpeg
+        if: matrix.shard != 'rest' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: |
+          s=${{ steps.ffmpeg.outputs.series }}
+          mkdir -p ~/ffmpeg
+          curl -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n$s-latest-linux64-gpl-$s.tar.xz" |
+            tar -xJ -C ~/ffmpeg --strip-components=2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe'
+      - name: test
+        run: |
+          [ -d ~/ffmpeg ] && export PATH="$HOME/ffmpeg:$PATH"
+          case ${{ matrix.shard }} in
+            app) pkgs=./internal/app ;;
+            auth-media) pkgs="./internal/auth ./internal/media" ;;
+            rest) pkgs=$(go list ./... | grep -vE '/internal/(app|auth|media)$') ;;
+          esac
+          go test -race $pkgs
 
   web:
     runs-on: ubuntu-latest
