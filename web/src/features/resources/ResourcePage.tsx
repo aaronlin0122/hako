@@ -23,6 +23,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
   useTitle(r.title);
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const base = `/api/resources/${r.id}`;
 
   return (
@@ -75,8 +76,8 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
         href={(f) => `${base}/files/${f.id}`}
         actions={r.canEditFiles ? (f) => <RemoveFile resourceId={r.id} fileId={f.id} /> : undefined}
       />
-      {r.canEditFiles && <FileUploader resourceId={r.id} />}
-      {r.status === 'draft' && <SubmitBar r={r} user={user} />}
+      {r.canEditFiles && <FileUploader resourceId={r.id} onBusy={setUploading} />}
+      {r.status === 'draft' && <SubmitBar r={r} user={user} uploading={uploading} />}
 
       {r.canShare && <ShareDialog resourceId={r.id} title={r.title} open={sharing} onClose={() => setSharing(false)} />}
       <Dialog open={editing} onClose={() => setEditing(false)} title={m.common_edit()}>
@@ -97,7 +98,7 @@ function StatusNote({ r, admin }: { r: ResourceDetail; admin: boolean }) {
   return <p className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-3">{text}</p>;
 }
 
-function SubmitBar({ r, user }: { r: ResourceDetail; user: User }) {
+function SubmitBar({ r, user, uploading }: { r: ResourceDetail; user: User; uploading: boolean }) {
   const queryClient = useQueryClient();
   const submit = $api.useMutation('post', '/resources/{id}/submit', {
     onSuccess: (detail) => {
@@ -109,7 +110,11 @@ function SubmitBar({ r, user }: { r: ResourceDetail; user: User }) {
   return (
     <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5">
       <span className="flex-1 text-fg-muted">
-        {admin ? m.resource_submit_admin_note() : m.resource_submit_friend_note()}
+        {uploading
+          ? m.resource_submit_wait_upload()
+          : admin
+            ? m.resource_submit_admin_note()
+            : m.resource_submit_friend_note()}
       </span>
       {submit.isError && (
         <span role="alert" className="text-accent">
@@ -117,7 +122,8 @@ function SubmitBar({ r, user }: { r: ResourceDetail; user: User }) {
         </span>
       )}
       <Button
-        disabled={submit.isPending || r.fileCount === 0}
+        // Submitting locks the files, so whatever is still being sent would fail.
+        disabled={submit.isPending || uploading || r.fileCount === 0}
         onClick={() => submit.mutate({ params: { path: { id: r.id } } })}
       >
         {admin ? m.resource_publish() : m.resource_submit()}

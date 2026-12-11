@@ -13,7 +13,7 @@ import { m } from '@/paraglide/messages';
 type Item = Picked & { sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
 
 /** Pick or drop files; they are sent one at a time with progress. */
-export function FileUploader({ resourceId }: { resourceId: number }) {
+export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBusy: (busy: boolean) => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [dragging, setDragging] = useState(false);
   const filesInput = useRef<HTMLInputElement>(null);
@@ -57,6 +57,8 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
   };
 
   const pending = items.filter((it) => it.state === 'waiting' || it.state === 'sending');
+  const sending = pending.length > 0;
+  useEffect(() => onBusy(sending), [sending, onBusy]);
   // Refresh the resource once the queue runs dry, not after every file of a big folder.
   const idle = pending.length === 0 && items.some((it) => it.state === 'done');
   useEffect(() => {
