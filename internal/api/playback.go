@@ -52,7 +52,7 @@ type Playback struct {
 	Audio        []AudioTrack    `json:"audio"`
 	DefaultAudio int             `json:"defaultAudio" doc:"Stream index played first; -1 when there is no audio"`
 	Subtitles    []SubtitleTrack `json:"subtitles"`
-	Fonts        []string        `json:"fonts" doc:"Fonts attached to the video, under fonts/"`
+	Fonts        []string        `json:"fonts" doc:"Fonts attached to the video, under /api/anime/fonts/"`
 	Storyboard   bool            `json:"storyboard" doc:"Scrubbing previews are ready at storyboard/storyboard.vtt"`
 	Opening      *Span           `json:"opening,omitempty" doc:"The opening song, from the file's chapter marks"`
 	Ending       *Span           `json:"ending,omitempty" doc:"The ending song, from the file's chapter marks"`
@@ -107,6 +107,10 @@ type hlsSegmentInput struct {
 type episodeFileInput struct {
 	ID   int64  `path:"id"`
 	Name string `path:"name" maxLength:"255"`
+}
+
+type fontInput struct {
+	Name string `path:"name" maxLength:"80"`
 }
 
 func (s *server) registerPlayback() {
@@ -225,21 +229,23 @@ func (s *server) registerPlayback() {
 	huma.Register(s.api, huma.Operation{
 		OperationID: "animeFont",
 		Method:      http.MethodGet,
-		Path:        "/anime/episodes/{id}/fonts/{name}",
-		Summary:     "A font attached to the video",
+		Path:        "/anime/fonts/{name}",
+		Summary:     "A font attached to a video, named by its content",
 		Tags:        tags,
 		Middlewares: watcher,
 		Responses:   binaryResponse("font/ttf"),
-	}, func(ctx context.Context, in *episodeFileInput) (*huma.StreamResponse, error) {
-		path, err := s.deps.Anime.FontFile(ctx, in.ID, in.Name)
+	}, func(ctx context.Context, in *fontInput) (*huma.StreamResponse, error) {
+		path, err := s.deps.Anime.FontFile(in.Name)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
+		// The name is the content's hash: it never changes.
+		const cache = "private, max-age=31536000, immutable"
 		// WOFF fonts are compressed already.
-		if strings.HasSuffix(strings.ToLower(in.Name), ".woff") || strings.HasSuffix(strings.ToLower(in.Name), ".woff2") {
-			return serveFile(path, "application/octet-stream", "private, max-age=86400"), nil
+		if strings.HasSuffix(in.Name, ".woff") || strings.HasSuffix(in.Name, ".woff2") {
+			return serveFile(path, "application/octet-stream", cache), nil
 		}
-		return serveGzipped(path, "application/octet-stream", "private, max-age=86400"), nil
+		return serveGzipped(path, "application/octet-stream", cache), nil
 	})
 
 	huma.Register(s.api, huma.Operation{

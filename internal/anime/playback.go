@@ -265,8 +265,10 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 			Title: t.Title, Language: languageOf(t.Language), Script: scriptOf(t.Title), Default: t.Default})
 	}
 	markDefaultSubtitle(p.Subtitles)
-	for _, font := range info.Fonts {
-		p.Fonts = append(p.Fonts, media.FontFileName(font))
+	if p.Fonts, err = s.storedFonts(ctx, f, info); err != nil {
+		// Subtitles still show, in the fallback font.
+		slog.Warn("episode fonts not stored", "episode", id, "err", err)
+		p.Fonts = nil
 	}
 	err = s.db.QueryRowContext(ctx, `SELECT has_storyboard FROM episode_media WHERE episode_id = ?`, id).Scan(&p.Storyboard)
 	return p, err
@@ -406,22 +408,107 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 	return dst, s.ensure(id, dst, func() error { return s.tools().SubtitleFromStream(ctx, f.video, n, dst) })
 }
 
-// FontFile returns one of the fonts attached to the episode's video.
-func (s *Service) FontFile(ctx context.Context, id int64, name string) (string, error) {
-	f, err := s.episodeFile(ctx, id)
-	if err != nil {
-		return "", err
-	}
-	info, err := s.mediaInfo(ctx, f)
-	if err != nil {
-		return "", err
-	}
-	if !slices.ContainsFunc(info.Fonts, func(font media.Font) bool { return media.FontFileName(font) == name }) {
+// The fonts attached to videos are kept once each in a shared folder,
+// named by their content. Episodes of one release mostly carry the same
+// fonts, often megabytes of them, and the browser then fetches each once
+// rather than once an episode.
+const fontsDir = "fonts"
+
+// fontIndex lists, in the episode's cache, the stored names of its fonts.
+const fontIndex = "fonts.json"
+
+var (
+	storedFontName = regexp.MustCompile(`^[0-9a-f]{64}(\.[a-z0-9]{1,5})?$`)
+	plainExt       = regexp.MustCompile(`^\.[a-z0-9]{1,5}$`)
+)
+
+// FontFile returns a stored font by the name Playback gave it.
+func (s *Service) FontFile(name string) (string, error) {
+	if !storedFontName.MatchString(name) {
 		return "", ErrNoSuchTrack
 	}
-	dir := filepath.Join(s.cacheDir(id), "fonts")
-	dst := filepath.Join(dir, name)
-	return dst, s.ensure(id, dst, func() error { return s.tools().ExtractFonts(ctx, f.video, info.Fonts, dir) })
+	path := filepath.Join(s.mediaDir, fontsDir, name)
+	if _, err := os.Stat(path); err != nil {
+		return "", ErrNoSuchTrack
+	}
+	return path, nil
+}
+
+// storedFonts returns the stored names of the fonts attached to the
+// episode's video, storing them the first time.
+func (s *Service) storedFonts(ctx context.Context, f *episodeFile, info *media.Info) ([]string, error) {
+	if len(info.Fonts) == 0 {
+		return nil, nil
+	}
+	index := filepath.Join(s.cacheDir(f.id), fontIndex)
+	if err := s.ensure(f.id, index, func() error { return s.storeFonts(ctx, f, info, index) }); err != nil {
+		return nil, err
+	}
+	raw, err := os.ReadFile(index)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	return names, json.Unmarshal(raw, &names)
+}
+
+// storeFonts extracts the episode's fonts, moves each into the shared
+// folder under the hash of its content, and writes the episode's index.
+func (s *Service) storeFonts(ctx context.Context, f *episodeFile, info *media.Info, index string) error {
+	tmp := filepath.Join(s.cacheDir(f.id), "fonts")
+	if err := os.RemoveAll(tmp); err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	if err := s.tools().ExtractFonts(ctx, f.video, info.Fonts, tmp); err != nil {
+		return err
+	}
+	store := filepath.Join(s.mediaDir, fontsDir)
+	if err := os.MkdirAll(store, 0o755); err != nil {
+		return err
+	}
+	names := []string{}
+	for _, font := range info.Fonts {
+		path := filepath.Join(tmp, media.FontFileName(font))
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		name := hex.EncodeToString(sum[:]) + fontExt(font.Filename)
+		if slices.Contains(names, name) {
+			continue
+		}
+		dst := filepath.Join(store, name)
+		if _, err := os.Stat(dst); err != nil {
+			// Another episode may store the same font at the same moment;
+			// either copy will do.
+			if err := os.Rename(path, dst); err != nil {
+				if _, statErr := os.Stat(dst); statErr != nil {
+					return err
+				}
+			}
+		}
+		names = append(names, name)
+	}
+	data, err := json.Marshal(names)
+	if err != nil {
+		return err
+	}
+	part := index + ".part"
+	if err := os.WriteFile(part, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(part, index)
+}
+
+// fontExt is the font file's extension, lower case, when it is a plain one.
+func fontExt(filename string) string {
+	ext := strings.ToLower(filepath.Ext(strings.ReplaceAll(filename, "\\", "/")))
+	if plainExt.MatchString(ext) {
+		return ext
+	}
+	return ""
 }
 
 // ensure runs make unless dst exists, one maker per episode at a time.
@@ -696,14 +783,6 @@ func (s *Service) analyzeOne(ctx context.Context, f *episodeFile) error {
 	}
 	// Subtitles and fonts are made on first play otherwise; doing it now
 	// makes that first play start sooner.
-	if len(info.Fonts) > 0 {
-		dst := filepath.Join(dir, "fonts", media.FontFileName(info.Fonts[0]))
-		if _, err := os.Stat(dst); err == nil {
-			return nil
-		}
-		if err := s.tools().ExtractFonts(ctx, f.video, info.Fonts, filepath.Join(dir, "fonts")); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err = s.storedFonts(ctx, f, info)
+	return err
 }

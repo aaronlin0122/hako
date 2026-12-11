@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"net/http"
-	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -119,12 +118,12 @@ Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,內嵌的字幕
 		t.Fatalf("embedded subtitle: %s", w.Body.String())
 	}
 	expect(t, admin.do("GET", url("subtitles/s0"), nil), http.StatusNotFound) // the video stream
-	w = admin.do("GET", url("fonts/"+neturl.PathEscape(pb.Fonts[0])), nil)
+	w = admin.do("GET", "/api/anime/fonts/"+pb.Fonts[0], nil)
 	expect(t, w, http.StatusOK)
-	if w.Body.String() != "font bytes" {
-		t.Fatalf("font: %q", w.Body.String())
+	if w.Body.String() != "font bytes" || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf("font: %q, %s", w.Body.String(), w.Header().Get("Cache-Control"))
 	}
-	expect(t, admin.do("GET", url("fonts/..%2Fhako.db"), nil), http.StatusNotFound)
+	expect(t, admin.do("GET", "/api/anime/fonts/..%2Fhako.db", nil), http.StatusNotFound)
 
 	// The import queues the job that makes the thumbnail and storyboard.
 	deadline := time.Now().Add(time.Minute)

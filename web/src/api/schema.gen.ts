@@ -870,23 +870,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/anime/episodes/{id}/fonts/{name}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** A font attached to the video */
-    get: operations['animeFont'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/anime/episodes/{id}/hls/master.m3u8': {
     parameters: {
       query?: never;
@@ -1050,6 +1033,23 @@ export interface paths {
     get?: never;
     /** Mark an episode, and with earlier the ones before it, watched or not */
     put: operations['markWatched'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/fonts/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A font attached to a video, named by its content */
+    get: operations['animeFont'];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -2699,7 +2699,7 @@ export interface components {
       duration: number;
       /** @description The ending song, from the file's chapter marks */
       ending?: components['schemas']['Span'];
-      /** @description Fonts attached to the video, under fonts/ */
+      /** @description Fonts attached to the video, under /api/anime/fonts/ */
       fonts: string[];
       /**
        * @description hls: stream from hls/master.m3u8; direct: play the file itself
@@ -5282,38 +5282,6 @@ export interface operations {
       };
     };
   };
-  animeFont: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: number;
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The file */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'font/ttf': unknown;
-        };
-      };
-      /** @description Error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
-    };
-  };
   animeHLSMaster: {
     parameters: {
       query?: {
@@ -5629,6 +5597,37 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  animeFont: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'font/ttf': unknown;
+        };
       };
       /** @description Error */
       default: {

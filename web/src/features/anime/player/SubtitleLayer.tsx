@@ -33,7 +33,7 @@ export function SubtitleLayer({ video, episodeId, track, fonts, delay }: Subtitl
       video: el,
       timeOffset: -delayNow.current,
       subUrl: `${base}/subtitles/${encodeURIComponent(track)}`,
-      fonts: [new URL(fallbackFont, location.href).href, ...fonts.map((f) => `${base}/fonts/${encodeURIComponent(f)}`)],
+      fonts: [new URL(fallbackFont, location.href).href, ...fonts.map((f) => `/api/anime/fonts/${f}`)],
       // libass matches the font's legacy family name (name ID 1), which for
       // this weight carries the weight in it.
       defaultFont: 'Noto Sans TC Medium',
