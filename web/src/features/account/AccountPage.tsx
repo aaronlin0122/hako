@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { $api, errorMessage, type User } from '@/api/client';
 import { invalidatePaths, meQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { PasswordStrength } from '@/features/auth/PasswordStrength';
 import { displayNameSchema, firstError, passwordSchema } from '@/features/auth/schemas';
 import { formatWhen } from '@/lib/format';
@@ -175,7 +175,7 @@ function DisplayName({ current }: { current: string }) {
           save.mutate({ body: { displayName: checked.data } });
         }}
       >
-        <Field
+        <TextField
           label={m.field_display_name()}
           hideLabel
           className="min-w-0 flex-[1_1_240px]"
@@ -227,7 +227,7 @@ function ChangePassword() {
           change.mutate({ body: { current, next } });
         }}
       >
-        <Field
+        <TextField
           label={m.field_current_password()}
           type="password"
           autoComplete="current-password"
@@ -238,7 +238,7 @@ function ChangePassword() {
           }}
           error={change.isError ? errorMessage(change.error) : undefined}
         />
-        <Field
+        <TextField
           label={m.field_new_password()}
           type="password"
           autoComplete="new-password"

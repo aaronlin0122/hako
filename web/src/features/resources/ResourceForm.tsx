@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
 import { errorMessage, type Category } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Textarea } from '@/components/ui/textarea';
+import { TextField } from '@/components/ui/text-field';
 import { Pills } from '@/components/ui/pills';
 import { categories } from './categories';
 import { m } from '@/paraglide/messages';
@@ -43,7 +45,7 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
           .finally(() => setPending(false));
       }}
     >
-      <Field
+      <TextField
         label={m.resource_title()}
         maxLength={100}
         value={fields.title}
@@ -59,21 +61,19 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
           onChange={(category) => set({ category })}
         />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={descId} className="font-medium">
-          {m.resource_description()}
-        </label>
-        <textarea
+      <Field>
+        <FieldLabel htmlFor={descId}>{m.resource_description()}</FieldLabel>
+        <Textarea
           id={descId}
           rows={5}
           maxLength={5000}
           value={fields.description}
           onChange={(e) => set({ description: e.target.value })}
-          className="rounded-xl border border-border bg-card px-3 py-2.5 outline-none focus:border-primary"
+          className="field-sizing-fixed"
         />
-      </div>
+      </Field>
       {withNote && (
-        <Field
+        <TextField
           label={m.resource_note()}
           hint={m.resource_note_hint()}
           maxLength={200}

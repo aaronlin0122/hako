@@ -3,8 +3,16 @@ import { useBlocker } from '@tanstack/react-router';
 import { invalidatePaths } from '@/api/queries';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
-import { ProgressBar } from '@/components/ui/progress-bar';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/cn';
 import { formatBytes } from '@/lib/format';
 import { dropped, picked, uploadFile, type Picked } from './upload';
@@ -194,7 +202,10 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
                 )}
               </div>
               {it.state === 'sending' && (
-                <ProgressBar label={m.upload_progress()} value={it.file.size > 0 ? it.sent / it.file.size : 0} />
+                <Progress
+                  aria-label={m.upload_progress()}
+                  value={(it.file.size > 0 ? it.sent / it.file.size : 0) * 100}
+                />
               )}
               {it.error && (
                 <span role="alert" className="text-[13px] text-primary">
@@ -205,17 +216,20 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
           ))}
         </ul>
       )}
-      <Dialog open={blocker.status === 'blocked'} onClose={() => blocker.reset?.()} title={m.upload_leave_title()}>
-        <p>{m.upload_leave_explain({ count: pending.length })}</p>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => blocker.reset?.()}>
-            {m.upload_leave_stay()}
-          </Button>
-          <Button variant="danger" onClick={() => blocker.proceed?.()}>
-            {m.upload_leave_go()}
-          </Button>
-        </div>
-      </Dialog>
+      <AlertDialog open={blocker.status === 'blocked'} onOpenChange={(o) => !o && blocker.reset?.()}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{m.upload_leave_title()}</AlertDialogTitle>
+            <AlertDialogDescription>{m.upload_leave_explain({ count: pending.length })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{m.upload_leave_stay()}</AlertDialogCancel>
+            <Button variant="destructive" onClick={() => blocker.proceed?.()}>
+              {m.upload_leave_go()}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

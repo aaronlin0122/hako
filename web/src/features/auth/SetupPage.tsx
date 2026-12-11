@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { $api, errorMessage } from '@/api/client';
 import { meQuery, statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
 import { PasswordStrength } from './PasswordStrength';
 import { displayNameSchema, firstError, passwordSchema, usernameSchema } from './schemas';
@@ -64,7 +64,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
       >
         <form.Field name="displayName">
           {(field) => (
-            <Field
+            <TextField
               label={m.setup_name()}
               hint={m.setup_name_hint()}
               autoFocus
@@ -77,7 +77,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
         </form.Field>
         <form.Field name="username">
           {(field) => (
-            <Field
+            <TextField
               label={m.setup_username()}
               hint={m.field_username_hint()}
               autoComplete="username"
@@ -90,7 +90,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
         </form.Field>
         <form.Field name="password">
           {(field) => (
-            <Field
+            <TextField
               label={m.field_password()}
               type="password"
               autoComplete="new-password"
@@ -104,7 +104,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
         </form.Field>
         <form.Field name="libraryRoot">
           {(field) => (
-            <Field
+            <TextField
               label={m.setup_library()}
               hint={m.setup_library_hint()}
               mono

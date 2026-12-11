@@ -5,8 +5,9 @@ import { $api, errorMessage, type AdminWork } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog } from '@/components/ui/dialog';
-import { Field } from '@/components/ui/field';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { TextField } from '@/components/ui/text-field';
 import { ImagesDialog } from '@/features/anime/ImagesDialog';
 import { m } from '@/paraglide/messages';
 
@@ -18,21 +19,26 @@ export function WorkDialog({ work: w, onClose }: WorkDialogProps) {
   const [removing, setRemoving] = useState(false);
   return (
     <>
-      <Dialog open onClose={onClose} title={w.title}>
-        {removing ? (
-          <Remove work={w} onBack={() => setRemoving(false)} onDone={onClose} />
-        ) : (
-          <div className="flex flex-col gap-6">
-            <p className="text-[13px] text-subtle-foreground">{m.works_folder({ folder: w.folder })}</p>
-            <Rename work={w} />
-            <Actions work={w} onImages={() => setImages(true)} />
-            <div className="flex justify-end border-t border-border-soft pt-5">
-              <Button variant="danger" onClick={() => setRemoving(true)}>
-                {m.works_remove()}
-              </Button>
+      <Dialog open onOpenChange={(o) => !o && onClose()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{w.title}</DialogTitle>
+          </DialogHeader>
+          {removing ? (
+            <Remove work={w} onBack={() => setRemoving(false)} onDone={onClose} />
+          ) : (
+            <div className="flex flex-col gap-6">
+              <p className="text-[13px] text-subtle-foreground">{m.works_folder({ folder: w.folder })}</p>
+              <Rename work={w} />
+              <Actions work={w} onImages={() => setImages(true)} />
+              <div className="flex justify-end border-t border-border-soft pt-5">
+                <Button variant="destructive" onClick={() => setRemoving(true)}>
+                  {m.works_remove()}
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </DialogContent>
       </Dialog>
       <ImagesDialog workId={w.id} open={images} onClose={() => setImages(false)} />
     </>
@@ -54,7 +60,7 @@ function Rename({ work: w }: { work: AdminWork }) {
   };
   return (
     <form onSubmit={(e) => submit(e, title)} className="flex flex-col gap-2">
-      <Field
+      <TextField
         label={m.works_rename_label()}
         value={title}
         maxLength={200}
@@ -152,9 +158,10 @@ function Remove({ work: w, onBack, onDone }: RemoveProps) {
   return (
     <div className="flex flex-col gap-5">
       <p>{m.works_remove_explain()}</p>
-      <Checkbox checked={deleteFiles} onCheckedChange={setDeleteFiles}>
+      <Label className="cursor-pointer gap-2.5 font-normal">
+        <Checkbox checked={deleteFiles} onCheckedChange={setDeleteFiles} />
         {m.works_remove_files({ folder: w.folder })}
-      </Checkbox>
+      </Label>
       {deleteFiles && <p className="text-[13px] text-primary">{m.works_remove_files_warning()}</p>}
       {remove.error && <p className="text-[13px] text-primary">{errorMessage(remove.error)}</p>}
       <div className="flex justify-end gap-2">
@@ -162,7 +169,7 @@ function Remove({ work: w, onBack, onDone }: RemoveProps) {
           {m.common_back()}
         </Button>
         <Button
-          variant="danger"
+          variant="destructive"
           disabled={remove.isPending}
           onClick={() => remove.mutate({ params: { path: { id: w.id }, query: { deleteFiles } } })}
         >

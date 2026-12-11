@@ -3,7 +3,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { m } from '@/paraglide/messages';
 
 const tmdbQuery = $api.queryOptions('get', '/admin/tmdb');
@@ -57,7 +57,7 @@ export function TmdbSection() {
             save.mutate({ body: { key: key.trim() } });
           }}
         >
-          <Field
+          <TextField
             label={m.tmdb_key()}
             type="password"
             autoComplete="off"

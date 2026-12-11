@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { meQuery } from '@/api/queries';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { AuthLayout } from './AuthLayout';
 import { PasswordStrength } from './PasswordStrength';
 import { firstError, passwordSchema } from './schemas';
@@ -55,7 +55,7 @@ export function ResetPage({ token }: { token: string }) {
         }}
       >
         <input type="text" autoComplete="username" value={reset.data.username} readOnly hidden />
-        <Field
+        <TextField
           label={m.field_new_password()}
           type="password"
           autoComplete="new-password"

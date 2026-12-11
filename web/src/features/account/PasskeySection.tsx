@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths, statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { formatWhen } from '@/lib/format';
 import { createPasskey, passkeyError, passkeysSupported } from '@/lib/passkey';
 import { deviceName } from './device';
@@ -94,7 +94,7 @@ function AddPasskey({ site }: { site: string }) {
       }}
     >
       <div className="flex items-end gap-2">
-        <Field label={m.passkey_name()} className="flex-1" maxLength={40} value={name} onValueChange={setName} />
+        <TextField label={m.passkey_name()} className="flex-1" maxLength={40} value={name} onValueChange={setName} />
         <Button type="submit" className="h-11" disabled={busy || !name.trim()}>
           {busy ? m.passkey_waiting() : m.passkey_add()}
         </Button>

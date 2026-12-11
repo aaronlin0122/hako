@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { $api, type ContinueItem, type User } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { IconClose, IconPlay } from '@/components/ui/icons';
-import { ProgressBar } from '@/components/ui/progress-bar';
+import { Progress } from '@/components/ui/progress';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import { m } from '@/paraglide/messages';
 import { Poster } from './Poster';
@@ -151,9 +151,9 @@ function Hero({ item }: { item: ContinueItem }) {
             {continueLabel(item.episode.number, item.position, item.duration)}
           </span>
           {item.position > 0 && (
-            <ProgressBar
-              label={m.common_watch_progress()}
-              value={watchedFraction(item.position, item.duration)}
+            <Progress
+              aria-label={m.common_watch_progress()}
+              value={watchedFraction(item.position, item.duration) * 100}
               className="max-w-[300px] bg-on-scrim/25"
             />
           )}
@@ -258,9 +258,9 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
           </span>
         </span>
         {item.position > 0 && (
-          <ProgressBar
-            label={m.common_watch_progress()}
-            value={watchedFraction(item.position, item.duration)}
+          <Progress
+            aria-label={m.common_watch_progress()}
+            value={watchedFraction(item.position, item.duration) * 100}
             className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
           />
         )}

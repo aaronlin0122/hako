@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { $api, errorMessage, type Permissions } from '@/api/client';
 import { meQuery } from '@/api/queries';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatDate } from '@/lib/format';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
 import { PasswordStrength } from './PasswordStrength';
@@ -77,7 +77,7 @@ export function InvitePage({ token }: { token: string }) {
       >
         <form.Field name="displayName">
           {(field) => (
-            <Field
+            <TextField
               label={m.field_display_name()}
               hint={m.field_display_name_hint()}
               autoFocus
@@ -90,7 +90,7 @@ export function InvitePage({ token }: { token: string }) {
         </form.Field>
         <form.Field name="username">
           {(field) => (
-            <Field
+            <TextField
               label={m.field_username()}
               hint={m.field_username_hint()}
               autoComplete="username"
@@ -103,7 +103,7 @@ export function InvitePage({ token }: { token: string }) {
         </form.Field>
         <form.Field name="password">
           {(field) => (
-            <Field
+            <TextField
               label={m.field_password()}
               type="password"
               autoComplete="new-password"

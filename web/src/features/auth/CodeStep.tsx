@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { $api, errorMessage, errorStatus, type User } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
 import { m } from '@/paraglide/messages';
 
@@ -37,7 +37,7 @@ export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeSte
           submit.mutate({ body: { challenge, code: code.trim() } });
         }}
       >
-        <Field
+        <TextField
           key={recovery ? 'recovery' : 'code'}
           label={recovery ? m.code_recovery_label() : m.code_app_label()}
           autoFocus

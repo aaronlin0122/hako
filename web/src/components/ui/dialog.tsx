@@ -1,50 +1,79 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+import { XIcon } from 'lucide-react';
+import type { ComponentProps } from 'react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { m } from '@/paraglide/messages';
 
-type DialogProps = {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  /** Room for a list, such as a folder's contents. */
-  wide?: boolean;
-  children: ReactNode;
-};
+/* shadcn/ui's Dialog (Base UI, base-nova), with hako's spacing. */
 
-/** A modal built on the native <dialog> element (focus trap and Esc for free). */
-export function Dialog({ open, onClose, title, wide, children }: DialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
+function Dialog({ ...props }: DialogPrimitive.Root.Props) {
+  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+}
 
+function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
+  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
+}
+
+function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
   return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
+    <DialogPrimitive.Backdrop
+      data-slot="dialog-overlay"
       className={cn(
-        'm-auto max-w-[calc(100%-32px)] rounded-xl bg-background p-0 text-foreground shadow-2xl backdrop:bg-scrim/30',
-        wide ? 'w-[760px]' : 'w-[520px]',
+        'fixed inset-0 isolate z-50 bg-scrim/30 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        className,
       )}
-    >
-      <div className="flex flex-col gap-5 p-7">
-        <div className="flex items-center">
-          <h2 className="flex-1 text-xl font-semibold">{title}</h2>
-          <button
-            type="button"
-            aria-label={m.common_close()}
-            onClick={onClose}
-            className="grid size-8 cursor-pointer place-items-center rounded-md text-lg text-subtle-foreground hover:bg-accent"
-          >
-            ×
-          </button>
-        </div>
-        {children}
-      </div>
-    </dialog>
+      {...props}
+    />
   );
 }
+
+function DialogContent({
+  className,
+  children,
+  showCloseButton = true,
+  ...props
+}: DialogPrimitive.Popup.Props & {
+  showCloseButton?: boolean;
+}) {
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Popup
+        data-slot="dialog-content"
+        className={cn(
+          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-xl bg-popover p-6 text-popover-foreground shadow-lift ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-[520px] sm:p-7 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          className,
+        )}
+        {...props}
+      >
+        {children}
+        {showCloseButton && (
+          <DialogPrimitive.Close
+            data-slot="dialog-close"
+            render={<Button variant="ghost" className="absolute top-4 right-4 sm:top-5 sm:right-5" size="icon-sm" />}
+          >
+            <XIcon />
+            <span className="sr-only">{m.common_close()}</span>
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Popup>
+    </DialogPortal>
+  );
+}
+
+function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
+  return <div data-slot="dialog-header" className={cn('flex flex-col gap-2 pr-8', className)} {...props} />;
+}
+
+function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
+  return (
+    <DialogPrimitive.Title
+      data-slot="dialog-title"
+      className={cn('text-xl leading-tight font-semibold', className)}
+      {...props}
+    />
+  );
+}
+
+export { Dialog, DialogContent, DialogHeader, DialogTitle };

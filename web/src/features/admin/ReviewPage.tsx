@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { $api, errorMessage, type ResourceCard, type ReviewItem } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from '@/features/resources/categories';
 import { m } from '@/paraglide/messages';
@@ -102,7 +102,7 @@ function Pending({ r }: { r: ReviewItem }) {
             reject.mutate({ params: { path: { id: r.id } }, body: { reason: reason.trim() } });
           }}
         >
-          <Field
+          <TextField
             label={m.review_reason()}
             hint={m.review_reason_hint()}
             maxLength={200}
@@ -114,14 +114,14 @@ function Pending({ r }: { r: ReviewItem }) {
             <Button variant="outline" onClick={() => setRejecting(false)}>
               {m.common_cancel()}
             </Button>
-            <Button type="submit" variant="danger" disabled={reject.isPending}>
+            <Button type="submit" variant="destructive" disabled={reject.isPending}>
               {m.review_confirm_reject()}
             </Button>
           </div>
         </form>
       ) : (
         <div className="flex justify-end gap-2">
-          <Button variant="danger" onClick={() => setRejecting(true)}>
+          <Button variant="destructive" onClick={() => setRejecting(true)}>
             {m.review_reject()}
           </Button>
           <Button disabled={approve.isPending} onClick={() => approve.mutate({ params: { path: { id: r.id } } })}>

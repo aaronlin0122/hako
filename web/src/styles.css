@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Dark is the theme on <html>, which may differ from the system's. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /*
  * Design tokens. Soft paper in light, deep ink in dark, one accent the
@@ -152,6 +156,13 @@
 @layer base {
   html {
     @apply bg-background font-sans text-[14px] text-foreground antialiased;
+  }
+  /* Base UI's popups stack above the app, and iOS draws their backdrop. */
+  #root {
+    isolation: isolate;
+  }
+  body {
+    position: relative;
   }
   ::selection {
     @apply bg-primary/20;

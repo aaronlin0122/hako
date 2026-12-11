@@ -1,47 +1,47 @@
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
 
-type PillsProps<T extends string | number> = {
+type PillsProps<T extends string | number | undefined> = {
   label: string;
   /** count, when given, follows the label in a lighter face. */
-  options: readonly { value: T; label: string; count?: number }[];
+  options: readonly { value: T; label: string; count?: number | undefined }[];
   value: T;
   onChange: (value: T) => void;
+  className?: string;
 };
 
-/** The look of one rounded choice: filled when on. */
-export function chip(on: boolean): string {
-  return cn(
-    'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-    on
-      ? 'border-foreground bg-foreground font-semibold text-background'
-      : 'border-border bg-card text-muted-foreground hover:text-foreground',
-  );
-}
-
-/** A row of rounded buttons where exactly one is selected. */
-export function Pills<T extends string | number>({ label, options, value, onChange }: PillsProps<T>) {
+/** A row of chips where exactly one is pressed, on shadcn's ToggleGroup. */
+export function Pills<T extends string | number | undefined>({
+  label,
+  options,
+  value,
+  onChange,
+  className,
+}: PillsProps<T>) {
+  const key = (v: T) => String(v ?? '');
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+    <ToggleGroup
+      aria-label={label}
+      value={[key(value)]}
+      onValueChange={(next) => {
+        const picked = options.find((o) => next.includes(key(o.value)) && o.value !== value);
+        if (picked) onChange(picked.value);
+      }}
+      className={className}
+    >
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button
-            key={String(o.value)}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => onChange(o.value)}
-            className={chip(on)}
-          >
+          <ToggleGroupItem key={key(o.value)} value={key(o.value)}>
             {o.label}
             {o.count !== undefined && (
               <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-subtle-foreground')}>
                 {o.count}
               </span>
             )}
-          </button>
+          </ToggleGroupItem>
         );
       })}
-    </div>
+    </ToggleGroup>
   );
 }

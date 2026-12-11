@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { $api, errorMessage, errorStatus, type User } from '@/api/client';
 import { meQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
 import { CodeStep } from './CodeStep';
 import { PasskeyLogin } from './PasskeyLogin';
@@ -96,7 +96,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
       >
         <form.Field name="username">
           {(field) => (
-            <Field
+            <TextField
               label={m.field_username()}
               autoComplete="username"
               autoFocus
@@ -109,7 +109,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
         </form.Field>
         <form.Field name="password">
           {(field) => (
-            <Field
+            <TextField
               label={m.field_password()}
               type="password"
               autoComplete="current-password"

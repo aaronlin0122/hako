@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, type BackupCopy, type BackupInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
@@ -81,7 +82,7 @@ export function BackupStatus() {
               {run.isPending || b.running ? m.settings_backup_running() : m.settings_backup_now()}
             </Button>
           )}
-          <Button variant={b.dir ? 'outline' : 'primary'} size="sm" onClick={() => setPicking(true)}>
+          <Button variant={b.dir ? 'outline' : 'default'} size="sm" onClick={() => setPicking(true)}>
             {b.dir ? m.settings_backup_change() : m.settings_backup_choose()}
           </Button>
           {b.dir && (
@@ -171,41 +172,46 @@ function RestoreDialog({ copy, onClose }: RestoreDialogProps) {
   }, [restarting]);
 
   return (
-    <Dialog open onClose={restarting ? () => {} : onClose} title={m.settings_backup_restore_title()}>
-      {restarting ? (
-        <p>{m.settings_backup_restore_restarting()}</p>
-      ) : restore.isSuccess ? (
-        <>
-          <p>{m.settings_backup_restore_manual()}</p>
-          <div className="flex justify-end">
-            <Button
-              onClick={() => {
-                void queryClient.invalidateQueries({ queryKey: backupQuery.queryKey });
-                onClose();
-              }}
-            >
-              {m.common_done()}
-            </Button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p>{m.settings_backup_restore_explain({ when: formatWhen(copy.at) })}</p>
-          {restore.error && <p className="text-primary">{errorMessage(restore.error)}</p>}
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>
-              {m.common_cancel()}
-            </Button>
-            <Button
-              variant="danger"
-              disabled={restore.isPending}
-              onClick={() => restore.mutate({ body: { name: copy.name } })}
-            >
-              {m.settings_backup_restore_confirm()}
-            </Button>
-          </div>
-        </>
-      )}
+    <Dialog open onOpenChange={(o) => !o && !restarting && onClose()} disablePointerDismissal={restarting}>
+      <DialogContent showCloseButton={!restarting}>
+        <DialogHeader>
+          <DialogTitle>{m.settings_backup_restore_title()}</DialogTitle>
+        </DialogHeader>
+        {restarting ? (
+          <p>{m.settings_backup_restore_restarting()}</p>
+        ) : restore.isSuccess ? (
+          <>
+            <p>{m.settings_backup_restore_manual()}</p>
+            <div className="flex justify-end">
+              <Button
+                onClick={() => {
+                  void queryClient.invalidateQueries({ queryKey: backupQuery.queryKey });
+                  onClose();
+                }}
+              >
+                {m.common_done()}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>{m.settings_backup_restore_explain({ when: formatWhen(copy.at) })}</p>
+            {restore.error && <p className="text-primary">{errorMessage(restore.error)}</p>}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={onClose}>
+                {m.common_cancel()}
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={restore.isPending}
+                onClick={() => restore.mutate({ body: { name: copy.name } })}
+              >
+                {m.settings_backup_restore_confirm()}
+              </Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
     </Dialog>
   );
 }
@@ -216,9 +222,14 @@ function ResourceMirror({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupI
   const toggle = $api.useMutation('put', '/admin/backup/resources', { onSuccess: onSaved });
   return (
     <div className="mt-1 flex flex-col gap-1">
-      <Checkbox checked={r.on} disabled={toggle.isPending} onCheckedChange={(on) => toggle.mutate({ body: { on } })}>
+      <Label className="cursor-pointer gap-2.5 font-normal">
+        <Checkbox
+          checked={r.on}
+          disabled={toggle.isPending}
+          onCheckedChange={(on) => toggle.mutate({ body: { on } })}
+        />
         {m.settings_backup_resources()}
-      </Checkbox>
+      </Label>
       <p className="pl-7.5 text-[13px] text-subtle-foreground">
         {r.running
           ? m.settings_backup_resources_running()

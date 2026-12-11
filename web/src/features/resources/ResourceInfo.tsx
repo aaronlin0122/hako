@@ -1,4 +1,5 @@
 import { buttonVariants } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cardList } from '@/components/ui/card';
 import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
@@ -47,13 +48,13 @@ export function FileList({ files, href, actions }: FileListProps) {
         </h2>
         <span className="flex-1" />
         {files.length > filterFrom && (
-          <input
+          <Input
             type="search"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder={m.resource_files_filter()}
             aria-label={m.resource_files_filter()}
-            className="h-9 w-full rounded-xl border border-border bg-card px-3 outline-none focus:border-primary sm:w-56"
+            className="h-9 sm:w-56"
           />
         )}
       </div>

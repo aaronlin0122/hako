@@ -1,42 +1,52 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import type { ComponentProps } from 'react';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/cn';
 
-type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> & {
-  label: string;
-  /** Keeps the label for screen readers only, when a heading already says it. */
-  hideLabel?: boolean;
-  hint?: ReactNode;
-  error?: string | undefined;
-  mono?: boolean;
-  onValueChange: (value: string) => void;
-};
+/* shadcn/ui's Field parts (base-nova), the ones hako uses. */
 
-/** A labelled text input with an optional hint and error message. */
-export function Field({ label, hideLabel, hint, error, mono, className, onValueChange, ...input }: FieldProps) {
-  const id = useId();
-  const describedBy = `${id}-desc`;
+function Field({ className, ...props }: ComponentProps<'div'>) {
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'font-medium'}>
-        {label}
-      </label>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? describedBy : undefined}
-        className={cn(
-          'h-11 rounded-xl border border-border bg-card px-3 text-foreground outline-none placeholder:text-faint-foreground focus:border-primary',
-          error && 'border-primary',
-          mono && 'font-mono text-[13px]',
-        )}
-        onChange={(e) => onValueChange(e.target.value)}
-        {...input}
-      />
-      {(error || hint) && (
-        <span id={describedBy} className={cn('text-[12.5px]', error ? 'text-primary' : 'text-subtle-foreground')}>
-          {error ?? hint}
-        </span>
-      )}
-    </div>
+    <div
+      role="group"
+      data-slot="field"
+      className={cn('group/field flex w-full flex-col gap-1.5 data-[invalid=true]:text-destructive', className)}
+      {...props}
+    />
   );
 }
+
+function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
+  return (
+    <Label
+      data-slot="field-label"
+      className={cn('flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50', className)}
+      {...props}
+    />
+  );
+}
+
+function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
+  return (
+    <p
+      data-slot="field-description"
+      className={cn(
+        'text-left text-[12.5px] leading-normal font-normal text-subtle-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function FieldError({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      role="alert"
+      data-slot="field-error"
+      className={cn('text-[12.5px] font-normal text-destructive', className)}
+      {...props}
+    />
+  );
+}
+
+export { Field, FieldDescription, FieldError, FieldLabel };

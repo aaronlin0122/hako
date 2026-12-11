@@ -25,7 +25,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
             {m.route_error_retry()}
           </Button>
         )}
-        <a href="/" className={buttonVariants({ variant: missing ? 'primary' : 'outline' })}>
+        <a href="/" className={buttonVariants({ variant: missing ? 'default' : 'outline' })}>
           {m.not_found_home()}
         </a>
       </div>

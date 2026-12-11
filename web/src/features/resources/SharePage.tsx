@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { Cover } from './Cover';
 import { Description, Facts, FileList, ZipLink } from './ResourceInfo';
@@ -95,7 +95,7 @@ function Unlock({ token }: { token: string }) {
         <h1 className="text-[28px] font-bold">{m.share_password_title()}</h1>
         <p className="text-muted-foreground">{m.share_password_intro()}</p>
       </div>
-      <Field
+      <TextField
         label={m.field_password()}
         type="password"
         autoFocus

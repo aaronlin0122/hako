@@ -3,7 +3,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, type UpdateInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
@@ -205,7 +205,7 @@ function TokenEditor({ update: u, onSaved }: TokenEditorProps) {
         {m.settings_update_token_create()}
       </a>
       <div className="flex items-start gap-2">
-        <Field
+        <TextField
           label={m.settings_update_token()}
           type="password"
           autoComplete="off"

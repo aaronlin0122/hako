@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { $api, errorMessage, type ResourceDetail, type User } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { Cover, coverURL } from './Cover';
 import { FileUploader } from './FileUploader';
@@ -80,8 +80,13 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
       {r.status === 'draft' && <SubmitBar r={r} user={user} uploading={uploading} />}
 
       {r.canShare && <ShareDialog resourceId={r.id} title={r.title} open={sharing} onClose={() => setSharing(false)} />}
-      <Dialog open={editing} onClose={() => setEditing(false)} title={m.common_edit()}>
-        {editing && <EditForm r={r} user={user} onDone={() => setEditing(false)} />}
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{m.common_edit()}</DialogTitle>
+          </DialogHeader>
+          {editing && <EditForm r={r} user={user} onDone={() => setEditing(false)} />}
+        </DialogContent>
       </Dialog>
     </main>
   );
@@ -166,7 +171,7 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
   return (
     <>
       <Button
-        variant="danger"
+        variant="destructive"
         disabled={remove.isPending}
         onClick={() => (confirming ? remove.mutate({ params: { path: { id: r.id } } }) : setConfirming(true))}
         onBlur={() => setConfirming(false)}
@@ -190,7 +195,7 @@ function RemoveFile({ resourceId, fileId }: { resourceId: number; fileId: number
   return (
     <Button
       size="sm"
-      variant="danger"
+      variant="destructive"
       disabled={remove.isPending}
       onClick={() => remove.mutate({ params: { path: { id: resourceId, fileId } } })}
     >

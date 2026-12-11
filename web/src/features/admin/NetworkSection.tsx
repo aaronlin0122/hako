@@ -5,7 +5,7 @@ import { $api, errorMessage, failureMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { cn } from '@/lib/cn';
 import { daysUntil, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -43,7 +43,7 @@ export function NetworkSection() {
           save.mutate({ body: { host: host.trim() } });
         }}
       >
-        <Field
+        <TextField
           label={m.network_host()}
           mono
           placeholder={m.network_host_placeholder()}

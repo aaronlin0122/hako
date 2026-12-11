@@ -113,7 +113,7 @@ function UserTable() {
                 {u.role === 'friend' && (
                   <Button
                     size="sm"
-                    variant={u.disabled ? 'outline' : 'danger'}
+                    variant={u.disabled ? 'outline' : 'destructive'}
                     disabled={busy?.params.path.id === u.id}
                     onClick={() => (u.disabled ? enable : disable).mutate({ params: { path: { id: u.id } } })}
                   >
@@ -161,7 +161,7 @@ function PendingInvite({ invite }: { invite: Invite }) {
       <span className="text-subtle-foreground">{m.users_invite_expires({ days: daysUntil(invite.expiresAt) })}</span>
       <Button
         size="sm"
-        variant="danger"
+        variant="destructive"
         disabled={revoke.isPending}
         onClick={() => revoke.mutate({ params: { path: { id: invite.id } } })}
       >

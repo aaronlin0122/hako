@@ -5,7 +5,7 @@ import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { AppearanceSection } from './AppearanceSection';
 import { BackupStatus } from './BackupStatus';
@@ -184,7 +184,7 @@ function LibrarySection() {
           save.mutate({ body: { root: root.trim() } });
         }}
       >
-        <Field
+        <TextField
           label={m.settings_root()}
           mono
           value={root}

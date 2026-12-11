@@ -3,7 +3,7 @@ import { cardList } from '@/components/ui/card';
 import { $api, errorMessage, failureMessage, type Job } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { ProgressBar } from '@/components/ui/progress-bar';
+import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/cn';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -79,7 +79,11 @@ export function JobRow({ job: j }: { job: Job }) {
       </div>
       {j.status === 'running' && j.totalUnits > 0 && (
         <div className="flex items-center gap-3">
-          <ProgressBar label={m.tasks_progress()} value={j.doneUnits / j.totalUnits} className="max-w-[320px] flex-1" />
+          <Progress
+            aria-label={m.tasks_progress()}
+            value={(j.doneUnits / j.totalUnits) * 100}
+            className="max-w-[320px] flex-1"
+          />
           <span className="text-[13px] text-subtle-foreground tabular-nums">
             {j.doneUnits} / {j.totalUnits}
           </span>

@@ -40,7 +40,7 @@ export function SharesSection() {
                 </div>
                 <Button
                   size="sm"
-                  variant="danger"
+                  variant="destructive"
                   disabled={revoke.isPending}
                   onClick={() => revoke.mutate({ params: { path: { id: l.id } } })}
                 >

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { $api, errorMessage, type BangumiSubject, type PreviewFile } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { TextField } from '@/components/ui/text-field';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatMonth } from '@/lib/format';
 import { ModePicker, type Mode } from '../ModePicker';
@@ -94,7 +96,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
       </div>
 
       <div className="flex max-w-[440px] flex-col gap-4">
-        <Field
+        <TextField
           label={m.import_display_name()}
           value={title ?? ''}
           disabled={title === undefined}
@@ -146,12 +148,10 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                       className={cn('border-b border-border-soft', !r.include && 'text-subtle-foreground')}
                     >
                       <td className="py-2.5">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           aria-label={m.import_include_file({ name: baseName(r.source) })}
                           checked={r.include}
-                          onChange={(e) => update(i, { include: e.target.checked })}
-                          className="size-4 accent-foreground"
+                          onCheckedChange={(include) => update(i, { include })}
                         />
                       </td>
                       <td className="py-2.5 pr-4">
@@ -161,13 +161,13 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                         </div>
                       </td>
                       <td className="py-2.5">
-                        <input
+                        <Input
                           inputMode="decimal"
                           aria-label={m.import_episode_of({ name: baseName(r.source) })}
                           value={r.numberText}
                           placeholder="—"
                           onChange={(e) => update(i, { numberText: e.target.value, include: true })}
-                          className="h-8 w-20 rounded-md border border-border bg-background px-2 tabular-nums outline-none focus:border-primary"
+                          className="h-8 w-20 rounded-md bg-background px-2 tabular-nums"
                         />
                       </td>
                       <td className="py-2.5 pr-4 text-[13px]">

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { $api, errorMessage, type TMDBImage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/cn';
 import { getLocale } from '@/paraglide/runtime';
 import { m } from '@/paraglide/messages';
@@ -23,8 +23,13 @@ type ImagesDialogProps = { workId: number; open: boolean; onClose: () => void };
 /** The admin's choice of a work's poster and backdrop from those TMDB has. */
 export function ImagesDialog({ workId, open, onClose }: ImagesDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} title={m.work_images_title()} wide>
-      {open && <Choices workId={workId} onDone={onClose} />}
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-[760px]">
+        <DialogHeader>
+          <DialogTitle>{m.work_images_title()}</DialogTitle>
+        </DialogHeader>
+        {open && <Choices workId={workId} onDone={onClose} />}
+      </DialogContent>
     </Dialog>
   );
 }

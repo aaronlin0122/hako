@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
-import { Field } from '@/components/ui/field';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { TextField } from '@/components/ui/text-field';
 import { QrCode } from './QrCode';
 import { m } from '@/paraglide/messages';
 import { twoFactorQuery } from './queries';
@@ -116,7 +116,7 @@ function Setup({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
           enable.mutate({ body: { code: code.trim() } });
         }}
       >
-        <Field
+        <TextField
           label={m.code_app_label()}
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -195,40 +195,45 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled }: Password
   };
 
   return (
-    <Dialog open={open} onClose={close} title={action === 'disable' ? m.twofactor_disable() : m.twofactor_renew()}>
-      <form
-        className="flex flex-col gap-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const body = { body: { password } };
-          if (action === 'disable') disable.mutate(body);
-          else renew.mutate(body);
-          setPassword('');
-        }}
-      >
-        <p className="text-muted-foreground">
-          {action === 'disable' ? m.twofactor_disable_note() : m.twofactor_renew_note()}
-        </p>
-        <Field
-          label={m.field_current_password()}
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onValueChange={(v) => {
-            setPassword(v);
-            mutation.reset();
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{action === 'disable' ? m.twofactor_disable() : m.twofactor_renew()}</DialogTitle>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const body = { body: { password } };
+            if (action === 'disable') disable.mutate(body);
+            else renew.mutate(body);
+            setPassword('');
           }}
-          error={mutation.isError ? errorMessage(mutation.error) : undefined}
-        />
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={close}>
-            {m.common_cancel()}
-          </Button>
-          <Button type="submit" disabled={!password || mutation.isPending}>
-            {action === 'disable' ? m.twofactor_disable_confirm() : m.twofactor_renew_confirm()}
-          </Button>
-        </div>
-      </form>
+        >
+          <p className="text-muted-foreground">
+            {action === 'disable' ? m.twofactor_disable_note() : m.twofactor_renew_note()}
+          </p>
+          <TextField
+            label={m.field_current_password()}
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onValueChange={(v) => {
+              setPassword(v);
+              mutation.reset();
+            }}
+            error={mutation.isError ? errorMessage(mutation.error) : undefined}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={close}>
+              {m.common_cancel()}
+            </Button>
+            <Button type="submit" disabled={!password || mutation.isPending}>
+              {action === 'disable' ? m.twofactor_disable_confirm() : m.twofactor_renew_confirm()}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
     </Dialog>
   );
 }

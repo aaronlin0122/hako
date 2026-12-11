@@ -1,4 +1,5 @@
 import { buttonVariants } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cardList } from '@/components/ui/card';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -67,13 +68,13 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
         </h1>
         <span className="flex-1" />
         {works.length > 0 && (
-          <input
+          <Input
             type="search"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder={m.works_filter()}
             aria-label={m.works_filter()}
-            className="h-10 w-56 rounded-xl border border-border bg-card px-3 outline-none focus:border-primary"
+            className="h-10 w-56"
           />
         )}
         <Link to="/admin/anime/import" className={buttonVariants()}>

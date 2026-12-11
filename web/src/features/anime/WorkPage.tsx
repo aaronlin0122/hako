@@ -3,7 +3,7 @@ import { useTitle } from '@/components/ui/use-title';
 import { useState } from 'react';
 import { $api, type Episode } from '@/api/client';
 import { IconCheck, IconPlay } from '@/components/ui/icons';
-import { ProgressBar } from '@/components/ui/progress-bar';
+import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatClock, formatEpisode, upcomingDay } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -100,7 +100,11 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
             </div>
             {finished > 0 && (
               <div className="flex items-center gap-3">
-                <ProgressBar label={m.common_watch_progress()} value={finished / total} className="w-[220px]" />
+                <Progress
+                  aria-label={m.common_watch_progress()}
+                  value={(finished / total) * 100}
+                  className="w-[220px]"
+                />
                 <span className="text-[13px] text-subtle-foreground">
                   {m.anime_finished_count({ finished, total })}
                 </span>
@@ -206,9 +210,9 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
           </span>
         )}
         {!e.finished && e.position > 0 && (
-          <ProgressBar
-            label={m.common_watch_progress()}
-            value={watchedFraction(e.position, e.durationSeconds)}
+          <Progress
+            aria-label={m.common_watch_progress()}
+            value={watchedFraction(e.position, e.durationSeconds) * 100}
             className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
           />
         )}

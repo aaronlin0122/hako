@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { chip } from '@/components/ui/pills';
+import { Pills } from '@/components/ui/pills';
 import { cn } from '@/lib/cn';
 import { formatWhen } from '@/lib/format';
 import {
@@ -42,19 +42,13 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">{m.admin_tab_activity()}</h1>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex flex-1 flex-wrap gap-2">
-          {activityGroups.map((g) => (
-            <button
-              key={g.label}
-              type="button"
-              aria-pressed={g.value === group}
-              className={chip(g.value === group)}
-              onClick={() => onFilter({ group: g.value })}
-            >
-              {g.label}
-            </button>
-          ))}
-        </div>
+        <Pills
+          label={m.admin_tab_activity()}
+          options={activityGroups}
+          value={group}
+          onChange={(g) => onFilter({ group: g })}
+          className="flex-1"
+        />
         <select
           aria-label={m.activity_only_user()}
           value={user ?? 0}

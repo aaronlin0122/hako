@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { $api, errorMessage, type BangumiSubject } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { formatMonth } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
@@ -32,7 +32,7 @@ export function ChooseWork({
           setQuery(text.trim());
         }}
       >
-        <Field
+        <TextField
           label={m.import_search_label()}
           hint={m.import_search_hint()}
           autoFocus

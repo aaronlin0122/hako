@@ -1,10 +1,10 @@
 import { buttonVariants } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useTitle } from '@/components/ui/use-title';
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
-import { chip } from '@/components/ui/pills';
-import { cn } from '@/lib/cn';
+import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categories, categoryLabel } from './categories';
 import { Cover, coverURL } from './Cover';
@@ -44,13 +44,13 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
     <main className="mx-auto flex max-w-[1320px] flex-col gap-7 px-5 pt-6 pb-24 md:px-10 md:pt-8">
       <div className="flex flex-wrap items-end gap-4">
         <h1 className="flex-1 text-[28px] font-bold tracking-tight">{m.resources_title()}</h1>
-        <input
+        <Input
           type="search"
           aria-label={m.resources_search()}
           placeholder={m.resources_search_placeholder()}
           value={q}
           onChange={(e) => onSearch({ q: e.target.value })}
-          className="h-10 w-full rounded-full sm:w-64 sm:max-w-full border border-border bg-card px-4 outline-none placeholder:text-faint-foreground focus:border-primary"
+          className="h-10 rounded-full px-4 sm:w-64 sm:max-w-full"
         />
         {canUpload && (
           <Link to="/resources/mine" className={buttonVariants({ variant: 'outline' })}>
@@ -74,33 +74,16 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
       )}
 
       <div className="flex items-center gap-3">
-        <nav
-          aria-label={m.resource_category()}
-          className="flex min-w-0 flex-1 gap-2 overflow-x-auto [scrollbar-width:none] md:flex-wrap"
-        >
-          {[
+        <Pills
+          label={m.resource_category()}
+          options={[
             { value: undefined, label: m.resources_all(), count: total },
             ...categories.map((c) => ({ ...c, count: counts?.[c.value] })),
-          ].map((c) => {
-            const on = c.value === category;
-            return (
-              <button
-                key={c.label}
-                type="button"
-                aria-current={on ? 'page' : undefined}
-                onClick={() => onSearch({ category: c.value })}
-                className={chip(on)}
-              >
-                {c.label}
-                {c.count !== undefined && (
-                  <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-subtle-foreground')}>
-                    {c.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+          ]}
+          value={category}
+          onChange={(c) => onSearch({ category: c })}
+          className="min-w-0 flex-1 flex-nowrap overflow-x-auto [scrollbar-width:none] md:flex-wrap"
+        />
         <select
           aria-label={m.resources_sort()}
           value={sort}

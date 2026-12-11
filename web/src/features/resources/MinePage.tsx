@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useTitle } from '@/components/ui/use-title';
 import { cardList } from '@/components/ui/card';
 import { $api, type ResourceCard } from '@/api/client';
-import { ProgressBar } from '@/components/ui/progress-bar';
+import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from './categories';
@@ -33,7 +33,7 @@ export function MinePage() {
               {formatBytes(data.usedBytes)} / {formatBytes(data.quotaBytes)}
             </span>
           </div>
-          <ProgressBar label={m.mine_quota()} value={Math.min(1, data.usedBytes / data.quotaBytes)} />
+          <Progress aria-label={m.mine_quota()} value={Math.min(1, data.usedBytes / data.quotaBytes) * 100} />
         </div>
       )}
       {data.resources.length === 0 ? (

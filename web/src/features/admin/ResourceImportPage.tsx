@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, type Category } from '@/api/client';
 import { jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { ProgressBar } from '@/components/ui/progress-bar';
+import { Progress } from '@/components/ui/progress';
 import { formatBytes } from '@/lib/format';
 import { ResourceForm, type ResourceFields } from '@/features/resources/ResourceForm';
 import { ModePicker, type Mode } from './ModePicker';
@@ -34,7 +34,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
 
   if (start.data) {
     return (
-      <Progress
+      <ImportStatus
         resourceId={start.data.resourceId}
         jobId={start.data.jobId}
         onAgain={() => {
@@ -56,7 +56,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
       </div>
       <div className="flex flex-col items-start gap-2">
         <div className="flex w-full items-center gap-3">
-          <Button variant={source ? 'outline' : 'primary'} onClick={() => setPicking(true)}>
+          <Button variant={source ? 'outline' : 'default'} onClick={() => setPicking(true)}>
             {source ? m.import_source_change() : m.picker_browse()}
           </Button>
           {source && <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{source}</span>}
@@ -108,7 +108,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
   );
 }
 
-function Progress({ resourceId, jobId, onAgain }: { resourceId: number; jobId: number; onAgain: () => void }) {
+function ImportStatus({ resourceId, jobId, onAgain }: { resourceId: number; jobId: number; onAgain: () => void }) {
   const job = useQuery(jobQuery(jobId));
   const status = job.data?.status;
   const done = job.data?.doneUnits ?? 0;
@@ -133,7 +133,10 @@ function Progress({ resourceId, jobId, onAgain }: { resourceId: number; jobId: n
                 : m.progress_waiting()}
           </span>
         </div>
-        <ProgressBar label={m.common_import_progress()} value={status === 'done' ? 1 : total > 0 ? done / total : 0} />
+        <Progress
+          aria-label={m.common_import_progress()}
+          value={(status === 'done' ? 1 : total > 0 ? done / total : 0) * 100}
+        />
       </div>
       {job.data?.error && (
         <p role="alert" className="text-primary">

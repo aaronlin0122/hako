@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { failureMessage } from '@/api/client';
 import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { ProgressBar } from '@/components/ui/progress-bar';
+import { Progress } from '@/components/ui/progress';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
@@ -43,7 +43,10 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
                 : m.progress_waiting()}
           </span>
         </div>
-        <ProgressBar label={m.common_import_progress()} value={status === 'done' ? 1 : total > 0 ? done / total : 0} />
+        <Progress
+          aria-label={m.common_import_progress()}
+          value={(status === 'done' ? 1 : total > 0 ? done / total : 0) * 100}
+        />
       </div>
       {job.data?.error && (
         <p role="alert" className="text-primary">
