@@ -40,6 +40,8 @@ type PlayerStageProps = {
   startAt: number;
   /** Goes to the next episode; absent on the last one. */
   onNext?: () => void;
+  /** Goes to the previous episode; absent on the first one. */
+  onPrevious?: () => void;
   onProgress: (video: HTMLVideoElement) => void;
   onPause: () => void;
   onEnded: () => void;
@@ -86,7 +88,16 @@ const overlayButton =
   'absolute right-4 bottom-24 cursor-pointer rounded-md border border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80';
 
 /** The video with its subtitles and controls. Mount one per episode. */
-export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, onPause, onEnded }: PlayerStageProps) {
+export function PlayerStage({
+  episodeId,
+  playback,
+  startAt,
+  onNext,
+  onPrevious,
+  onProgress,
+  onPause,
+  onEnded,
+}: PlayerStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [subtitle, setSubtitle] = useState(() => preferredSubtitle(playback.subtitles) ?? SUBTITLES_OFF);
   const [audio, setAudio] = useState(() => preferredAudio(playback.audio, playback.defaultAudio));
@@ -118,8 +129,8 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
   }, []);
 
   useEffect(() => {
-    // S skips the opening and N goes to the next episode. A held key
-    // repeats, and N would then skip episode after episode.
+    // S skips the opening, N and P go to the next and previous episode. A
+    // held key repeats, and N would then skip episode after episode.
     const onKey = (e: KeyboardEvent) => {
       if (typing(e) || e.repeat) return;
       if (e.key === 's' || e.key === 'S') {
@@ -128,11 +139,14 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
       } else if ((e.key === 'n' || e.key === 'N') && onNext) {
         e.preventDefault();
         onNext();
+      } else if ((e.key === 'p' || e.key === 'P') && onPrevious) {
+        e.preventDefault();
+        onPrevious();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [opening, onNext]);
+  }, [opening, onNext, onPrevious]);
 
   const base = `/api/anime/episodes/${episodeId}`;
   const source = useMemo(

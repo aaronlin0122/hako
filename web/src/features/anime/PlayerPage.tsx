@@ -19,10 +19,10 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
   const navigate = useNavigate();
   const episode = work.episodes.find((e) => e.id === episodeId);
   const playable = work.episodes.filter((e) => e.available);
-  const next = playable[playable.findIndex((e) => e.id === episodeId) + 1];
-  const goNext = () => {
-    if (next) void navigate({ to: '/watch/$workId/$episodeId', params: { workId, episodeId: next.id } });
-  };
+  const at = playable.findIndex((e) => e.id === episodeId);
+  const next = playable[at + 1];
+  const previous = at > 0 ? playable[at - 1] : undefined;
+  const goTo = (id: number) => void navigate({ to: '/watch/$workId/$episodeId', params: { workId, episodeId: id } });
 
   const playback = $api.useQuery('get', '/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } });
   const [panel, setPanel] = useState(true);
@@ -115,7 +115,8 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
               episodeId={episodeId}
               playback={playback.data}
               startAt={resumeAt}
-              onNext={next && goNext}
+              onNext={next && (() => goTo(next.id))}
+              onPrevious={previous && (() => goTo(previous.id))}
               onProgress={onProgress}
               onPause={() => {
                 playing.current = false;
@@ -123,7 +124,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
               }}
               onEnded={() => {
                 save();
-                goNext();
+                if (next) goTo(next.id);
               }}
             />
           ) : (
