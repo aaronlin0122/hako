@@ -159,7 +159,8 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 // RemoveWork takes the work out of the library: its episodes, everyone's
 // progress and what was made from its files. With deleteFiles its folder
 // moves to the library's trash, deleted for good after 30 days; otherwise
-// the folder stays and shows up to be sorted again. Files an import linked from elsewhere stay where they came from.
+// the folder stays and shows up to be sorted again. Files an import linked
+// from elsewhere stay where they came from.
 func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) error {
 	root, err := s.animeRoot(ctx)
 	if err != nil {

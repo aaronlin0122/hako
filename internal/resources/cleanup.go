@@ -55,7 +55,7 @@ func (s *Service) Cleanup(ctx context.Context) error {
 		return err
 	}
 	for _, e := range entries {
-		// Named <unix time deleted>-<id>.
+		// Named <unix time deleted>-<what>, from resources and anime alike.
 		stamp, _, _ := strings.Cut(e.Name(), "-")
 		at, err := strconv.ParseInt(stamp, 10, 64)
 		if err != nil || now.Sub(time.Unix(at, 0)) < trashTTL {
