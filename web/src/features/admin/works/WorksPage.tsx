@@ -11,12 +11,19 @@ import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { WorkDialog } from './WorkDialog';
 
+type WorksPageProps = {
+  /** A work whose dialog starts open. */
+  manage?: number;
+  /** Called when that dialog closes. */
+  onManaged: () => void;
+};
+
 /** Every work in the library, to rename, refresh, re-read or remove. */
-export function WorksPage() {
+export function WorksPage({ manage, onManaged }: WorksPageProps) {
   const { data: works } = useSuspenseQuery($api.queryOptions('get', '/admin/anime/works'));
   const [filter, setFilter] = useState('');
   const [onlyTrouble, setOnlyTrouble] = useState(false);
-  const [open, setOpen] = useState<AdminWork>();
+  const [open, setOpen] = useState<AdminWork | undefined>(() => works.find((w) => w.id === manage));
   const trouble = works.filter(inTrouble);
   const needle = filter.trim().toLowerCase();
   const shown = (onlyTrouble ? trouble : works).filter(
@@ -68,7 +75,15 @@ export function WorksPage() {
           ))}
         </ul>
       )}
-      {open && <WorkDialog work={open} onClose={() => setOpen(undefined)} />}
+      {open && (
+        <WorkDialog
+          work={open}
+          onClose={() => {
+            if (open.id === manage) onManaged();
+            setOpen(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }
