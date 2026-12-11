@@ -10,7 +10,7 @@ import { formatBytes } from '@/lib/format';
 import { dropped, picked, uploadFile, type Picked } from './upload';
 import { m } from '@/paraglide/messages';
 
-type Item = Picked & { sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
+type Item = Picked & { key: number; sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
 
 /** Pick or drop files; they are sent one at a time with progress. */
 export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBusy: (busy: boolean) => void }) {
@@ -21,6 +21,7 @@ export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBus
   const queryClient = useQueryClient();
   const busy = useRef(false);
   const abort = useRef(new AbortController());
+  const nextKey = useRef(0);
 
   // A file dropped just outside the drop area would make the browser open it
   // and leave the page; while the uploader is here, such a drop does nothing.
@@ -45,13 +46,14 @@ export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBus
   // Send the next waiting file whenever nothing is being sent.
   useEffect(() => {
     if (busy.current) return;
-    const index = items.findIndex((it) => it.state === 'waiting');
-    if (index < 0) return;
+    const next = items.find((it) => it.state === 'waiting');
+    if (!next) return;
     busy.current = true;
+    // By key, not position: adding files drops finished rows and shifts the rest.
     const update = (patch: Partial<Item>) =>
-      setItems((list) => list.map((it, i) => (i === index ? { ...it, ...patch } : it)));
+      setItems((list) => list.map((it) => (it.key === next.key ? { ...it, ...patch } : it)));
     update({ state: 'sending' });
-    uploadFile(resourceId, items[index]!, (sent) => update({ sent }), abort.current.signal)
+    uploadFile(resourceId, next, (sent) => update({ sent }), abort.current.signal)
       .then(() => {
         update({ state: 'done' });
       })
@@ -66,7 +68,7 @@ export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBus
   }, [items, resourceId]);
 
   const add = (files: Picked[]) => {
-    const added = files.map((f): Item => ({ ...f, sent: 0, state: 'waiting' }));
+    const added = files.map((f): Item => ({ ...f, key: nextKey.current++, sent: 0, state: 'waiting' }));
     setItems((list) => [...list.filter((it) => it.state !== 'done'), ...added]);
   };
 
@@ -81,10 +83,10 @@ export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBus
   // Leaving the page stops the upload, so ask first.
   const blocker = useBlocker({ shouldBlockFn: () => true, disabled: pending.length === 0, withResolver: true });
 
-  const retry = (which: (index: number) => boolean) =>
+  const retry = (which: (it: Item) => boolean) =>
     setItems((list) =>
-      list.map((it, i) =>
-        it.state === 'failed' && which(i) ? { ...it, sent: 0, state: 'waiting', error: undefined } : it,
+      list.map((it) =>
+        it.state === 'failed' && which(it) ? { ...it, sent: 0, state: 'waiting', error: undefined } : it,
       ),
     );
   const failed = items.filter((it) => it.state === 'failed').length;
@@ -156,8 +158,8 @@ export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBus
       )}
       {items.length > 0 && (
         <ul className="flex flex-col">
-          {items.map((it, i) => (
-            <li key={i} className="flex flex-col gap-1.5 border-b border-line-soft py-2.5">
+          {items.map((it) => (
+            <li key={it.key} className="flex flex-col gap-1.5 border-b border-line-soft py-2.5">
               <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 truncate">{it.name}</span>
                 <span className="text-[13px] text-fg-subtle tabular-nums">
@@ -168,7 +170,7 @@ export function FileUploader({ resourceId, onBusy }: { resourceId: number; onBus
                       : `${formatBytes(it.sent)} / ${formatBytes(it.file.size)}`}
                 </span>
                 {it.state === 'failed' && (
-                  <Button size="sm" variant="ghost" onClick={() => retry((j) => j === i)}>
+                  <Button size="sm" variant="ghost" onClick={() => retry((x) => x.key === it.key)}>
                     {m.upload_retry()}
                   </Button>
                 )}
