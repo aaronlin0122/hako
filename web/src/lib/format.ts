@@ -67,6 +67,15 @@ export function formatMinutes(seconds: number): string {
   return minutes < 1 ? m.format_under_a_minute() : m.format_minutes({ minutes });
 }
 
+/** "2026-12-14" → "12月14日" while that day is still to come; "" once it has come or when unknown. */
+export function upcomingDay(isoDate: string, now = new Date()): string {
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!ymd) return '';
+  const day = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return day > today ? dateFmt.format(day) : '';
+}
+
 /** "2023-09-29" → "2023 年 9 月"; "" when the date is unknown. */
 export function formatMonth(isoDate: string): string {
   const ym = /^(\d{4})-(\d{2})/.exec(isoDate);

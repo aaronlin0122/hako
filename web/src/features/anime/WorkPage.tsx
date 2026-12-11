@@ -4,7 +4,7 @@ import { $api, type Episode } from '@/api/client';
 import { IconCheck, IconPlay } from '@/components/ui/icons';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { cn } from '@/lib/cn';
-import { formatBytes, formatClock, formatEpisode } from '@/lib/format';
+import { formatBytes, formatClock, formatEpisode, upcomingDay } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { EpisodeMenu } from './EpisodeMenu';
 import { ImagesDialog } from './ImagesDialog';
@@ -152,11 +152,14 @@ type EpisodeCardProps = {
 
 function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
   const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
+  const airs = upcomingDay(e.airDate);
   const info = e.available
     ? [e.durationSeconds > 0 ? formatClock(e.durationSeconds) : '', e.format, formatBytes(e.sizeBytes)]
         .filter(Boolean)
         .join(' · ')
-    : m.anime_no_file();
+    : airs
+      ? m.anime_airs_on({ date: airs })
+      : m.anime_no_file();
   const body = (
     <>
       <div
@@ -198,9 +201,11 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
           {formatEpisode(e.number)}
           {current && ` · ${m.anime_watched_to({ time: formatClock(e.position) })}`}
         </span>
-        <span className={cn('line-clamp-2 leading-snug font-medium', !e.available && 'text-fg-subtle')}>
-          {e.title || formatEpisode(e.number)}
-        </span>
+        {e.title && (
+          <span className={cn('line-clamp-2 leading-snug font-medium', !e.available && 'text-fg-subtle')}>
+            {e.title}
+          </span>
+        )}
         <span className="text-[12px] text-fg-faint">{info}</span>
       </div>
     </>

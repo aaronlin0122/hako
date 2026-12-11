@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { daysUntil, formatBytes, formatClock, formatMinutes, formatMonth, formatWhen } from './format';
+import { daysUntil, formatBytes, formatClock, formatMinutes, formatMonth, formatWhen, upcomingDay } from './format';
 
 describe('formatBytes', () => {
   it('picks a readable unit', () => {
@@ -48,5 +48,18 @@ describe('formatMonth', () => {
   it('reads the year and month', () => {
     expect(formatMonth('2023-09-29')).toBe('2023 年 9 月');
     expect(formatMonth('')).toBe('');
+  });
+});
+
+describe('upcomingDay', () => {
+  const now = new Date(2026, 11, 11, 23, 30);
+  it('names a day still to come', () => {
+    expect(upcomingDay('2026-12-14', now)).toBe('12月14日');
+    expect(upcomingDay('2026-12-12', now)).toBe('12月12日');
+  });
+  it('says nothing once the day has come, or without a date', () => {
+    expect(upcomingDay('2026-12-11', now)).toBe('');
+    expect(upcomingDay('2026-10-01', now)).toBe('');
+    expect(upcomingDay('', now)).toBe('');
   });
 });
