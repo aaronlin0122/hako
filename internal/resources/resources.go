@@ -12,6 +12,7 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/picture"
 	"github.com/aaronlin0122/hako/internal/share"
 	"github.com/aaronlin0122/hako/internal/textfold"
 )
@@ -454,6 +456,43 @@ func (s *Service) CoverFile(r *Resource) (string, error) {
 		return "", ErrFileNotFound
 	}
 	return s.coverPath(r.ID), nil
+}
+
+// smallCoverWidth fits the widest card at twice its size.
+const smallCoverWidth = 600
+
+// SmallCoverFile returns the resource's cover scaled down for its card,
+// made from the cover the first time and whenever that changes. A cover
+// small already, unreadable or transparent is returned as it is.
+func (s *Service) SmallCoverFile(r *Resource) (string, error) {
+	full, err := s.CoverFile(r)
+	if err != nil {
+		return "", err
+	}
+	fi, err := os.Stat(full)
+	if err != nil {
+		return "", ErrFileNotFound
+	}
+	small := s.smallCoverPath(r.ID)
+	if si, err := os.Stat(small); err == nil && !si.ModTime().Before(fi.ModTime()) {
+		return small, nil
+	}
+	data, err := os.ReadFile(full)
+	if err != nil {
+		return "", err
+	}
+	scaled, ok := picture.Shrink(data, smallCoverWidth, 200<<10)
+	if !ok {
+		return full, nil
+	}
+	tmp := small + ".tmp"
+	if err := os.WriteFile(tmp, scaled, 0o644); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, small); err != nil {
+		return "", err
+	}
+	return small, nil
 }
 
 // Details are what the uploader fills in.

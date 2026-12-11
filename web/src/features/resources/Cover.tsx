@@ -19,7 +19,11 @@ export function Cover({ src, category, className }: CoverProps) {
   );
 }
 
-/** The cover URL of a resource, changing whenever the resource does. */
-export function coverURL(r: { id: number; hasCover: boolean; updatedAt: string }): string | undefined {
-  return r.hasCover ? `/api/resources/${r.id}/cover?v=${encodeURIComponent(r.updatedAt)}` : undefined;
+/**
+ * The cover URL of a resource, changing whenever the resource does: scaled
+ * down for a card, unless full.
+ */
+export function coverURL(r: { id: number; hasCover: boolean; updatedAt: string }, full?: 'full'): string | undefined {
+  if (!r.hasCover) return undefined;
+  return `/api/resources/${r.id}/cover?v=${encodeURIComponent(r.updatedAt)}${full ? '' : '&size=small'}`;
 }

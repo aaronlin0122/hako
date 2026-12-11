@@ -143,6 +143,11 @@ type resourceIDInput struct {
 	ID int64 `path:"id"`
 }
 
+type coverGetInput struct {
+	ID   int64  `path:"id"`
+	Size string `query:"size" enum:"full,small" default:"full" doc:"small is scaled down for cards"`
+}
+
 type updateResourceInput struct {
 	ID   int64 `path:"id"`
 	Body ResourceFields
@@ -478,10 +483,13 @@ func (s *server) registerResources() {
 		Tags:        tags,
 		Middlewares: user,
 		Responses:   binaryResponse("image/jpeg"),
-	}, func(ctx context.Context, in *resourceIDInput) (*huma.StreamResponse, error) {
+	}, func(ctx context.Context, in *coverGetInput) (*huma.StreamResponse, error) {
 		r, err := s.deps.Resources.Get(ctx, currentUser(ctx), in.ID)
 		if err != nil {
 			return nil, toHTTP(err)
+		}
+		if in.Size == "small" {
+			return s.coverAt(s.deps.Resources.SmallCoverFile(r))
 		}
 		return s.cover(r)
 	})
@@ -519,7 +527,10 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID
 }
 
 func (s *server) cover(r *resources.Resource) (*huma.StreamResponse, error) {
-	path, err := s.deps.Resources.CoverFile(r)
+	return s.coverAt(s.deps.Resources.CoverFile(r))
+}
+
+func (s *server) coverAt(path string, err error) (*huma.StreamResponse, error) {
 	if err != nil {
 		return nil, toHTTP(err)
 	}

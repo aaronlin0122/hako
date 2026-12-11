@@ -166,8 +166,10 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM resources WHERE id = ?`, r.ID); err != nil {
 		return err
 	}
-	if err := os.Remove(s.coverPath(r.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	for _, path := range []string{s.coverPath(r.ID), s.smallCoverPath(r.ID)} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }
@@ -246,6 +248,11 @@ func (s *Service) RemoveFile(ctx context.Context, u *auth.User, id, fileID int64
 
 func (s *Service) coverPath(id int64) string {
 	return filepath.Join(s.coverDir, strconv.FormatInt(id, 10))
+}
+
+// smallCoverPath is where the cover scaled down for cards is kept.
+func (s *Service) smallCoverPath(id int64) string {
+	return filepath.Join(s.coverDir, strconv.FormatInt(id, 10)+".small")
 }
 
 // coverTypes are the image types accepted as covers.

@@ -6760,7 +6760,10 @@ export interface operations {
   };
   resourceCover: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description small is scaled down for cards */
+        size?: 'full' | 'small';
+      };
       header?: never;
       path: {
         id: number;

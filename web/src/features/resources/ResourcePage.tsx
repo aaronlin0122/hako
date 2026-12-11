@@ -30,7 +30,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
       <StatusNote r={r} />
       <div className="grid gap-8 md:grid-cols-[minmax(0,440px)_1fr]">
         <div className="flex flex-col gap-2">
-          <Cover src={coverURL(r)} category={r.category} className="rounded-2xl shadow-card" />
+          <Cover src={coverURL(r, 'full')} category={r.category} className="rounded-2xl shadow-card" />
           {r.canEdit && <CoverPicker id={r.id} />}
         </div>
         <div className="flex flex-col gap-6">
