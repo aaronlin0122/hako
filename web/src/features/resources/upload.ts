@@ -11,9 +11,16 @@ export function picked(files: FileList): Picked[] {
     .filter((f) => !hidden(f.name));
 }
 
-/** Whether a path is or lies in a hidden file or folder, such as .DS_Store or .git. */
+// Files Windows drops into folders by itself; the browser cannot see that they are hidden.
+const systemFiles = new Set(['desktop.ini', 'thumbs.db', 'ehthumbs.db']);
+
+/**
+ * Whether a path is or lies in a hidden file or folder, such as .DS_Store or
+ * .git, or is one of the files Windows keeps in folders, such as Thumbs.db.
+ */
 export function hidden(name: string): boolean {
-  return name.split('/').some((part) => part.startsWith('.'));
+  const parts = name.split('/');
+  return parts.some((part) => part.startsWith('.')) || systemFiles.has(parts.at(-1)!.toLowerCase());
 }
 
 /**

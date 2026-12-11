@@ -7,6 +7,9 @@ describe('hidden', () => {
     expect(hidden('album/.git/config')).toBe(true);
     expect(hidden('album/01 Intro.flac')).toBe(false);
     expect(hidden('v1.2/setup.exe')).toBe(false);
+    expect(hidden('album/Thumbs.db')).toBe(true);
+    expect(hidden('desktop.ini')).toBe(true);
+    expect(hidden('notes/desktop.ini.txt')).toBe(false);
   });
 });
 
