@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { FilePath } from '@/components/ui/file-path';
 
 /** The facts next to the cover: 大小, 檔案, 分享者, 新增. */
 export function Facts({ rows }: { rows: [string, ReactNode][] }) {
@@ -62,22 +63,18 @@ export function FileList({ files, href, actions }: FileListProps) {
         <p className="text-fg-subtle">{m.resource_files_none_match()}</p>
       ) : (
         <ul className={cardList}>
-          {shown.map((f) => {
-            const cut = f.name.lastIndexOf('/') + 1;
-            return (
-              <li key={f.id} className="flex items-center gap-4 px-4 py-3">
-                <span className="min-w-0 flex-1 break-all">
-                  {cut > 0 && <span className="text-fg-subtle">{f.name.slice(0, cut)}</span>}
-                  {f.name.slice(cut)}
-                </span>
-                <span className="text-[13px] text-fg-subtle tabular-nums">{formatBytes(f.size)}</span>
-                <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                  {m.resource_download()}
-                </a>
-                {actions?.(f)}
-              </li>
-            );
-          })}
+          {shown.map((f) => (
+            <li key={f.id} className="flex items-center gap-4 px-4 py-3">
+              <span className="min-w-0 flex-1 break-all">
+                <FilePath name={f.name} />
+              </span>
+              <span className="text-[13px] text-fg-subtle tabular-nums">{formatBytes(f.size)}</span>
+              <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                {m.resource_download()}
+              </a>
+              {actions?.(f)}
+            </li>
+          ))}
         </ul>
       )}
     </section>

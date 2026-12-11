@@ -9,6 +9,7 @@ import { Field } from '@/components/ui/field';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from '@/features/resources/categories';
 import { m } from '@/paraglide/messages';
+import { FilePath } from '@/components/ui/file-path';
 
 /** Friends' uploads waiting for the admin, and the decisions just made. */
 export function ReviewPage() {
@@ -86,7 +87,7 @@ function Pending({ r }: { r: ReviewItem }) {
                 download
                 className="min-w-0 flex-1 break-all hover:underline"
               >
-                {f.name}
+                <FilePath name={f.name} />
               </a>
               <span className="text-fg-subtle tabular-nums">{formatBytes(f.size)}</span>
             </li>
