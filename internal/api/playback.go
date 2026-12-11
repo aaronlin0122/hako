@@ -21,6 +21,13 @@ type Playback struct {
 	Subtitles    []SubtitleTrack `json:"subtitles"`
 	Fonts        []string        `json:"fonts" doc:"Fonts attached to the video, under fonts/"`
 	Storyboard   bool            `json:"storyboard" doc:"Scrubbing previews are ready at storyboard/storyboard.vtt"`
+	Opening      *Span           `json:"opening,omitempty" doc:"The opening song, from the file's chapter marks"`
+}
+
+// Span is a stretch of an episode, in seconds on the player's clock.
+type Span struct {
+	Start float64 `json:"start"`
+	End   float64 `json:"end"`
 }
 
 // AudioTrack is an audio stream.
@@ -93,6 +100,9 @@ func (s *server) registerPlayback() {
 			Fonts: p.Fonts}
 		if p.HLS {
 			out.Mode = "hls"
+		}
+		if p.Opening != nil {
+			out.Opening = &Span{Start: p.Opening.Start, End: p.Opening.End}
 		}
 		if out.Fonts == nil {
 			out.Fonts = []string{}

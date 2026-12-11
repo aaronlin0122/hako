@@ -193,6 +193,7 @@
   "player_volume": "音量",
   "player_skip_opening": "跳過片頭（往後 {seconds} 秒）",
   "player_skip_seconds": "+{seconds} 秒",
+  "player_skip_intro": "跳過片頭",
   "player_speed": "速度",
   "player_subtitle_delay": "字幕時間",
   "player_subtitle_delay_none": "不調整",

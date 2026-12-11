@@ -50,6 +50,32 @@ type Playback struct {
 	// Fonts are the file names of the fonts attached to the video.
 	Fonts      []string
 	Storyboard bool
+	// Opening is the opening song, from the file's chapter marks; nil when
+	// no chapter is named as one.
+	Opening *Span
+}
+
+// Span is a stretch of an episode, in seconds on the player's clock.
+type Span struct {
+	Start, End float64
+}
+
+// openingTitle matches the chapter names releases give the opening song.
+var openingTitle = regexp.MustCompile(`(?i)^\s*(op(\s*\d+)?|opening\b.*|intro|オープニング.*|片[頭头].*|主題曲)\s*$`)
+
+// openingOf finds the opening among the chapters. A chapter that is too
+// short or too long to be a song is a misnamed mark, not the opening.
+func openingOf(info *media.Info) *Span {
+	for _, c := range info.Chapters {
+		if !openingTitle.MatchString(c.Title) {
+			continue
+		}
+		if n := c.End - c.Start; n < 20 || n > 240 {
+			continue
+		}
+		return &Span{Start: c.Start - info.StartTime, End: c.End - info.StartTime}
+	}
+	return nil
 }
 
 // AudioTrack is an audio stream the user can switch to.
@@ -136,7 +162,7 @@ func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, e
 	if err == nil && size == f.size && mtime == f.mtime {
 		var info media.Info
 		if err := json.Unmarshal([]byte(raw), &info); err == nil {
-			return &info, nil
+			return s.withChapters(ctx, f, &info)
 		}
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -167,6 +193,26 @@ func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, e
 	return info, err
 }
 
+// withChapters reads the chapters of info stored before probes read them,
+// without probing again: a new probe would throw away the stream cache.
+func (s *Service) withChapters(ctx context.Context, f *episodeFile, info *media.Info) (*media.Info, error) {
+	if info.Chapters != nil || s.tools() == nil {
+		return info, nil
+	}
+	chapters, err := s.tools().Chapters(ctx, f.video)
+	if err != nil {
+		slog.Warn("reading chapters", "episode", f.id, "err", err)
+		return info, nil
+	}
+	info.Chapters = chapters
+	data, err := json.Marshal(info)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE episode_media SET info = ? WHERE episode_id = ?`, string(data), f.id)
+	return info, err
+}
+
 // Playback describes how to play an episode.
 func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 	f, err := s.episodeFile(ctx, id)
@@ -192,6 +238,7 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 	}
 	p.HLS = true
 	p.Duration = info.Duration
+	p.Opening = openingOf(info)
 	for i, a := range info.Audio {
 		p.Audio = append(p.Audio, AudioTrack{Index: a.Index, Number: i + 1, Title: a.Title, Language: languageOf(a.Language)})
 	}

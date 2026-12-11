@@ -8,7 +8,6 @@ import {
   I18nProvider,
   MuteButton,
   PlayButton,
-  SeekButton,
   Slider,
   Time,
   TimeSlider,
@@ -17,7 +16,7 @@ import {
 import '@videojs/react/i18n/locales/zh-TW/register';
 import { HlsJsVideo } from '@videojs/react/media/hlsjs-video';
 import { Video, VideoPlayer } from '@videojs/react/video';
-import { useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import type { Playback } from '@/api/client';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
 import { applyPreferences, savePreferences } from './preferences';
@@ -38,8 +37,35 @@ type PlayerStageProps = {
 };
 
 // Most TV anime open with a 90-second song; 85 seconds lands just after it
-// on most shows without eating the first line.
+// on most shows without eating the first line. Used when the file has no
+// chapter for the opening.
 const SKIP_OPENING = 85;
+
+type Span = NonNullable<Playback['opening']>;
+
+/** Whether `time` is in the opening, short of its last second. */
+function within(span: Span | undefined, time: number): boolean {
+  return span !== undefined && time >= span.start && time < span.end - 1;
+}
+
+/** Jumps past the opening while it plays, otherwise forward by SKIP_OPENING. */
+function skipOpening(video: HTMLVideoElement | null, opening: Span | undefined) {
+  if (!video) return;
+  video.currentTime = within(opening, video.currentTime)
+    ? opening!.end
+    : Math.min(video.currentTime + SKIP_OPENING, video.duration || Infinity);
+}
+
+/** Whether a key press belongs to a field or a shortcut of the browser. */
+function typing(e: KeyboardEvent): boolean {
+  const t = e.target;
+  return (
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)))
+  );
+}
 
 // hls.js assumes 500 kbps until it has measured; friends watch over the LAN
 // or Tailscale, so start high and let it step down when the link is slow.
@@ -64,6 +90,18 @@ export function PlayerStage({
   // Switching audio reloads the stream: resume where it was.
   const seekTo = useRef(startAt);
   const [error, setError] = useState<string>();
+  const opening = playback.opening;
+  const [inOpening, setInOpening] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 's' || typing(e)) return;
+      e.preventDefault();
+      skipOpening(videoRef.current, opening);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [opening]);
 
   const base = `/api/anime/episodes/${episodeId}`;
   const source = useMemo(
@@ -84,7 +122,10 @@ export function PlayerStage({
       seekTo.current = 0;
       onProgress(e.currentTarget);
     },
-    onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => onProgress(e.currentTarget),
+    onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => {
+      setInOpening(within(opening, e.currentTarget.currentTime));
+      onProgress(e.currentTarget);
+    },
     onPause,
     onVolumeChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
     onRateChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
@@ -121,6 +162,15 @@ export function PlayerStage({
           <BufferingIndicator className="pointer-events-none absolute inset-0 hidden place-items-center data-[visible]:grid">
             <span className="size-10 animate-spin rounded-full border-4 border-white/25 border-t-player-fg" />
           </BufferingIndicator>
+          {inOpening && (
+            <button
+              type="button"
+              onClick={() => skipOpening(videoRef.current, opening)}
+              className="absolute right-4 bottom-24 cursor-pointer rounded-md border border-white/30 bg-black/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-black/80"
+            >
+              {m.player_skip_intro()} ›
+            </button>
+          )}
           {error && (
             <div className="absolute inset-0 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">
               {error}
@@ -194,14 +244,15 @@ export function PlayerStage({
                   <Time.Value type="current" /> / <Time.Value type="duration" />
                 </span>
                 <span className="flex-1" />
-                <SeekButton
-                  seconds={SKIP_OPENING}
+                <button
+                  type="button"
+                  onClick={() => skipOpening(videoRef.current, opening)}
                   className="h-8 cursor-pointer rounded-full border border-white/25 px-3 text-sm hover:bg-white/10"
-                  aria-label={m.player_skip_opening({ seconds: SKIP_OPENING })}
-                  title={m.player_skip_opening({ seconds: SKIP_OPENING })}
+                  title={inOpening ? undefined : m.player_skip_opening({ seconds: SKIP_OPENING })}
+                  aria-label={inOpening ? undefined : m.player_skip_opening({ seconds: SKIP_OPENING })}
                 >
-                  {m.player_skip_seconds({ seconds: SKIP_OPENING })}
-                </SeekButton>
+                  {inOpening ? m.player_skip_intro() : m.player_skip_seconds({ seconds: SKIP_OPENING })}
+                </button>
                 <SettingsMenu
                   subtitles={playback.subtitles.map((s) => ({ value: s.id, label: subtitleLabel(s) }))}
                   subtitle={subtitle}
@@ -247,7 +298,6 @@ export function PlayerStage({
           <Hotkey keys="ArrowUp" action="volumeStep" value={0.1} target="document" />
           <Hotkey keys="ArrowDown" action="volumeStep" value={-0.1} target="document" />
           <Hotkey keys="m" action="toggleMuted" target="document" />
-          <Hotkey keys="s" action="seekStep" value={SKIP_OPENING} target="document" />
           <Hotkey keys="f" action="toggleFullscreen" target="document" />
         </Container>
       </VideoPlayer>

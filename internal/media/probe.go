@@ -25,6 +25,18 @@ type Info struct {
 	// Keyframes are the video keyframe times in seconds, on the file's own
 	// clock (StartTime included).
 	Keyframes []float64 `json:"keyframes"`
+	// Chapters are the file's chapter marks, on the file's own clock. Probe
+	// always sets it, empty when there are none: nil means the info was
+	// stored before chapters were read.
+	Chapters []Chapter `json:"chapters"`
+}
+
+// Chapter is one chapter mark, as mkv releases carry for the opening,
+// the episode's parts and the ending.
+type Chapter struct {
+	Start float64 `json:"start"`
+	End   float64 `json:"end"`
+	Title string  `json:"title"`
 }
 
 // Video is the first video stream.
@@ -98,11 +110,30 @@ type probeOutput struct {
 		Tags        map[string]string `json:"tags"`
 		Disposition map[string]int    `json:"disposition"`
 	} `json:"streams"`
+	Chapters []probeChapter `json:"chapters"`
 }
 
-// Probe reads path's streams and keyframes.
+type probeChapter struct {
+	StartTime string            `json:"start_time"`
+	EndTime   string            `json:"end_time"`
+	Tags      map[string]string `json:"tags"`
+}
+
+func chaptersOf(ps []probeChapter) []Chapter {
+	cs := make([]Chapter, 0, len(ps))
+	for _, p := range ps {
+		c := Chapter{Title: p.Tags["title"] + p.Tags["TITLE"]}
+		c.Start, _ = strconv.ParseFloat(p.StartTime, 64)
+		c.End, _ = strconv.ParseFloat(p.EndTime, 64)
+		cs = append(cs, c)
+	}
+	return cs
+}
+
+// Probe reads path's streams, chapters and keyframes.
 func (t *Tools) Probe(ctx context.Context, path string) (*Info, error) {
-	out, err := t.run(ctx, t.FFprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path)
+	out, err := t.run(ctx, t.FFprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
+		"-show_chapters", path)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +141,7 @@ func (t *Tools) Probe(ctx context.Context, path string) (*Info, error) {
 	if err := json.Unmarshal(out, &p); err != nil {
 		return nil, fmt.Errorf("ffprobe output: %w", err)
 	}
-	info := &Info{Container: p.Format.FormatName, Video: Video{Index: -1}}
+	info := &Info{Container: p.Format.FormatName, Video: Video{Index: -1}, Chapters: chaptersOf(p.Chapters)}
 	info.Duration, _ = strconv.ParseFloat(p.Format.Duration, 64)
 	info.StartTime, _ = strconv.ParseFloat(p.Format.StartTime, 64)
 	info.Bitrate, _ = strconv.Atoi(p.Format.BitRate)
@@ -149,6 +180,20 @@ func (t *Tools) Probe(ctx context.Context, path string) (*Info, error) {
 		return nil, err
 	}
 	return info, nil
+}
+
+// Chapters reads only path's chapter marks, for info stored before Probe
+// read them.
+func (t *Tools) Chapters(ctx context.Context, path string) ([]Chapter, error) {
+	out, err := t.run(ctx, t.FFprobe, "-v", "error", "-print_format", "json", "-show_chapters", path)
+	if err != nil {
+		return nil, err
+	}
+	var p probeOutput
+	if err := json.Unmarshal(out, &p); err != nil {
+		return nil, fmt.Errorf("ffprobe output: %w", err)
+	}
+	return chaptersOf(p.Chapters), nil
 }
 
 // keyframes lists the video keyframe times by reading packets only, without

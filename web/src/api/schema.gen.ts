@@ -2628,6 +2628,8 @@ export interface components {
        * @enum {string}
        */
       mode: 'hls' | 'direct';
+      /** @description The opening song, from the file's chapter marks */
+      opening?: components['schemas']['Span'];
       /** @description Scrubbing previews are ready at storyboard/storyboard.vtt */
       storyboard: boolean;
       subtitles: components['schemas']['SubtitleTrack'][];
@@ -3107,6 +3109,12 @@ export interface components {
     Shelf: {
       key: string;
       works: components['schemas']['WorkCard'][];
+    };
+    Span: {
+      /** Format: double */
+      end: number;
+      /** Format: double */
+      start: number;
     };
     StartUploadInputBody: {
       /** @description Path inside the resource, '/'-separated */

@@ -29,6 +29,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:01.00,0:00:05.00,Default,,0,0,0,,{\fad(300,300)}第一句字幕
 `
 
+const testChapters = `;FFMETADATA1
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=4000
+title=Prologue
+[CHAPTER]
+TIMEBASE=1/1000
+START=4000
+END=13000
+title=Opening
+[CHAPTER]
+TIMEBASE=1/1000
+START=13000
+END=30000
+title=Part A
+`
+
 var (
 	fixtureOnce sync.Once
 	fixtureDir  string
@@ -36,7 +54,7 @@ var (
 )
 
 // fixtures builds, once per test run, a 30-second H.264 mkv with irregular
-// keyframes, a FLAC track, an ASS track and an attached font, and an HEVC
+// keyframes, chapters, a FLAC track, an ASS track and an attached font, and an HEVC
 // 10-bit mkv the browser cannot decode.
 func fixtures(t *testing.T) (*Tools, string) {
 	t.Helper()
@@ -58,6 +76,10 @@ func fixtures(t *testing.T) (*Tools, string) {
 		if fixtureErr = os.WriteFile(font, []byte("not really a font"), 0o644); fixtureErr != nil {
 			return
 		}
+		chapters := filepath.Join(dir, "chapters.txt")
+		if fixtureErr = os.WriteFile(chapters, []byte(testChapters), 0o644); fixtureErr != nil {
+			return
+		}
 		run := func(args ...string) error {
 			out, err := exec.Command(tools.FFmpeg, append([]string{"-v", "error", "-y"}, args...)...).CombinedOutput()
 			if err != nil {
@@ -66,8 +88,8 @@ func fixtures(t *testing.T) (*Tools, string) {
 			return nil
 		}
 		fixtureErr = run("-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24000/1001:duration=30",
-			"-f", "lavfi", "-i", "sine=f=440:duration=30", "-i", ass,
-			"-map", "0:v", "-map", "1:a", "-map", "2:s",
+			"-f", "lavfi", "-i", "sine=f=440:duration=30", "-i", ass, "-i", chapters,
+			"-map", "0:v", "-map", "1:a", "-map", "2:s", "-map_chapters", "3",
 			"-c:v", "libx264", "-preset", "ultrafast", "-g", "300", "-sc_threshold", "0",
 			"-force_key_frames", "0,2.3,4.1,9.7,13,15.5,21,22.2,27", "-pix_fmt", "yuv420p",
 			"-c:a", "flac", "-c:s", "ass", "-metadata:s:a:0", "language=jpn",
@@ -109,6 +131,12 @@ func TestProbe(t *testing.T) {
 	if len(info.Fonts) != 1 || info.Fonts[0].Filename != "Test Font.ttf" {
 		t.Errorf("fonts = %+v", info.Fonts)
 	}
+	if len(info.Chapters) != 3 || info.Chapters[1] != (Chapter{Start: 4, End: 13, Title: "Opening"}) {
+		t.Errorf("chapters = %+v", info.Chapters)
+	}
+	if only, err := tools.Chapters(t.Context(), filepath.Join(dir, "h264.mkv")); err != nil || len(only) != 3 {
+		t.Errorf("Chapters = %+v, %v", only, err)
+	}
 	want := []float64{0, 2.3, 4.1, 9.7, 13, 15.5, 21, 22.2, 27}
 	if len(info.Keyframes) != len(want) {
 		t.Fatalf("keyframes = %v", info.Keyframes)
@@ -125,6 +153,9 @@ func TestProbe(t *testing.T) {
 	}
 	if hevc.CanCopyVideo() {
 		t.Error("10-bit HEVC must be encoded")
+	}
+	if hevc.Chapters == nil || len(hevc.Chapters) != 0 {
+		t.Errorf("no chapters must be empty, not nil: %#v", hevc.Chapters)
 	}
 }
 
