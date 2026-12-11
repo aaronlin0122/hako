@@ -26,6 +26,32 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
   const previous = at > 0 ? playable[at - 1] : undefined;
   const goTo = (id: number) => void navigate({ to: '/watch/$workId/$episodeId', params: { workId, episodeId: id } });
 
+  // The phone's lock screen and a headset's buttons show and skip episodes.
+  const previousId = previous?.id;
+  const followingId = next?.id;
+  useEffect(() => {
+    if (!('mediaSession' in navigator) || !episode) return;
+    const session = navigator.mediaSession;
+    session.metadata = new MediaMetadata({
+      title: [formatEpisode(episode.number), episode.title].filter(Boolean).join(m.common_title_separator()),
+      artist: work.title,
+      artwork: work.hasPoster
+        ? [{ src: `/api/anime/works/${work.id}/poster?v=${work.imageVersion}&size=small`, sizes: '400x600' }]
+        : [],
+    });
+    const to = (id: number | undefined) =>
+      id === undefined
+        ? null
+        : () => void navigate({ to: '/watch/$workId/$episodeId', params: { workId: work.id, episodeId: id } });
+    session.setActionHandler('previoustrack', to(previousId));
+    session.setActionHandler('nexttrack', to(followingId));
+    return () => {
+      session.metadata = null;
+      session.setActionHandler('previoustrack', null);
+      session.setActionHandler('nexttrack', null);
+    };
+  }, [episode, work, previousId, followingId, navigate]);
+
   const playback = $api.useQuery('get', '/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } });
   const [panel, setPanel] = useState(true);
   const playing = useRef(false);
