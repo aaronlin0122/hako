@@ -112,3 +112,65 @@ func TestRestartRunsInterruptedJobAgain(t *testing.T) {
 		t.Errorf("calls = %d", calls)
 	}
 }
+
+func TestListRetryDismissPrune(t *testing.T) {
+	r := newRunner(t)
+	fail := true
+	r.Handle("flaky", func(context.Context, *Job, Progress) error {
+		if fail {
+			return errBroken
+		}
+		return nil
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = r.Run(ctx) }()
+
+	done, _ := r.Enqueue(ctx, "flaky", "", nil)
+	waitFor(t, r, done, Failed)
+	fail = false
+	if err := r.Retry(ctx, done); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, r, done, Done)
+	if err := r.Retry(ctx, done); !errors.Is(err, ErrNotFailed) {
+		t.Errorf("retrying a finished job: %v", err)
+	}
+	if err := r.Retry(ctx, 999); !errors.Is(err, ErrNotFound) {
+		t.Errorf("retrying an unknown job: %v", err)
+	}
+
+	fail = true
+	failed, _ := r.Enqueue(ctx, "flaky", "芙莉蓮", nil)
+	waitFor(t, r, failed, Failed)
+	list, err := r.List(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[0].ID != failed || list[0].Subject != "芙莉蓮" || list[1].ID != done {
+		t.Fatalf("list = %+v", list)
+	}
+	if n, _ := r.CountFailed(ctx); n != 1 {
+		t.Errorf("failed = %d", n)
+	}
+	if err := r.Dismiss(ctx, done); !errors.Is(err, ErrNotFailed) {
+		t.Errorf("dismissing a finished job: %v", err)
+	}
+	if err := r.Dismiss(ctx, failed); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := r.CountFailed(ctx); n != 0 {
+		t.Errorf("failed after dismiss = %d", n)
+	}
+
+	// A finished job is forgotten after a month.
+	if _, err := r.db.Exec(`UPDATE jobs SET finished_at = ? WHERE id = ?`, time.Now().Add(-31*24*time.Hour).Unix(), done); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Prune(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Get(ctx, done); !errors.Is(err, ErrNotFound) {
+		t.Errorf("old job still there: %v", err)
+	}
+}

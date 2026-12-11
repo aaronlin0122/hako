@@ -411,7 +411,7 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, modeSetting, string(req.Mode)); err != nil {
 		return 0, 0, err
 	}
-	jobID, err = s.jobs.Enqueue(ctx, importJobKind, "import "+title,
+	jobID, err = s.jobs.Enqueue(ctx, importJobKind, title,
 		importPayload{WorkID: workID, Mode: req.Mode, Source: root, Items: req.Items})
 	return workID, jobID, err
 }

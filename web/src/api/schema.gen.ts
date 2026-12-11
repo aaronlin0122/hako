@@ -91,6 +91,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/attention': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What needs the admin: failed jobs, backups, updates */
+    get: operations['getAttention'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/backup': {
     parameters: {
       query?: never;
@@ -246,6 +263,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/jobs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Background jobs: queued, running, failed and the latest finished */
+    get: operations['listJobs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/jobs/{id}': {
     parameters: {
       query?: never;
@@ -257,6 +291,24 @@ export interface paths {
     get: operations['getJob'];
     put?: never;
     post?: never;
+    /** Forget a failed job */
+    delete: operations['dismissJob'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/jobs/{id}/retry': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Queue a failed job again */
+    post: operations['retryJob'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1656,6 +1708,28 @@ export interface components {
       uploadQuotaBytes: number;
       username: string;
     };
+    Attention: {
+      /** Format: int64 */
+      count?: number;
+      /** Format: date-time */
+      date?: string;
+      error?: components['schemas']['Failure'];
+      /** @enum {string} */
+      kind:
+        | 'jobs_failed'
+        | 'backup_off'
+        | 'backup_failed'
+        | 'backup_overdue'
+        | 'backup_low_space'
+        | 'update_available'
+        | 'update_token_needed'
+        | 'update_token_expiring'
+        | 'ffmpeg_failed';
+      version?: string;
+    };
+    AttentionOutputBody: {
+      items: components['schemas']['Attention'][];
+    };
     AudioTrack: {
       /** Format: int64 */
       index: number;
@@ -1935,6 +2009,7 @@ export interface components {
         | 'invalid_resource_title'
         | 'invalid_username'
         | 'invite_invalid'
+        | 'job_not_failed'
         | 'job_not_found'
         | 'library_not_set'
         | 'library_root_not_absolute'
@@ -2099,10 +2174,19 @@ export interface components {
       /** Format: int64 */
       id: number;
       /** @enum {string} */
+      kind: 'anime.import' | 'media.analyze' | 'resource.import';
+      /** Format: date-time */
+      startedAt?: string;
+      /** @enum {string} */
       status: 'queued' | 'running' | 'done' | 'failed';
-      title: string;
+      /** @description What it works on, such as a work's name; may be empty */
+      subject: string;
       /** Format: int64 */
       totalUnits: number;
+    };
+    JobsOutputBody: {
+      /** @description Newest first: all that are queued, running or failed, and the latest finished */
+      jobs: components['schemas']['Job'][];
     };
     Library: {
       animeDir: string;
@@ -2372,6 +2456,7 @@ export interface components {
         | 'invalid_resource_title'
         | 'invalid_username'
         | 'invite_invalid'
+        | 'job_not_failed'
         | 'job_not_found'
         | 'library_not_set'
         | 'library_root_not_absolute'
@@ -3138,6 +3223,35 @@ export interface operations {
       };
     };
   };
+  getAttention: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AttentionOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   getBackup: {
     parameters: {
       query?: never;
@@ -3470,6 +3584,35 @@ export interface operations {
       };
     };
   };
+  listJobs: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobsOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   getJob: {
     parameters: {
       query?: never;
@@ -3489,6 +3632,64 @@ export interface operations {
         content: {
           'application/json': components['schemas']['Job'];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  dismissJob: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  retryJob: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

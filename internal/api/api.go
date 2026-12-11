@@ -91,6 +91,8 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerFFmpeg()
 	s.registerUpdate()
 	s.registerBackup()
+	s.registerJobs()
+	s.registerAttention()
 	s.registerBrowse()
 	s.registerTMDB()
 	s.registerWorkImages()

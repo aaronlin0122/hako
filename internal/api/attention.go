@@ -1,0 +1,96 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/aaronlin0122/hako/internal/ffmpeg"
+)
+
+// Attention is something only the admin can deal with.
+type Attention struct {
+	Kind string `json:"kind" enum:"jobs_failed,backup_off,backup_failed,backup_overdue,backup_low_space,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
+	// Count is the number of failed jobs, for jobs_failed.
+	Count int `json:"count,omitempty"`
+	// Version is the new version, for update_available.
+	Version string `json:"version,omitempty"`
+	// Date is when the token expires, or the last backup was made.
+	Date *time.Time `json:"date,omitempty"`
+	// Error is what failed, for backup_failed and ffmpeg_failed.
+	Error *Failure `json:"error,omitempty"`
+}
+
+type attentionOutput struct {
+	Body struct {
+		Items []Attention `json:"items"`
+	}
+}
+
+// backupOverdue is how old the newest backup may get before the admin is
+// told: a day, and some slack for a PC that was off at 4:00.
+const backupOverdue = 48 * time.Hour
+
+func (s *server) attention(ctx context.Context) ([]Attention, error) {
+	items := []Attention{}
+	failed, err := s.deps.Jobs.CountFailed(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if failed > 0 {
+		items = append(items, Attention{Kind: "jobs_failed", Count: failed})
+	}
+
+	b := s.deps.Backup.Status(ctx)
+	switch {
+	case b.Dir == "":
+		items = append(items, Attention{Kind: "backup_off"})
+	case b.LastError != nil:
+		items = append(items, Attention{Kind: "backup_failed", Error: failure(b.LastError)})
+	case len(b.Copies) > 0 && time.Since(b.Copies[0].At) > backupOverdue:
+		items = append(items, Attention{Kind: "backup_overdue", Date: &b.Copies[0].At})
+	}
+	if b.LowSpace {
+		items = append(items, Attention{Kind: "backup_low_space"})
+	}
+
+	if s.deps.Update != nil {
+		u := s.deps.Update.Status(ctx)
+		switch {
+		case u.TokenNeeded:
+			items = append(items, Attention{Kind: "update_token_needed"})
+		case u.TokenExpiring(time.Now()):
+			items = append(items, Attention{Kind: "update_token_expiring", Date: &u.TokenExpires})
+		}
+		if u.Update {
+			items = append(items, Attention{Kind: "update_available", Version: u.Latest})
+		}
+	}
+	if s.deps.FFmpeg != nil {
+		if f := s.deps.FFmpeg.Status(); f.State == ffmpeg.Failed {
+			items = append(items, Attention{Kind: "ffmpeg_failed", Error: failure(f.Error)})
+		}
+	}
+	return items, nil
+}
+
+func (s *server) registerAttention() {
+	huma.Register(s.api, huma.Operation{
+		OperationID: "getAttention",
+		Method:      http.MethodGet,
+		Path:        "/admin/attention",
+		Summary:     "What needs the admin: failed jobs, backups, updates",
+		Tags:        []string{"admin"},
+		Middlewares: huma.Middlewares{s.requireAdmin},
+	}, func(ctx context.Context, _ *struct{}) (*attentionOutput, error) {
+		items, err := s.attention(ctx)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &attentionOutput{}
+		out.Body.Items = items
+		return out, nil
+	})
+}

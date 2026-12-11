@@ -197,7 +197,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	background.Go(func() { resourceSvc.RunCleanup(bgCtx) })
 	background.Go(func() { backups.Run(bgCtx) })
 	background.Go(func() { animeSvc.RunRefresh(bgCtx) })
-	background.Go(func() { forgetDaily(bgCtx, authSvc, log) })
+	background.Go(func() { forgetDaily(bgCtx, authSvc, log, runner) })
 	if opts.Streamer != nil {
 		background.Go(func() { opts.Streamer.Run(bgCtx) })
 	}
@@ -258,10 +258,13 @@ func newServer(h http.Handler) *http.Server {
 	}
 }
 
-// forgetDaily drops old access log entries and stale login failures, once at
-// start and then every day.
-func forgetDaily(ctx context.Context, authSvc *auth.Service, log *activity.Service) {
+// forgetDaily drops old access log entries, stale login failures and long
+// finished jobs, once at start and then every day.
+func forgetDaily(ctx context.Context, authSvc *auth.Service, log *activity.Service, runner *jobs.Runner) {
 	for {
+		if err := runner.Prune(ctx); err != nil {
+			slog.Warn("finished jobs not pruned", "err", err)
+		}
 		if err := log.Prune(ctx); err != nil {
 			slog.Warn("access log not pruned", "err", err)
 		}

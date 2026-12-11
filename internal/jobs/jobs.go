@@ -23,14 +23,23 @@ const (
 	Failed  = "failed"
 )
 
-// ErrNotFound is returned for an unknown job id.
-var ErrNotFound = apperr.New(apperr.NotFound, "job_not_found")
+// Errors a person can act on.
+var (
+	ErrNotFound  = apperr.New(apperr.NotFound, "job_not_found")
+	ErrNotFailed = apperr.New(apperr.Conflict, "job_not_failed")
+)
+
+// keepDone is how long finished jobs stay listed; failed ones stay until
+// retried or dismissed.
+const keepDone = 30 * 24 * time.Hour
 
 // Job is one unit of background work.
 type Job struct {
-	ID         int64
-	Kind       string
-	Title      string
+	ID   int64
+	Kind string
+	// Subject is what the job works on, such as a work's name; it may be
+	// empty.
+	Subject    string
 	Payload    json.RawMessage
 	Status     string
 	DoneUnits  int
@@ -64,8 +73,8 @@ func New(db *sql.DB) *Runner {
 // Handle registers the handler for a kind of job.
 func (r *Runner) Handle(kind string, h Handler) { r.handlers[kind] = h }
 
-// Enqueue stores a job; Run picks it up.
-func (r *Runner) Enqueue(ctx context.Context, kind, title string, payload any) (int64, error) {
+// Enqueue stores a job about subject; Run picks it up.
+func (r *Runner) Enqueue(ctx context.Context, kind, subject string, payload any) (int64, error) {
 	if _, ok := r.handlers[kind]; !ok {
 		return 0, fmt.Errorf("no handler for job kind %q", kind)
 	}
@@ -74,16 +83,89 @@ func (r *Runner) Enqueue(ctx context.Context, kind, title string, payload any) (
 		return 0, err
 	}
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO jobs (kind, title, payload, status, created_at) VALUES (?, ?, ?, ?, ?)`,
-		kind, title, string(data), Queued, time.Now().Unix())
+		`INSERT INTO jobs (kind, subject, payload, status, created_at) VALUES (?, ?, ?, ?, ?)`,
+		kind, subject, string(data), Queued, time.Now().Unix())
 	if err != nil {
 		return 0, err
 	}
+	r.poke()
+	return res.LastInsertId()
+}
+
+func (r *Runner) poke() {
 	select {
 	case r.wake <- struct{}{}:
 	default:
 	}
-	return res.LastInsertId()
+}
+
+// List returns the latest jobs, newest first: everything queued, running
+// or failed, and up to limit finished ones.
+func (r *Runner) List(ctx context.Context, limit int) ([]*Job, error) {
+	rows, err := r.db.QueryContext(ctx, selectJob+` WHERE status != ?
+		UNION ALL SELECT * FROM (`+selectJob+` WHERE status = ? ORDER BY id DESC LIMIT ?)
+		ORDER BY id DESC`, Done, Done, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Job
+	for rows.Next() {
+		j, err := scanJob(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
+// CountFailed returns how many jobs failed and wait for the admin.
+func (r *Runner) CountFailed(ctx context.Context) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE status = ?`, Failed).Scan(&n)
+	return n, err
+}
+
+// Retry queues a failed job again; handlers are safe to repeat.
+func (r *Runner) Retry(ctx context.Context, id int64) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE jobs SET status = ?, error = '', done_units = 0, total_units = 0,
+		started_at = NULL, finished_at = NULL WHERE id = ? AND status = ?`, Queued, id, Failed)
+	if err != nil {
+		return err
+	}
+	if err := r.oneRow(ctx, res, id); err != nil {
+		return err
+	}
+	r.poke()
+	return nil
+}
+
+// Dismiss forgets a failed job the admin has seen.
+func (r *Runner) Dismiss(ctx context.Context, id int64) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM jobs WHERE id = ? AND status = ?`, id, Failed)
+	if err != nil {
+		return err
+	}
+	return r.oneRow(ctx, res, id)
+}
+
+// oneRow turns a change that touched no failed job into the reason.
+func (r *Runner) oneRow(ctx context.Context, res sql.Result, id int64) error {
+	if n, err := res.RowsAffected(); err != nil || n == 1 {
+		return err
+	}
+	if _, err := r.Get(ctx, id); err != nil {
+		return err
+	}
+	return ErrNotFailed
+}
+
+// Prune forgets jobs that finished more than keepDone ago.
+func (r *Runner) Prune(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM jobs WHERE status = ? AND finished_at < ?`,
+		Done, time.Now().Add(-keepDone).Unix())
+	return err
 }
 
 // Run works through queued jobs until ctx is cancelled.
@@ -174,7 +256,7 @@ func (r *Runner) Get(ctx context.Context, id int64) (*Job, error) {
 	return job, err
 }
 
-const selectJob = `SELECT id, kind, title, payload, status, done_units, total_units, error,
+const selectJob = `SELECT id, kind, subject, payload, status, done_units, total_units, error,
 	created_at, started_at, finished_at FROM jobs`
 
 type scanner interface{ Scan(dest ...any) error }
@@ -186,7 +268,7 @@ func scanJob(s scanner) (*Job, error) {
 		created           int64
 		started, finished sql.NullInt64
 	)
-	if err := s.Scan(&j.ID, &j.Kind, &j.Title, &payload, &j.Status, &j.DoneUnits, &j.TotalUnits, &failure,
+	if err := s.Scan(&j.ID, &j.Kind, &j.Subject, &payload, &j.Status, &j.DoneUnits, &j.TotalUnits, &failure,
 		&created, &started, &finished); err != nil {
 		return nil, err
 	}

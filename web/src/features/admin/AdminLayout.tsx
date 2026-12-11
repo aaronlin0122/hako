@@ -11,6 +11,8 @@ export function AdminLayout() {
   // up without opening 待整理.
   const inbox = useQuery({ ...$api.queryOptions('get', '/admin/inbox'), staleTime: 30_000 });
   const toSort = inbox.data?.entries.filter((e) => !e.skipped).length ?? 0;
+  const attention = useQuery({ ...$api.queryOptions('get', '/admin/attention'), staleTime: 30_000 });
+  const toHandle = attention.data?.items.length ?? 0;
   return (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-8 px-6 pt-2 pb-24 md:px-12">
       <nav aria-label={m.nav_admin()} className="flex flex-wrap gap-7 border-b border-line">
@@ -33,6 +35,14 @@ export function AdminLayout() {
         </Link>
         <Link to="/admin/users" className={tab}>
           {m.admin_tab_users()}
+        </Link>
+        <Link to="/admin/tasks" className={tab}>
+          {m.admin_tab_tasks()}
+          {toHandle > 0 && (
+            <span className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[12px] font-medium text-on-primary tabular-nums">
+              {toHandle}
+            </span>
+          )}
         </Link>
         <Link to="/admin/activity" className={tab}>
           {m.admin_tab_activity()}

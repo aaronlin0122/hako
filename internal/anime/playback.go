@@ -493,7 +493,7 @@ func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
 	if pending && workID == 0 {
 		return nil
 	}
-	_, err := s.jobs.Enqueue(ctx, analyzeJobKind, "analyze episodes", analyzePayload{WorkID: workID})
+	_, err := s.jobs.Enqueue(ctx, analyzeJobKind, "", analyzePayload{WorkID: workID})
 	return err
 }
 

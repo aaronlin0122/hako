@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -200,21 +199,6 @@ type importOutput struct {
 }
 
 // Job is a background job's state.
-type Job struct {
-	ID         int64      `json:"id"`
-	Title      string     `json:"title"`
-	Status     string     `json:"status" enum:"queued,running,done,failed"`
-	DoneUnits  int        `json:"doneUnits"`
-	TotalUnits int        `json:"totalUnits"`
-	Error      *Failure   `json:"error,omitempty" doc:"Why the job failed"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	FinishedAt *time.Time `json:"finishedAt,omitempty"`
-}
-
-type jobOutput struct {
-	Body Job
-}
-
 // requireWatcher lets through users who may watch anime.
 func (s *server) requireWatcher(ctx huma.Context, next func(huma.Context)) {
 	s.requireUser(ctx, func(ctx huma.Context) {
@@ -431,24 +415,6 @@ func (s *server) registerAnimeAdmin() {
 		out := &importOutput{}
 		out.Body.WorkID, out.Body.JobID = workID, jobID
 		return out, nil
-	})
-
-	huma.Register(s.api, huma.Operation{
-		OperationID: "getJob",
-		Method:      http.MethodGet,
-		Path:        "/admin/jobs/{id}",
-		Summary:     "A background job's progress",
-		Tags:        tags,
-		Middlewares: admin,
-	}, func(ctx context.Context, in *idInput) (*jobOutput, error) {
-		j, err := s.deps.Jobs.Get(ctx, in.ID)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		return &jobOutput{Body: Job{
-			ID: j.ID, Title: j.Title, Status: j.Status, DoneUnits: j.DoneUnits, TotalUnits: j.TotalUnits,
-			Error: failure(j.Error), CreatedAt: j.CreatedAt, FinishedAt: j.FinishedAt,
-		}}, nil
 	})
 }
 

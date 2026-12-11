@@ -195,7 +195,7 @@ func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportR
 	if err != nil {
 		return 0, 0, err
 	}
-	jobID, err = s.jobs.Enqueue(ctx, importJobKind, "import resource "+req.Title,
+	jobID, err = s.jobs.Enqueue(ctx, importJobKind, req.Title,
 		importPayload{ResourceID: resourceID, Source: source, Mode: req.Mode})
 	return resourceID, jobID, err
 }

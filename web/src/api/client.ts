@@ -24,6 +24,8 @@ export type Failure = components['schemas']['Failure'];
 export type TMDBImage = components['schemas']['TMDBImage'];
 export type UpdateInfo = components['schemas']['Update'];
 export type BackupInfo = components['schemas']['Backup'];
+export type Attention = components['schemas']['Attention'];
+export type Job = components['schemas']['Job'];
 export type Category = ResourceCard['category'];
 
 /** Typed fetch client for the Go API; types come from `vp run gen:api`. */
