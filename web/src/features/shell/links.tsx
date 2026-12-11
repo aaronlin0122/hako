@@ -18,5 +18,5 @@ export function useLinkBase(): { base: string; homeOnly: boolean } {
 /** Says that a link only opens at home while there is no public address. */
 export function HomeOnlyNote({ show }: { show: boolean }) {
   if (!show) return null;
-  return <p className="text-[13px] text-fg-subtle">{m.links_home_only()}</p>;
+  return <p className="text-[13px] text-subtle-foreground">{m.links_home_only()}</p>;
 }

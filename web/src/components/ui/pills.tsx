@@ -11,8 +11,10 @@ type PillsProps<T extends string | number> = {
 /** The look of one rounded choice: filled when on. */
 export function chip(on: boolean): string {
   return cn(
-    'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-    on ? 'border-fg bg-fg font-semibold text-bg' : 'border-line bg-raised text-fg-muted hover:text-fg',
+    'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+    on
+      ? 'border-foreground bg-foreground font-semibold text-background'
+      : 'border-border bg-card text-muted-foreground hover:text-foreground',
   );
 }
 
@@ -33,7 +35,9 @@ export function Pills<T extends string | number>({ label, options, value, onChan
           >
             {o.label}
             {o.count !== undefined && (
-              <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-subtle')}>{o.count}</span>
+              <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-subtle-foreground')}>
+                {o.count}
+              </span>
             )}
           </button>
         );

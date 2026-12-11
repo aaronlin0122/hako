@@ -24,7 +24,7 @@ export function TmdbSection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.tmdb_title()}</h2>
-        <p className="text-fg-subtle">
+        <p className="text-subtle-foreground">
           {m.tmdb_intro()}
           <InfoTip>{m.tmdb_more()}</InfoTip>
         </p>
@@ -32,14 +32,14 @@ export function TmdbSection() {
           href="https://www.themoviedb.org/settings/api"
           target="_blank"
           rel="noreferrer"
-          className="self-start text-fg underline underline-offset-4"
+          className="self-start text-foreground underline underline-offset-4"
         >
           {m.tmdb_get_key()}
         </a>
       </div>
       {tmdb.configured ? (
         <div className="flex items-center gap-3">
-          <span className="text-fg">{m.tmdb_configured()}</span>
+          <span className="text-foreground">{m.tmdb_configured()}</span>
           <Button
             variant="outline"
             size="sm"

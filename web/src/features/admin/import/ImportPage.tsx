@@ -34,7 +34,13 @@ export function ImportPage({ source }: { source?: string }) {
             <li
               key={label}
               aria-current={i === current ? 'step' : undefined}
-              className={cn(i === current ? 'font-semibold text-fg' : i < current ? 'text-fg-muted' : 'text-fg-subtle')}
+              className={cn(
+                i === current
+                  ? 'font-semibold text-foreground'
+                  : i < current
+                    ? 'text-muted-foreground'
+                    : 'text-subtle-foreground',
+              )}
             >
               {i + 1}　{label}
             </li>
@@ -77,7 +83,7 @@ function ChooseSource({ onChoose }: { onChoose: (path: string) => void }) {
   const [open, setOpen] = useState(true);
   return (
     <div className="flex max-w-[720px] flex-col items-start gap-4">
-      <p className="text-fg-muted">{m.import_source_intro()}</p>
+      <p className="text-muted-foreground">{m.import_source_intro()}</p>
       <Button onClick={() => setOpen(true)}>{m.picker_browse()}</Button>
       <PathPicker
         open={open}
@@ -93,7 +99,7 @@ function ChooseSource({ onChoose }: { onChoose: (path: string) => void }) {
 function SourceLine({ source, onChange }: { source: string; onChange: () => void }) {
   return (
     <div className="flex max-w-[720px] items-center gap-3">
-      <span className="text-fg-subtle">{m.import_source()}</span>
+      <span className="text-subtle-foreground">{m.import_source()}</span>
       <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{source}</span>
       <Button variant="ghost" size="sm" onClick={onChange}>
         {m.import_source_change()}

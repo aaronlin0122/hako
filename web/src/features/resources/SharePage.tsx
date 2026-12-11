@@ -22,7 +22,7 @@ export function SharePage({ token }: { token: string }) {
     return (
       <Shell>
         <h1 className="text-[28px] font-bold">{m.link_unusable()}</h1>
-        <p className="text-fg-muted">{m.share_unusable_intro()}</p>
+        <p className="text-muted-foreground">{m.share_unusable_intro()}</p>
       </Shell>
     );
   }
@@ -56,7 +56,9 @@ export function SharePage({ token }: { token: string }) {
             <ZipLink href={`${base}/zip`} disabled={r.files.length === 0} />
           </div>
           {share.data.expiresAt && (
-            <p className="text-[13px] text-fg-subtle">{m.share_expires({ date: formatDate(share.data.expiresAt) })}</p>
+            <p className="text-[13px] text-subtle-foreground">
+              {m.share_expires({ date: formatDate(share.data.expiresAt) })}
+            </p>
           )}
           <Description text={r.description} />
         </div>
@@ -91,7 +93,7 @@ function Unlock({ token }: { token: string }) {
     >
       <div className="flex flex-col gap-2">
         <h1 className="text-[28px] font-bold">{m.share_password_title()}</h1>
-        <p className="text-fg-muted">{m.share_password_intro()}</p>
+        <p className="text-muted-foreground">{m.share_password_intro()}</p>
       </div>
       <Field
         label={m.field_password()}

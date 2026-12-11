@@ -28,7 +28,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
 
   return (
     <main className="mx-auto flex max-w-[1320px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
-      <Link to="/resources" className="self-start text-[14px] text-fg-subtle hover:text-fg">
+      <Link to="/resources" className="self-start text-[14px] text-subtle-foreground hover:text-foreground">
         {m.back_to_resources()}
       </Link>
       <StatusNote r={r} admin={user.role === 'admin'} />
@@ -95,7 +95,7 @@ function StatusNote({ r, admin }: { r: ResourceDetail; admin: boolean }) {
     published: '',
   }[r.status];
   if (!text) return null;
-  return <p className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-3">{text}</p>;
+  return <p className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3">{text}</p>;
 }
 
 function SubmitBar({ r, user, uploading }: { r: ResourceDetail; user: User; uploading: boolean }) {
@@ -108,8 +108,8 @@ function SubmitBar({ r, user, uploading }: { r: ResourceDetail; user: User; uplo
   });
   const admin = user.role === 'admin';
   return (
-    <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5">
-      <span className="flex-1 text-fg-muted">
+    <div className="flex flex-wrap items-center gap-4 border-t border-border pt-5">
+      <span className="flex-1 text-muted-foreground">
         {uploading
           ? m.resource_submit_wait_upload()
           : admin
@@ -117,7 +117,7 @@ function SubmitBar({ r, user, uploading }: { r: ResourceDetail; user: User; uplo
             : m.resource_submit_friend_note()}
       </span>
       {submit.isError && (
-        <span role="alert" className="text-accent">
+        <span role="alert" className="text-primary">
           {errorMessage(submit.error)}
         </span>
       )}
@@ -174,7 +174,7 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
         {confirming ? m.common_confirm_delete() : m.common_delete()}
       </Button>
       {remove.isError && (
-        <span role="alert" className="self-center text-accent">
+        <span role="alert" className="self-center text-primary">
           {errorMessage(remove.error)}
         </span>
       )}
@@ -229,7 +229,7 @@ function CoverPicker({ id }: { id: number }) {
         }}
       />
       {set.isError && (
-        <span role="alert" className="text-[13px] text-accent">
+        <span role="alert" className="text-[13px] text-primary">
           {set.error.message}
         </span>
       )}

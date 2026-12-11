@@ -33,7 +33,7 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
             : m.import_running({ title })}
       </p>
       <div className="flex flex-col gap-2">
-        <div className="flex justify-between text-fg-muted">
+        <div className="flex justify-between text-muted-foreground">
           <span>{m.progress_placing()}</span>
           <span className="tabular-nums">
             {status === 'done'
@@ -46,7 +46,7 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
         <ProgressBar label={m.common_import_progress()} value={status === 'done' ? 1 : total > 0 ? done / total : 0} />
       </div>
       {job.data?.error && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-primary">
           {failureMessage(job.data.error)}
         </p>
       )}

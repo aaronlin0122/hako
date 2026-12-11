@@ -24,7 +24,7 @@ export function PasskeySection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.passkey_title()}</h2>
-        <p className="text-fg-subtle">
+        <p className="text-subtle-foreground">
           {m.passkey_intro()}
           <InfoTip>{m.passkey_more()}</InfoTip>
         </p>
@@ -32,10 +32,10 @@ export function PasskeySection() {
       {data.passkeys.length > 0 && (
         <ul className="flex flex-col">
           {data.passkeys.map((p) => (
-            <li key={p.id} className="flex items-center gap-4 border-b border-line-soft py-3 last:border-b-0">
+            <li key={p.id} className="flex items-center gap-4 border-b border-border-soft py-3 last:border-b-0">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="font-medium">{p.name}</span>
-                <span className="text-[13px] text-fg-subtle">
+                <span className="text-[13px] text-subtle-foreground">
                   {m.passkey_added({ site: p.site, date: formatWhen(p.createdAt) })} ·{' '}
                   {p.lastUsedAt ? m.passkey_last_used({ date: formatWhen(p.lastUsedAt) }) : m.passkey_never_used()}
                 </span>
@@ -53,7 +53,7 @@ export function PasskeySection() {
         </ul>
       )}
       {remove.isError && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-primary">
           {errorMessage(remove.error)}
         </p>
       )}
@@ -100,11 +100,11 @@ function AddPasskey({ site }: { site: string }) {
         </Button>
       </div>
       {error ? (
-        <span role="alert" className="text-[12.5px] text-accent">
+        <span role="alert" className="text-[12.5px] text-primary">
           {error}
         </span>
       ) : (
-        <span className="text-[12.5px] text-fg-subtle">{m.passkey_add_where({ site })}</span>
+        <span className="text-[12.5px] text-subtle-foreground">{m.passkey_add_where({ site })}</span>
       )}
     </form>
   );
@@ -113,7 +113,7 @@ function AddPasskey({ site }: { site: string }) {
 /** A link to the account page at another address. */
 function accountLink(base: string) {
   return ({ children }: { children?: ReactNode }) => (
-    <a href={`${base}/account`} className="text-fg underline underline-offset-4">
+    <a href={`${base}/account`} className="text-foreground underline underline-offset-4">
       {children}
     </a>
   );
@@ -126,7 +126,7 @@ function NotHere() {
   const local =
     status?.origin === 'loopback' ? `http://localhost${window.location.port ? `:${window.location.port}` : ''}` : '';
   return (
-    <p className="text-fg-muted">
+    <p className="text-muted-foreground">
       {m.passkey_not_here()}
       {local && (
         <ParaglideMessage message={m.passkey_try_local} inputs={{ url: local }} markup={{ link: accountLink(local) }} />

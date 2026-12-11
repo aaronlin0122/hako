@@ -17,7 +17,7 @@ function apply() {
   const dark = choice === 'dark' || (choice === 'system' && systemDark.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   // The browser's bars take the page's background.
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--c-bg').trim();
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
 }
 

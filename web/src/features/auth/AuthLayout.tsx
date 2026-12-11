@@ -7,13 +7,13 @@ export function AuthLayout({ title, intro, children }: { title: string; intro?: 
     <main className="relative isolate flex min-h-svh justify-center overflow-hidden px-5 pt-[10vh] pb-16">
       <div
         aria-hidden
-        className="absolute -top-40 left-1/2 -z-10 size-[560px] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
+        className="absolute -top-40 left-1/2 -z-10 size-[560px] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl"
       />
-      <div className="flex w-[400px] max-w-full flex-col gap-7 self-start rounded-3xl border border-line bg-raised p-7 shadow-lift sm:p-9">
+      <div className="flex w-[400px] max-w-full flex-col gap-7 self-start rounded-3xl border border-border bg-card p-7 shadow-lift sm:p-9">
         <Logo />
         <div className="flex flex-col gap-2.5">
           <h1 className="text-[26px] leading-tight font-bold tracking-tight">{title}</h1>
-          {intro && <p className="text-fg-muted">{intro}</p>}
+          {intro && <p className="text-muted-foreground">{intro}</p>}
         </div>
         {children}
       </div>
@@ -23,5 +23,7 @@ export function AuthLayout({ title, intro, children }: { title: string; intro?: 
 
 /** A muted note under a form, separated by a hairline. */
 export function AuthFootnote({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-1.5 border-t border-line-soft pt-5 text-fg-subtle">{children}</div>;
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-border-soft pt-5 text-subtle-foreground">{children}</div>
+  );
 }

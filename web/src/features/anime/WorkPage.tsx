@@ -40,7 +40,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
             <Poster {...poster} title="" className="size-full rounded-none" />
           </div>
         )}
-        <div className="absolute inset-0 bg-linear-to-b from-bg/20 via-bg/70 to-bg" />
+        <div className="absolute inset-0 bg-linear-to-b from-background/20 via-background/70 to-background" />
       </div>
 
       <main className="mx-auto flex max-w-[1320px] flex-col gap-10 px-5 pt-20 pb-24 md:gap-12 md:px-10 md:pt-40">
@@ -52,7 +52,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
           <div className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-col gap-2">
               <h1 className="hidden text-[44px] leading-tight font-bold tracking-tight md:block">{work.title}</h1>
-              <span className="text-[14px] text-fg-muted">
+              <span className="text-[14px] text-muted-foreground">
                 {[work.season && seasonLabel(work.season), episodeSummary(work), work.originalTitle]
                   .filter(Boolean)
                   .join(' · ')}
@@ -63,7 +63,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                 <Link
                   to="/watch/$workId/$episodeId"
                   params={params(work.next)}
-                  className="flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 font-semibold text-on-accent transition hover:opacity-90"
+                  className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition hover:opacity-90"
                 >
                   <IconPlay size={16} />
                   {work.resume ? m.anime_resume({ episode: formatEpisode(work.next.number) }) : m.anime_start()}
@@ -74,7 +74,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                   to="/watch/$workId/$episodeId"
                   params={params(first)}
                   search={{ from: 'start' }}
-                  className="rounded-full border border-line bg-bg/60 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-hover"
+                  className="rounded-full border border-border bg-background/60 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-accent"
                 >
                   {m.anime_from_start()}
                 </Link>
@@ -84,14 +84,14 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                   <Link
                     to="/admin/anime"
                     search={{ manage: workId }}
-                    className="rounded-full px-4 py-2.5 text-[13px] text-fg-subtle transition hover:bg-hover hover:text-fg"
+                    className="rounded-full px-4 py-2.5 text-[13px] text-subtle-foreground transition hover:bg-accent hover:text-foreground"
                   >
                     {m.works_manage()}
                   </Link>
                   <button
                     type="button"
                     onClick={() => setChoosing(true)}
-                    className="cursor-pointer rounded-full px-4 py-2.5 text-[13px] text-fg-subtle transition hover:bg-hover hover:text-fg"
+                    className="cursor-pointer rounded-full px-4 py-2.5 text-[13px] text-subtle-foreground transition hover:bg-accent hover:text-foreground"
                   >
                     {m.work_images_open()}
                   </button>
@@ -101,7 +101,9 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
             {finished > 0 && (
               <div className="flex items-center gap-3">
                 <ProgressBar label={m.common_watch_progress()} value={finished / total} className="w-[220px]" />
-                <span className="text-[13px] text-fg-subtle">{m.anime_finished_count({ finished, total })}</span>
+                <span className="text-[13px] text-subtle-foreground">
+                  {m.anime_finished_count({ finished, total })}
+                </span>
               </div>
             )}
           </div>
@@ -136,7 +138,10 @@ function Summary({ text }: { text: string }) {
   return (
     <div className="flex max-w-[760px] flex-col items-start gap-1.5">
       <p
-        className={cn('text-[15px] leading-[1.85] whitespace-pre-line text-fg-muted', long && !open && 'line-clamp-4')}
+        className={cn(
+          'text-[15px] leading-[1.85] whitespace-pre-line text-muted-foreground',
+          long && !open && 'line-clamp-4',
+        )}
       >
         {text}
       </p>
@@ -144,7 +149,7 @@ function Summary({ text }: { text: string }) {
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="cursor-pointer text-[13px] font-medium text-fg-subtle hover:text-fg"
+          className="cursor-pointer text-[13px] font-medium text-subtle-foreground hover:text-foreground"
         >
           {open ? m.common_show_less() : m.common_show_more()}
         </button>
@@ -175,15 +180,15 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
     <>
       <div
         className={cn(
-          'relative aspect-video overflow-hidden rounded-xl bg-surface',
+          'relative aspect-video overflow-hidden rounded-xl bg-muted',
           e.available && 'shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-lift',
-          current && 'ring-2 ring-accent',
+          current && 'ring-2 ring-primary',
         )}
       >
         {e.thumbnail ? (
           <img src={`/api/anime/episodes/${e.id}/thumbnail`} alt="" loading="lazy" className="size-full object-cover" />
         ) : (
-          <span className="grid size-full place-items-center text-[34px] font-bold text-fg-subtle tabular-nums">
+          <span className="grid size-full place-items-center text-[34px] font-bold text-subtle-foreground tabular-nums">
             {number}
           </span>
         )}
@@ -209,16 +214,16 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
         )}
       </div>
       <div className="flex flex-col gap-0.5 px-0.5">
-        <span className={cn('text-[12px] font-medium', current ? 'text-accent' : 'text-fg-subtle')}>
+        <span className={cn('text-[12px] font-medium', current ? 'text-primary' : 'text-subtle-foreground')}>
           {formatEpisode(e.number)}
           {current && ` · ${m.anime_watched_to({ time: formatClock(e.position) })}`}
         </span>
         {e.title && (
-          <span className={cn('line-clamp-2 leading-snug font-medium', !e.available && 'text-fg-subtle')}>
+          <span className={cn('line-clamp-2 leading-snug font-medium', !e.available && 'text-subtle-foreground')}>
             {e.title}
           </span>
         )}
-        <span className="text-[12px] text-fg-subtle">{info}</span>
+        <span className="text-[12px] text-subtle-foreground">{info}</span>
       </div>
     </>
   );

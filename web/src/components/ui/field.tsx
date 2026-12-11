@@ -25,15 +25,15 @@ export function Field({ label, hideLabel, hint, error, mono, className, onValueC
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? describedBy : undefined}
         className={cn(
-          'h-11 rounded-xl border border-line bg-raised px-3 text-fg outline-none placeholder:text-fg-faint focus:border-accent',
-          error && 'border-accent',
+          'h-11 rounded-xl border border-border bg-card px-3 text-foreground outline-none placeholder:text-faint-foreground focus:border-primary',
+          error && 'border-primary',
           mono && 'font-mono text-[13px]',
         )}
         onChange={(e) => onValueChange(e.target.value)}
         {...input}
       />
       {(error || hint) && (
-        <span id={describedBy} className={cn('text-[12.5px]', error ? 'text-accent' : 'text-fg-subtle')}>
+        <span id={describedBy} className={cn('text-[12.5px]', error ? 'text-primary' : 'text-subtle-foreground')}>
           {error ?? hint}
         </span>
       )}

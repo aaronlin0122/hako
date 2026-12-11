@@ -30,13 +30,13 @@ export function InboxPage() {
     <div className="flex max-w-[960px] flex-col gap-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{m.admin_tab_inbox()}</h1>
-        <p className="text-fg-subtle">
+        <p className="text-subtle-foreground">
           {m.inbox_intro()}
           <InfoTip>{m.inbox_more()}</InfoTip>
         </p>
       </div>
       {waiting.length === 0 ? (
-        <p className="py-8 text-fg-subtle">{m.inbox_empty()}</p>
+        <p className="py-8 text-subtle-foreground">{m.inbox_empty()}</p>
       ) : (
         <ul className={cardList}>
           {waiting.map((e) => (
@@ -50,7 +50,7 @@ export function InboxPage() {
             type="button"
             aria-expanded={showSkipped}
             onClick={() => setShowSkipped((v) => !v)}
-            className="cursor-pointer self-start text-fg-muted hover:text-fg"
+            className="cursor-pointer self-start text-muted-foreground hover:text-foreground"
           >
             {showSkipped
               ? m.inbox_hide_skipped({ count: skipped.length })
@@ -70,7 +70,7 @@ export function InboxPage() {
 }
 
 const linkButton =
-  'inline-flex h-8 items-center rounded-xl border border-line bg-raised px-3 text-[13px] font-medium text-fg hover:bg-hover';
+  'inline-flex h-8 items-center rounded-xl border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-accent';
 
 function Row({ e }: { e: Entry }) {
   const queryClient = useQueryClient();
@@ -94,10 +94,10 @@ function Row({ e }: { e: Entry }) {
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-mono text-[14px] break-all">{e.path}</span>
-        <span className="text-[13px] text-fg-subtle">{details.join(' · ')}</span>
-        {e.settling && <span className="text-[13px] text-accent">{m.inbox_settling()}</span>}
+        <span className="text-[13px] text-subtle-foreground">{details.join(' · ')}</span>
+        {e.settling && <span className="text-[13px] text-primary">{m.inbox_settling()}</span>}
         {skip.isError && (
-          <span role="alert" className="text-[13px] text-accent">
+          <span role="alert" className="text-[13px] text-primary">
             {errorMessage(skip.error)}
           </span>
         )}

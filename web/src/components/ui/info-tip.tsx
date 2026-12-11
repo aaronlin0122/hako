@@ -61,7 +61,7 @@ export function InfoTip({ children }: { children: ReactNode }) {
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
         onClick={() => (open ? close() : setOpen(true))}
-        className="ml-1 grid size-5 cursor-pointer place-items-center rounded-full text-fg-subtle outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="ml-1 grid size-5 cursor-pointer place-items-center rounded-full text-subtle-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50"
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="12" cy="12" r="9" />
@@ -73,7 +73,7 @@ export function InfoTip({ children }: { children: ReactNode }) {
           id={id}
           role="tooltip"
           style={style ?? { visibility: 'hidden' }}
-          className="fixed z-50 rounded-md border border-line bg-raised p-3 text-left text-[13px] leading-relaxed font-normal text-fg shadow-lift"
+          className="fixed z-50 rounded-md border border-border bg-card p-3 text-left text-[13px] leading-relaxed font-normal text-foreground shadow-lift"
         >
           {children}
         </span>

@@ -22,7 +22,7 @@ export function TasksPage() {
       <h1 className="sr-only">{m.admin_tab_tasks()}</h1>
       <h2 className="text-lg font-semibold">{m.tasks_jobs()}</h2>
       {data.jobs.length === 0 ? (
-        <p className="text-fg-subtle">{m.tasks_jobs_none()}</p>
+        <p className="text-subtle-foreground">{m.tasks_jobs_none()}</p>
       ) : (
         <ul className={cardList}>
           {data.jobs.map((j) => (
@@ -61,33 +61,33 @@ export function JobRow({ job: j }: { job: Job }) {
       <div className="flex items-center gap-4">
         <span className="min-w-0 flex-1 truncate">
           <span className="font-medium">{kindLabel[j.kind]()}</span>
-          {j.subject && <span className="text-fg-muted">　{j.subject}</span>}
+          {j.subject && <span className="text-muted-foreground">　{j.subject}</span>}
         </span>
         <span
           className={cn(
             'rounded-full px-2.5 py-0.5 text-[12px]',
             j.status === 'failed'
-              ? 'bg-danger-bg text-accent'
+              ? 'bg-destructive-muted text-primary'
               : j.status === 'done'
-                ? 'text-fg-subtle'
-                : 'bg-surface text-fg',
+                ? 'text-subtle-foreground'
+                : 'bg-muted text-foreground',
           )}
         >
           {statusLabel[j.status]()}
         </span>
-        <span className="shrink-0 text-right text-[13px] text-fg-subtle sm:w-28">{formatWhen(when)}</span>
+        <span className="shrink-0 text-right text-[13px] text-subtle-foreground sm:w-28">{formatWhen(when)}</span>
       </div>
       {j.status === 'running' && j.totalUnits > 0 && (
         <div className="flex items-center gap-3">
           <ProgressBar label={m.tasks_progress()} value={j.doneUnits / j.totalUnits} className="max-w-[320px] flex-1" />
-          <span className="text-[13px] text-fg-subtle tabular-nums">
+          <span className="text-[13px] text-subtle-foreground tabular-nums">
             {j.doneUnits} / {j.totalUnits}
           </span>
         </div>
       )}
       {j.status === 'failed' && (
         <div className="flex flex-wrap items-center gap-2">
-          {j.error && <span className="flex-1 text-[13px] text-accent">{failureMessage(j.error)}</span>}
+          {j.error && <span className="flex-1 text-[13px] text-primary">{failureMessage(j.error)}</span>}
           <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(params)}>
             {m.tasks_retry()}
           </Button>
@@ -96,7 +96,7 @@ export function JobRow({ job: j }: { job: Job }) {
           </Button>
         </div>
       )}
-      {failed && <p className="text-[13px] text-accent">{errorMessage(failed)}</p>}
+      {failed && <p className="text-[13px] text-primary">{errorMessage(failed)}</p>}
     </li>
   );
 }

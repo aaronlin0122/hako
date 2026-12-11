@@ -25,7 +25,7 @@ export function AccountPage({ user }: { user: User }) {
     <main className="mx-auto flex max-w-[720px] flex-col gap-12 px-5 pt-6 pb-24 md:pt-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-[28px] font-bold tracking-tight">{m.account_title()}</h1>
-        <p className="text-fg-muted">
+        <p className="text-muted-foreground">
           {user.displayName}（{user.username}）
         </p>
       </div>
@@ -51,7 +51,7 @@ function Theme() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.account_theme()}</h2>
-        <p className="text-fg-subtle">{m.account_theme_intro()}</p>
+        <p className="text-subtle-foreground">{m.account_theme_intro()}</p>
       </div>
       <Pills
         label={m.account_theme()}
@@ -82,7 +82,7 @@ function Devices() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-1 flex-col gap-1">
           <h2 className="text-xl font-semibold">{m.account_devices()}</h2>
-          <p className="text-fg-subtle">{m.account_devices_intro()}</p>
+          <p className="text-subtle-foreground">{m.account_devices_intro()}</p>
         </div>
         {others > 0 && (
           <Button variant="outline" size="sm" disabled={endOthers.isPending} onClick={() => endOthers.mutate({})}>
@@ -97,12 +97,12 @@ function Devices() {
               <span className="font-medium">
                 {deviceName(d.userAgent)}
                 {d.current && (
-                  <span className="ml-2 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-normal text-accent">
+                  <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
                     {m.account_this_device()}
                   </span>
                 )}
               </span>
-              <span className="text-[13px] text-fg-subtle">
+              <span className="text-[13px] text-subtle-foreground">
                 {m.account_device_detail({
                   ip: d.ip,
                   lastSeen: formatWhen(d.lastSeenAt),
@@ -127,7 +127,7 @@ function Devices() {
             <button
               type="button"
               onClick={() => setAll(!all)}
-              className="w-full cursor-pointer px-4 py-3 text-center text-[14px] text-fg-muted hover:bg-hover hover:text-fg"
+              className="w-full cursor-pointer px-4 py-3 text-center text-[14px] text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               {all ? m.common_show_less() : m.account_devices_all({ count: devices.length })}
             </button>
@@ -135,7 +135,7 @@ function Devices() {
         )}
       </ul>
       {error && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-primary">
           {errorMessage(error)}
         </p>
       )}
@@ -159,7 +159,7 @@ function DisplayName({ current }: { current: string }) {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.field_display_name()}</h2>
-        <p className="text-fg-subtle">{m.account_name_intro()}</p>
+        <p className="text-subtle-foreground">{m.account_name_intro()}</p>
       </div>
       <form
         noValidate
@@ -189,7 +189,7 @@ function DisplayName({ current }: { current: string }) {
         <Button type="submit" disabled={save.isPending || name.trim() === current}>
           {m.common_save()}
         </Button>
-        {save.isSuccess && <span className="self-center text-fg-muted">{m.account_name_done()}</span>}
+        {save.isSuccess && <span className="self-center text-muted-foreground">{m.account_name_done()}</span>}
       </form>
     </section>
   );
@@ -211,7 +211,7 @@ function ChangePassword() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.account_password()}</h2>
-        <p className="text-fg-subtle">{m.account_password_intro()}</p>
+        <p className="text-subtle-foreground">{m.account_password_intro()}</p>
       </div>
       <form
         noValidate
@@ -254,7 +254,7 @@ function ChangePassword() {
           <Button type="submit" disabled={change.isPending || !current || !next}>
             {change.isPending ? m.account_password_saving() : m.account_password_save()}
           </Button>
-          {change.isSuccess && <span className="text-fg-muted">{m.account_password_done()}</span>}
+          {change.isSuccess && <span className="text-muted-foreground">{m.account_password_done()}</span>}
         </div>
       </form>
     </section>

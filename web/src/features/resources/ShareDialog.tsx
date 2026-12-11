@@ -54,7 +54,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
     <Dialog open={open} onClose={close} title={m.share_create_title()}>
       {create.data ? (
         <>
-          <p className="text-fg-muted">
+          <p className="text-muted-foreground">
             {m.share_created({ title, password: password ? m.share_created_password() : '' })}
           </p>
           <input
@@ -62,7 +62,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
             value={link}
             aria-label={m.share_link()}
             onFocus={(e) => e.target.select()}
-            className="h-11 rounded-lg border border-line bg-surface px-3 font-mono text-[13px]"
+            className="h-11 rounded-lg border border-border bg-muted px-3 font-mono text-[13px]"
           />
           <HomeOnlyNote show={homeOnly} />
           <div className="flex justify-end gap-2">
@@ -103,7 +103,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
             hint={m.share_password_hint()}
           />
           {create.isError && (
-            <p role="alert" className="text-accent">
+            <p role="alert" className="text-primary">
               {errorMessage(create.error)}
             </p>
           )}
@@ -118,7 +118,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
         </form>
       )}
       {links.data && links.data.length > 0 && (
-        <section className="flex flex-col gap-2 border-t border-line-soft pt-4">
+        <section className="flex flex-col gap-2 border-t border-border-soft pt-4">
           <h3 className="font-medium">{m.share_active()}</h3>
           <ul className="flex flex-col">
             {links.data.map((l) => (
@@ -137,7 +137,7 @@ function LiveLink({ link }: { link: ShareLink }) {
     onSettled: () => invalidatePaths(queryClient, '/resources'),
   });
   return (
-    <li className="flex items-center gap-3 border-b border-line-soft py-2 text-fg-muted last:border-b-0">
+    <li className="flex items-center gap-3 border-b border-border-soft py-2 text-muted-foreground last:border-b-0">
       <span className="flex-1">
         {m.share_link_created({ date: formatDate(link.createdAt) })} ·{' '}
         {link.expiresAt ? m.share_link_expires({ date: formatDate(link.expiresAt) }) : m.share_expiry_never()}

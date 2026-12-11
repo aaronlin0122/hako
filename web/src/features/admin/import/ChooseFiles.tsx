@@ -70,15 +70,15 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
   const p = preview.data;
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex items-center gap-4 rounded-lg bg-surface p-4">
-        <div className="h-[72px] w-12 shrink-0 overflow-hidden rounded bg-hover">
+      <div className="flex items-center gap-4 rounded-lg bg-muted p-4">
+        <div className="h-[72px] w-12 shrink-0 overflow-hidden rounded bg-accent">
           {subject.imageUrl && (
             <img src={subject.imageUrl} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-semibold">{subject.title}</span>
-          <span className="text-[13px] text-fg-subtle">
+          <span className="text-[13px] text-subtle-foreground">
             {[
               formatMonth(subject.airDate),
               subject.episodes > 0 ? m.anime_episodes({ count: subject.episodes }) : '',
@@ -105,9 +105,9 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
             }
           }}
         />
-        {preview.isPending && !p && <p className="text-fg-subtle">{m.common_loading()}</p>}
+        {preview.isPending && !p && <p className="text-subtle-foreground">{m.common_loading()}</p>}
         {preview.isError && (
-          <p role="alert" className="text-accent">
+          <p role="alert" className="text-primary">
             {errorMessage(preview.error)}
           </p>
         )}
@@ -118,7 +118,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
           <section className="flex flex-col gap-3">
             <div className="flex items-baseline gap-3">
               <h2 className="font-semibold">{m.import_result()}</h2>
-              <span className="text-fg-subtle">
+              <span className="text-subtle-foreground">
                 {m.import_result_count({
                   total: rows.length,
                   chosen: chosen.length,
@@ -129,7 +129,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-line text-[13px] text-fg-subtle">
+                  <tr className="border-b border-border text-[13px] text-subtle-foreground">
                     <th className="w-10 py-2.5 font-medium">
                       <span className="sr-only">{m.import_include()}</span>
                     </th>
@@ -141,20 +141,23 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                 </thead>
                 <tbody>
                   {rows.map((r, i) => (
-                    <tr key={r.source} className={cn('border-b border-line-soft', !r.include && 'text-fg-subtle')}>
+                    <tr
+                      key={r.source}
+                      className={cn('border-b border-border-soft', !r.include && 'text-subtle-foreground')}
+                    >
                       <td className="py-2.5">
                         <input
                           type="checkbox"
                           aria-label={m.import_include_file({ name: baseName(r.source) })}
                           checked={r.include}
                           onChange={(e) => update(i, { include: e.target.checked })}
-                          className="size-4 accent-primary"
+                          className="size-4 accent-foreground"
                         />
                       </td>
                       <td className="py-2.5 pr-4">
                         <div className="flex flex-col">
                           <span className="font-mono text-[13px] break-all">{baseName(r.source)}</span>
-                          {r.reason && <span className="text-[12.5px] text-accent">{reasonLabel[r.reason]}</span>}
+                          {r.reason && <span className="text-[12.5px] text-primary">{reasonLabel[r.reason]}</span>}
                         </div>
                       </td>
                       <td className="py-2.5">
@@ -164,7 +167,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                           value={r.numberText}
                           placeholder="—"
                           onChange={(e) => update(i, { numberText: e.target.value, include: true })}
-                          className="h-8 w-20 rounded-md border border-line bg-bg px-2 tabular-nums outline-none focus:border-accent"
+                          className="h-8 w-20 rounded-md border border-border bg-background px-2 tabular-nums outline-none focus:border-primary"
                         />
                       </td>
                       <td className="py-2.5 pr-4 text-[13px]">
@@ -183,7 +186,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
               </table>
             </div>
             {badNumber && chosen.length > 0 && (
-              <p role="alert" className="text-accent">
+              <p role="alert" className="text-primary">
                 {m.import_bad_number()}
               </p>
             )}
@@ -201,7 +204,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
           />
 
           {start.isError && (
-            <p role="alert" className="text-accent">
+            <p role="alert" className="text-primary">
               {errorMessage(start.error)}
             </p>
           )}

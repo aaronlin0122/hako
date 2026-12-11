@@ -16,9 +16,9 @@ export function ProgressBar({ value, label, className }: ProgressBarProps) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(value * 100)}
-      className={cn('h-[3px] rounded-sm bg-line', className)}
+      className={cn('h-[3px] rounded-sm bg-border', className)}
     >
-      <div className="h-[3px] rounded-sm bg-accent" style={{ width: `${value * 100}%` }} />
+      <div className="h-[3px] rounded-sm bg-primary" style={{ width: `${value * 100}%` }} />
     </div>
   );
 }

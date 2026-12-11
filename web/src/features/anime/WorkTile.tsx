@@ -21,7 +21,7 @@ export function WorkTile({ work: w, season, badge, className }: WorkTileProps) {
       className={cn('group relative flex min-w-0 flex-col gap-2.5 outline-none', className)}
     >
       {badge && (
-        <span className="absolute top-2 left-2 z-10 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent shadow-card transition duration-200 group-hover:-translate-y-1">
+        <span className="absolute top-2 left-2 z-10 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-card transition duration-200 group-hover:-translate-y-1">
           {badge}
         </span>
       )}
@@ -30,11 +30,11 @@ export function WorkTile({ work: w, season, badge, className }: WorkTileProps) {
         title={w.title}
         hasPoster={w.hasPoster}
         version={w.imageVersion}
-        className="shadow-card ring-accent transition duration-200 group-hover:-translate-y-1 group-hover:shadow-lift group-focus-visible:ring-2"
+        className="shadow-card ring-primary transition duration-200 group-hover:-translate-y-1 group-hover:shadow-lift group-focus-visible:ring-2"
       />
       <span className="flex flex-col gap-0.5 px-0.5">
         <span className="line-clamp-2 text-[14px] leading-snug font-semibold">{w.title}</span>
-        <span className="text-[12px] text-fg-subtle">
+        <span className="text-[12px] text-subtle-foreground">
           {season ? `${season} · ${episodeSummary(w)}` : episodeSummary(w)}
         </span>
       </span>

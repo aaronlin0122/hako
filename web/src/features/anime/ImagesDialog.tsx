@@ -44,10 +44,10 @@ function Choices({ workId, onDone }: { workId: number; onDone: () => void }) {
   const choose = $api.useMutation('put', '/admin/anime/works/{id}/images', done);
   const reset = $api.useMutation('delete', '/admin/anime/works/{id}/images', done);
 
-  if (isPending) return <p className="text-fg-subtle">{m.common_loading()}</p>;
-  if (error) return <p className="text-accent">{errorMessage(error)}</p>;
+  if (isPending) return <p className="text-subtle-foreground">{m.common_loading()}</p>;
+  if (error) return <p className="text-primary">{errorMessage(error)}</p>;
   if (data.posters.length === 0 && data.backdrops.length === 0) {
-    return <p className="text-fg-subtle">{m.work_images_none()}</p>;
+    return <p className="text-subtle-foreground">{m.work_images_none()}</p>;
   }
 
   const shownPoster = poster ?? data.poster;
@@ -65,7 +65,7 @@ function Choices({ workId, onDone }: { workId: number; onDone: () => void }) {
               {data.bangumiPoster ? (
                 <img src={data.bangumiPoster} alt="" className="aspect-[2/3] w-full rounded-md object-cover" />
               ) : (
-                <div className="aspect-[2/3] rounded-md bg-surface" />
+                <div className="aspect-[2/3] rounded-md bg-muted" />
               )}
             </Choice>
             {data.posters.map((p) => (
@@ -89,7 +89,7 @@ function Choices({ workId, onDone }: { workId: number; onDone: () => void }) {
           <h3 className="font-semibold">{m.work_images_backdrop()}</h3>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
             <Choice selected={shownBackdrop === ''} label={m.work_images_no_backdrop()} onClick={() => setBackdrop('')}>
-              <div className="aspect-video rounded-md bg-surface" />
+              <div className="aspect-video rounded-md bg-muted" />
             </Choice>
             {data.backdrops.map((b) => (
               <Choice
@@ -109,7 +109,7 @@ function Choices({ workId, onDone }: { workId: number; onDone: () => void }) {
           </div>
         </section>
       </div>
-      {failed && <p className="text-accent">{errorMessage(failed)}</p>}
+      {failed && <p className="text-primary">{errorMessage(failed)}</p>}
       <div className="flex items-center gap-2">
         {data.custom && (
           <Button variant="ghost" disabled={busy} onClick={() => reset.mutate(params)}>
@@ -140,12 +140,12 @@ function Choice({ selected, label, onClick, children }: ChoiceProps) {
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        'flex cursor-pointer flex-col gap-1.5 rounded-lg p-1.5 text-left outline-2 -outline-offset-2 hover:bg-hover',
-        selected ? 'outline-primary' : 'outline-transparent',
+        'flex cursor-pointer flex-col gap-1.5 rounded-lg p-1.5 text-left outline-2 -outline-offset-2 hover:bg-accent',
+        selected ? 'outline-foreground' : 'outline-transparent',
       )}
     >
       {children}
-      <span className="truncate text-[12.5px] text-fg-subtle">{label}</span>
+      <span className="truncate text-[12.5px] text-subtle-foreground">{label}</span>
     </button>
   );
 }

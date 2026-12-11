@@ -63,7 +63,7 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-xl font-semibold">
           {m.works_title()}
-          <span className="ml-2 text-base font-normal text-fg-subtle tabular-nums">{works.length}</span>
+          <span className="ml-2 text-base font-normal text-subtle-foreground tabular-nums">{works.length}</span>
         </h1>
         <span className="flex-1" />
         {works.length > 0 && (
@@ -73,7 +73,7 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
             onChange={(e) => setFilter(e.target.value)}
             placeholder={m.works_filter()}
             aria-label={m.works_filter()}
-            className="h-10 w-56 rounded-xl border border-line bg-raised px-3 outline-none focus:border-accent"
+            className="h-10 w-56 rounded-xl border border-border bg-card px-3 outline-none focus:border-primary"
           />
         )}
         <Link to="/admin/anime/import" className={buttonVariants()}>
@@ -99,7 +99,7 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
             aria-label={m.works_sort()}
             value={sort}
             onChange={(e) => setSort(e.target.value as WorkSort)}
-            className="h-9 cursor-pointer rounded-full border border-line bg-raised px-3 text-[14px] outline-none focus:border-accent"
+            className="h-9 cursor-pointer rounded-full border border-border bg-card px-3 text-[14px] outline-none focus:border-primary"
           >
             {sorts.map((s) => (
               <option key={s.value} value={s.value}>
@@ -110,9 +110,9 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
         </div>
       )}
       {works.length === 0 ? (
-        <p className="text-fg-subtle">{m.works_none()}</p>
+        <p className="text-subtle-foreground">{m.works_none()}</p>
       ) : shown.length === 0 ? (
-        <p className="text-fg-subtle">{m.works_no_match()}</p>
+        <p className="text-subtle-foreground">{m.works_no_match()}</p>
       ) : (
         <ul className={cardList}>
           {shown.map((w) => (
@@ -156,9 +156,9 @@ function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void 
         >
           {w.title}
         </Link>
-        <span className="truncate text-[13px] text-fg-subtle">{facts.join(' · ')}</span>
+        <span className="truncate text-[13px] text-subtle-foreground">{facts.join(' · ')}</span>
         {inTrouble(w) && (
-          <span className="text-[13px] text-accent">
+          <span className="text-[13px] text-primary">
             {[
               w.missing > 0 ? m.works_missing({ count: w.missing }) : '',
               w.unreadable > 0 ? m.works_unreadable({ count: w.unreadable }) : '',

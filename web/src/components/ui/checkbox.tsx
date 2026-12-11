@@ -10,7 +10,9 @@ type CheckboxProps = {
 
 export function Checkbox({ checked, onCheckedChange, disabled, children }: CheckboxProps) {
   return (
-    <label className={cn('flex cursor-pointer items-center gap-2.5', disabled && 'cursor-default text-fg-muted')}>
+    <label
+      className={cn('flex cursor-pointer items-center gap-2.5', disabled && 'cursor-default text-muted-foreground')}
+    >
       <input
         type="checkbox"
         className="peer sr-only"
@@ -21,8 +23,8 @@ export function Checkbox({ checked, onCheckedChange, disabled, children }: Check
       <span
         aria-hidden
         className={cn(
-          'grid size-5 shrink-0 place-items-center rounded-[5px] border-[1.5px] peer-focus-visible:ring-2 peer-focus-visible:ring-accent/50',
-          checked ? 'border-primary bg-primary text-on-primary' : 'border-fg-faint',
+          'grid size-5 shrink-0 place-items-center rounded-[5px] border-[1.5px] peer-focus-visible:ring-2 peer-focus-visible:ring-primary/50',
+          checked ? 'border-foreground bg-foreground text-background' : 'border-faint-foreground',
         )}
       >
         {checked && (

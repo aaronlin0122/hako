@@ -59,7 +59,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
           aria-label={m.activity_only_user()}
           value={user ?? 0}
           onChange={(e) => onFilter({ user: Number(e.target.value) || undefined })}
-          className="h-9 rounded-full border border-line bg-raised px-3 text-fg"
+          className="h-9 rounded-full border border-border bg-card px-3 text-foreground"
         >
           <option value={0}>{m.activity_everyone()}</option>
           {users.map((u) => (
@@ -71,18 +71,18 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
       </div>
 
       {log.isPending ? (
-        <p className="text-fg-subtle">{m.common_loading()}</p>
+        <p className="text-subtle-foreground">{m.common_loading()}</p>
       ) : log.isError ? (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-primary">
           {errorMessage(log.error)}
         </p>
       ) : entries.length === 0 ? (
-        <p className="py-12 text-center text-fg-subtle">{m.activity_empty()}</p>
+        <p className="py-12 text-center text-subtle-foreground">{m.activity_empty()}</p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-raised">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-left max-md:block md:min-w-[640px] md:[&_td:first-child]:pl-4 md:[&_th:first-child]:pl-4">
-            <thead className="text-[13px] text-fg-subtle max-md:hidden">
-              <tr className="border-b border-line">
+            <thead className="text-[13px] text-subtle-foreground max-md:hidden">
+              <tr className="border-b border-border">
                 <th className="py-2 pr-4 font-normal">{m.activity_col_time()}</th>
                 <th className="py-2 pr-4 font-normal">{m.activity_col_who()}</th>
                 <th className="py-2 pr-4 font-normal">{m.activity_col_what()}</th>
@@ -94,17 +94,19 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
               {entries.map((e) => (
                 <tr
                   key={e.id}
-                  className="border-b border-line-soft align-top last:border-b-0 max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0"
+                  className="border-b border-border-soft align-top last:border-b-0 max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0"
                 >
-                  <td className="py-2.5 pr-4 whitespace-nowrap text-fg-muted tabular-nums">{formatWhen(e.at)}</td>
-                  <td className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</td>
-                  <td className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-accent')}>
-                    {actionLabel[e.action]}
-                    {subjectLabel(e) && <span className="text-fg-muted">　{subjectLabel(e)}</span>}
+                  <td className="py-2.5 pr-4 whitespace-nowrap text-muted-foreground tabular-nums">
+                    {formatWhen(e.at)}
                   </td>
-                  <td className="py-2.5 whitespace-nowrap text-fg-muted max-md:col-span-2 max-md:text-[13px]">
+                  <td className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</td>
+                  <td className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-primary')}>
+                    {actionLabel[e.action]}
+                    {subjectLabel(e) && <span className="text-muted-foreground">　{subjectLabel(e)}</span>}
+                  </td>
+                  <td className="py-2.5 whitespace-nowrap text-muted-foreground max-md:col-span-2 max-md:text-[13px]">
                     {originLabel[e.origin]}
-                    <span className="ml-2 font-mono text-[12.5px] text-fg-subtle">{e.ip}</span>
+                    <span className="ml-2 font-mono text-[12.5px] text-subtle-foreground">{e.ip}</span>
                   </td>
                 </tr>
               ))}
@@ -122,7 +124,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
           {log.isFetchingNextPage ? m.common_loading() : m.activity_older()}
         </Button>
       )}
-      <p className="text-[13px] text-fg-subtle">{m.activity_kept()}</p>
+      <p className="text-[13px] text-subtle-foreground">{m.activity_kept()}</p>
     </div>
   );
 }

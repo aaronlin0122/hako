@@ -15,7 +15,7 @@ export function NewResourcePage({ user }: { user: User }) {
     <main className="mx-auto flex max-w-[640px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
       <div className="flex flex-col gap-2">
         <h1 className="text-[28px] font-bold">{admin ? m.new_resource_admin() : m.new_resource_friend()}</h1>
-        <p className="text-fg-muted">{admin ? m.new_resource_intro() : m.new_resource_intro_friend()}</p>
+        <p className="text-muted-foreground">{admin ? m.new_resource_intro() : m.new_resource_intro_friend()}</p>
       </div>
       <ResourceForm
         initial={{ title: '', category: 'software', description: '', note: '' }}

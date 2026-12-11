@@ -116,7 +116,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
           )}
         </form.Field>
         {submitError && (
-          <p role="alert" className="text-accent">
+          <p role="alert" className="text-primary">
             {submitError}
           </p>
         )}

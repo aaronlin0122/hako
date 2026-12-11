@@ -13,7 +13,7 @@ type PosterProps = {
 /** A 2:3 cover; works without a poster show their title instead. */
 export function Poster({ workId, title, hasPoster, version, full, className }: PosterProps) {
   return (
-    <div className={cn('aspect-[2/3] overflow-hidden rounded-lg bg-surface', className)}>
+    <div className={cn('aspect-[2/3] overflow-hidden rounded-lg bg-muted', className)}>
       {hasPoster ? (
         <img
           src={`/api/anime/works/${workId}/poster?v=${version}${full ? '' : '&size=small'}`}
@@ -22,7 +22,7 @@ export function Poster({ workId, title, hasPoster, version, full, className }: P
           className="size-full object-cover"
         />
       ) : (
-        <div className="grid size-full place-items-center p-4 text-center text-fg-subtle">{title}</div>
+        <div className="grid size-full place-items-center p-4 text-center text-subtle-foreground">{title}</div>
       )}
     </div>
   );

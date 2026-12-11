@@ -23,10 +23,10 @@ export function WorkDialog({ work: w, onClose }: WorkDialogProps) {
           <Remove work={w} onBack={() => setRemoving(false)} onDone={onClose} />
         ) : (
           <div className="flex flex-col gap-6">
-            <p className="text-[13px] text-fg-subtle">{m.works_folder({ folder: w.folder })}</p>
+            <p className="text-[13px] text-subtle-foreground">{m.works_folder({ folder: w.folder })}</p>
             <Rename work={w} />
             <Actions work={w} onImages={() => setImages(true)} />
-            <div className="flex justify-end border-t border-line-soft pt-5">
+            <div className="flex justify-end border-t border-border-soft pt-5">
               <Button variant="danger" onClick={() => setRemoving(true)}>
                 {m.works_remove()}
               </Button>
@@ -71,7 +71,7 @@ function Rename({ work: w }: { work: AdminWork }) {
             {m.works_rename_auto()}
           </Button>
         )}
-        {rename.isSuccess && <span className="self-center text-[13px] text-fg-subtle">{m.works_saved()}</span>}
+        {rename.isSuccess && <span className="self-center text-[13px] text-subtle-foreground">{m.works_saved()}</span>}
       </div>
     </form>
   );
@@ -120,7 +120,7 @@ function Actions({ work: w, onImages }: { work: AdminWork; onImages: () => void 
           onClick={() => forget.mutate(params)}
         />
       )}
-      {failed && <p className="text-[13px] text-accent">{errorMessage(failed)}</p>}
+      {failed && <p className="text-[13px] text-primary">{errorMessage(failed)}</p>}
     </div>
   );
 }
@@ -130,7 +130,7 @@ type RowProps = { label: string; hint: ReactNode; busy?: boolean; onClick: () =>
 function Row({ label, hint, busy, onClick }: RowProps) {
   return (
     <div className="flex items-center gap-4">
-      <span className="flex-1 text-[13px] text-fg-muted">{hint}</span>
+      <span className="flex-1 text-[13px] text-muted-foreground">{hint}</span>
       <Button size="sm" variant="outline" disabled={busy} onClick={onClick} className="w-32">
         {label}
       </Button>
@@ -155,8 +155,8 @@ function Remove({ work: w, onBack, onDone }: RemoveProps) {
       <Checkbox checked={deleteFiles} onCheckedChange={setDeleteFiles}>
         {m.works_remove_files({ folder: w.folder })}
       </Checkbox>
-      {deleteFiles && <p className="text-[13px] text-accent">{m.works_remove_files_warning()}</p>}
-      {remove.error && <p className="text-[13px] text-accent">{errorMessage(remove.error)}</p>}
+      {deleteFiles && <p className="text-[13px] text-primary">{m.works_remove_files_warning()}</p>}
+      {remove.error && <p className="text-[13px] text-primary">{errorMessage(remove.error)}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onBack}>
           {m.common_back()}

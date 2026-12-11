@@ -47,10 +47,12 @@ export function UpdateStatus() {
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-foreground">
         <span className="font-mono text-[13px]">{u.current}</span>
-        {u.update && !busy && <span className="text-accent">{m.settings_update_new({ version: u.latest })}</span>}
-        {u.managed && !u.update && u.latest && <span className="text-fg-subtle">{m.settings_update_latest()}</span>}
+        {u.update && !busy && <span className="text-primary">{m.settings_update_new({ version: u.latest })}</span>}
+        {u.managed && !u.update && u.latest && (
+          <span className="text-subtle-foreground">{m.settings_update_latest()}</span>
+        )}
         {u.update && u.url && (
           <a href={u.url} target="_blank" rel="noreferrer" className="text-[13px] underline underline-offset-4">
             {m.settings_update_notes()}
@@ -58,7 +60,7 @@ export function UpdateStatus() {
         )}
       </div>
       {u.managed && !busy && (
-        <div className="flex items-center gap-3 text-[13px] text-fg-subtle">
+        <div className="flex items-center gap-3 text-[13px] text-subtle-foreground">
           {u.checkedAt && <span>{m.settings_update_checked({ when: formatWhen(u.checkedAt) })}</span>}
           <Button variant="ghost" size="sm" disabled={check.isPending} onClick={() => check.mutate({})}>
             {check.isPending ? m.settings_update_checking() : m.settings_update_check()}
@@ -67,19 +69,19 @@ export function UpdateStatus() {
       )}
       {u.state === 'downloading' && (
         <>
-          <span className="text-fg">
+          <span className="text-foreground">
             {u.total > 0
               ? m.settings_update_downloading({ done: formatBytes(u.done), total: formatBytes(u.total) })
               : m.settings_update_downloading_size_unknown({ done: formatBytes(u.done) })}
           </span>
           {u.total > 0 && (
-            <progress className="h-1.5 w-full max-w-[320px] accent-primary" max={u.total} value={u.done} />
+            <progress className="h-1.5 w-full max-w-[320px] accent-foreground" max={u.total} value={u.done} />
           )}
         </>
       )}
       {u.state === 'waiting' && (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-fg">{m.settings_update_waiting({ count: u.active })}</span>
+          <span className="text-foreground">{m.settings_update_waiting({ count: u.active })}</span>
           <Button
             size="sm"
             variant="outline"
@@ -91,18 +93,18 @@ export function UpdateStatus() {
         </div>
       )}
       {u.state === 'restarting' && (
-        <p className={slow ? 'text-accent' : 'text-fg'}>
+        <p className={slow ? 'text-primary' : 'text-foreground'}>
           {slow ? m.settings_update_restart_slow() : m.settings_update_restarting()}
         </p>
       )}
-      {u.error && u.state === 'failed' && <p className="text-accent">{failureMessage(u.error)}</p>}
-      {failed && <p className="text-accent">{errorMessage(failed)}</p>}
+      {u.error && u.state === 'failed' && <p className="text-primary">{failureMessage(u.error)}</p>}
+      {failed && <p className="text-primary">{errorMessage(failed)}</p>}
       {u.update && !busy && (
         <>
           <Button size="sm" disabled={install.isPending} onClick={() => install.mutate({})}>
             {m.settings_update_install()}
           </Button>
-          <p className="text-[13px] text-fg-subtle">
+          <p className="text-[13px] text-subtle-foreground">
             {u.active > 0 ? m.settings_update_install_hint_busy({ count: u.active }) : m.settings_update_install_hint()}
             <InfoTip>{m.settings_update_install_more()}</InfoTip>
           </p>
@@ -151,7 +153,7 @@ function TokenEditor({ update: u, onSaved }: TokenEditorProps) {
   if (u.tokenSet && !u.tokenNeeded && !editing) {
     return (
       <div className="flex flex-col items-start gap-2.5">
-        <span className={u.tokenExpiring ? 'text-accent' : 'text-fg'}>
+        <span className={u.tokenExpiring ? 'text-primary' : 'text-foreground'}>
           {u.tokenExpires
             ? u.tokenExpiring
               ? m.settings_update_token_expiring({ date: formatDate(u.tokenExpires) })
@@ -160,7 +162,7 @@ function TokenEditor({ update: u, onSaved }: TokenEditorProps) {
         </span>
         {removing ? (
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[13px] text-fg-subtle">{m.settings_update_token_remove_confirm()}</span>
+            <span className="text-[13px] text-subtle-foreground">{m.settings_update_token_remove_confirm()}</span>
             <Button size="sm" variant="outline" onClick={() => setRemoving(false)}>
               {m.common_cancel()}
             </Button>
@@ -191,7 +193,9 @@ function TokenEditor({ update: u, onSaved }: TokenEditorProps) {
         save.mutate({ body: { token: token.trim() } });
       }}
     >
-      <p className="text-fg">{u.tokenSet ? m.settings_update_token_expired() : m.settings_update_token_needed()}</p>
+      <p className="text-foreground">
+        {u.tokenSet ? m.settings_update_token_expired() : m.settings_update_token_needed()}
+      </p>
       <a
         href={createTokenURL}
         target="_blank"

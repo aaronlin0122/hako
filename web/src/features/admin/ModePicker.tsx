@@ -74,8 +74,8 @@ export function ModePicker({
     return (
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">{m.mode_title()}</h2>
-        <p className="text-fg-muted">{m.mode_in_library()}</p>
-        <span className="font-mono text-[13px] text-fg">→ {target}/</span>
+        <p className="text-muted-foreground">{m.mode_in_library()}</p>
+        <span className="font-mono text-[13px] text-foreground">→ {target}/</span>
       </section>
     );
   }
@@ -94,30 +94,30 @@ export function ModePicker({
               aria-checked={on}
               onClick={() => onChange(o.value)}
               className={cn(
-                'flex cursor-pointer flex-col gap-2 rounded-lg border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-                on ? 'border-primary' : 'border-line hover:bg-hover',
+                'flex cursor-pointer flex-col gap-2 rounded-lg border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                on ? 'border-foreground' : 'border-border hover:bg-accent',
               )}
             >
               <span className="flex items-center gap-2.5">
                 <span
                   className={cn(
                     'grid size-4 place-items-center rounded-full border',
-                    on ? 'border-primary' : 'border-fg-faint',
+                    on ? 'border-foreground' : 'border-faint-foreground',
                   )}
                 >
-                  {on && <span className="size-2 rounded-full bg-primary" />}
+                  {on && <span className="size-2 rounded-full bg-foreground" />}
                 </span>
                 <span className="font-semibold">{o.label}</span>
-                <span className="ml-auto text-[13px] text-fg-subtle">{o.space}</span>
+                <span className="ml-auto text-[13px] text-subtle-foreground">{o.space}</span>
               </span>
-              <span className="text-[13px] leading-relaxed text-fg-muted">{o.desc}</span>
+              <span className="text-[13px] leading-relaxed text-muted-foreground">{o.desc}</span>
             </button>
           );
         })}
       </div>
-      <div className="flex flex-col gap-1 text-[13px] text-fg-muted">
-        <span className="font-mono text-fg">→ {target}/</span>
-        <span className={cn(mode === 'copy' && !enough && 'text-accent')}>
+      <div className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+        <span className="font-mono text-foreground">→ {target}/</span>
+        <span className={cn(mode === 'copy' && !enough && 'text-primary')}>
           {note}
           {mode === 'link' && <InfoTip>{m.mode_link_more()}</InfoTip>}
           {mode === 'move' && <InfoTip>{m.mode_move_more()}</InfoTip>}

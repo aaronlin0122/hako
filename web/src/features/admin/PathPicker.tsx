@@ -64,29 +64,33 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
           value={typed}
           placeholder={m.picker_places()}
           onChange={(e) => setTyped(e.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-md border border-line bg-bg px-3 font-mono text-[13px] outline-none placeholder:text-fg-faint focus:border-accent"
+          className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 font-mono text-[13px] outline-none placeholder:text-faint-foreground focus:border-primary"
         />
       </form>
 
-      <div className="h-[420px] overflow-y-auto rounded-lg border border-line">
+      <div className="h-[420px] overflow-y-auto rounded-lg border border-border">
         {listing.isError && (
-          <p role="alert" className="p-4 text-accent">
+          <p role="alert" className="p-4 text-primary">
             {errorMessage(listing.error)}
           </p>
         )}
-        {listing.isPending && <p className="p-4 text-fg-subtle">{m.common_loading()}</p>}
+        {listing.isPending && <p className="p-4 text-subtle-foreground">{m.common_loading()}</p>}
         {data && !folder && (
           <ul>
             {data.places.map((p) => (
               <li key={p.path}>
                 <Row icon="folder" onOpen={() => go(p.path)} label={p.kind === 'library' ? m.picker_library() : p.path}>
-                  {p.kind === 'library' && <span className="font-mono text-[12.5px] text-fg-subtle">{p.path}</span>}
+                  {p.kind === 'library' && (
+                    <span className="font-mono text-[12.5px] text-subtle-foreground">{p.path}</span>
+                  )}
                 </Row>
               </li>
             ))}
           </ul>
         )}
-        {data && folder && data.entries.length === 0 && <p className="p-4 text-fg-subtle">{m.picker_empty()}</p>}
+        {data && folder && data.entries.length === 0 && (
+          <p className="p-4 text-subtle-foreground">{m.picker_empty()}</p>
+        )}
         {data && folder && (
           <ul>
             {data.entries.map((e) => (
@@ -99,7 +103,9 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
                   onOpen={() => (e.dir ? go(e.path) : choose(e.path))}
                   onSelect={e.dir ? undefined : () => setFile(e.path)}
                 >
-                  {!e.dir && <span className="text-[12.5px] text-fg-subtle tabular-nums">{formatBytes(e.size)}</span>}
+                  {!e.dir && (
+                    <span className="text-[12.5px] text-subtle-foreground tabular-nums">{formatBytes(e.size)}</span>
+                  )}
                 </Row>
               </li>
             ))}
@@ -108,7 +114,7 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-fg-subtle">{file || folder}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-subtle-foreground">{file || folder}</span>
         <Button variant="ghost" onClick={onClose}>
           {m.common_cancel()}
         </Button>
@@ -140,8 +146,8 @@ function Row({ icon, label, disabled, selected, onOpen, onSelect, children }: Ro
       onClick={onSelect ?? onOpen}
       onDoubleClick={onSelect ? onOpen : undefined}
       className={cn(
-        'flex w-full cursor-pointer items-center gap-3 border-b border-line-soft px-3 py-2 text-left hover:bg-hover disabled:cursor-default disabled:text-fg-faint disabled:hover:bg-transparent',
-        selected && 'bg-hover',
+        'flex w-full cursor-pointer items-center gap-3 border-b border-border-soft px-3 py-2 text-left hover:bg-accent disabled:cursor-default disabled:text-faint-foreground disabled:hover:bg-transparent',
+        selected && 'bg-accent',
       )}
     >
       <svg
@@ -152,7 +158,7 @@ function Row({ icon, label, disabled, selected, onOpen, onSelect, children }: Ro
         stroke="currentColor"
         strokeWidth="1.8"
         aria-hidden
-        className="shrink-0 text-fg-subtle"
+        className="shrink-0 text-subtle-foreground"
       >
         {icon === 'folder' ? (
           <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h9A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />

@@ -32,10 +32,10 @@ export function SecuritySection() {
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-xl font-semibold">{m.security_title()}</h2>
-      <dl className="grid grid-cols-[120px_1fr] gap-y-3 text-fg-muted">
+      <dl className="grid grid-cols-[120px_1fr] gap-y-3 text-muted-foreground">
         <dt>{m.security_password()}</dt>
         <dd>
-          <Link to="/account" className="text-fg underline underline-offset-4">
+          <Link to="/account" className="text-foreground underline underline-offset-4">
             {m.security_password_link()}
           </Link>
         </dd>
@@ -45,7 +45,7 @@ export function SecuritySection() {
         </dd>
         <dt>{m.security_activity()}</dt>
         <dd>
-          <Link to="/admin/activity" className="text-fg underline underline-offset-4">
+          <Link to="/admin/activity" className="text-foreground underline underline-offset-4">
             {m.security_activity_link()}
           </Link>
         </dd>
@@ -56,18 +56,20 @@ export function SecuritySection() {
             <InfoTip>{m.security_locks_more()}</InfoTip>
           </span>
           {locks.length === 0 ? (
-            <span className="text-fg-subtle">{m.security_no_locks()}</span>
+            <span className="text-subtle-foreground">{m.security_no_locks()}</span>
           ) : (
             <ul className="flex flex-col">
               {locks.map((l) => (
                 <li
                   key={`${l.kind}:${l.value}`}
-                  className="flex items-center gap-3 border-b border-line-soft py-2 last:border-b-0"
+                  className="flex items-center gap-3 border-b border-border-soft py-2 last:border-b-0"
                 >
-                  <span className="flex-1 text-fg">
+                  <span className="flex-1 text-foreground">
                     {l.kind === 'ip' ? m.security_lock_ip() : m.security_lock_account()}{' '}
                     <span className="font-mono text-[13px] break-all">{l.value}</span>
-                    <span className="text-fg-subtle">{m.security_lock_until({ when: formatWhen(l.until) })}</span>
+                    <span className="text-subtle-foreground">
+                      {m.security_lock_until({ when: formatWhen(l.until) })}
+                    </span>
                   </span>
                   <Button
                     size="sm"
@@ -82,7 +84,7 @@ export function SecuritySection() {
             </ul>
           )}
           {lift.isError && (
-            <span role="alert" className="text-accent">
+            <span role="alert" className="text-primary">
               {errorMessage(lift.error)}
             </span>
           )}
@@ -108,7 +110,7 @@ function Lifetimes() {
         <InfoTip>{m.security_lifetime_more()}</InfoTip>
       </span>
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] text-fg-subtle">{m.security_friend()}</span>
+        <span className="text-[13px] text-subtle-foreground">{m.security_friend()}</span>
         <Pills
           label={m.security_friend_lifetime()}
           options={friendDays}
@@ -117,7 +119,7 @@ function Lifetimes() {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] text-fg-subtle">{m.security_admin()}</span>
+        <span className="text-[13px] text-subtle-foreground">{m.security_admin()}</span>
         <Pills
           label={m.security_admin_lifetime()}
           options={adminDays}
@@ -126,7 +128,7 @@ function Lifetimes() {
         />
       </div>
       {save.isError && (
-        <span role="alert" className="text-accent">
+        <span role="alert" className="text-primary">
           {errorMessage(save.error)}
         </span>
       )}

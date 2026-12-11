@@ -64,7 +64,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
           </div>
         )}
         {save.isError && (
-          <p role="alert" className="text-accent">
+          <p role="alert" className="text-primary">
             {errorMessage(save.error)}
           </p>
         )}
@@ -78,11 +78,11 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
         </div>
       </form>
 
-      <section className="flex flex-col gap-3 border-t border-line-soft pt-5">
+      <section className="flex flex-col gap-3 border-t border-border-soft pt-5">
         <h3 className="font-medium">{m.user_forgot()}</h3>
         {reset.data ? (
           <>
-            <p className="text-fg-muted">
+            <p className="text-muted-foreground">
               {m.user_reset_intro({ name: user.displayName, when: formatWhen(reset.data.expiresAt) })}
             </p>
             <input
@@ -90,7 +90,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
               value={resetLink}
               aria-label={m.user_reset_link()}
               onFocus={(e) => e.target.select()}
-              className="h-11 rounded-lg border border-line bg-surface px-3 font-mono text-[13px]"
+              className="h-11 rounded-lg border border-border bg-muted px-3 font-mono text-[13px]"
             />
             <HomeOnlyNote show={homeOnly} />
             <Button
@@ -104,7 +104,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
           </>
         ) : (
           <div className="flex items-center gap-3">
-            <span className="flex-1 text-fg-muted">{m.user_reset_explain()}</span>
+            <span className="flex-1 text-muted-foreground">{m.user_reset_explain()}</span>
             <Button
               variant="outline"
               disabled={reset.isPending}
@@ -115,7 +115,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
           </div>
         )}
         {reset.isError && (
-          <p role="alert" className="text-accent">
+          <p role="alert" className="text-primary">
             {errorMessage(reset.error)}
           </p>
         )}

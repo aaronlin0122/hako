@@ -52,7 +52,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
     <div className="flex max-w-[880px] flex-col gap-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{m.admin_tab_resources()}</h1>
-        <p className="text-fg-subtle">{m.resource_import_intro()}</p>
+        <p className="text-subtle-foreground">{m.resource_import_intro()}</p>
       </div>
       <div className="flex flex-col items-start gap-2">
         <div className="flex w-full items-center gap-3">
@@ -61,9 +61,9 @@ export function ResourceImportPage({ source: initialSource, category = 'software
           </Button>
           {source && <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{source}</span>}
         </div>
-        {preview.isPending && <p className="text-fg-subtle">{m.common_loading()}</p>}
+        {preview.isPending && <p className="text-subtle-foreground">{m.common_loading()}</p>}
         {preview.isError && (
-          <p role="alert" className="text-accent">
+          <p role="alert" className="text-primary">
             {errorMessage(preview.error)}
           </p>
         )}
@@ -81,7 +81,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
       />
       {p && (
         <>
-          <p className="text-fg-muted">
+          <p className="text-muted-foreground">
             {m.resource_import_found({ count: p.fileCount, size: formatBytes(p.totalBytes) })}
           </p>
           <ModePicker
@@ -123,7 +123,7 @@ function Progress({ resourceId, jobId, onAgain }: { resourceId: number; jobId: n
             : m.resource_import_running()}
       </p>
       <div className="flex flex-col gap-2">
-        <div className="flex justify-between text-fg-muted">
+        <div className="flex justify-between text-muted-foreground">
           <span>{m.progress_placing()}</span>
           <span className="tabular-nums">
             {status === 'done'
@@ -136,7 +136,7 @@ function Progress({ resourceId, jobId, onAgain }: { resourceId: number; jobId: n
         <ProgressBar label={m.common_import_progress()} value={status === 'done' ? 1 : total > 0 ? done / total : 0} />
       </div>
       {job.data?.error && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-primary">
           {failureMessage(job.data.error)}
         </p>
       )}

@@ -43,7 +43,7 @@ export function SettingsPage() {
             <li key={s.id}>
               <a
                 href={`#${s.id}`}
-                className="block rounded-full px-3 py-1.5 text-fg-muted hover:bg-hover hover:text-fg"
+                className="block rounded-full px-3 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 {s.label()}
               </a>
@@ -72,7 +72,7 @@ export function SettingsPage() {
         </div>
         <section id="system" className={cn(panel, 'flex flex-col gap-2')}>
           <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-fg-muted md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-muted-foreground md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
             <dt>{m.settings_version()}</dt>
             <dd>
               <UpdateStatus />
@@ -133,24 +133,24 @@ function FFmpegStatus() {
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-foreground">
         {state}
         {ffmpeg.update && ffmpeg.state !== 'downloading' && (
-          <span className="text-accent">{m.settings_ffmpeg_new_build()}</span>
+          <span className="text-primary">{m.settings_ffmpeg_new_build()}</span>
         )}
       </div>
       {ffmpeg.state === 'downloading' && ffmpeg.total > 0 && (
-        <progress className="h-1.5 w-full max-w-[320px] accent-primary" max={ffmpeg.total} value={ffmpeg.done} />
+        <progress className="h-1.5 w-full max-w-[320px] accent-foreground" max={ffmpeg.total} value={ffmpeg.done} />
       )}
-      {ffmpeg.error && ffmpeg.state === 'failed' && <p className="text-accent">{failureMessage(ffmpeg.error)}</p>}
-      {update.isError && <p className="text-accent">{errorMessage(update.error)}</p>}
+      {ffmpeg.error && ffmpeg.state === 'failed' && <p className="text-primary">{failureMessage(ffmpeg.error)}</p>}
+      {update.isError && <p className="text-primary">{errorMessage(update.error)}</p>}
       {canInstall && (
         <Button size="sm" disabled={update.isPending} onClick={() => update.mutate({})}>
           {ffmpeg.update ? m.settings_ffmpeg_update() : m.settings_ffmpeg_retry()}
         </Button>
       )}
       {ffmpeg.checkedAt && (
-        <p className="text-[13px] text-fg-subtle">
+        <p className="text-[13px] text-subtle-foreground">
           {m.settings_ffmpeg_checked({ when: formatWhen(ffmpeg.checkedAt) })}
         </p>
       )}
@@ -175,7 +175,7 @@ function LibrarySection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.settings_library()}</h2>
-        <p className="text-fg-subtle">{m.settings_library_intro()}</p>
+        <p className="text-subtle-foreground">{m.settings_library_intro()}</p>
       </div>
       <form
         className="flex flex-col gap-4"
@@ -192,11 +192,11 @@ function LibrarySection() {
           error={save.isError ? errorMessage(save.error) : undefined}
           hint={library.freeBytes > 0 ? m.settings_free({ size: formatBytes(library.freeBytes) }) : undefined}
         />
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-fg-muted md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-muted-foreground md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
           <dt>{m.nav_anime()}</dt>
-          <dd className="font-mono text-[13px] break-all text-fg">{library.animeDir}</dd>
+          <dd className="font-mono text-[13px] break-all text-foreground">{library.animeDir}</dd>
           <dt>{m.nav_resources()}</dt>
-          <dd className="font-mono text-[13px] break-all text-fg">{library.filesDir}</dd>
+          <dd className="font-mono text-[13px] break-all text-foreground">{library.filesDir}</dd>
         </dl>
         {changed && (
           <div className="flex gap-2">

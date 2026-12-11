@@ -8,62 +8,68 @@
  * only, never raw colours, so a restyle changes this file and nothing else.
  */
 :root {
-  --c-bg: #faf9f7;
-  --c-surface: #f1efeb;
-  --c-raised: #ffffff;
-  --c-hover: #ebe8e3;
-  --c-fg: #1c1b19;
-  --c-fg-muted: #4f4b45;
-  --c-fg-subtle: #706b63;
-  --c-fg-faint: #a9a399;
-  --c-line: #e3dfd8;
-  --c-line-soft: #eeebe6;
-  --c-primary: #1c1b19;
-  --c-on-primary: #ffffff;
-  --c-accent: #b83f1d;
-  --c-on-accent: #ffffff;
-  --c-ok: #3a7a4c;
+  --background: #faf9f7;
+  --muted: #f1efeb;
+  --card: #ffffff;
+  --accent: #ebe8e3;
+  --foreground: #1c1b19;
+  --muted-foreground: #4f4b45;
+  --subtle-foreground: #706b63;
+  --faint-foreground: #a9a399;
+  --border: #e3dfd8;
+  --border-soft: #eeebe6;
+  --primary: #b83f1d;
+  --primary-foreground: #ffffff;
+  --success: #3a7a4c;
   /* The avatar takes the accent's hue: a tint behind, a deep shade in front. */
-  --c-avatar: color-mix(in srgb, var(--c-accent) 16%, var(--c-raised));
-  --c-on-avatar: color-mix(in srgb, var(--c-accent) 80%, var(--c-fg));
-  --c-danger-bg: #fbe9e3;
-  --c-shadow: 28 20 12;
+  --avatar: color-mix(in srgb, var(--primary) 16%, var(--card));
+  --on-avatar: color-mix(in srgb, var(--primary) 80%, var(--foreground));
+  --destructive-muted: #fbe9e3;
+  --shadow-rgb: 28 20 12;
   /* The player is dark in both themes. */
-  --c-player-bg: #0b0b0c;
-  --c-player-panel: #18181a;
-  --c-player-fg: #ededec;
-  --c-player-muted: #a3a3a0;
-  --c-player-line: #333333;
-  --c-player-accent: #ff7148;
+  --player-bg: #0b0b0c;
+  --player-panel: #18181a;
+  --player-fg: #ededec;
+  --player-muted: #a3a3a0;
+  --player-line: #333333;
+  --player-accent: #ff7148;
   /* QR codes stay dark on light in both themes, so every phone can scan them. */
-  --c-qr-bg: #ffffff;
-  --c-qr-fg: #000000;
+  --qr-bg: #ffffff;
+  --qr-fg: #000000;
   /* Shade over pictures and video, and what sits on it, in both themes. */
-  --c-scrim: #000000;
-  --c-on-scrim: #ffffff;
+  --scrim: #000000;
+  --on-scrim: #ffffff;
+  /* The rest of shadcn/ui's names, drawn from the ones above. */
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --destructive: var(--primary);
+  --input: var(--border);
+  --ring: var(--primary);
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --c-bg: #0f1013;
-  --c-surface: #181a1e;
-  --c-raised: #1c1e23;
-  --c-hover: #24272d;
-  --c-fg: #efede9;
-  --c-fg-muted: #bdb9b2;
-  --c-fg-subtle: #8e8a84;
-  --c-fg-faint: #5e5b57;
-  --c-line: #2b2e34;
-  --c-line-soft: #212329;
-  --c-primary: #f3f1ec;
-  --c-on-primary: #121212;
-  --c-accent: #ff7148;
-  --c-on-accent: #1a0c06;
-  --c-ok: #7cc192;
-  --c-avatar: color-mix(in srgb, var(--c-accent) 20%, var(--c-bg));
-  --c-on-avatar: var(--c-accent);
-  --c-danger-bg: #3a201a;
-  --c-shadow: 0 0 0;
+  --background: #0f1013;
+  --muted: #181a1e;
+  --card: #1c1e23;
+  --accent: #24272d;
+  --foreground: #efede9;
+  --muted-foreground: #bdb9b2;
+  --subtle-foreground: #8e8a84;
+  --faint-foreground: #5e5b57;
+  --border: #2b2e34;
+  --border-soft: #212329;
+  --primary: #ff7148;
+  --primary-foreground: #1a0c06;
+  --success: #7cc192;
+  --avatar: color-mix(in srgb, var(--primary) 20%, var(--background));
+  --on-avatar: var(--primary);
+  --destructive-muted: #3a201a;
+  --shadow-rgb: 0 0 0;
   color-scheme: dark;
 }
 
@@ -74,73 +80,80 @@
  * can show one that is not in force.
  */
 [data-accent='vermilion'] {
-  --c-accent: #b83f1d;
-  --c-player-accent: #ff7148;
+  --primary: #b83f1d;
+  --player-accent: #ff7148;
 }
 [data-accent='blue'] {
-  --c-accent: #2456c2;
-  --c-player-accent: #6ea8ff;
+  --primary: #2456c2;
+  --player-accent: #6ea8ff;
 }
 [data-accent='teal'] {
-  --c-accent: #0c7369;
-  --c-player-accent: #3ccfb9;
+  --primary: #0c7369;
+  --player-accent: #3ccfb9;
 }
 [data-accent='purple'] {
-  --c-accent: #6d43c2;
-  --c-player-accent: #b39cff;
+  --primary: #6d43c2;
+  --player-accent: #b39cff;
 }
 [data-accent='pink'] {
-  --c-accent: #b82c69;
-  --c-player-accent: #ff80b3;
+  --primary: #b82c69;
+  --player-accent: #ff80b3;
 }
 [data-theme='dark'][data-accent],
 [data-theme='dark'] [data-accent] {
-  --c-accent: var(--c-player-accent);
-  --c-on-accent: #121212;
+  --primary: var(--player-accent);
+  --primary-foreground: #121212;
 }
 
 @theme inline {
   --font-sans: Inter, 'Noto Sans TC', 'Microsoft JhengHei UI', 'PingFang TC', system-ui, sans-serif;
   --font-mono: ui-monospace, Consolas, 'Cascadia Mono', monospace;
 
-  --color-bg: var(--c-bg);
-  --color-surface: var(--c-surface);
-  --color-raised: var(--c-raised);
-  --color-hover: var(--c-hover);
-  --color-fg: var(--c-fg);
-  --color-fg-muted: var(--c-fg-muted);
-  --color-fg-subtle: var(--c-fg-subtle);
-  --color-fg-faint: var(--c-fg-faint);
-  --color-line: var(--c-line);
-  --color-line-soft: var(--c-line-soft);
-  --color-primary: var(--c-primary);
-  --color-on-primary: var(--c-on-primary);
-  --color-accent: var(--c-accent);
-  --color-on-accent: var(--c-on-accent);
-  --color-ok: var(--c-ok);
-  --color-avatar: var(--c-avatar);
-  --color-on-avatar: var(--c-on-avatar);
-  --color-danger-bg: var(--c-danger-bg);
-  --color-player-bg: var(--c-player-bg);
-  --color-player-panel: var(--c-player-panel);
-  --color-player-fg: var(--c-player-fg);
-  --color-player-muted: var(--c-player-muted);
-  --color-player-line: var(--c-player-line);
-  --color-player-accent: var(--c-player-accent);
-  --color-qr-bg: var(--c-qr-bg);
-  --color-qr-fg: var(--c-qr-fg);
-  --color-scrim: var(--c-scrim);
-  --color-on-scrim: var(--c-on-scrim);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-faint-foreground: var(--faint-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-border: var(--border);
+  --color-border-soft: var(--border-soft);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-avatar: var(--avatar);
+  --color-on-avatar: var(--on-avatar);
+  --color-player-bg: var(--player-bg);
+  --color-player-panel: var(--player-panel);
+  --color-player-fg: var(--player-fg);
+  --color-player-muted: var(--player-muted);
+  --color-player-line: var(--player-line);
+  --color-player-accent: var(--player-accent);
+  --color-qr-bg: var(--qr-bg);
+  --color-qr-fg: var(--qr-fg);
+  --color-scrim: var(--scrim);
+  --color-on-scrim: var(--on-scrim);
 
-  --shadow-card: 0 1px 2px rgb(var(--c-shadow) / 0.06), 0 8px 24px -12px rgb(var(--c-shadow) / 0.18);
-  --shadow-lift: 0 2px 4px rgb(var(--c-shadow) / 0.08), 0 18px 40px -16px rgb(var(--c-shadow) / 0.35);
+  --shadow-card: 0 1px 2px rgb(var(--shadow-rgb) / 0.06), 0 8px 24px -12px rgb(var(--shadow-rgb) / 0.18);
+  --shadow-lift: 0 2px 4px rgb(var(--shadow-rgb) / 0.08), 0 18px 40px -16px rgb(var(--shadow-rgb) / 0.35);
 }
 
 @layer base {
   html {
-    @apply bg-bg font-sans text-[14px] text-fg antialiased;
+    @apply bg-background font-sans text-[14px] text-foreground antialiased;
   }
   ::selection {
-    @apply bg-accent/20;
+    @apply bg-primary/20;
   }
 }

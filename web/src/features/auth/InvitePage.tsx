@@ -116,7 +116,7 @@ export function InvitePage({ token }: { token: string }) {
           )}
         </form.Field>
         {submitError && (
-          <p role="alert" className="text-accent">
+          <p role="alert" className="text-primary">
             {submitError}
           </p>
         )}

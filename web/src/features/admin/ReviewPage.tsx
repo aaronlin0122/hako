@@ -20,15 +20,15 @@ export function ReviewPage() {
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-1 flex-col gap-1">
             <h1 className="text-xl font-semibold">{m.admin_tab_review()}</h1>
-            <p className="text-fg-subtle">{m.review_intro()}</p>
+            <p className="text-subtle-foreground">{m.review_intro()}</p>
           </div>
-          <span className="text-fg-muted">
+          <span className="text-muted-foreground">
             {m.review_staging({ size: formatBytes(data.stagingBytes) })}
             {data.freeBytes > 0 && m.review_free({ size: formatBytes(data.freeBytes) })}
           </span>
         </div>
         {data.pending.length === 0 ? (
-          <p className="py-8 text-fg-subtle">{m.review_empty()}</p>
+          <p className="py-8 text-subtle-foreground">{m.review_empty()}</p>
         ) : (
           <ul className="flex flex-col gap-4">
             {data.pending.map((r) => (
@@ -66,19 +66,19 @@ function Pending({ r }: { r: ReviewItem }) {
   const error = approve.error ?? reject.error;
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-line p-5">
+    <li className="flex flex-col gap-3 rounded-lg border border-border p-5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <Link to="/resources/$id" params={{ id: r.id }} className="text-[17px] font-semibold hover:underline">
           {r.title}
         </Link>
-        <span className="text-[13px] text-fg-subtle">
+        <span className="text-[13px] text-subtle-foreground">
           {r.creatorName} · {formatWhen(r.updatedAt)} · {categoryLabel(r.category)} ·{' '}
           {m.resource_file_count({ count: r.fileCount })} · {formatBytes(r.sizeBytes)}
         </span>
       </div>
-      {r.note && <p className="rounded-md bg-surface px-3 py-2 text-fg-muted">「{r.note}」</p>}
+      {r.note && <p className="rounded-md bg-muted px-3 py-2 text-muted-foreground">「{r.note}」</p>}
       <details>
-        <summary className="cursor-pointer text-fg-muted">{m.review_preview()}</summary>
+        <summary className="cursor-pointer text-muted-foreground">{m.review_preview()}</summary>
         <ul className="flex flex-col pt-2">
           {r.files.map((f) => (
             <li key={f.id} className="flex gap-4 py-1 text-[13px]">
@@ -89,7 +89,7 @@ function Pending({ r }: { r: ReviewItem }) {
               >
                 <FilePath name={f.name} />
               </a>
-              <span className="text-fg-subtle tabular-nums">{formatBytes(f.size)}</span>
+              <span className="text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
             </li>
           ))}
         </ul>
@@ -130,7 +130,7 @@ function Pending({ r }: { r: ReviewItem }) {
         </div>
       )}
       {error && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-primary">
           {errorMessage(error)}
         </p>
       )}
@@ -144,16 +144,16 @@ function Decided({ r }: { r: ResourceCard }) {
     <li className="flex items-center gap-4 px-4 py-3">
       <span className="min-w-0 flex-1 truncate">
         {r.title}
-        <span className="text-fg-subtle"> · {r.creatorName}</span>
+        <span className="text-subtle-foreground"> · {r.creatorName}</span>
       </span>
-      <span className={r.status === 'rejected' ? 'text-accent' : 'text-ok'}>
+      <span className={r.status === 'rejected' ? 'text-primary' : 'text-success'}>
         {r.status === 'rejected'
           ? r.rejectReason
             ? m.review_rejected_reason({ reason: r.rejectReason })
             : m.review_rejected()
           : m.review_approved()}
       </span>
-      {r.reviewedAt && <span className="text-fg-subtle">{formatWhen(r.reviewedAt)}</span>}
+      {r.reviewedAt && <span className="text-subtle-foreground">{formatWhen(r.reviewedAt)}</span>}
       <Button
         size="sm"
         variant="ghost"
@@ -163,7 +163,7 @@ function Decided({ r }: { r: ResourceCard }) {
         {m.review_undo()}
       </Button>
       {undo.isError && (
-        <span role="alert" className="text-accent">
+        <span role="alert" className="text-primary">
           {errorMessage(undo.error)}
         </span>
       )}

@@ -49,13 +49,13 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
     <Dialog open={open} onClose={close} title={create.data ? m.invite_link() : m.users_invite()}>
       {create.data ? (
         <>
-          <p className="text-fg-muted">{m.invite_link_intro()}</p>
+          <p className="text-muted-foreground">{m.invite_link_intro()}</p>
           <input
             readOnly
             value={link}
             aria-label={m.invite_link()}
             onFocus={(e) => e.target.select()}
-            className="h-11 rounded-lg border border-line bg-surface px-3 font-mono text-[13px]"
+            className="h-11 rounded-lg border border-border bg-muted px-3 font-mono text-[13px]"
           />
           <HomeOnlyNote show={homeOnly} />
           <div className="flex justify-end gap-2">
@@ -104,7 +104,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
             </div>
           )}
           {create.isError && (
-            <p role="alert" className="text-accent">
+            <p role="alert" className="text-primary">
               {errorMessage(create.error)}
             </p>
           )}

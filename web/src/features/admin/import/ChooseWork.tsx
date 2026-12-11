@@ -45,18 +45,18 @@ export function ChooseWork({
         </Button>
       </form>
 
-      {results.isFetching && <p className="text-fg-subtle">{m.common_searching()}</p>}
+      {results.isFetching && <p className="text-subtle-foreground">{m.common_searching()}</p>}
       {results.isError && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-primary">
           {errorMessage(results.error)}
         </p>
       )}
-      {results.data?.length === 0 && <p className="text-fg-subtle">{m.import_search_empty({ query })}</p>}
+      {results.data?.length === 0 && <p className="text-subtle-foreground">{m.import_search_empty({ query })}</p>}
       {results.data && results.data.length > 0 && (
         <ul className="flex flex-col">
           {results.data.map((r) => (
-            <li key={r.id} className="flex items-center gap-4 border-b border-line-soft py-3">
-              <div className="h-[72px] w-12 shrink-0 overflow-hidden rounded bg-surface">
+            <li key={r.id} className="flex items-center gap-4 border-b border-border-soft py-3">
+              <div className="h-[72px] w-12 shrink-0 overflow-hidden rounded bg-muted">
                 {r.imageUrl && (
                   <img
                     src={r.imageUrl}
@@ -69,7 +69,7 @@ export function ChooseWork({
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="font-medium">{r.title}</span>
-                <span className="truncate text-[13px] text-fg-subtle">
+                <span className="truncate text-[13px] text-subtle-foreground">
                   {[
                     r.platform,
                     formatMonth(r.airDate),

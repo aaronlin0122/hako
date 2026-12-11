@@ -42,7 +42,10 @@ export function OverviewPage() {
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline gap-4">
             <h2 className="flex-1 text-lg font-semibold">{m.overview_running()}</h2>
-            <Link to="/admin/tasks" className="text-[13px] text-fg-muted underline underline-offset-4 hover:text-fg">
+            <Link
+              to="/admin/tasks"
+              className="text-[13px] text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            >
               {m.overview_all_tasks()}
             </Link>
           </div>
@@ -65,21 +68,21 @@ function WatchingNow() {
     <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
         <h2 className="text-lg font-semibold">{m.overview_watching()}</h2>
-        <p className="text-[13px] text-fg-subtle">{m.overview_watching_hint()}</p>
+        <p className="text-[13px] text-subtle-foreground">{m.overview_watching_hint()}</p>
       </div>
       <ul className={cardList}>
         {data.items.map((w) => (
           <li key={`${w.userId}-${w.workId}-${w.number}`} className="flex items-center gap-3 px-4 py-3">
-            <span className="size-2 shrink-0 animate-pulse rounded-full bg-ok" aria-hidden />
+            <span className="size-2 shrink-0 animate-pulse rounded-full bg-success" aria-hidden />
             <span className="font-medium">{w.user}</span>
             <Link
               to="/works/$workId"
               params={{ workId: w.workId }}
-              className="min-w-0 flex-1 truncate text-fg-muted hover:text-fg hover:underline"
+              className="min-w-0 flex-1 truncate text-muted-foreground hover:text-foreground hover:underline"
             >
               {w.title} · {formatEpisode(w.number)}
             </Link>
-            <span className="shrink-0 text-[13px] text-fg-subtle tabular-nums">
+            <span className="shrink-0 text-[13px] text-subtle-foreground tabular-nums">
               {formatClock(w.position)} / {formatClock(w.duration)}
             </span>
           </li>
@@ -151,11 +154,11 @@ function Stat({
       {...link}
       className={`${card} shadow-card flex flex-col gap-1 p-4 transition hover:-translate-y-0.5 hover:shadow-lift`}
     >
-      <span className="text-[13px] text-fg-subtle">{label}</span>
+      <span className="text-[13px] text-subtle-foreground">{label}</span>
       <span className={small ? 'text-lg font-semibold' : 'text-[28px] leading-tight font-bold tabular-nums'}>
         {value}
       </span>
-      {hint && <span className="text-[12px] text-fg-subtle">{hint}</span>}
+      {hint && <span className="text-[12px] text-subtle-foreground">{hint}</span>}
     </Link>
   );
 }
@@ -166,7 +169,7 @@ function Action({ icon, label, ...link }: LinkProps & { icon: ReactNode; label: 
       {...link}
       className={`${card} shadow-card flex items-center gap-3 p-4 font-medium transition hover:-translate-y-0.5 hover:shadow-lift`}
     >
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/12 text-accent">{icon}</span>
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary">{icon}</span>
       {label}
     </Link>
   );

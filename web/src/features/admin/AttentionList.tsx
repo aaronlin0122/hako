@@ -35,7 +35,7 @@ function attentionText(a: Attention): ReactNode {
 }
 
 function AttentionAction({ item }: { item: Attention }) {
-  const cls = 'shrink-0 text-[13px] text-fg underline underline-offset-4';
+  const cls = 'shrink-0 text-[13px] text-foreground underline underline-offset-4';
   switch (item.kind) {
     case 'reviews_waiting':
       return (
@@ -68,18 +68,18 @@ function AttentionAction({ item }: { item: Attention }) {
 export function AttentionList({ items }: { items: Attention[] }) {
   if (items.length === 0) {
     return (
-      <p className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-4 py-3.5 text-fg-muted">
-        <IconCheck className="text-accent" />
+      <p className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 text-muted-foreground">
+        <IconCheck className="text-primary" />
         {m.attention_none()}
       </p>
     );
   }
   return (
-    <ul className="flex flex-col divide-y divide-line-soft overflow-hidden rounded-2xl border border-accent/30 bg-raised">
+    <ul className="flex flex-col divide-y divide-border-soft overflow-hidden rounded-2xl border border-primary/30 bg-card">
       {items.map((a) => (
         <li key={a.kind} className="flex items-center gap-4 px-4 py-3.5">
-          <span className="size-2 shrink-0 rounded-full bg-accent" aria-hidden />
-          <span className="flex-1 text-fg">{attentionText(a)}</span>
+          <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
+          <span className="flex-1 text-foreground">{attentionText(a)}</span>
           <AttentionAction item={a} />
         </li>
       ))}

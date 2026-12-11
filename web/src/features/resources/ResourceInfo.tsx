@@ -12,7 +12,7 @@ export function Facts({ rows }: { rows: [string, ReactNode][] }) {
     <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-fg-subtle">{k}</dt>
+          <dt className="text-subtle-foreground">{k}</dt>
           <dd>{v}</dd>
         </div>
       ))}
@@ -42,7 +42,7 @@ export function FileList({ files, href, actions }: FileListProps) {
         <h2 className="text-lg font-semibold">
           {m.resource_files()}
           {files.length > 0 && (
-            <span className="ml-2 text-base font-normal text-fg-subtle tabular-nums">{files.length}</span>
+            <span className="ml-2 text-base font-normal text-subtle-foreground tabular-nums">{files.length}</span>
           )}
         </h2>
         <span className="flex-1" />
@@ -53,14 +53,14 @@ export function FileList({ files, href, actions }: FileListProps) {
             onChange={(e) => setFilter(e.target.value)}
             placeholder={m.resource_files_filter()}
             aria-label={m.resource_files_filter()}
-            className="h-9 w-full rounded-xl border border-line bg-raised px-3 outline-none focus:border-accent sm:w-56"
+            className="h-9 w-full rounded-xl border border-border bg-card px-3 outline-none focus:border-primary sm:w-56"
           />
         )}
       </div>
       {files.length === 0 ? (
-        <p className="text-fg-subtle">{m.resource_no_files()}</p>
+        <p className="text-subtle-foreground">{m.resource_no_files()}</p>
       ) : shown.length === 0 ? (
-        <p className="text-fg-subtle">{m.resource_files_none_match()}</p>
+        <p className="text-subtle-foreground">{m.resource_files_none_match()}</p>
       ) : (
         <ul className={cardList}>
           {shown.map((f) => (
@@ -68,7 +68,7 @@ export function FileList({ files, href, actions }: FileListProps) {
               <span className="min-w-0 flex-1 break-all">
                 <FilePath name={f.name} />
               </span>
-              <span className="text-[13px] text-fg-subtle tabular-nums">{formatBytes(f.size)}</span>
+              <span className="text-[13px] text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
               <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                 {m.resource_download()}
               </a>
@@ -86,7 +86,7 @@ export function Description({ text }: { text: string }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-semibold">{m.resource_description()}</h2>
-      <p className="leading-relaxed whitespace-pre-wrap text-fg-muted">{text}</p>
+      <p className="leading-relaxed whitespace-pre-wrap text-muted-foreground">{text}</p>
     </section>
   );
 }

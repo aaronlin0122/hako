@@ -16,23 +16,23 @@ export function SharesSection() {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-xl font-semibold">{m.settings_shares_title()}</h2>
-      <p className="text-fg-muted">{m.settings_shares_hint()}</p>
+      <p className="text-muted-foreground">{m.settings_shares_hint()}</p>
       {links.data &&
         (links.data.length === 0 ? (
-          <p className="text-fg-muted">{m.settings_shares_none()}</p>
+          <p className="text-muted-foreground">{m.settings_shares_none()}</p>
         ) : (
           <ul className="flex flex-col">
             {links.data.map((l) => (
-              <li key={l.id} className="flex items-center gap-3 border-b border-line-soft py-2.5 last:border-b-0">
+              <li key={l.id} className="flex items-center gap-3 border-b border-border-soft py-2.5 last:border-b-0">
                 <div className="flex min-w-0 flex-1 flex-col">
                   <Link
                     to="/resources/$id"
                     params={{ id: l.resourceId }}
-                    className="truncate font-medium hover:text-primary"
+                    className="truncate font-medium hover:text-foreground"
                   >
                     {l.title || m.settings_shares_no_title()}
                   </Link>
-                  <span className="text-sm text-fg-muted">
+                  <span className="text-sm text-muted-foreground">
                     {m.settings_shares_by({ name: l.createdBy || m.settings_shares_gone() })} ·{' '}
                     {l.expiresAt ? m.share_link_expires({ date: formatDate(l.expiresAt) }) : m.share_expiry_never()}
                     {l.hasPassword ? m.share_link_has_password() : ''}
@@ -50,7 +50,7 @@ export function SharesSection() {
             ))}
           </ul>
         ))}
-      {revoke.isError && <p className="text-accent">{errorMessage(revoke.error)}</p>}
+      {revoke.isError && <p className="text-primary">{errorMessage(revoke.error)}</p>}
     </section>
   );
 }

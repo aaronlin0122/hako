@@ -12,7 +12,7 @@ function Badge({ count, urgent }: { count: number; urgent?: boolean }) {
     <span
       className={cn(
         'ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums',
-        urgent ? 'bg-accent text-on-accent' : 'bg-hover text-fg-muted',
+        urgent ? 'bg-primary text-primary-foreground' : 'bg-accent text-muted-foreground',
       )}
     >
       {count}
@@ -22,14 +22,16 @@ function Badge({ count, urgent }: { count: number; urgent?: boolean }) {
 
 // One look for the sidebar on wide screens and the chips on phones.
 const place = cn(
-  'flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 whitespace-nowrap text-fg-muted hover:bg-hover hover:text-fg',
-  'data-[status=active]:bg-primary data-[status=active]:text-on-primary',
-  'lg:rounded-lg lg:px-3 lg:py-2 lg:data-[status=active]:bg-surface lg:data-[status=active]:font-semibold lg:data-[status=active]:text-fg',
+  'flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground',
+  'data-[status=active]:bg-foreground data-[status=active]:text-background',
+  'lg:rounded-lg lg:px-3 lg:py-2 lg:data-[status=active]:bg-muted lg:data-[status=active]:font-semibold lg:data-[status=active]:text-foreground',
 );
 
 function Group({ label }: { label: string }) {
   return (
-    <span className="hidden px-3 pt-5 pb-1 text-[12px] font-medium tracking-wide text-fg-subtle lg:block">{label}</span>
+    <span className="hidden px-3 pt-5 pb-1 text-[12px] font-medium tracking-wide text-subtle-foreground lg:block">
+      {label}
+    </span>
   );
 }
 

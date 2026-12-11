@@ -31,7 +31,7 @@ export function NetworkSection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.network_title()}</h2>
-        <p className="text-fg-subtle">
+        <p className="text-subtle-foreground">
           {m.network_intro()}
           <InfoTip>{m.network_more()}</InfoTip>
         </p>
@@ -68,17 +68,17 @@ export function NetworkSection() {
         )}
       </form>
 
-      <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
+      <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-muted-foreground">
         <dt>{m.network_port()}</dt>
-        <dd className={cn(network.listenError ? 'text-accent' : 'text-fg')}>
+        <dd className={cn(network.listenError ? 'text-primary' : 'text-foreground')}>
           {network.listenError ? failureMessage(network.listenError) : m.network_port_open()}
         </dd>
         <dt>{m.network_cert()}</dt>
-        <dd className="text-fg">
+        <dd className="text-foreground">
           <CertStatus network={network} />
         </dd>
         <dt>{m.network_admin()}</dt>
-        <dd className="text-fg">{m.network_admin_rule()}</dd>
+        <dd className="text-foreground">{m.network_admin_rule()}</dd>
       </dl>
 
       {network.host && (
@@ -87,12 +87,12 @@ export function NetworkSection() {
             {test.isPending ? m.network_testing() : m.network_test()}
           </Button>
           {test.isError && (
-            <p role="alert" className="text-accent">
+            <p role="alert" className="text-primary">
               {errorMessage(test.error)}
             </p>
           )}
           {test.data && (
-            <ul className="flex flex-col gap-1.5 rounded-lg bg-surface px-4 py-3 text-fg-muted">
+            <ul className="flex flex-col gap-1.5 rounded-lg bg-muted px-4 py-3 text-muted-foreground">
               <li>
                 {test.data.resolveError
                   ? m.network_not_found({ host: network.host, error: test.data.resolveError })
@@ -102,12 +102,12 @@ export function NetworkSection() {
                     })}
               </li>
               {!test.data.resolveError && (
-                <li className={test.data.reached ? 'text-ok' : 'text-accent'}>
+                <li className={test.data.reached ? 'text-success' : 'text-primary'}>
                   {test.data.reached ? m.network_reached() : m.network_unreachable({ error: test.data.connectError })}
                 </li>
               )}
               {!test.data.reached && !test.data.resolveError && (
-                <li className="text-[13px] text-fg-subtle">{m.network_hairpin()}</li>
+                <li className="text-[13px] text-subtle-foreground">{m.network_hairpin()}</li>
               )}
             </ul>
           )}
@@ -120,18 +120,18 @@ export function NetworkSection() {
 type Network = components['schemas']['Network'];
 
 function CertStatus({ network }: { network: Network }) {
-  if (!network.host) return <span className="text-fg-muted">{m.network_no_host()}</span>;
+  if (!network.host) return <span className="text-muted-foreground">{m.network_no_host()}</span>;
   if (network.certExpires) {
     return (
       <span>
         {m.network_cert_valid({ date: formatDate(network.certExpires), days: daysUntil(network.certExpires) })}
-        {network.certIssuer && <span className="text-fg-subtle"> · {network.certIssuer}</span>}
+        {network.certIssuer && <span className="text-subtle-foreground"> · {network.certIssuer}</span>}
       </span>
     );
   }
   if (network.lastError) {
     return (
-      <span className="text-accent">
+      <span className="text-primary">
         {m.network_cert_failed({
           when: network.lastErrorAt ? formatWhen(network.lastErrorAt) : '',
           error: network.lastError,
@@ -139,6 +139,6 @@ function CertStatus({ network }: { network: Network }) {
       </span>
     );
   }
-  if (network.listenError) return <span className="text-fg-muted">{m.network_cert_no_port()}</span>;
-  return <span className="text-fg-muted">{m.network_cert_pending()}</span>;
+  if (network.listenError) return <span className="text-muted-foreground">{m.network_cert_no_port()}</span>;
+  return <span className="text-muted-foreground">{m.network_cert_pending()}</span>;
 }

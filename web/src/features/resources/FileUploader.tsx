@@ -119,10 +119,10 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
         }}
         className={cn(
           'flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-8 text-center',
-          dragging ? 'border-fg bg-hover' : 'border-line',
+          dragging ? 'border-foreground bg-accent' : 'border-border',
         )}
       >
-        <span className="text-fg-muted">{m.upload_drop_here()}</span>
+        <span className="text-muted-foreground">{m.upload_drop_here()}</span>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => filesInput.current?.click()}>
             {m.upload_pick_files()}
@@ -150,16 +150,16 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
             e.target.value = '';
           }}
         />
-        <span className="text-[13px] text-fg-subtle">{m.upload_resume_hint()}</span>
+        <span className="text-[13px] text-subtle-foreground">{m.upload_resume_hint()}</span>
         {skipped > 0 && (
-          <span role="status" className="text-[13px] text-fg-muted">
+          <span role="status" className="text-[13px] text-muted-foreground">
             {m.upload_skipped({ count: skipped })}
           </span>
         )}
       </div>
       {items.length > 1 && (
         <div className="flex items-center gap-3">
-          <p className="flex-1 text-[13px] text-fg-muted tabular-nums">
+          <p className="flex-1 text-[13px] text-muted-foreground tabular-nums">
             {m.upload_summary({
               done: items.filter((it) => it.state === 'done').length,
               count: items.length,
@@ -177,10 +177,10 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
       {items.length > 0 && (
         <ul className="flex flex-col">
           {items.map((it) => (
-            <li key={it.key} className="flex flex-col gap-1.5 border-b border-line-soft py-2.5">
+            <li key={it.key} className="flex flex-col gap-1.5 border-b border-border-soft py-2.5">
               <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 truncate">{it.name}</span>
-                <span className="text-[13px] text-fg-subtle tabular-nums">
+                <span className="text-[13px] text-subtle-foreground tabular-nums">
                   {it.state === 'done'
                     ? m.common_done()
                     : it.state === 'waiting'
@@ -197,7 +197,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
                 <ProgressBar label={m.upload_progress()} value={it.file.size > 0 ? it.sent / it.file.size : 0} />
               )}
               {it.error && (
-                <span role="alert" className="text-[13px] text-accent">
+                <span role="alert" className="text-[13px] text-primary">
                   {it.error}
                 </span>
               )}

@@ -24,7 +24,7 @@ export function TwoFactorSection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.twofactor_title()}</h2>
-        <p className="text-fg-subtle">
+        <p className="text-subtle-foreground">
           {m.twofactor_intro()}
           <InfoTip>{m.twofactor_more()}</InfoTip>
         </p>
@@ -40,8 +40,8 @@ export function TwoFactorSection() {
       ) : st.enabled ? (
         <div className="flex flex-col gap-3">
           <p>
-            <span className="font-medium text-ok">{m.twofactor_on()}</span>
-            <span className="text-fg-muted">{m.twofactor_recovery_left({ count: st.recoveryLeft })}</span>
+            <span className="font-medium text-success">{m.twofactor_on()}</span>
+            <span className="text-muted-foreground">{m.twofactor_recovery_left({ count: st.recoveryLeft })}</span>
           </p>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setAsking('recovery')}>
@@ -87,7 +87,7 @@ function Setup({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
           {m.twofactor_enable()}
         </Button>
         {begin.isError && (
-          <span role="alert" className="text-accent">
+          <span role="alert" className="text-primary">
             {errorMessage(begin.error)}
           </span>
         )}
@@ -95,14 +95,16 @@ function Setup({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
     );
   }
   return (
-    <div className="flex flex-col gap-5 rounded-lg border border-line p-5">
+    <div className="flex flex-col gap-5 rounded-lg border border-border p-5">
       <div className="flex flex-wrap items-start gap-6">
         <QrCode text={begin.data.uri} label={m.twofactor_qr_label()} />
-        <ol className="flex min-w-[240px] flex-1 list-decimal flex-col gap-2 pl-5 text-fg-muted">
+        <ol className="flex min-w-[240px] flex-1 list-decimal flex-col gap-2 pl-5 text-muted-foreground">
           <li>{m.twofactor_step_open()}</li>
           <li>
             {m.twofactor_step_scan()}
-            <code className="mt-1.5 block font-mono text-[13px] break-all text-fg select-all">{begin.data.key}</code>
+            <code className="mt-1.5 block font-mono text-[13px] break-all text-foreground select-all">
+              {begin.data.key}
+            </code>
           </li>
           <li>{m.twofactor_step_code()}</li>
         </ol>
@@ -148,10 +150,10 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
     URL.revokeObjectURL(url);
   };
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-line p-5">
+    <div className="flex flex-col gap-4 rounded-lg border border-border p-5">
       <div className="flex flex-col gap-1">
         <span className="font-semibold">{m.twofactor_codes_title()}</span>
-        <span className="text-fg-muted">{m.twofactor_codes_intro()}</span>
+        <span className="text-muted-foreground">{m.twofactor_codes_intro()}</span>
       </div>
       <ul className="grid grid-cols-2 gap-x-8 gap-y-1.5 font-mono text-[15px] sm:grid-cols-[repeat(2,max-content)]">
         {codes.map((c) => (
@@ -204,7 +206,9 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled }: Password
           setPassword('');
         }}
       >
-        <p className="text-fg-muted">{action === 'disable' ? m.twofactor_disable_note() : m.twofactor_renew_note()}</p>
+        <p className="text-muted-foreground">
+          {action === 'disable' ? m.twofactor_disable_note() : m.twofactor_renew_note()}
+        </p>
         <Field
           label={m.field_current_password()}
           type="password"

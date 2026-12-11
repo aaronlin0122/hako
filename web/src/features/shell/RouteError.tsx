@@ -12,7 +12,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   return (
     <main className="mx-auto flex max-w-[560px] flex-col items-start gap-3 px-6 pt-24 pb-24">
       <h1 className="text-[28px] font-bold">{missing ? m.not_found_title() : m.route_error_title()}</h1>
-      <p className="text-fg-muted">{errorMessage(error)}</p>
+      <p className="text-muted-foreground">{errorMessage(error)}</p>
       <div className="mt-3 flex gap-2.5">
         {!missing && (
           <Button

@@ -3,7 +3,7 @@ export function FilePath({ name }: { name: string }) {
   const cut = name.lastIndexOf('/') + 1;
   return (
     <>
-      {cut > 0 && <span className="text-fg-subtle">{name.slice(0, cut)}</span>}
+      {cut > 0 && <span className="text-subtle-foreground">{name.slice(0, cut)}</span>}
       {name.slice(cut)}
     </>
   );

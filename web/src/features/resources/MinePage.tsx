@@ -21,13 +21,13 @@ export function MinePage() {
   const { data } = $api.useSuspenseQuery('get', '/resources/mine');
   return (
     <main className="mx-auto flex max-w-[880px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
-      <Link to="/resources" className="self-start text-[14px] text-fg-subtle hover:text-fg">
+      <Link to="/resources" className="self-start text-[14px] text-subtle-foreground hover:text-foreground">
         {m.back_to_resources()}
       </Link>
       <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
       {data.quotaBytes > 0 && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-line bg-raised p-4 shadow-card">
-          <div className="flex justify-between text-fg-muted">
+        <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-card">
+          <div className="flex justify-between text-muted-foreground">
             <span>{m.mine_quota()}</span>
             <span className="tabular-nums">
               {formatBytes(data.usedBytes)} / {formatBytes(data.quotaBytes)}
@@ -37,7 +37,7 @@ export function MinePage() {
         </div>
       )}
       {data.resources.length === 0 ? (
-        <p className="py-12 text-center text-fg-subtle">{m.mine_empty()}</p>
+        <p className="py-12 text-center text-subtle-foreground">{m.mine_empty()}</p>
       ) : (
         <ul className={cardList}>
           {data.resources.map((r) => (
@@ -60,27 +60,29 @@ function hoursLeft(updatedAt: string): number {
 function Row({ r }: { r: ResourceCard }) {
   return (
     <li>
-      <Link to="/resources/$id" params={{ id: r.id }} className="flex flex-col gap-1 px-4 py-3.5 hover:bg-hover">
+      <Link to="/resources/$id" params={{ id: r.id }} className="flex flex-col gap-1 px-4 py-3.5 hover:bg-accent">
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1 truncate font-medium">{r.title}</span>
           <span
             className={cn(
               'rounded-full px-2.5 py-0.5 text-[12.5px]',
-              r.status === 'rejected' ? 'bg-danger-bg text-accent' : 'bg-surface text-fg-muted',
+              r.status === 'rejected' ? 'bg-destructive-muted text-primary' : 'bg-muted text-muted-foreground',
             )}
           >
             {statusLabel[r.status]}
           </span>
         </div>
-        <span className="text-[13px] text-fg-subtle">
+        <span className="text-[13px] text-subtle-foreground">
           {categoryLabel(r.category)} · {formatBytes(r.sizeBytes)} · {m.resource_file_count({ count: r.fileCount })} ·{' '}
           {formatWhen(r.updatedAt)}
         </span>
         {r.status === 'draft' && (
-          <span className="text-[13px] text-fg-muted">{m.mine_draft_expires({ hours: hoursLeft(r.updatedAt) })}</span>
+          <span className="text-[13px] text-muted-foreground">
+            {m.mine_draft_expires({ hours: hoursLeft(r.updatedAt) })}
+          </span>
         )}
         {r.status === 'rejected' && r.rejectReason && (
-          <span className="text-[13px] text-accent">{m.mine_reason({ reason: r.rejectReason })}</span>
+          <span className="text-[13px] text-primary">{m.mine_reason({ reason: r.rejectReason })}</span>
         )}
       </Link>
     </li>

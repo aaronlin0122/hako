@@ -42,27 +42,27 @@ export function BackupStatus() {
     <div className="flex flex-col items-start gap-2">
       {b.dir ? (
         <>
-          <span className="font-mono text-[13px] break-all text-fg">{b.dir}</span>
-          <span className="text-fg">
+          <span className="font-mono text-[13px] break-all text-foreground">{b.dir}</span>
+          <span className="text-foreground">
             {newest
               ? m.settings_backup_last({ when: formatWhen(newest.at), count: b.copies.length })
               : m.settings_backup_none_yet()}
             <InfoTip>{m.settings_backup_more()}</InfoTip>
           </span>
-          {b.sameDisk && <p className="text-accent">{m.settings_backup_same_disk()}</p>}
-          {b.lowSpace && <p className="text-accent">{m.settings_backup_low_space({ free: formatBytes(b.free) })}</p>}
-          {b.lastError && <p className="text-accent">{failureMessage(b.lastError)}</p>}
+          {b.sameDisk && <p className="text-primary">{m.settings_backup_same_disk()}</p>}
+          {b.lowSpace && <p className="text-primary">{m.settings_backup_low_space({ free: formatBytes(b.free) })}</p>}
+          {b.lastError && <p className="text-primary">{failureMessage(b.lastError)}</p>}
         </>
       ) : (
-        <p className="text-fg">
+        <p className="text-foreground">
           {m.settings_backup_off()}
           <InfoTip>{m.settings_backup_more()}</InfoTip>
         </p>
       )}
-      {failed && <p className="text-accent">{errorMessage(failed)}</p>}
+      {failed && <p className="text-primary">{errorMessage(failed)}</p>}
       {stopping ? (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[13px] text-fg-subtle">{m.settings_backup_turn_off_confirm()}</span>
+          <span className="text-[13px] text-subtle-foreground">{m.settings_backup_turn_off_confirm()}</span>
           <Button size="sm" variant="outline" onClick={() => setStopping(false)}>
             {m.common_cancel()}
           </Button>
@@ -93,16 +93,16 @@ export function BackupStatus() {
       )}
       {b.dir && <ResourceMirror b={b} onSaved={set.onSuccess} />}
       {b.restored && (
-        <p className="text-[13px] break-all text-fg-subtle">
+        <p className="text-[13px] break-all text-subtle-foreground">
           {m.settings_backup_restored({ when: formatWhen(b.restored.at), aside: b.restored.aside })}
         </p>
       )}
       {b.restoreError && (
-        <p className="text-accent">{m.settings_backup_restore_failed({ reason: failureMessage(b.restoreError) })}</p>
+        <p className="text-primary">{m.settings_backup_restore_failed({ reason: failureMessage(b.restoreError) })}</p>
       )}
       {b.restorePending && <RestorePending />}
       {b.copies.length > 0 && !b.restorePending && (
-        <details className="text-[13px] text-fg-subtle">
+        <details className="text-[13px] text-subtle-foreground">
           <summary className="cursor-pointer">{m.settings_backup_list()}</summary>
           <ul className="mt-2 flex flex-col">
             {b.copies.map((c) => (
@@ -138,7 +138,7 @@ function RestorePending() {
   });
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <p className="text-accent">{m.settings_backup_restore_pending()}</p>
+      <p className="text-primary">{m.settings_backup_restore_pending()}</p>
       <Button size="sm" variant="ghost" disabled={cancel.isPending} onClick={() => cancel.mutate({})}>
         {m.common_cancel()}
       </Button>
@@ -191,7 +191,7 @@ function RestoreDialog({ copy, onClose }: RestoreDialogProps) {
       ) : (
         <>
           <p>{m.settings_backup_restore_explain({ when: formatWhen(copy.at) })}</p>
-          {restore.error && <p className="text-accent">{errorMessage(restore.error)}</p>}
+          {restore.error && <p className="text-primary">{errorMessage(restore.error)}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>
               {m.common_cancel()}
@@ -219,7 +219,7 @@ function ResourceMirror({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupI
       <Checkbox checked={r.on} disabled={toggle.isPending} onCheckedChange={(on) => toggle.mutate({ body: { on } })}>
         {m.settings_backup_resources()}
       </Checkbox>
-      <p className="pl-7.5 text-[13px] text-fg-subtle">
+      <p className="pl-7.5 text-[13px] text-subtle-foreground">
         {r.running
           ? m.settings_backup_resources_running()
           : r.on && r.synced
@@ -227,8 +227,8 @@ function ResourceMirror({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupI
             : m.settings_backup_resources_hint()}
         <InfoTip>{m.settings_backup_resources_more()}</InfoTip>
       </p>
-      {r.on && r.error && <p className="pl-7.5 text-accent">{failureMessage(r.error)}</p>}
-      {toggle.error && <p className="pl-7.5 text-accent">{errorMessage(toggle.error)}</p>}
+      {r.on && r.error && <p className="pl-7.5 text-primary">{failureMessage(r.error)}</p>}
+      {toggle.error && <p className="pl-7.5 text-primary">{errorMessage(toggle.error)}</p>}
     </div>
   );
 }

@@ -23,12 +23,12 @@ export function HomePage({ user }: { user: User }) {
       <main className={`${page} items-start gap-3 pt-20 pb-24`}>
         <h1 className="text-[28px] font-bold">{m.home_empty_title()}</h1>
         {user.role === 'admin' ? (
-          <p className="max-w-[560px] leading-relaxed text-fg-muted">
+          <p className="max-w-[560px] leading-relaxed text-muted-foreground">
             <ParaglideMessage
               message={m.home_empty_admin}
               markup={{
                 link: ({ children }) => (
-                  <Link to="/admin/anime/import" className="mx-1 text-accent underline underline-offset-4">
+                  <Link to="/admin/anime/import" className="mx-1 text-primary underline underline-offset-4">
                     {children}
                   </Link>
                 ),
@@ -36,7 +36,7 @@ export function HomePage({ user }: { user: User }) {
             />
           </p>
         ) : (
-          <p className="text-fg-muted">{m.home_empty_friend()}</p>
+          <p className="text-muted-foreground">{m.home_empty_friend()}</p>
         )}
       </main>
     );
@@ -96,7 +96,7 @@ function Shelf({ title, count, children }: { title: string; count: number; child
     <section className="flex flex-col gap-4">
       <div className="flex items-baseline gap-3">
         <h2 className="text-lg font-semibold">{title}</h2>
-        <span className="text-[13px] text-fg-subtle">{m.anime_work_count({ count })}</span>
+        <span className="text-[13px] text-subtle-foreground">{m.anime_work_count({ count })}</span>
       </div>
       <div className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] sm:gap-x-5">
         {children}
@@ -233,7 +233,7 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
       params={{ workId: item.work.id, episodeId: item.episode.id }}
       className="flex flex-col gap-2"
     >
-      <div className="relative aspect-video overflow-hidden rounded-xl bg-surface shadow-card">
+      <div className="relative aspect-video overflow-hidden rounded-xl bg-muted shadow-card">
         {image ? (
           <img
             src={image}
@@ -266,7 +266,7 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
         )}
       </div>
       <span className="truncate font-semibold">{item.work.title}</span>
-      <span className="-mt-1.5 text-[12px] text-fg-subtle">
+      <span className="-mt-1.5 text-[12px] text-subtle-foreground">
         {continueLabel(item.episode.number, item.position, item.duration)}
       </span>
     </Link>

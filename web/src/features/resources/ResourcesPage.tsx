@@ -50,7 +50,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           placeholder={m.resources_search_placeholder()}
           value={q}
           onChange={(e) => onSearch({ q: e.target.value })}
-          className="h-10 w-full rounded-full sm:w-64 sm:max-w-full border border-line bg-raised px-4 outline-none placeholder:text-fg-faint focus:border-accent"
+          className="h-10 w-full rounded-full sm:w-64 sm:max-w-full border border-border bg-card px-4 outline-none placeholder:text-faint-foreground focus:border-primary"
         />
         {canUpload && (
           <Link to="/resources/mine" className={buttonVariants({ variant: 'outline' })}>
@@ -67,7 +67,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
       {(list.data?.myPending ?? 0) > 0 && (
         <Link
           to="/resources/mine"
-          className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-fg hover:bg-accent/15"
+          className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-foreground hover:bg-primary/15"
         >
           {m.resources_my_pending({ count: list.data?.myPending ?? 0 })}
         </Link>
@@ -93,7 +93,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
               >
                 {c.label}
                 {c.count !== undefined && (
-                  <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-fg-subtle')}>
+                  <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-subtle-foreground')}>
                     {c.count}
                   </span>
                 )}
@@ -105,7 +105,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           aria-label={m.resources_sort()}
           value={sort}
           onChange={(e) => onSearch({ sort: e.target.value as ResourceSort })}
-          className="h-9 cursor-pointer rounded-full border border-line bg-raised px-3 text-[14px] outline-none focus:border-accent"
+          className="h-9 cursor-pointer rounded-full border border-border bg-card px-3 text-[14px] outline-none focus:border-primary"
         >
           {sorts.map((s) => (
             <option key={s.value} value={s.value}>
@@ -116,11 +116,11 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
       </div>
 
       {list.isError ? (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-primary">
           {m.resources_unreadable()}
         </p>
       ) : list.data && list.data.resources.length === 0 ? (
-        <p className="py-16 text-center text-fg-subtle">
+        <p className="py-16 text-center text-subtle-foreground">
           {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}
         </p>
       ) : (
@@ -152,12 +152,12 @@ function Card({ resource: r }: { resource: ResourceCard }) {
     <Link
       to="/resources/$id"
       params={{ id: r.id }}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-raised shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
     >
       <Cover src={coverURL(r)} category={r.category} className="rounded-none" />
       <div className="flex flex-col gap-1 p-4">
         <span className="line-clamp-2 font-semibold">{r.title}</span>
-        <span className="text-[13px] text-fg-subtle">{metaLine(r)}</span>
+        <span className="text-[13px] text-subtle-foreground">{metaLine(r)}</span>
       </div>
     </Link>
   );

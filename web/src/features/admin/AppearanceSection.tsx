@@ -25,7 +25,7 @@ export function AppearanceSection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{m.appearance_title()}</h2>
-        <p className="text-fg-subtle">
+        <p className="text-subtle-foreground">
           {m.appearance_intro()}
           <InfoTip>{m.appearance_more()}</InfoTip>
         </p>
@@ -42,14 +42,14 @@ export function AppearanceSection() {
               disabled={choose.isPending}
               onClick={() => choose.mutate({ body: { accent: a.value } })}
               className={cn(
-                'flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-                on ? 'border-fg' : 'border-line hover:bg-hover',
+                'flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                on ? 'border-foreground' : 'border-border hover:bg-accent',
               )}
             >
               {/* The swatch takes its colour from its own data-accent. */}
               <span
                 data-accent={a.value}
-                className="grid size-8 place-items-center rounded-full bg-accent text-on-accent"
+                className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground"
               >
                 {on && (
                   <svg
@@ -65,12 +65,14 @@ export function AppearanceSection() {
                   </svg>
                 )}
               </span>
-              <span className={cn('text-[13px]', on ? 'font-semibold text-fg' : 'text-fg-muted')}>{a.label()}</span>
+              <span className={cn('text-[13px]', on ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+                {a.label()}
+              </span>
             </button>
           );
         })}
       </div>
-      {choose.error && <p className="text-accent">{errorMessage(choose.error)}</p>}
+      {choose.error && <p className="text-primary">{errorMessage(choose.error)}</p>}
     </section>
   );
 }
