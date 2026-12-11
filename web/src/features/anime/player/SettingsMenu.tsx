@@ -1,4 +1,4 @@
-import { Menu, useQualityOptions } from '@videojs/react';
+import { Menu, usePlaybackRateOptions, useQualityOptions } from '@videojs/react';
 import type { ReactNode } from 'react';
 import { m } from '@/paraglide/messages';
 
@@ -15,10 +15,11 @@ type SettingsMenuProps = {
   onAudio: (value: string) => void;
 };
 
-/** Quality, subtitles and audio track, each a submenu of one gear button. */
+/** Quality, speed, subtitles and audio track, each a submenu of one gear button. */
 export function SettingsMenu({ subtitles, subtitle, onSubtitle, audio, audioValue, onAudio }: SettingsMenuProps) {
   const quality = useQualityOptions();
   const hasQuality = quality?.state.availability === 'available';
+  const speed = usePlaybackRateOptions({ formatRate: (rate) => (rate === 1 ? m.player_speed_normal() : `${rate}×`) });
   const subtitleChoices = [{ value: SUBTITLES_OFF, label: m.player_subtitles_off() }, ...subtitles];
 
   return (
@@ -38,7 +39,8 @@ export function SettingsMenu({ subtitles, subtitle, onSubtitle, audio, audioValu
         </svg>
       </Menu.Trigger>
       <Menu.Popup className="min-w-60 overflow-hidden rounded-lg bg-player-panel/95 p-1.5 text-sm text-player-fg shadow-lg backdrop-blur">
-        <Menu.Content className="flex flex-col">
+        {/* While a submenu is open it takes the whole popup. */}
+        <Menu.Content className="flex flex-col data-[child-open]:[&>[data-item]]:hidden">
           {hasQuality && (
             <Submenu
               title={m.player_quality()}
@@ -46,6 +48,15 @@ export function SettingsMenu({ subtitles, subtitle, onSubtitle, audio, audioValu
               valueLabel={quality.selectedLabel}
               choices={quality.options.map((o) => ({ value: o.value, label: o.label }))}
               onChange={quality.setValue}
+            />
+          )}
+          {speed && !speed.hidden && (
+            <Submenu
+              title={m.player_speed()}
+              value={speed.value}
+              valueLabel={speed.selectedLabel}
+              choices={speed.options.map((o) => ({ value: o.value, label: o.label }))}
+              onChange={speed.setValue}
             />
           )}
           {subtitles.length > 0 && (

@@ -5,10 +5,13 @@ import {
   FullscreenButton,
   Hotkey,
   I18nProvider,
+  MuteButton,
   PlayButton,
+  SeekButton,
   Slider,
   Time,
   TimeSlider,
+  VolumeSlider,
 } from '@videojs/react';
 import '@videojs/react/i18n/locales/zh-TW/register';
 import { HlsJsVideo } from '@videojs/react/media/hlsjs-video';
@@ -31,6 +34,10 @@ type PlayerStageProps = {
   onPause: () => void;
   onEnded: () => void;
 };
+
+// Most TV anime open with a 90-second song; 85 seconds lands just after it
+// on most shows without eating the first line.
+const SKIP_OPENING = 85;
 
 // hls.js assumes 500 kbps until it has measured; friends watch over the LAN
 // or Tailscale, so start high and let it step down when the link is slow.
@@ -139,10 +146,55 @@ export function PlayerStage({
                   )}
                 />
                 {nextButton}
+                <div className="group/volume hidden items-center md:flex">
+                  <MuteButton
+                    className={button}
+                    render={(props, state) => (
+                      <button {...props} aria-label={state.muted ? m.player_unmute() : m.player_mute()}>
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          aria-hidden
+                        >
+                          <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" />
+                          {state.muted || state.volumeLevel === 'off' ? (
+                            <path d="m16 9 5 6M21 9l-5 6" />
+                          ) : (
+                            <>
+                              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                              {state.volumeLevel === 'high' && <path d="M18.5 5.5a9 9 0 0 1 0 13" />}
+                            </>
+                          )}
+                        </svg>
+                      </button>
+                    )}
+                  />
+                  <VolumeSlider.Root
+                    aria-label={m.player_volume()}
+                    className="relative flex h-4 w-0 cursor-pointer items-center opacity-0 transition-all group-focus-within/volume:mr-2 group-focus-within/volume:w-20 group-focus-within/volume:opacity-100 group-hover/volume:mr-2 group-hover/volume:w-20 group-hover/volume:opacity-100"
+                  >
+                    <VolumeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-white/20">
+                      <VolumeSlider.Fill className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-player-fg" />
+                    </VolumeSlider.Track>
+                    <VolumeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-fg" />
+                  </VolumeSlider.Root>
+                </div>
                 <span className="ml-1 tabular-nums">
                   <Time.Value type="current" /> / <Time.Value type="duration" />
                 </span>
                 <span className="flex-1" />
+                <SeekButton
+                  seconds={SKIP_OPENING}
+                  className="h-8 cursor-pointer rounded-full border border-white/25 px-3 text-sm hover:bg-white/10"
+                  aria-label={m.player_skip_opening({ seconds: SKIP_OPENING })}
+                  title={m.player_skip_opening({ seconds: SKIP_OPENING })}
+                >
+                  {m.player_skip_seconds({ seconds: SKIP_OPENING })}
+                </SeekButton>
                 <SettingsMenu
                   subtitles={playback.subtitles.map((s) => ({ value: s.id, label: subtitleLabel(s) }))}
                   subtitle={subtitle}
@@ -175,6 +227,10 @@ export function PlayerStage({
           <Hotkey keys="k" action="togglePaused" target="document" />
           <Hotkey keys="ArrowLeft" action="seekStep" value={-10} target="document" />
           <Hotkey keys="ArrowRight" action="seekStep" value={10} target="document" />
+          <Hotkey keys="ArrowUp" action="volumeStep" value={0.1} target="document" />
+          <Hotkey keys="ArrowDown" action="volumeStep" value={-0.1} target="document" />
+          <Hotkey keys="m" action="toggleMuted" target="document" />
+          <Hotkey keys="s" action="seekStep" value={SKIP_OPENING} target="document" />
           <Hotkey keys="f" action="toggleFullscreen" target="document" />
         </Container>
       </VideoPlayer>

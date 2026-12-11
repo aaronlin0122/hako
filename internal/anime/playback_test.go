@@ -86,4 +86,13 @@ func TestAnalysisSkipsBrokenFiles(t *testing.T) {
 	if failedAt() == 0 {
 		t.Fatal("a changed file was not read again")
 	}
+
+	// The player is told the file cannot be read, not that the server failed.
+	var episode int64
+	if err := f.db.QueryRow(`SELECT id FROM episodes`).Scan(&episode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Playback(ctx, episode); !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("playback of a broken file: %v", err)
+	}
 }

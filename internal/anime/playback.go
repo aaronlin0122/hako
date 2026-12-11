@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -27,6 +28,9 @@ var (
 	ErrNoSuchTrack   = apperr.New(apperr.NotFound, "no_such_track")
 	ErrNoSuchVariant = apperr.New(apperr.NotFound, "no_such_variant")
 	ErrNotReady      = apperr.New(apperr.NotFound, "previews_not_ready")
+	// ErrUnreadable is an episode file ffprobe cannot read: cut short,
+	// broken, or not a video.
+	ErrUnreadable = apperr.New(apperr.Conflict, "episode_unreadable")
 	// ErrAnalysisFailed ends an analysis job in which some files could not be read.
 	ErrAnalysisFailed = apperr.New(apperr.Internal, "analysis_failed")
 )
@@ -141,6 +145,10 @@ func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, e
 		return nil, media.ErrNoFFmpeg
 	}
 	info, err := s.tools().Probe(ctx, f.video)
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
+		slog.Warn("episode file unreadable", "episode", f.id, "err", err)
+		return nil, ErrUnreadable
+	}
 	if err != nil {
 		return nil, err
 	}
