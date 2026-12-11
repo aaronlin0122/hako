@@ -219,9 +219,9 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
               <TimeSlider.Root className="group/slider relative flex h-4 cursor-pointer items-center">
                 <TimeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-on-scrim/20 transition-[height] group-hover/slider:h-1.5">
                   <TimeSlider.Buffer className="absolute inset-y-0 left-0 w-(--media-slider-buffer) bg-on-scrim/30" />
-                  <TimeSlider.Fill className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-accent" />
+                  <TimeSlider.Fill className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-player-accent" />
                 </TimeSlider.Track>
-                <TimeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-accent opacity-0 group-hover/slider:opacity-100" />
+                <TimeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-accent opacity-0 group-hover/slider:opacity-100" />
                 {playback.storyboard && (
                   <Slider.Thumbnail.Root className="pointer-events-none absolute bottom-6 left-(--media-slider-pointer) hidden -translate-x-1/2 overflow-hidden rounded border border-on-scrim/20 group-hover/slider:block">
                     <Slider.Thumbnail.Image />
@@ -297,9 +297,16 @@ export function PlayerStage({ episodeId, playback, startAt, onNext, onProgress, 
                   onClick={() => skipOpening(videoRef.current, opening)}
                   className="h-8 shrink-0 cursor-pointer rounded-full border border-on-scrim/25 px-3 text-sm whitespace-nowrap hover:bg-on-scrim/10"
                   title={inOpening ? undefined : m.player_skip_opening({ seconds: SKIP_OPENING })}
-                  aria-label={inOpening ? undefined : m.player_skip_opening({ seconds: SKIP_OPENING })}
                 >
-                  {inOpening ? m.player_skip_intro() : m.player_skip_seconds({ seconds: SKIP_OPENING })}
+                  {inOpening ? (
+                    m.player_skip_intro()
+                  ) : (
+                    <>
+                      {/* Read as "skip the opening +85 s": the visible words stay in the name. */}
+                      <span className="sr-only">{m.player_skip_intro()} </span>
+                      {m.player_skip_seconds({ seconds: SKIP_OPENING })}
+                    </>
+                  )}
                 </button>
                 <SettingsMenu
                   subtitles={playback.subtitles.map((s) => ({ value: s.id, label: subtitleLabel(s) }))}

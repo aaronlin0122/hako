@@ -166,7 +166,7 @@ function Submenu({ title, value, valueLabel, choices, onChange }: SubmenuProps) 
         <Menu.RadioGroup value={value} onValueChange={onChange} aria-label={title} className="flex flex-col">
           {choices.map((c) => (
             <Menu.RadioItem key={c.value} value={c.value} className={itemClass}>
-              <span className="w-4 text-accent">
+              <span className="w-4 text-player-accent">
                 <Menu.ItemIndicator checked={c.value === value} forceMount>
                   {c.value === value ? '✓' : ''}
                 </Menu.ItemIndicator>

@@ -155,7 +155,9 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
                   e.id === episodeId && 'bg-on-scrim/10',
                 )}
               >
-                <span className={cn('w-8 tabular-nums', e.id === episodeId ? 'text-accent' : 'text-player-muted')}>
+                <span
+                  className={cn('w-8 tabular-nums', e.id === episodeId ? 'text-player-accent' : 'text-player-muted')}
+                >
                   {Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : e.number}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{e.title || formatEpisode(e.number)}</span>
@@ -181,7 +183,7 @@ type PlayerShellProps = {
 function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, children }: PlayerShellProps) {
   return (
     <div className="flex min-h-screen flex-col bg-player-bg text-player-fg">
-      <div className="flex h-[52px] items-center justify-between gap-3 px-4">
+      <header className="flex h-[52px] items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             to="/works/$workId"
@@ -202,7 +204,7 @@ function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, childr
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </Link>
-          <span className="truncate font-semibold">{title}</span>
+          <h1 className="truncate font-semibold">{title}</h1>
           <span className="text-player-muted">{subtitle}</span>
         </div>
         {onTogglePanel && (
@@ -214,8 +216,8 @@ function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, childr
             {panelOpen ? m.player_hide_episodes() : m.anime_episode_list()}
           </button>
         )}
-      </div>
-      {children}
+      </header>
+      <main className="flex flex-1 flex-col">{children}</main>
     </div>
   );
 }

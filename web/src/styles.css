@@ -31,6 +31,7 @@
   --c-player-fg: #ededec;
   --c-player-muted: #a3a3a0;
   --c-player-line: #333333;
+  --c-player-accent: #ff7148;
   /* QR codes stay dark on light in both themes, so every phone can scan them. */
   --c-qr-bg: #ffffff;
   --c-qr-fg: #000000;
@@ -92,6 +93,7 @@
   --color-player-fg: var(--c-player-fg);
   --color-player-muted: var(--c-player-muted);
   --color-player-line: var(--c-player-line);
+  --color-player-accent: var(--c-player-accent);
   --color-qr-bg: var(--c-qr-bg);
   --color-qr-fg: var(--c-qr-fg);
   --color-scrim: var(--c-scrim);
