@@ -1,4 +1,5 @@
 import { Logo } from '@/components/ui/logo';
+import { useTitle } from '@/components/ui/use-title';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { $api, errorMessage } from '@/api/client';
@@ -13,6 +14,7 @@ import { m } from '@/paraglide/messages';
 /** What someone without an account sees through a share link. */
 export function SharePage({ token }: { token: string }) {
   const share = $api.useQuery('get', '/s/{token}', { params: { path: { token } } });
+  useTitle(share.data?.resource?.title);
   const base = `/api/s/${encodeURIComponent(token)}`;
 
   if (share.isPending) return <Shell>{null}</Shell>;

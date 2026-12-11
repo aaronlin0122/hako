@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useTitle } from '@/components/ui/use-title';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { $api, api, errorMessage } from '@/api/client';
@@ -18,6 +19,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const episode = work.episodes.find((e) => e.id === episodeId);
+  useTitle(episode && formatEpisode(episode.number), work.title);
   const playable = work.episodes.filter((e) => e.available);
   const at = playable.findIndex((e) => e.id === episodeId);
   const next = playable[at + 1];

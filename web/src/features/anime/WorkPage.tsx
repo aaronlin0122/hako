@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { useTitle } from '@/components/ui/use-title';
 import { useState } from 'react';
 import { $api, type Episode } from '@/api/client';
 import { IconCheck, IconPlay } from '@/components/ui/icons';
@@ -17,6 +18,7 @@ type WorkPageProps = { workId: number; canEdit: boolean };
 /** The work under its backdrop, then its episodes as cards. */
 export function WorkPage({ workId, canEdit }: WorkPageProps) {
   const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
+  useTitle(work.title);
   const total = Math.max(work.total, work.episodes.length);
   const finished = work.episodes.filter((e) => e.finished).length;
   const first = work.episodes.find((e) => e.available);

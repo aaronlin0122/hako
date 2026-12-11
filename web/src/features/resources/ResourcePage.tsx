@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useTitle } from '@/components/ui/use-title';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { $api, errorMessage, type ResourceDetail, type User } from '@/api/client';
@@ -18,6 +19,7 @@ const detailQuery = (id: number) => $api.queryOptions('get', '/resources/{id}', 
 /** One resource: cover, facts, downloads, and for its uploader the files and status. */
 export function ResourcePage({ id, user }: { id: number; user: User }) {
   const { data: r } = useSuspenseQuery(detailQuery(id));
+  useTitle(r.title);
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
   const base = `/api/resources/${r.id}`;

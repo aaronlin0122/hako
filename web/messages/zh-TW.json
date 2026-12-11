@@ -2,6 +2,8 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "api_connection_failed": "連線失敗（{status}）",
   "api_unreachable": "連不上 hako，請確認它還在執行",
+  "common_page_title": "{title} · hako",
+  "common_title_separator": " · ",
   "common_close": "關閉",
   "format_today": "今天 {time}",
   "format_yesterday": "昨天 {time}",
