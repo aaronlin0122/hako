@@ -3,6 +3,7 @@ import {
   Container,
   Controls,
   FullscreenButton,
+  Gesture,
   Hotkey,
   I18nProvider,
   MuteButton,
@@ -227,6 +228,14 @@ export function PlayerStage({
             </Controls.Content>
           </Controls.Root>
 
+          {/* A click pauses and a double click goes full screen; on a phone a tap
+              shows the controls and a double tap on either side skips 10 seconds. */}
+          <Gesture type="tap" pointer="mouse" action="togglePaused" />
+          <Gesture type="doubletap" pointer="mouse" action="toggleFullscreen" />
+          <Gesture type="tap" pointer="touch" action="toggleControls" />
+          <Gesture type="doubletap" pointer="touch" region="left" action="seekStep" value={-10} />
+          <Gesture type="doubletap" pointer="touch" region="center" action="togglePaused" />
+          <Gesture type="doubletap" pointer="touch" region="right" action="seekStep" value={10} />
           <Hotkey keys="Space" action="togglePaused" target="document" />
           <Hotkey keys="k" action="togglePaused" target="document" />
           <Hotkey keys="ArrowLeft" action="seekStep" value={-10} target="document" />
