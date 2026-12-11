@@ -75,7 +75,7 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           cat > notes.md <<EOF
-          hako downloads ffmpeg.exe and ffprobe.exe next to hako.exe by itself on first start (GPL builds from https://github.com/BtbN/FFmpeg-Builds), and offers newer builds in 設定 → 系統.
+          hako downloads ffmpeg.exe and ffprobe.exe next to hako.exe by itself on first start (GPL builds from https://github.com/BtbN/FFmpeg-Builds), and offers newer builds in 設定 → 系統. Running as the Windows service, hako 0.7.0 and later also install their own updates from there, with one click.
           EOF
           gh release create "$TAG" --target "$SHA" hako.exe checksums.txt \
             --notes-file notes.md --generate-notes

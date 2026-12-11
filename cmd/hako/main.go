@@ -20,6 +20,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/config"
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/tray"
+	"github.com/aaronlin0122/hako/internal/update"
 	"github.com/aaronlin0122/hako/internal/winsvc"
 )
 
@@ -33,7 +34,7 @@ const usage = `hako %s
                                               在前景執行網站
   hako service install [--data …] [--addr …] [--https-addr …]
                                               安裝成 Windows 服務（需系統管理員）
-  hako service uninstall|start|stop           管理 Windows 服務
+  hako service uninstall|start|stop|restart   管理 Windows 服務
   hako tray [--addr …]                        顯示系統匣圖示
   hako two-factor off 帳號 [--data …]         關掉這個帳號的兩步驟驗證（手機和復原碼都不見時）
   hako openapi                                輸出 API 的 OpenAPI 文件
@@ -118,7 +119,7 @@ func serve(cfg config.Config) error {
 
 func serviceCmd(args []string) error {
 	if len(args) == 0 {
-		return errors.New("service needs one of: install, uninstall, start, stop")
+		return errors.New("service needs one of: install, uninstall, start, stop, restart")
 	}
 	switch args[0] {
 	case "install":
@@ -143,9 +144,32 @@ func serviceCmd(args []string) error {
 		return winsvc.Start()
 	case "stop":
 		return winsvc.Stop()
+	case "restart":
+		return restartCmd(args[1:])
 	default:
 		return fmt.Errorf("unknown service command %q", args[0])
 	}
+}
+
+// restartCmd restarts the service. An update runs it from the new hako.exe
+// with --previous, the file it replaced, to be put back if the new one does
+// not start.
+func restartCmd(args []string) error {
+	fs := flag.NewFlagSet("service restart", flag.ContinueOnError)
+	previous := fs.String("previous", "", "更新前的 hako.exe；新版本啟動不了時換回它")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *previous == "" {
+		return winsvc.Restart(nil)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return winsvc.Restart(func() error {
+		return errors.Join(os.Rename(exe, update.FailedName(exe)), os.Rename(*previous, exe))
+	})
 }
 
 // twoFactorCmd turns two-step verification off for an account, for an

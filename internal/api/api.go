@@ -25,6 +25,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
 	"github.com/aaronlin0122/hako/internal/tmdb"
+	"github.com/aaronlin0122/hako/internal/update"
 )
 
 // Deps are the services the API calls into.
@@ -40,7 +41,9 @@ type Deps struct {
 	Public    *publicnet.Service
 	TMDB      *tmdb.Client
 	// FFmpeg is nil where hako does not manage ffmpeg itself.
-	FFmpeg  *ffmpeg.Manager
+	FFmpeg *ffmpeg.Manager
+	// Update is nil where hako does not update itself (outside Windows).
+	Update  *update.Manager
 	Version string
 }
 
@@ -84,6 +87,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerPasskeys()
 	s.registerNetwork()
 	s.registerFFmpeg()
+	s.registerUpdate()
 	s.registerBrowse()
 	s.registerTMDB()
 	s.registerWorkImages()

@@ -32,6 +32,8 @@ import (
 	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
 	"github.com/aaronlin0122/hako/internal/tmdb"
+	"github.com/aaronlin0122/hako/internal/update"
+	"github.com/aaronlin0122/hako/internal/winsvc"
 	"github.com/aaronlin0122/hako/web"
 )
 
@@ -91,11 +93,22 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	// On Windows hako keeps ffmpeg next to hako.exe itself. Elsewhere it
 	// uses what is installed.
 	var ffmpegMgr *ffmpeg.Manager
+	var updater *update.Manager
 	if runtime.GOOS == "windows" {
 		exe, err := os.Executable()
 		if err != nil {
 			return err
 		}
+		// hako updates itself only as the service, which can be restarted
+		// on the new file; run by hand it only says that one is out.
+		updateOpts := update.Options{Current: version, Exe: exe}
+		if isService, _ := winsvc.IsService(); isService {
+			updateOpts.Restart = func(previous string) error {
+				return winsvc.Detach(exe, "service", "restart", "--previous", previous)
+			}
+		}
+		updater = update.New(updateOpts)
+		background.Go(func() { updater.Run(bgCtx) })
 		ffmpegMgr = ffmpeg.New(ffmpeg.Options{Dir: filepath.Dir(exe), StateFile: cfg.FFmpegState(),
 			WorkDir: cfg.DownloadDir(), Installed: func() {
 				// An update replaces the files in place; only a first install
@@ -142,6 +155,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Shares:    shares,
 		Public:    public,
 		FFmpeg:    ffmpegMgr,
+		Update:    updater,
 		TMDB:      tmdbClient,
 		Version:   version,
 	})

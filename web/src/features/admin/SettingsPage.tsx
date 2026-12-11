@@ -1,17 +1,16 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { $api, errorMessage, failureMessage } from '@/api/client';
-import { statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { NetworkSection } from './NetworkSection';
 import { SecuritySection } from './SecuritySection';
 import { TmdbSection } from './TmdbSection';
+import { UpdateStatus } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
 
 export function SettingsPage() {
-  const { data: status } = useSuspenseQuery(statusQuery);
   return (
     <div className="flex max-w-[720px] flex-col gap-10">
       <LibrarySection />
@@ -22,7 +21,9 @@ export function SettingsPage() {
         <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
         <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
           <dt>{m.settings_version()}</dt>
-          <dd className="font-mono text-[13px] text-fg">{status.version}</dd>
+          <dd>
+            <UpdateStatus />
+          </dd>
           <dt>{m.settings_ffmpeg()}</dt>
           <dd>
             <FFmpegStatus />

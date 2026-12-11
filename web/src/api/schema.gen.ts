@@ -453,6 +453,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/update': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The running version, the newest release, and an update under way */
+    get: operations['getUpdate'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/update/check': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Look for a newer release now */
+    post: operations['checkUpdate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/update/install': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Download the newest release in the background, put it in place and restart on it */
+    post: operations['installUpdate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/users': {
     parameters: {
       query?: never;
@@ -1833,6 +1884,12 @@ export interface components {
         | 'two_factor_not_set_up'
         | 'two_factor_off'
         | 'two_factor_on'
+        | 'update_busy'
+        | 'update_checksum_mismatch'
+        | 'update_download_failed'
+        | 'update_none'
+        | 'update_not_installable'
+        | 'update_rolled_back'
         | 'upload_busy'
         | 'upload_incomplete'
         | 'upload_not_found'
@@ -2256,6 +2313,12 @@ export interface components {
         | 'two_factor_not_set_up'
         | 'two_factor_off'
         | 'two_factor_on'
+        | 'update_busy'
+        | 'update_checksum_mismatch'
+        | 'update_download_failed'
+        | 'update_none'
+        | 'update_not_installable'
+        | 'update_rolled_back'
         | 'upload_busy'
         | 'upload_incomplete'
         | 'upload_not_found'
@@ -2589,6 +2652,39 @@ export interface components {
     };
     UnlockShareInputBody: {
       password: string;
+    };
+    Update: {
+      /**
+       * Format: date-time
+       * @description When hako last looked for a newer release
+       */
+      checkedAt?: string;
+      /** @description The running version */
+      current: string;
+      /**
+       * Format: int64
+       * @description Bytes downloaded so far
+       */
+      done: number;
+      /** @description Why the last update failed */
+      error?: components['schemas']['Failure'];
+      /** @description hako can install it itself: it runs as the Windows service */
+      installable: boolean;
+      /** @description The newest release; empty before the first check */
+      latest: string;
+      /** @description hako looks for updates itself (on Windows) */
+      managed: boolean;
+      /** @enum {string} */
+      state: 'idle' | 'downloading' | 'restarting' | 'failed';
+      /**
+       * Format: int64
+       * @description Size of the download; 0 when unknown
+       */
+      total: number;
+      /** @description The newest release is newer than this one */
+      update: boolean;
+      /** @description The newest release's page */
+      url: string;
     };
     User: {
       canUpload: boolean;
@@ -3700,6 +3796,93 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['TMDB'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Update'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  checkUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Update'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  installUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Update'];
         };
       };
       /** @description Error */

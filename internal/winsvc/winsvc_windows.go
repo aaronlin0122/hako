@@ -155,6 +155,73 @@ func Start() error {
 	return s.Start()
 }
 
+// Restart stops the service and starts it again. With rollback, it then
+// watches the service for a while; if it stops, rollback puts the previous
+// hako.exe back and the service is started on that.
+func Restart(rollback func() error) error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(Name)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	if err := stopAndWait(s); err != nil {
+		return err
+	}
+	err = s.Start()
+	if rollback == nil || (err == nil && staysRunning(s, 30*time.Second)) {
+		return err
+	}
+	_ = stopAndWait(s)
+	if rerr := rollback(); rerr != nil {
+		return errors.Join(err, rerr)
+	}
+	return errors.Join(err, s.Start())
+}
+
+func stopAndWait(s *mgr.Service) error {
+	_, _ = s.Control(svc.Stop) // fails when it is not running, which is fine
+	for deadline := time.Now().Add(2 * time.Minute); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+		st, err := s.Query()
+		if err != nil {
+			return err
+		}
+		if st.State == svc.Stopped {
+			return nil
+		}
+	}
+	return fmt.Errorf("service %q did not stop", Name)
+}
+
+// staysRunning reports whether the service does not stop within d: a hako
+// that cannot start stops right away.
+func staysRunning(s *mgr.Service, d time.Duration) bool {
+	for deadline := time.Now().Add(d); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+		if st, err := s.Query(); err != nil || st.State == svc.Stopped {
+			return false
+		}
+	}
+	return true
+}
+
+// Detach starts exe with args as a process of its own, which keeps running
+// when the service that started it stops.
+func Detach(exe string, args ...string) error {
+	cmd := exec.Command(exe, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP,
+		HideWindow:    true,
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
 // Stop asks the service manager to stop the service.
 func Stop() error {
 	m, err := mgr.Connect()
