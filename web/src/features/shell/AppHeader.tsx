@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { api, type User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
 import { Logo } from '@/components/ui/logo';
 import { IconAdmin, IconAnime, IconBox, IconLogout, IconSearch, IconUser } from '@/components/ui/icons';
+import { useDismiss } from '@/components/ui/use-dismiss';
 import { SearchDialog, useSearchHotkey } from '@/features/search/SearchDialog';
 import { canWatchAnime } from '@/features/auth/guard';
 import { cn } from '@/lib/cn';
@@ -126,20 +127,8 @@ function AccountMenu({ user }: { user: User }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  // A click anywhere else, or Esc, closes it.
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(ref, open, close);
 
   const logout = async () => {
     await api.POST('/auth/logout');

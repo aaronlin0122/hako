@@ -989,6 +989,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/anime/episodes/{id}/watched': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mark an episode, and with earlier the ones before it, watched or not */
+    put: operations['markWatched'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/anime/home': {
     parameters: {
       query?: never;
@@ -3182,6 +3199,11 @@ export interface components {
       uploadQuotaBytes: number;
       username: string;
     };
+    WatchedInputBody: {
+      /** @description Also the work's earlier episodes */
+      earlier?: boolean;
+      watched: boolean;
+    };
     WorkCard: {
       /** @description YYYY-MM-DD, or empty */
       airDate: string;
@@ -5328,6 +5350,39 @@ export interface operations {
         content: {
           'video/mp4': unknown;
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  markWatched: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WatchedInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

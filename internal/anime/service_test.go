@@ -317,6 +317,29 @@ func TestImportThenWatch(t *testing.T) {
 		t.Fatalf("continue after the last episode: %+v", home.Continue)
 	}
 
+	// Marked by hand: unwatched clears an episode; watched with earlier
+	// fills in the ones before, and the one asked for is the latest.
+	if err := f.svc.MarkWatched(ctx, f.user, ep1ID, false, false); err != nil {
+		t.Fatal(err)
+	}
+	w, _ = f.svc.Work(ctx, workID, f.user)
+	if w.Episodes[0].Finished || w.Episodes[0].Position != 0 || !w.Episodes[1].Finished {
+		t.Fatalf("after marking episode 1 unwatched: %+v", w.Episodes)
+	}
+	if err := f.svc.MarkWatched(ctx, f.user, ep2ID, true, true); err != nil {
+		t.Fatal(err)
+	}
+	w, _ = f.svc.Work(ctx, workID, f.user)
+	if !w.Episodes[0].Finished || !w.Episodes[1].Finished || w.Episodes[2].Finished {
+		t.Fatalf("after marking through episode 2: %+v", w.Episodes)
+	}
+	if home, _ = f.svc.Home(ctx, f.user); len(home.Continue) != 0 {
+		t.Fatalf("continue after marking through the last episode: %+v", home.Continue)
+	}
+	if err := f.svc.MarkWatched(ctx, f.user, w.Episodes[2].ID, true, false); !errors.Is(err, ErrEpisodeNotFound) {
+		t.Errorf("marking an episode without a file: %v", err)
+	}
+
 	// The file vanishes (a link whose source was deleted).
 	if err := os.Remove(filepath.Join(dir, "葬送的芙莉蓮 - S01E01.mp4")); err != nil {
 		t.Fatal(err)

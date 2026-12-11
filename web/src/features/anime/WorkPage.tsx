@@ -6,6 +6,7 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { cn } from '@/lib/cn';
 import { formatBytes, formatClock, formatEpisode } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { EpisodeMenu } from './EpisodeMenu';
 import { ImagesDialog } from './ImagesDialog';
 import { Poster } from './Poster';
 import { episodeSummary, watchedFraction } from './progress';
@@ -101,7 +102,13 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
           <h2 className="text-lg font-semibold">{m.anime_episode_list()}</h2>
           <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {work.episodes.map((e) => (
-              <EpisodeCard key={e.id} episode={e} current={e.id === work.next?.id && work.resume} params={params(e)} />
+              <EpisodeCard
+                key={e.id}
+                episode={e}
+                first={e.id === first?.id}
+                current={e.id === work.next?.id && work.resume}
+                params={params(e)}
+              />
             ))}
           </div>
         </section>
@@ -137,11 +144,13 @@ function Summary({ text }: { text: string }) {
 
 type EpisodeCardProps = {
   episode: Episode;
+  /** The first episode with a file: nothing comes before it to mark. */
+  first: boolean;
   current: boolean;
   params: { workId: number; episodeId: number };
 };
 
-function EpisodeCard({ episode: e, current, params }: EpisodeCardProps) {
+function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
   const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
   const info = e.available
     ? [e.durationSeconds > 0 ? formatClock(e.durationSeconds) : '', e.format, formatBytes(e.sizeBytes)]
@@ -197,9 +206,18 @@ function EpisodeCard({ episode: e, current, params }: EpisodeCardProps) {
     </>
   );
   if (!e.available) return <div className="flex flex-col gap-2.5 opacity-60">{body}</div>;
+  // The menu sits beside the link, not in it: a button inside a link is
+  // not allowed. It shows on hover, on focus, and always on touch screens.
   return (
-    <Link to="/watch/$workId/$episodeId" params={params} className="group flex flex-col gap-2.5">
-      {body}
-    </Link>
+    <div className="group relative">
+      <Link to="/watch/$workId/$episodeId" params={params} className="flex flex-col gap-2.5">
+        {body}
+      </Link>
+      <EpisodeMenu
+        episode={e}
+        first={first}
+        className="absolute top-2 left-2 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100"
+      />
+    </div>
   );
 }

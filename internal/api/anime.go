@@ -118,6 +118,14 @@ type progressInput struct {
 	}
 }
 
+type watchedInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Watched bool `json:"watched"`
+		Earlier bool `json:"earlier,omitempty" doc:"Also the work's earlier episodes"`
+	}
+}
+
 // BangumiSubject is a search hit.
 type BangumiSubject struct {
 	ID            int64  `json:"id"`
@@ -333,6 +341,19 @@ func (s *server) registerAnime() {
 	}, func(ctx context.Context, in *progressInput) (*struct{}, error) {
 		s.touch(ctx, "watch")
 		err := s.deps.Anime.SaveProgress(ctx, currentUser(ctx).ID, in.ID, in.Body.Position, in.Body.Duration)
+		return nil, toHTTP(err)
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "markWatched",
+		Method:        http.MethodPut,
+		Path:          "/anime/episodes/{id}/watched",
+		Summary:       "Mark an episode, and with earlier the ones before it, watched or not",
+		Tags:          tags,
+		Middlewares:   watcher,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *watchedInput) (*struct{}, error) {
+		err := s.deps.Anime.MarkWatched(ctx, currentUser(ctx).ID, in.ID, in.Body.Watched, in.Body.Earlier)
 		return nil, toHTTP(err)
 	})
 }

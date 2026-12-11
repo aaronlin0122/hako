@@ -77,3 +77,11 @@ export const IconSearch = (p: IconProps) => (
     <path d="m20 20-4.2-4.2" />
   </Icon>
 );
+
+export const IconMore = (p: IconProps) => (
+  <Icon {...p} stroke="none" fill="currentColor">
+    <circle cx="5.5" cy="12" r="1.7" />
+    <circle cx="12" cy="12" r="1.7" />
+    <circle cx="18.5" cy="12" r="1.7" />
+  </Icon>
+);
