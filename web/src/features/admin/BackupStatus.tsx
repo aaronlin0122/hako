@@ -219,7 +219,7 @@ function ResourceMirror({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupI
       <Checkbox checked={r.on} disabled={toggle.isPending} onCheckedChange={(on) => toggle.mutate({ body: { on } })}>
         {m.settings_backup_resources()}
       </Checkbox>
-      <p className="pl-6.5 text-[13px] text-fg-subtle">
+      <p className="pl-7.5 text-[13px] text-fg-subtle">
         {r.running
           ? m.settings_backup_resources_running()
           : r.on && r.synced
@@ -227,8 +227,8 @@ function ResourceMirror({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupI
             : m.settings_backup_resources_hint()}
         <InfoTip>{m.settings_backup_resources_more()}</InfoTip>
       </p>
-      {r.on && r.error && <p className="pl-6.5 text-accent">{failureMessage(r.error)}</p>}
-      {toggle.error && <p className="pl-6.5 text-accent">{errorMessage(toggle.error)}</p>}
+      {r.on && r.error && <p className="pl-7.5 text-accent">{failureMessage(r.error)}</p>}
+      {toggle.error && <p className="pl-7.5 text-accent">{errorMessage(toggle.error)}</p>}
     </div>
   );
 }

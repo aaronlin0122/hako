@@ -21,11 +21,15 @@ export function Checkbox({ checked, onCheckedChange, disabled, children }: Check
       <span
         aria-hidden
         className={cn(
-          'grid size-4 place-items-center rounded border text-[11px] peer-focus-visible:ring-2 peer-focus-visible:ring-accent/50',
+          'grid size-5 shrink-0 place-items-center rounded-[5px] border-[1.5px] peer-focus-visible:ring-2 peer-focus-visible:ring-accent/50',
           checked ? 'border-primary bg-primary text-on-primary' : 'border-fg-faint',
         )}
       >
-        {checked ? '✓' : ''}
+        {checked && (
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.25">
+            <path d="M3.5 8.5l3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
       </span>
       {children}
     </label>
