@@ -1,3 +1,5 @@
+import { card } from '@/components/ui/card';
+import { cn } from '@/lib/cn';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -11,6 +13,8 @@ import { SecuritySection } from './SecuritySection';
 import { TmdbSection } from './TmdbSection';
 import { UpdateStatus } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
+
+const panel = cn(card, 'p-5 shadow-card md:p-6');
 
 const sections = [
   { id: 'library', label: m.settings_library },
@@ -32,27 +36,30 @@ export function SettingsPage() {
         <ul className="flex flex-col gap-1">
           {sections.map((s) => (
             <li key={s.id}>
-              <a href={`#${s.id}`} className="block rounded-md px-3 py-1.5 text-fg-muted hover:bg-hover hover:text-fg">
+              <a
+                href={`#${s.id}`}
+                className="block rounded-full px-3 py-1.5 text-fg-muted hover:bg-hover hover:text-fg"
+              >
                 {s.label()}
               </a>
             </li>
           ))}
         </ul>
       </nav>
-      <div className="flex max-w-[720px] min-w-0 flex-1 flex-col gap-10 [&>*]:scroll-mt-24">
-        <div id="library">
+      <div className="flex max-w-[760px] min-w-0 flex-1 flex-col gap-5 [&>*]:scroll-mt-24">
+        <div id="library" className={panel}>
           <LibrarySection />
         </div>
-        <div id="tmdb">
+        <div id="tmdb" className={panel}>
           <TmdbSection />
         </div>
-        <div id="network">
+        <div id="network" className={panel}>
           <NetworkSection />
         </div>
-        <div id="security">
+        <div id="security" className={panel}>
           <SecuritySection />
         </div>
-        <section id="system" className="flex flex-col gap-2">
+        <section id="system" className={cn(panel, 'flex flex-col gap-2')}>
           <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
           <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
             <dt>{m.settings_version()}</dt>
