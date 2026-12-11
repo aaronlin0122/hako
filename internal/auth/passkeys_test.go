@@ -1,0 +1,86 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/descope/virtualwebauthn"
+)
+
+// A software authenticator adds a passkey and signs in with it, the way a
+// browser would.
+func TestPasskeyAddAndLogin(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	admin, err := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := Site{RPID: "localhost", Origin: "http://localhost:8080"}
+	rp := virtualwebauthn.RelyingParty{ID: site.RPID, Name: "hako", Origin: site.Origin}
+
+	options, token, err := s.BeginPasskey(ctx, admin.ID, site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attOpts, err := virtualwebauthn.ParseAttestationOptions(string(options))
+	if err != nil {
+		t.Fatal(err)
+	}
+	device := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{UserHandle: []byte(attOpts.UserID)})
+	cred := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+	created := virtualwebauthn.CreateAttestationResponse(rp, device, cred, *attOpts)
+
+	if _, err := s.FinishPasskey(ctx, admin.ID, token, "", []byte(created)); !errors.Is(err, ErrPasskeyName) {
+		t.Fatalf("empty name: got %v", err)
+	}
+	// A failed finish used up the ceremony; start again.
+	options, token, _ = s.BeginPasskey(ctx, admin.ID, site)
+	attOpts, _ = virtualwebauthn.ParseAttestationOptions(string(options))
+	created = virtualwebauthn.CreateAttestationResponse(rp, device, cred, *attOpts)
+	key, err := s.FinishPasskey(ctx, admin.ID, token, "Phone", []byte(created))
+	if err != nil {
+		t.Fatalf("finish: %v", err)
+	}
+	if _, err := s.FinishPasskey(ctx, admin.ID, token, "Phone", []byte(created)); !errors.Is(err, ErrPasskeyFailed) {
+		t.Fatalf("reused ceremony: got %v", err)
+	}
+	device.AddCredential(cred)
+	keys, err := s.Passkeys(ctx, admin.ID)
+	if err != nil || len(keys) != 1 || keys[0].Name != "Phone" || keys[0].RPID != "localhost" {
+		t.Fatalf("passkeys: %+v %v", keys, err)
+	}
+
+	login := func(rp virtualwebauthn.RelyingParty) (*User, error) {
+		options, token, err := s.BeginPasskeyLogin(site)
+		if err != nil {
+			t.Fatal(err)
+		}
+		asOpts, err := virtualwebauthn.ParseAssertionOptions(string(options))
+		if err != nil {
+			t.Fatal(err)
+		}
+		signed := virtualwebauthn.CreateAssertionResponse(rp, device, cred, *asOpts)
+		_, u, err := s.FinishPasskeyLogin(ctx, token, []byte(signed), Client{IP: "127.0.0.1"})
+		return u, err
+	}
+	u, err := login(rp)
+	if err != nil || u.ID != admin.ID {
+		t.Fatalf("login: %+v %v", u, err)
+	}
+	// Signed for another site: refused.
+	if _, err := login(virtualwebauthn.RelyingParty{ID: rp.ID, Name: rp.Name, Origin: "http://evil.test"}); !errors.Is(err, ErrPasskeyFailed) {
+		t.Fatalf("wrong origin: got %v", err)
+	}
+
+	if _, err := s.RemovePasskey(ctx, admin.ID, key.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RemovePasskey(ctx, admin.ID, key.ID); !errors.Is(err, ErrPasskeyNotFound) {
+		t.Fatalf("remove twice: got %v", err)
+	}
+	if _, err := login(rp); !errors.Is(err, ErrPasskeyFailed) {
+		t.Fatalf("removed key: got %v", err)
+	}
+}

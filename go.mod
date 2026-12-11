@@ -5,6 +5,7 @@ go 1.26.10
 require (
 	fyne.io/systray v1.12.2
 	github.com/danielgtaylor/huma/v2 v2.41.0
+	github.com/descope/virtualwebauthn v1.0.5
 	github.com/go-webauthn/webauthn v0.18.2
 	golang.org/x/crypto v0.61.0
 	golang.org/x/sys v0.51.0
