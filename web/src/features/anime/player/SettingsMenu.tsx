@@ -10,13 +10,34 @@ type SettingsMenuProps = {
   subtitles: Choice[];
   subtitle: string;
   onSubtitle: (value: string) => void;
+  /** Seconds the subtitles show later; negative is earlier. */
+  subtitleDelay: number;
+  onSubtitleDelay: (seconds: number) => void;
   audio: Choice[];
   audioValue: string;
   onAudio: (value: string) => void;
 };
 
-/** Quality, speed, subtitles and audio track, each a submenu of one gear button. */
-export function SettingsMenu({ subtitles, subtitle, onSubtitle, audio, audioValue, onAudio }: SettingsMenuProps) {
+/** Quality, speed, subtitles, their timing and audio track, each a submenu of one gear button. */
+const delays = [-2, -1, -0.5, 0, 0.5, 1, 2];
+
+function delayLabel(seconds: number): string {
+  if (seconds === 0) return m.player_subtitle_delay_none();
+  return seconds < 0
+    ? m.player_subtitle_delay_earlier({ seconds: -seconds })
+    : m.player_subtitle_delay_later({ seconds });
+}
+
+export function SettingsMenu({
+  subtitles,
+  subtitle,
+  onSubtitle,
+  subtitleDelay,
+  onSubtitleDelay,
+  audio,
+  audioValue,
+  onAudio,
+}: SettingsMenuProps) {
   const quality = useQualityOptions();
   const hasQuality = quality?.state.availability === 'available';
   const speed = usePlaybackRateOptions({ formatRate: (rate) => (rate === 1 ? m.player_speed_normal() : `${rate}×`) });
@@ -66,6 +87,15 @@ export function SettingsMenu({ subtitles, subtitle, onSubtitle, audio, audioValu
               valueLabel={subtitleChoices.find((c) => c.value === subtitle)?.label ?? ''}
               choices={subtitleChoices}
               onChange={onSubtitle}
+            />
+          )}
+          {subtitle !== SUBTITLES_OFF && (
+            <Submenu
+              title={m.player_subtitle_delay()}
+              value={String(subtitleDelay)}
+              valueLabel={delayLabel(subtitleDelay)}
+              choices={delays.map((d) => ({ value: String(d), label: delayLabel(d) }))}
+              onChange={(v) => onSubtitleDelay(Number(v))}
             />
           )}
           {audio.length > 1 && (

@@ -1,6 +1,6 @@
 import JASSUB from 'jassub';
 import fallbackFont from '@expo-google-fonts/noto-sans-tc/500Medium/NotoSansTC_500Medium.ttf?url';
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 type SubtitleLayerProps = {
   video: RefObject<HTMLVideoElement | null>;
@@ -9,6 +9,8 @@ type SubtitleLayerProps = {
   track: string | null;
   /** File names of the fonts attached to the video. */
   fonts: readonly string[];
+  /** Seconds to show each line later (negative: earlier), for subtitles out of sync. */
+  delay: number;
 };
 
 /**
@@ -17,13 +19,19 @@ type SubtitleLayerProps = {
  * to the video: libass falls back to it for a font that is missing, and for
  * characters a font lacks, such as Chinese in a Latin-only font.
  */
-export function SubtitleLayer({ video, episodeId, track, fonts }: SubtitleLayerProps) {
+export function SubtitleLayer({ video, episodeId, track, fonts, delay }: SubtitleLayerProps) {
+  const renderer = useRef<JASSUB>(null);
+  // Read when a renderer starts, so a track change keeps the delay.
+  const delayNow = useRef(delay);
+  delayNow.current = delay;
+
   useEffect(() => {
     const el = video.current;
     if (!el || !track) return;
     const base = `/api/anime/episodes/${episodeId}`;
-    const renderer = new JASSUB({
+    const r = new JASSUB({
       video: el,
+      timeOffset: -delayNow.current,
       subUrl: `${base}/subtitles/${encodeURIComponent(track)}`,
       fonts: [new URL(fallbackFont, location.href).href, ...fonts.map((f) => `${base}/fonts/${encodeURIComponent(f)}`)],
       // libass matches the font's legacy family name (name ID 1), which for
@@ -31,9 +39,36 @@ export function SubtitleLayer({ video, episodeId, track, fonts }: SubtitleLayerP
       defaultFont: 'Noto Sans TC Medium',
       queryFonts: false,
     });
+    renderer.current = r;
     return () => {
-      void renderer.destroy();
+      renderer.current = null;
+      void r.destroy();
     };
   }, [video, episodeId, track, fonts]);
+
+  // libass draws the line due at video time + offset. A paused video
+  // draws no new frames, so the change is drawn once by hand.
+  useEffect(() => {
+    const r = renderer.current;
+    if (!r) return;
+    r.timeOffset = -delay;
+    const v = video.current;
+    if (!v?.paused) return;
+    r.ready
+      .then(() =>
+        r.manualRender(
+          {
+            mediaTime: v.currentTime,
+            expectedDisplayTime: performance.now(),
+            width: v.videoWidth,
+            height: v.videoHeight,
+          },
+          true,
+        ),
+      )
+      .catch(() => {
+        // Destroyed meanwhile: nothing to draw.
+      });
+  }, [delay, video]);
   return null;
 }

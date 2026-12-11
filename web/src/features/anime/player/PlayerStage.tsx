@@ -60,6 +60,7 @@ export function PlayerStage({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [subtitle, setSubtitle] = useState(() => playback.subtitles.find((s) => s.default)?.id ?? SUBTITLES_OFF);
   const [audio, setAudio] = useState(playback.defaultAudio);
+  const [subtitleDelay, setSubtitleDelay] = useState(0);
   // Switching audio reloads the stream: resume where it was.
   const seekTo = useRef(startAt);
   const [error, setError] = useState<string>();
@@ -115,6 +116,7 @@ export function PlayerStage({
             episodeId={episodeId}
             track={subtitle === SUBTITLES_OFF ? null : subtitle}
             fonts={playback.fonts}
+            delay={subtitleDelay}
           />
           <BufferingIndicator className="pointer-events-none absolute inset-0 hidden place-items-center data-[visible]:grid">
             <span className="size-10 animate-spin rounded-full border-4 border-white/25 border-t-player-fg" />
@@ -204,6 +206,8 @@ export function PlayerStage({
                   subtitles={playback.subtitles.map((s) => ({ value: s.id, label: subtitleLabel(s) }))}
                   subtitle={subtitle}
                   onSubtitle={setSubtitle}
+                  subtitleDelay={subtitleDelay}
+                  onSubtitleDelay={setSubtitleDelay}
                   audio={playback.audio.map((a) => ({ value: String(a.index), label: audioLabel(a) }))}
                   audioValue={String(audio)}
                   onAudio={(value) => {
