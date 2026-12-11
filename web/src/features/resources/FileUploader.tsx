@@ -40,7 +40,6 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
     uploadFile(resourceId, items[index]!, (sent) => update({ sent }), abort.current.signal)
       .then(() => {
         update({ state: 'done' });
-        void invalidatePaths(queryClient, '/resources');
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -50,7 +49,7 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
         busy.current = false;
         setItems((list) => [...list]); // look for the next one
       });
-  }, [items, resourceId, queryClient]);
+  }, [items, resourceId]);
 
   const add = (files: Picked[]) => {
     const added = files.map((f): Item => ({ ...f, sent: 0, state: 'waiting' }));
@@ -58,6 +57,11 @@ export function FileUploader({ resourceId }: { resourceId: number }) {
   };
 
   const pending = items.filter((it) => it.state === 'waiting' || it.state === 'sending');
+  // Refresh the resource once the queue runs dry, not after every file of a big folder.
+  const idle = pending.length === 0 && items.some((it) => it.state === 'done');
+  useEffect(() => {
+    if (idle) void invalidatePaths(queryClient, '/resources');
+  }, [idle, queryClient]);
   // Leaving the page stops the upload, so ask first.
   const blocker = useBlocker({ shouldBlockFn: () => true, disabled: pending.length === 0, withResolver: true });
 

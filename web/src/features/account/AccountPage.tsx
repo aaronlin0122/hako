@@ -68,7 +68,7 @@ function Devices() {
               <span className="font-medium">
                 {deviceName(d.userAgent)}
                 {d.current && (
-                  <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-normal text-accent">
+                  <span className="ml-2 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-normal text-accent">
                     {m.account_this_device()}
                   </span>
                 )}
