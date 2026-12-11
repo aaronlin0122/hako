@@ -151,12 +151,16 @@ func (s *Service) clearFailures(ctx context.Context, keys []lockKey) error {
 	return nil
 }
 
-// ForgetOldFailures drops failures that no longer count and locks that have
-// ended.
-func (s *Service) ForgetOldFailures(ctx context.Context) error {
+// ForgetExpired drops failures that no longer count, locks that have ended
+// and sessions past their end: one is otherwise dropped only if its browser
+// comes back.
+func (s *Service) ForgetExpired(ctx context.Context) error {
 	now := s.now()
-	_, err := s.db.ExecContext(ctx, `DELETE FROM login_failures WHERE last_failure_at < ? AND locked_until < ?`,
-		now.Add(-failureMemory).Unix(), now.Unix())
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM login_failures WHERE last_failure_at < ? AND locked_until < ?`,
+		now.Add(-failureMemory).Unix(), now.Unix()); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now.Unix())
 	return err
 }
 

@@ -101,7 +101,7 @@ func TestLockoutCaps(t *testing.T) {
 
 	// A day after the last failure, the count starts again.
 	*now = now.Add(failureMemory + time.Hour)
-	if err := s.ForgetOldFailures(ctx); err != nil {
+	if err := s.ForgetExpired(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if locks, _ := s.Locks(ctx); len(locks) != 0 {
@@ -182,5 +182,30 @@ func TestDevicesAndPasswordChange(t *testing.T) {
 	}
 	if devices, _ := s.Sessions(ctx, u.ID, laptop); len(devices) != 1 || !devices[0].Current {
 		t.Fatalf("devices after ending the others = %+v", devices)
+	}
+}
+
+func TestForgetExpiredDropsSessionsPastTheirEnd(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	if _, err := s.Setup(ctx, "aaron", "Aaron", goodPassword); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := login(s, ctx, "aaron", goodPassword, Client{UserAgent: "left behind"}); err != nil {
+		t.Fatal(err)
+	}
+	count := func() (n int) {
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM sessions`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if err := s.ForgetExpired(ctx); err != nil || count() != 1 {
+		t.Fatalf("live session dropped: %d %v", count(), err)
+	}
+	// The admin lifetime is 7 days; nobody comes back to this one.
+	*now = now.Add(8 * 24 * time.Hour)
+	if err := s.ForgetExpired(ctx); err != nil || count() != 0 {
+		t.Fatalf("expired session kept: %d %v", count(), err)
 	}
 }

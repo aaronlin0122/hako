@@ -281,8 +281,8 @@ func newServer(h http.Handler) *http.Server {
 	}
 }
 
-// forgetDaily drops old access log entries, stale login failures and long
-// finished jobs, once at start and then every day.
+// forgetDaily drops old access log entries, stale login failures, expired
+// sessions and long finished jobs, once at start and then every day.
 func forgetDaily(ctx context.Context, authSvc *auth.Service, log *activity.Service, runner *jobs.Runner) {
 	for {
 		if err := runner.Prune(ctx); err != nil {
@@ -291,8 +291,8 @@ func forgetDaily(ctx context.Context, authSvc *auth.Service, log *activity.Servi
 		if err := log.Prune(ctx); err != nil {
 			slog.Warn("access log not pruned", "err", err)
 		}
-		if err := authSvc.ForgetOldFailures(ctx); err != nil {
-			slog.Warn("login failures not pruned", "err", err)
+		if err := authSvc.ForgetExpired(ctx); err != nil {
+			slog.Warn("login failures and sessions not pruned", "err", err)
 		}
 		select {
 		case <-ctx.Done():
