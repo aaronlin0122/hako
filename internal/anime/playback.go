@@ -480,10 +480,19 @@ type analyzePayload struct {
 
 // EnqueueAnalysis queues the background job that reads each episode's
 // file and makes its thumbnail and storyboard, unless one is already
-// waiting. workID 0 covers the whole library.
+// waiting. workID 0 covers the whole library and replaces the failed
+// analysis jobs before it.
 func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
 	if s.tools() == nil {
 		return nil
+	}
+	if workID == 0 {
+		// A run over the whole library reports every unreadable file again,
+		// so the failures of earlier runs would only repeat it.
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM jobs WHERE kind = ? AND status = ?`,
+			analyzeJobKind, jobs.Failed); err != nil {
+			return err
+		}
 	}
 	var pending bool
 	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status = ?)`,
@@ -524,12 +533,12 @@ func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.P
 	progress(0, len(ids))
 	var failed int
 	for i, id := range ids {
-		if err := s.analyzeOne(ctx, id); err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
+		ok, err := s.analyzeUnlessBroken(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !ok {
 			failed++
-			slog.Warn("episode analysis failed", "episode", id, "err", err)
 		}
 		progress(i+1, len(ids))
 	}
@@ -539,15 +548,46 @@ func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.P
 	return nil
 }
 
-// analyzeOne probes an episode and makes what is still missing.
-func (s *Service) analyzeOne(ctx context.Context, id int64) error {
+// analyzeUnlessBroken analyzes one episode, unless its file failed before
+// and has not changed since, and remembers the file when it fails. It
+// reports whether the file could be read; an error means the job cannot
+// go on.
+func (s *Service) analyzeUnlessBroken(ctx context.Context, id int64) (bool, error) {
 	f, err := s.episodeFile(ctx, id)
 	if errors.Is(err, ErrFileMissing) {
-		return nil // nothing to analyze; the work page shows the file as missing
+		return true, nil // nothing to analyze; the work page shows the file as missing
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
+	var size, mtime int64
+	err = s.db.QueryRowContext(ctx, `SELECT file_size, file_mtime FROM analysis_failures WHERE episode_id = ?`, id).
+		Scan(&size, &mtime)
+	if err == nil && size == f.size && mtime == f.mtime {
+		slog.Info("episode analysis skipped: the file failed before and has not changed", "episode", id, "file", f.video)
+		return false, nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	if err := s.analyzeOne(ctx, f); err != nil {
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		slog.Warn("episode analysis failed", "episode", id, "err", err)
+		_, err := s.db.ExecContext(ctx, `INSERT INTO analysis_failures (episode_id, file_size, file_mtime, failed_at)
+			VALUES (?, ?, ?, ?) ON CONFLICT (episode_id) DO UPDATE SET file_size = excluded.file_size,
+			file_mtime = excluded.file_mtime, failed_at = excluded.failed_at`,
+			id, f.size, f.mtime, time.Now().Unix())
+		return false, err
+	}
+	_, err = s.db.ExecContext(ctx, `DELETE FROM analysis_failures WHERE episode_id = ?`, id)
+	return true, err
+}
+
+// analyzeOne probes an episode and makes what is still missing.
+func (s *Service) analyzeOne(ctx context.Context, f *episodeFile) error {
+	id := f.id
 	info, err := s.mediaInfo(ctx, f)
 	if err != nil {
 		return err
