@@ -345,3 +345,48 @@ func TestImportFromLibrary(t *testing.T) {
 		t.Fatal("the tool was not moved, or its empty folder was left")
 	}
 }
+
+// TestRemoveFileGoesToTrash checks that a file taken out of a published
+// resource is kept in the trash, not deleted.
+func TestRemoveFileGoesToTrash(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.admin, Details{Title: "工具", Category: Software})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.upload(t, f.admin, r.ID, "docs/readme.txt", "hi")
+	f.upload(t, f.admin, r.ID, "setup.exe", "MZ")
+	if _, err := f.s.Submit(ctx, f.admin, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if r, err = f.s.Get(ctx, f.admin, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	var fileID int64
+	for _, file := range r.Files {
+		if file.Name == "docs/readme.txt" {
+			fileID = file.ID
+		}
+	}
+	if err := f.s.RemoveFile(ctx, f.friend, r.ID, fileID); err == nil {
+		t.Fatal("a friend removed the admin's file")
+	}
+	if err := f.s.RemoveFile(ctx, f.admin, r.ID, fileID); err != nil {
+		t.Fatal(err)
+	}
+	if exists(filepath.Join(f.root, "files", "軟體", "工具", "docs", "readme.txt")) {
+		t.Fatal("file still in the resource")
+	}
+	trash, _ := os.ReadDir(filepath.Join(f.root, ".hako", "trash"))
+	if len(trash) != 1 {
+		t.Fatalf("trash = %v", trash)
+	}
+	kept, err := os.ReadFile(filepath.Join(f.root, ".hako", "trash", trash[0].Name(), "readme.txt"))
+	if err != nil || string(kept) != "hi" {
+		t.Fatalf("trash copy = %q %v", kept, err)
+	}
+	if r, err = f.s.Get(ctx, f.admin, r.ID); err != nil || len(r.Files) != 1 {
+		t.Fatalf("after remove: %+v %v", r, err)
+	}
+}

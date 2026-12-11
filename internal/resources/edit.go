@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -221,7 +222,8 @@ func (s *Service) recordFile(ctx context.Context, id int64, name string, size in
 	return f, err
 }
 
-// RemoveFile deletes one file of a resource.
+// RemoveFile takes one file out of a resource. Like a deleted resource, the
+// file goes to the trash under the library root for 30 days.
 func (s *Service) RemoveFile(ctx context.Context, u *auth.User, id, fileID int64) error {
 	r, err := s.editable(ctx, u, id)
 	if err != nil {
@@ -235,11 +237,19 @@ func (s *Service) RemoveFile(ctx context.Context, u *auth.User, id, fileID int64
 	}
 	s.moveMu.Lock()
 	defer s.moveMu.Unlock()
-	p, _, err := s.FilePath(ctx, r, fileID)
+	p, f, err := s.FilePath(ctx, r, fileID)
 	if err != nil {
 		return err
 	}
-	if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	root, err := s.root(ctx)
+	if err != nil {
+		return err
+	}
+	trash := abs(root, fmt.Sprintf("%s/%d-%d-file-%d/%s", library.TrashDir, s.now().Unix(), id, fileID, path.Base(f.Name)))
+	if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
+		return err
+	}
+	if err := os.Rename(p, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	_, err = s.db.ExecContext(ctx, `DELETE FROM resource_files WHERE id = ? AND resource_id = ?`, fileID, id)
