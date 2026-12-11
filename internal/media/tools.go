@@ -43,6 +43,24 @@ func FindTools(ctx context.Context) (*Tools, error) {
 	return t, nil
 }
 
+// Version runs `ffmpeg -version` and returns the version it names, e.g.
+// "n9.1-3-gabc1234"; "" if it does not run.
+func Version(ffmpeg string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, ffmpeg, "-version")
+	hideWindow(cmd)
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	line, _, _ := strings.Cut(string(out), "\n")
+	if f := strings.Fields(line); len(f) >= 3 && f[0] == "ffmpeg" && f[1] == "version" {
+		return f[2]
+	}
+	return ""
+}
+
 func findProgram(name string) string {
 	if runtime.GOOS == "windows" {
 		name += ".exe"

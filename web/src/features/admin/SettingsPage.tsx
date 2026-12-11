@@ -1,10 +1,10 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { $api, errorMessage } from '@/api/client';
+import { type ReactNode, useState } from 'react';
+import { $api, errorMessage, failureMessage } from '@/api/client';
 import { statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
-import { formatBytes } from '@/lib/format';
+import { formatBytes, formatWhen } from '@/lib/format';
 import { NetworkSection } from './NetworkSection';
 import { SecuritySection } from './SecuritySection';
 import { m } from '@/paraglide/messages';
@@ -21,8 +21,77 @@ export function SettingsPage() {
         <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-fg-muted">
           <dt>{m.settings_version()}</dt>
           <dd className="font-mono text-[13px] text-fg">{status.version}</dd>
+          <dt>{m.settings_ffmpeg()}</dt>
+          <dd>
+            <FFmpegStatus />
+          </dd>
         </dl>
       </section>
+    </div>
+  );
+}
+
+// While a download is under way or about to start, look again every second.
+const ffmpegQuery = $api.queryOptions('get', '/admin/ffmpeg', undefined, {
+  refetchInterval: (q) => {
+    const f = q.state.data;
+    return f?.managed && (f.state === 'downloading' || f.state === 'missing') ? 1000 : false;
+  },
+});
+
+/** The ffmpeg version, a download under way, and a newer build to install. */
+function FFmpegStatus() {
+  const { data: ffmpeg } = useSuspenseQuery(ffmpegQuery);
+  const queryClient = useQueryClient();
+  const update = $api.useMutation('post', '/admin/ffmpeg/update', {
+    onSuccess: (data) => queryClient.setQueryData(ffmpegQuery.queryKey, data),
+  });
+
+  let state: ReactNode;
+  switch (ffmpeg.state) {
+    case 'downloading':
+      state =
+        ffmpeg.total > 0
+          ? m.settings_ffmpeg_downloading({ done: formatBytes(ffmpeg.done), total: formatBytes(ffmpeg.total) })
+          : m.settings_ffmpeg_downloading_size_unknown({ done: formatBytes(ffmpeg.done) });
+      break;
+    case 'missing':
+      state = ffmpeg.managed ? m.settings_ffmpeg_missing() : m.settings_ffmpeg_missing_manual();
+      break;
+    default:
+      state = ffmpeg.version ? (
+        <span className="font-mono text-[13px]">{ffmpeg.version}</span>
+      ) : ffmpeg.managed ? (
+        m.settings_ffmpeg_not_installed()
+      ) : (
+        m.settings_ffmpeg_installed_manual()
+      );
+  }
+  const canInstall = ffmpeg.managed && ffmpeg.state !== 'downloading' && (ffmpeg.update || ffmpeg.state === 'failed');
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg">
+        {state}
+        {ffmpeg.update && ffmpeg.state !== 'downloading' && (
+          <span className="text-accent">{m.settings_ffmpeg_new_build()}</span>
+        )}
+      </div>
+      {ffmpeg.state === 'downloading' && ffmpeg.total > 0 && (
+        <progress className="h-1.5 w-full max-w-[320px] accent-primary" max={ffmpeg.total} value={ffmpeg.done} />
+      )}
+      {ffmpeg.error && ffmpeg.state === 'failed' && <p className="text-accent">{failureMessage(ffmpeg.error)}</p>}
+      {update.isError && <p className="text-accent">{errorMessage(update.error)}</p>}
+      {canInstall && (
+        <Button size="sm" disabled={update.isPending} onClick={() => update.mutate({})}>
+          {ffmpeg.update ? m.settings_ffmpeg_update() : m.settings_ffmpeg_retry()}
+        </Button>
+      )}
+      {ffmpeg.checkedAt && (
+        <p className="text-[13px] text-fg-subtle">
+          {m.settings_ffmpeg_checked({ when: formatWhen(ffmpeg.checkedAt) })}
+        </p>
+      )}
     </div>
   );
 }

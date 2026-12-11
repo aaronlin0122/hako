@@ -64,26 +64,9 @@ jobs:
         run: |
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
             -ldflags "-s -w -X main.version=${TAG}" -o hako.exe ./cmd/hako
-      # hako plays mkv and transcodes through ffmpeg.exe and ffprobe.exe next
-      # to hako.exe: the newest release build (GPL, static) from BtbN.
-      - name: fetch ffmpeg
-        if: steps.version.outputs.tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir ffmpeg-dl
-          gh release download latest --repo BtbN/FFmpeg-Builds --dir ffmpeg-dl \
-            --pattern 'ffmpeg-n*-latest-win64-gpl-[0-9]*.zip'
-          zip=$(ls ffmpeg-dl/*.zip | sort -V | tail -n 1)
-          echo "using $zip"
-          unzip -q "$zip" -d ffmpeg-dl
-          dir=$(dirname "$(find ffmpeg-dl -path '*/bin/ffmpeg.exe' | head -n 1)")
-          cp "$dir/ffmpeg.exe" "$dir/ffprobe.exe" .
-          cp "$(find ffmpeg-dl -name LICENSE.txt | head -n 1)" ffmpeg-LICENSE.txt
-          basename "$zip" .zip > ffmpeg-version.txt
       - name: checksums
         if: steps.version.outputs.tag
-        run: sha256sum hako.exe ffmpeg.exe ffprobe.exe > checksums.txt
+        run: sha256sum hako.exe > checksums.txt
       - name: publish
         if: steps.version.outputs.tag
         env:
@@ -92,8 +75,7 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           cat > notes.md <<EOF
-          Put ffmpeg.exe and ffprobe.exe in the same folder as hako.exe.
-          They come from $(cat ffmpeg-version.txt) by BtbN/FFmpeg-Builds (GPL; licence in ffmpeg-LICENSE.txt, sources at https://github.com/BtbN/FFmpeg-Builds).
+          hako downloads ffmpeg.exe and ffprobe.exe next to hako.exe by itself on first start (GPL builds from https://github.com/BtbN/FFmpeg-Builds), and offers newer builds in 設定 → 系統.
           EOF
-          gh release create "$TAG" --target "$SHA" hako.exe ffmpeg.exe ffprobe.exe ffmpeg-LICENSE.txt checksums.txt \
+          gh release create "$TAG" --target "$SHA" hako.exe checksums.txt \
             --notes-file notes.md --generate-notes

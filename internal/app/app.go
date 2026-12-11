@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/bangumi"
 	"github.com/aaronlin0122/hako/internal/config"
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/ffmpeg"
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
@@ -65,7 +67,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	opts := anime.Options{Library: lib, Bangumi: bangumi.New(version), Jobs: runner,
 		PosterDir: cfg.PosterDir(), MediaDir: cfg.MediaDir()}
 	if tools, err := media.FindTools(ctx); err != nil {
-		slog.Warn("ffmpeg not found: only mp4 files will play", "err", err)
+		slog.Warn("ffmpeg not found: only mp4 files will play until it is installed", "err", err)
 	} else {
 		slog.Info("ffmpeg found", "path", tools.FFmpeg, "encoder", tools.Encoder)
 		if opts.Streamer, err = media.NewStreamer(tools, cfg.StreamDir()); err != nil {
@@ -74,6 +76,46 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		opts.Tools = tools
 	}
 	animeSvc := anime.NewService(conn, opts)
+
+	// Background work stops before the database closes.
+	bgCtx, stopBackground := context.WithCancel(ctx)
+	var background sync.WaitGroup
+	defer func() { stopBackground(); background.Wait() }()
+
+	// On Windows hako keeps ffmpeg next to hako.exe itself. Elsewhere it
+	// uses what is installed.
+	var ffmpegMgr *ffmpeg.Manager
+	if runtime.GOOS == "windows" {
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		ffmpegMgr = ffmpeg.New(ffmpeg.Options{Dir: filepath.Dir(exe), StateFile: cfg.FFmpegState(),
+			WorkDir: cfg.DownloadDir(), Installed: func() {
+				// An update replaces the files in place; only a first install
+				// has anything to start.
+				if animeSvc.HasTools() {
+					return
+				}
+				tools, err := media.FindTools(bgCtx)
+				if err != nil {
+					slog.Error("installed ffmpeg not usable", "err", err)
+					return
+				}
+				st, err := media.NewStreamer(tools, cfg.StreamDir())
+				if err != nil {
+					slog.Error("stream cache not usable", "err", err)
+					return
+				}
+				background.Go(func() { st.Run(bgCtx) })
+				animeSvc.UseTools(tools, st)
+				slog.Info("ffmpeg in use", "path", tools.FFmpeg, "encoder", tools.Encoder)
+				if err := animeSvc.EnqueueAnalysis(bgCtx, 0); err != nil {
+					slog.Warn("analysis not queued", "err", err)
+				}
+			}})
+		background.Go(func() { ffmpegMgr.Run(bgCtx) })
+	}
 	shares := share.NewService(conn)
 	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 		CoverDir: cfg.CoverDir()})
@@ -97,13 +139,10 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Inbox:     inbox.NewService(conn, lib),
 		Shares:    shares,
 		Public:    public,
+		FFmpeg:    ffmpegMgr,
 		Version:   version,
 	})
 
-	// Background work stops before the database closes.
-	bgCtx, stopBackground := context.WithCancel(ctx)
-	var background sync.WaitGroup
-	defer func() { stopBackground(); background.Wait() }()
 	background.Go(func() {
 		// An interrupted job is left running and resumes on the next start.
 		if err := runner.Run(bgCtx); err != nil {

@@ -5,7 +5,7 @@ A home media server that runs as a Windows service on one always-on PC: an anime
 ## Layout
 
 - `cmd/hako`: the single binary (`run`, `service install|uninstall|start|stop`, `tray`, `two-factor off`, `openapi`, `version`).
-- `internal/`: one package per concern (`auth`, `api`, `apperr`, `app`, `db`, `library`, `netpolicy`, `winsvc`, `tray`, …). `api` is the only package that knows about HTTP shapes.
+- `internal/`: one package per concern (`auth`, `api`, `apperr`, `app`, `db`, `ffmpeg`, `library`, `netpolicy`, `winsvc`, `tray`, …). `api` is the only package that knows about HTTP shapes.
 - `internal/db/migrations`: numbered SQL files, applied in order and never edited after they ship. A change is a new file.
 - `web/`: React front end, embedded into the binary from `web/dist`.
   - `src/routes`: TanStack Router file routes. Thin: load data, check access, render a feature page.

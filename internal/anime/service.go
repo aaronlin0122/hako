@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
@@ -35,10 +36,14 @@ type Service struct {
 	jobs      *jobs.Runner
 	posterDir string
 	mediaDir  string
-	// tools is nil when ffmpeg is missing: only browser-ready files play.
+	// ffmpeg is nil while ffmpeg is missing: only browser-ready files play.
+	ffmpeg atomic.Pointer[toolset]
+	locks  sync.Map // episode ID → *sync.Mutex
+}
+
+type toolset struct {
 	tools    *media.Tools
 	streamer *media.Streamer
-	locks    sync.Map // episode ID → *sync.Mutex
 }
 
 // Options are what a Service needs besides the database.
@@ -58,11 +63,32 @@ type Options struct {
 // NewService returns a Service and registers its jobs with opts.Jobs.
 func NewService(db *sql.DB, opts Options) *Service {
 	s := &Service{db: db, lib: opts.Library, bgm: opts.Bangumi, jobs: opts.Jobs, posterDir: opts.PosterDir,
-		mediaDir: opts.MediaDir, tools: opts.Tools, streamer: opts.Streamer}
+		mediaDir: opts.MediaDir}
+	if opts.Tools != nil {
+		s.UseTools(opts.Tools, opts.Streamer)
+	}
 	s.jobs.Handle(importJobKind, s.runImport)
 	s.jobs.Handle(analyzeJobKind, s.runAnalyze)
 	return s
 }
+
+// UseTools starts using ffmpeg, once it has been installed while hako runs.
+func (s *Service) UseTools(t *media.Tools, st *media.Streamer) {
+	s.ffmpeg.Store(&toolset{tools: t, streamer: st})
+}
+
+// HasTools reports whether ffmpeg is in use.
+func (s *Service) HasTools() bool { return s.ffmpeg.Load() != nil }
+
+// tools is nil while ffmpeg is missing. Once set it stays set.
+func (s *Service) tools() *media.Tools {
+	if t := s.ffmpeg.Load(); t != nil {
+		return t.tools
+	}
+	return nil
+}
+
+func (s *Service) streamer() *media.Streamer { return s.ffmpeg.Load().streamer }
 
 // Search finds anime on Bangumi.
 func (s *Service) Search(ctx context.Context, keyword string) ([]bangumi.Subject, error) {

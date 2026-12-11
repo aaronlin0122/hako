@@ -54,6 +54,12 @@ func (c Config) CertDir() string { return filepath.Join(c.DataDir, "certs") }
 // LogDir holds hako's own log files.
 func (c Config) LogDir() string { return filepath.Join(c.DataDir, "logs") }
 
+// FFmpegState remembers which ffmpeg build hako installed.
+func (c Config) FFmpegState() string { return filepath.Join(c.DataDir, "ffmpeg.json") }
+
+// DownloadDir holds an ffmpeg build while it is checked.
+func (c Config) DownloadDir() string { return filepath.Join(c.DataDir, "cache", "download") }
+
 func defaultDataDir() string {
 	if runtime.GOOS == "windows" {
 		if pd := os.Getenv("ProgramData"); pd != "" {

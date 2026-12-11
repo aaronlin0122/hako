@@ -16,6 +16,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/ffmpeg"
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
@@ -36,7 +37,9 @@ type Deps struct {
 	Inbox     *inbox.Service
 	Shares    *share.Service
 	Public    *publicnet.Service
-	Version   string
+	// FFmpeg is nil where hako does not manage ffmpeg itself.
+	FFmpeg  *ffmpeg.Manager
+	Version string
 }
 
 // Prefix is where the API is mounted.
@@ -78,6 +81,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerTwoFactor()
 	s.registerPasskeys()
 	s.registerNetwork()
+	s.registerFFmpeg()
 	s.registerInbox()
 	return s.api
 }

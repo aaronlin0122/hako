@@ -137,10 +137,10 @@ func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, e
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	if s.tools == nil {
+	if s.tools() == nil {
 		return nil, media.ErrNoFFmpeg
 	}
-	info, err := s.tools.Probe(ctx, f.video)
+	info, err := s.tools().Probe(ctx, f.video)
 	if err != nil {
 		return nil, err
 	}
@@ -166,11 +166,11 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 		return nil, err
 	}
 	p := &Playback{DefaultAudio: -1}
-	if f.subtitle != "" && (isASS(f.subtitle) || s.tools != nil) {
+	if f.subtitle != "" && (isASS(f.subtitle) || s.tools() != nil) {
 		name := strings.TrimSuffix(filepath.Base(f.subtitle), filepath.Ext(f.subtitle))
 		p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "file", Script: scriptOf(name)})
 	}
-	if s.tools == nil {
+	if s.tools() == nil {
 		// Without ffmpeg only files the browser plays on its own work.
 		if ext := strings.ToLower(filepath.Ext(f.video)); ext != ".mp4" && ext != ".m4v" && ext != ".webm" {
 			return nil, media.ErrNoFFmpeg
@@ -308,10 +308,10 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 			if isASS(f.subtitle) {
 				return media.ASSFromFile(f.subtitle, dst)
 			}
-			if s.tools == nil {
+			if s.tools() == nil {
 				return media.ErrNoFFmpeg
 			}
-			return s.tools.SubtitleFromSRT(ctx, f.subtitle, dst)
+			return s.tools().SubtitleFromSRT(ctx, f.subtitle, dst)
 		})
 	}
 	n, err := strconv.Atoi(strings.TrimPrefix(track, "s"))
@@ -326,7 +326,7 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 		return "", ErrNoSuchTrack
 	}
 	dst := filepath.Join(s.cacheDir(id), "subs", track+".ass")
-	return dst, s.ensure(id, dst, func() error { return s.tools.SubtitleFromStream(ctx, f.video, n, dst) })
+	return dst, s.ensure(id, dst, func() error { return s.tools().SubtitleFromStream(ctx, f.video, n, dst) })
 }
 
 // FontFile returns one of the fonts attached to the episode's video.
@@ -344,7 +344,7 @@ func (s *Service) FontFile(ctx context.Context, id int64, name string) (string, 
 	}
 	dir := filepath.Join(s.cacheDir(id), "fonts")
 	dst := filepath.Join(dir, name)
-	return dst, s.ensure(id, dst, func() error { return s.tools.ExtractFonts(ctx, f.video, info.Fonts, dir) })
+	return dst, s.ensure(id, dst, func() error { return s.tools().ExtractFonts(ctx, f.video, info.Fonts, dir) })
 }
 
 // ensure runs make unless dst exists, one maker per episode at a time.
@@ -367,7 +367,7 @@ type hlsSource struct {
 }
 
 func (s *Service) hlsSource(ctx context.Context, id int64) (*hlsSource, error) {
-	if s.tools == nil {
+	if s.tools() == nil {
 		return nil, media.ErrNoFFmpeg
 	}
 	f, err := s.episodeFile(ctx, id)
@@ -438,7 +438,7 @@ func (s *Service) HLSSegment(ctx context.Context, id int64, variant string, audi
 	if !ok {
 		return "", ErrNoSuchVariant
 	}
-	return s.streamer.Segment(ctx, media.StreamSource{
+	return s.streamer().Segment(ctx, media.StreamSource{
 		Key:  fmt.Sprintf("e%d-%x", id, h.file.mtime),
 		Path: h.file.video, Info: h.info, Variant: v, Audio: a,
 	}, index)
@@ -482,7 +482,7 @@ type analyzePayload struct {
 // file and makes its thumbnail and storyboard, unless one is already
 // waiting. workID 0 covers the whole library.
 func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
-	if s.tools == nil {
+	if s.tools() == nil {
 		return nil
 	}
 	var pending bool
@@ -559,7 +559,7 @@ func (s *Service) analyzeOne(ctx context.Context, id int64) error {
 	}
 	dir := s.cacheDir(id)
 	if !thumb {
-		if err := s.tools.Thumbnail(ctx, f.video, info, 640, filepath.Join(dir, "thumbnail.jpg")); err != nil {
+		if err := s.tools().Thumbnail(ctx, f.video, info, 640, filepath.Join(dir, "thumbnail.jpg")); err != nil {
 			return err
 		}
 		if _, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_thumbnail = 1 WHERE episode_id = ?`, id); err != nil {
@@ -570,7 +570,7 @@ func (s *Service) analyzeOne(ctx context.Context, id int64) error {
 		sheet := func(name string) string {
 			return "/api/anime/episodes/" + strconv.FormatInt(id, 10) + "/storyboard/" + name
 		}
-		if err := s.tools.Storyboard(ctx, f.video, info, filepath.Join(dir, "storyboard"), sheet); err != nil {
+		if err := s.tools().Storyboard(ctx, f.video, info, filepath.Join(dir, "storyboard"), sheet); err != nil {
 			return err
 		}
 		if _, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_storyboard = 1 WHERE episode_id = ?`, id); err != nil {
@@ -584,7 +584,7 @@ func (s *Service) analyzeOne(ctx context.Context, id int64) error {
 		if _, err := os.Stat(dst); err == nil {
 			return nil
 		}
-		if err := s.tools.ExtractFonts(ctx, f.video, info.Fonts, filepath.Join(dir, "fonts")); err != nil {
+		if err := s.tools().ExtractFonts(ctx, f.video, info.Fonts, filepath.Join(dir, "fonts")); err != nil {
 			return err
 		}
 	}

@@ -72,6 +72,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/ffmpeg': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Which ffmpeg is installed, a download under way, and whether a newer build is out */
+    get: operations['getFFmpeg'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/ffmpeg/update': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Download the newest build in the background and put it in place */
+    post: operations['updateFFmpeg'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/inbox': {
     parameters: {
       query?: never;
@@ -1573,6 +1607,33 @@ export interface components {
       /** @description The value at the given location */
       value?: unknown;
     };
+    FFmpeg: {
+      /**
+       * Format: date-time
+       * @description When hako last looked for a newer build
+       */
+      checkedAt?: string;
+      /**
+       * Format: int64
+       * @description Bytes downloaded so far
+       */
+      done: number;
+      /** @description Why the last download failed */
+      error?: components['schemas']['Failure'];
+      /** @description hako downloads and updates ffmpeg itself (on Windows); otherwise it uses what is installed */
+      managed: boolean;
+      /** @enum {string} */
+      state: 'missing' | 'downloading' | 'ready' | 'failed';
+      /**
+       * Format: int64
+       * @description Size of the download; 0 when unknown
+       */
+      total: number;
+      /** @description A newer build is out */
+      update: boolean;
+      /** @description As ffmpeg names it, e.g. n9.1-3-gabc1234; empty when unknown */
+      version: string;
+    };
     Failure: {
       /** @enum {string} */
       code:
@@ -1596,6 +1657,10 @@ export interface components {
         | 'description_too_long'
         | 'episode_not_found'
         | 'episodes_not_imported'
+        | 'ffmpeg_busy'
+        | 'ffmpeg_checksum_mismatch'
+        | 'ffmpeg_download_failed'
+        | 'ffmpeg_not_managed'
         | 'file_missing'
         | 'files_not_imported'
         | 'https_off'
@@ -2000,6 +2065,10 @@ export interface components {
         | 'description_too_long'
         | 'episode_not_found'
         | 'episodes_not_imported'
+        | 'ffmpeg_busy'
+        | 'ffmpeg_checksum_mismatch'
+        | 'ffmpeg_download_failed'
+        | 'ffmpeg_not_managed'
         | 'file_missing'
         | 'files_not_imported'
         | 'https_off'
@@ -2581,6 +2650,64 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['BangumiSubject'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getFFmpeg: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FFmpeg'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateFFmpeg: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FFmpeg'];
         };
       };
       /** @description Error */
