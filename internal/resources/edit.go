@@ -1,7 +1,6 @@
 package resources
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -15,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/picture"
@@ -286,22 +286,7 @@ func (s *Service) SetCover(ctx context.Context, u *auth.User, id int64, body io.
 	if scaled, ok := picture.Shrink(data, coverWidth, coverKeepBytes); ok {
 		data = scaled
 	}
-	if err := os.MkdirAll(s.coverDir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(s.coverDir, ".cover-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := io.Copy(tmp, bytes.NewReader(data)); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp.Name(), s.coverPath(id)); err != nil {
+	if err := atomicfile.Write(s.coverPath(id), data); err != nil {
 		return err
 	}
 	_, err = s.db.ExecContext(ctx, `UPDATE resources SET has_cover = 1, updated_at = ? WHERE id = ?`, s.now().Unix(), id)

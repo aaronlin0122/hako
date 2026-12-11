@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 
+	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/picture"
 )
 
@@ -37,7 +38,7 @@ func (s *Service) SmallPosterFile(ctx context.Context, workID int64) (string, er
 	if !ok {
 		return full, nil
 	}
-	if err := writeFileAtomic(small, scaled); err != nil {
+	if err := atomicfile.Write(small, scaled); err != nil {
 		return "", err
 	}
 	return small, nil

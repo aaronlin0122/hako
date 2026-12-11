@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
@@ -485,11 +486,7 @@ func (s *Service) SmallCoverFile(r *Resource) (string, error) {
 	if !ok {
 		return full, nil
 	}
-	tmp := small + ".tmp"
-	if err := os.WriteFile(tmp, scaled, 0o644); err != nil {
-		return "", err
-	}
-	if err := os.Rename(tmp, small); err != nil {
+	if err := atomicfile.Write(small, scaled); err != nil {
 		return "", err
 	}
 	return small, nil

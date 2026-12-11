@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -229,15 +228,4 @@ func (s *Service) PosterFile(ctx context.Context, workID int64) (string, error) 
 		return "", ErrWorkNotFound
 	}
 	return s.posterPath(workID), err
-}
-
-func writeFileAtomic(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }

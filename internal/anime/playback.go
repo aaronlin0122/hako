@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/media"
 	"golang.org/x/text/language"
@@ -521,7 +522,7 @@ func (s *Service) storeFonts(ctx context.Context, f *episodeFile, info *media.In
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(index, data)
+	return atomicfile.Write(index, data)
 }
 
 // PruneFonts removes stored fonts that no episode lists any more, as when

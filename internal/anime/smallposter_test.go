@@ -9,6 +9,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/atomicfile"
 )
 
 func writePoster(t *testing.T, path string, width, height int, c color.RGBA) {
@@ -23,7 +25,7 @@ func writePoster(t *testing.T, path string, width, height int, c color.RGBA) {
 	if err := jpeg.Encode(&buf, img, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeFileAtomic(path, buf.Bytes()); err != nil {
+	if err := atomicfile.Write(path, buf.Bytes()); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/bangumi"
 	"github.com/aaronlin0122/hako/internal/tmdb"
 )
@@ -104,7 +105,7 @@ func (s *Service) setImages(ctx context.Context, id int64, st *workImageState, s
 		case err != nil:
 			return err
 		case data != nil:
-			if err := writeFileAtomic(s.posterPath(id), data); err != nil {
+			if err := atomicfile.Write(s.posterPath(id), data); err != nil {
 				return err
 			}
 			st.hasPoster, changed = true, true
@@ -116,7 +117,7 @@ func (s *Service) setImages(ctx context.Context, id int64, st *workImageState, s
 			if err != nil {
 				return err
 			}
-			if err := writeFileAtomic(s.backdropPath(id), data); err != nil {
+			if err := atomicfile.Write(s.backdropPath(id), data); err != nil {
 				return err
 			}
 		} else if err := os.Remove(s.backdropPath(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
