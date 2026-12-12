@@ -61,6 +61,7 @@ export function MobileNav({ user }: { user: User }) {
   return (
     <nav
       aria-label={m.nav_main()}
+      data-slot="mobile-nav"
       className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border-soft bg-background/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-xl md:hidden"
     >
       {anime && (

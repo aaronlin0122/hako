@@ -5,14 +5,15 @@ import (
 	"strings"
 )
 
-// Preview is how the page can show a file: as a picture, as text, or not
-// at all (it is only downloaded).
+// Preview is how the page can show a file: as a picture, as text, played,
+// or not at all (it is only downloaded).
 type Preview string
 
 const (
 	PreviewNone  Preview = "none"
 	PreviewImage Preview = "image"
 	PreviewText  Preview = "text"
+	PreviewAudio Preview = "audio"
 )
 
 type previewType struct {
@@ -20,10 +21,11 @@ type previewType struct {
 	contentType string
 }
 
-// previews are the pictures every browser draws and the plain text people
-// share. SVG and HTML are left out: shown from hako's own origin, they could
-// run script. Text goes out with no charset, as old Chinese text files are
-// often Big5: the page works out the encoding itself.
+// previews are the pictures every browser draws, the plain text people
+// share and the music browsers play (not APE, WMA or DSD). SVG and HTML
+// are left out: shown from hako's own origin, they could run script. Text
+// goes out with no charset, as old Chinese text files are often Big5: the
+// page works out the encoding itself.
 var previews = map[string]previewType{
 	".jpg":  {PreviewImage, "image/jpeg"},
 	".jpeg": {PreviewImage, "image/jpeg"},
@@ -40,6 +42,13 @@ var previews = map[string]previewType{
 	".ass":  {PreviewText, "text/plain"},
 	".ssa":  {PreviewText, "text/plain"},
 	".vtt":  {PreviewText, "text/plain"},
+	".mp3":  {PreviewAudio, "audio/mpeg"},
+	".m4a":  {PreviewAudio, "audio/mp4"},
+	".aac":  {PreviewAudio, "audio/aac"},
+	".flac": {PreviewAudio, "audio/flac"},
+	".ogg":  {PreviewAudio, "audio/ogg"},
+	".opus": {PreviewAudio, "audio/ogg"},
+	".wav":  {PreviewAudio, "audio/wav"},
 }
 
 // PreviewOf says how the page can show a file named name, and the content

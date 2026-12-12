@@ -38,7 +38,7 @@ type ResourceFile struct {
 	Name    string    `json:"name" doc:"Path inside the resource, '/'-separated"`
 	Size    int64     `json:"size"`
 	AddedAt time.Time `json:"addedAt"`
-	Preview string    `json:"preview" enum:"none,image,text" doc:"How the page can show it, fetched with view=true"`
+	Preview string    `json:"preview" enum:"none,image,text,audio" doc:"How the page can show it, fetched with view=page"`
 }
 
 func toResourceFile(f *resources.File) *ResourceFile {

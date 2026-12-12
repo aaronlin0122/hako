@@ -80,7 +80,7 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
                     <ChevronRight />
                   </Button>
                   <span className="text-[13px] text-subtle-foreground tabular-nums">
-                    {m.resource_image_position({ index: index + 1, count: images.length })}
+                    {m.resource_position({ index: index + 1, count: images.length })}
                   </span>
                 </>
               )}

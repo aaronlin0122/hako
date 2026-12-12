@@ -3,6 +3,7 @@ import type { ResourceFile } from '@/api/client';
 import { FilePath } from '@/components/ui/file-path';
 import { m } from '@/paraglide/messages';
 import { fileIcon } from './fileKind';
+import { openLabel } from './FilePreview';
 
 type FileGridProps = {
   files: ResourceFile[];
@@ -66,12 +67,7 @@ function Tile({
     );
   }
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(file)}
-      aria-label={m.resource_view_file({ name: file.name })}
-      className={className}
-    >
+    <button type="button" onClick={() => onOpen(file)} aria-label={openLabel(file)} className={className}>
       {body}
     </button>
   );

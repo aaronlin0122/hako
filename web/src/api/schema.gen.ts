@@ -3067,10 +3067,10 @@ export interface components {
       /** @description Path inside the resource, '/'-separated */
       name: string;
       /**
-       * @description How the page can show it, fetched with view=true
+       * @description How the page can show it, fetched with view=page
        * @enum {string}
        */
-      preview: 'none' | 'image' | 'text';
+      preview: 'none' | 'image' | 'text' | 'audio';
       /** Format: int64 */
       size: number;
     };

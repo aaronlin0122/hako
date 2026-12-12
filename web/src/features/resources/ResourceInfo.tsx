@@ -2,6 +2,8 @@ import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Pills } from '@/components/ui/pills';
+import { AudioLines } from 'lucide-react';
+import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
@@ -92,10 +94,15 @@ export function FileList({ files, href, actions }: FileListProps) {
       ) : (
         <Card render={<ul />} variant="list">
           {shown.map((f) => {
-            const Icon = fileIcon(f.name);
+            const playing = preview.playing === f.id;
+            const Icon = playing ? AudioLines : fileIcon(f.name);
             return (
               <li key={f.id} className="flex items-center gap-4 px-4 py-3">
-                <Icon size={18} aria-hidden className="-mr-1 shrink-0 text-subtle-foreground" />
+                <Icon
+                  size={18}
+                  aria-hidden
+                  className={cn('-mr-1 shrink-0', playing ? 'text-primary' : 'text-subtle-foreground')}
+                />
                 <FileName file={f} onOpen={preview.open} className="min-w-0 flex-1 break-all" />
                 <span className="text-[13px] text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
                 <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>

@@ -3,22 +3,35 @@ import type { ResourceFile } from '@/api/client';
 import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
+import { AudioBar } from './AudioBar';
 import { ImageViewer } from './ImageViewer';
 import { TextViewer } from './TextViewer';
 
-/** Opens a resource's pictures and text files in the page; render `viewers` once beside the list. */
+/** Opens a resource's pictures, text and music in the page; render `viewers` once after the list. */
 export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) => string) {
   const images = files.filter((f) => f.preview === 'image');
+  const tracks = files.filter((f) => f.preview === 'audio');
   const [image, setImage] = useState<number>();
   const [text, setText] = useState<ResourceFile>();
-  const open = (f: ResourceFile) => (f.preview === 'image' ? setImage(f.id) : setText(f));
+  const [track, setTrack] = useState<number>();
+  const open = (f: ResourceFile) => {
+    if (f.preview === 'image') setImage(f.id);
+    else if (f.preview === 'audio') setTrack(f.id);
+    else setText(f);
+  };
   const viewers = (
     <>
+      <AudioBar tracks={tracks} playing={track} onPlay={setTrack} href={href} />
       <ImageViewer images={images} shown={image} onShow={setImage} href={href} />
       <TextViewer file={text} onClose={() => setText(undefined)} href={href} />
     </>
   );
-  return { open, viewers };
+  return { open, viewers, playing: track };
+}
+
+/** What opening a file does, for its button's name. */
+export function openLabel(f: ResourceFile): string {
+  return f.preview === 'audio' ? m.resource_play_file({ name: f.name }) : m.resource_view_file({ name: f.name });
 }
 
 /** A file's path in a list: a button that opens it when the page can show it. */
@@ -42,7 +55,7 @@ export function FileName({
     <button
       type="button"
       onClick={() => onOpen(file)}
-      aria-label={m.resource_view_file({ name: file.name })}
+      aria-label={openLabel(file)}
       className={cn('cursor-pointer text-left hover:underline hover:underline-offset-4', className)}
     >
       <FilePath name={file.name} />
