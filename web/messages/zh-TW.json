@@ -295,6 +295,8 @@
   "resource_files_grid": "縮圖",
   "resource_image_previous": "上一張",
   "resource_image_next": "下一張",
+  "resource_image_actual_size": "放大到原尺寸",
+  "resource_image_fit": "縮回畫面大小",
   "resource_audio_player": "播放音樂",
   "resource_audio_previous": "上一首",
   "resource_audio_next": "下一首",
