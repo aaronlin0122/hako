@@ -138,7 +138,7 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if err := f.s.Approve(ctx, f.admin, r.ID); err != nil {
 		t.Fatal(err)
 	}
-	published := filepath.Join(f.root, "files", "電子書", "好書： 上", "書", "第一冊.txt")
+	published := filepath.Join(f.root, "電子書", "好書： 上", "書", "第一冊.txt")
 	if !exists(published) || exists(staged) {
 		t.Fatalf("approve did not move the folder")
 	}
@@ -195,14 +195,14 @@ func TestAdminPublishRenameDelete(t *testing.T) {
 		return r
 	}
 	a, b := mk("工具"), mk("工具")
-	if !exists(filepath.Join(f.root, "files", "軟體", "工具", "setup.exe")) ||
-		!exists(filepath.Join(f.root, "files", "軟體", "工具 (2)", "setup.exe")) {
+	if !exists(filepath.Join(f.root, "軟體", "工具", "setup.exe")) ||
+		!exists(filepath.Join(f.root, "軟體", "工具 (2)", "setup.exe")) {
 		t.Fatal("published folders not numbered")
 	}
 	if _, err := f.s.Update(ctx, f.admin, b.ID, Details{Title: "新工具", Category: Music}); err != nil {
 		t.Fatal(err)
 	}
-	if !exists(filepath.Join(f.root, "files", "音樂", "新工具", "setup.exe")) {
+	if !exists(filepath.Join(f.root, "音樂", "新工具", "setup.exe")) {
 		t.Fatal("rename did not move the folder")
 	}
 	wall, err := f.s.List(ctx, f.viewer, "", "新", SortNewest)
@@ -233,7 +233,7 @@ func TestAdminPublishRenameDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	trash, _ := os.ReadDir(filepath.Join(f.root, ".hako", "trash"))
-	if len(trash) != 1 || exists(filepath.Join(f.root, "files", "軟體", "工具")) {
+	if len(trash) != 1 || exists(filepath.Join(f.root, "軟體", "工具")) {
 		t.Fatalf("delete did not go to the trash: %v", trash)
 	}
 	*f.now = f.now.Add(trashTTL + time.Hour)
@@ -282,7 +282,7 @@ func TestImportFolder(t *testing.T) {
 	}
 	cancel()
 	<-done
-	if !exists(filepath.Join(f.root, "files", "音樂", "相簿", "disc2", "02.flac")) {
+	if !exists(filepath.Join(f.root, "音樂", "相簿", "disc2", "02.flac")) {
 		t.Fatal("file not placed")
 	}
 	// A search finds the album by a file inside it, and says which.
@@ -313,10 +313,10 @@ func TestImportFromLibrary(t *testing.T) {
 		}
 		return p
 	}
-	drop("files/電子書/三體/卷一/三體.epub")
-	drop("files/[下載] 工具/setup.exe")
-	inPlace := filepath.Join(f.root, "files", "電子書", "三體")
-	elsewhere := filepath.Join(f.root, "files", "[下載] 工具")
+	drop("電子書/三體/卷一/三體.epub")
+	drop("其他/[下載] 工具/setup.exe")
+	inPlace := filepath.Join(f.root, "電子書", "三體")
+	elsewhere := filepath.Join(f.root, "其他", "[下載] 工具")
 
 	if _, _, err := f.s.StartImport(ctx, f.admin, ImportRequest{Source: inPlace, Mode: place.ModeLink,
 		Details: Details{Category: Book}}); !errors.Is(err, library.ErrMoveOnly) {
@@ -339,7 +339,8 @@ func TestImportFromLibrary(t *testing.T) {
 	for {
 		ra, errA := f.s.Get(ctx, f.viewer, a)
 		rb, errB := f.s.Get(ctx, f.viewer, b)
-		if errA == nil && errB == nil && ra.FileCount == 1 && rb.FileCount == 1 {
+		// The emptied folder goes after the files are counted.
+		if errA == nil && errB == nil && ra.FileCount == 1 && rb.FileCount == 1 && !exists(elsewhere) {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -349,10 +350,10 @@ func TestImportFromLibrary(t *testing.T) {
 	}
 	cancel()
 	<-done
-	if !exists(filepath.Join(inPlace, "卷一", "三體.epub")) || exists(filepath.Join(f.root, "files", "電子書", "三體 (2)")) {
+	if !exists(filepath.Join(inPlace, "卷一", "三體.epub")) || exists(filepath.Join(f.root, "電子書", "三體 (2)")) {
 		t.Fatal("the book did not stay where it was")
 	}
-	if !exists(filepath.Join(f.root, "files", "軟體", "工具", "setup.exe")) || exists(elsewhere) {
+	if !exists(filepath.Join(f.root, "軟體", "工具", "setup.exe")) || exists(elsewhere) {
 		t.Fatal("the tool was not moved, or its empty folder was left")
 	}
 }
@@ -386,7 +387,7 @@ func TestRemoveFileGoesToTrash(t *testing.T) {
 	if err := f.s.RemoveFile(ctx, f.admin, r.ID, fileID); err != nil {
 		t.Fatal(err)
 	}
-	if exists(filepath.Join(f.root, "files", "軟體", "工具", "docs", "readme.txt")) {
+	if exists(filepath.Join(f.root, "軟體", "工具", "docs", "readme.txt")) {
 		t.Fatal("file still in the resource")
 	}
 	trash, _ := os.ReadDir(filepath.Join(f.root, ".hako", "trash"))

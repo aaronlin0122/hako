@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
 )
 
@@ -41,7 +42,7 @@ func TestManageWorks(t *testing.T) {
 		works[0].TotalEpisodes != 4 || works[0].SizeBytes != int64(len("episode one")) {
 		t.Fatalf("works: %+v", works)
 	}
-	folder := filepath.Join(f.root, "anime", works[0].Folder)
+	folder := filepath.Join(f.root, library.AnimeDir, works[0].Folder)
 
 	if err := f.svc.Rename(ctx, id, "  芙莉蓮  "); err != nil {
 		t.Fatal(err)
@@ -90,7 +91,7 @@ func TestManageWorks(t *testing.T) {
 	if err := f.svc.SaveProgress(ctx, f.user, epID, 300, 1440); err != nil {
 		t.Fatal(err)
 	}
-	anime := filepath.Join(f.root, "anime")
+	anime := filepath.Join(f.root, library.AnimeDir)
 	if err := os.Rename(anime, anime+".away"); err != nil {
 		t.Fatal(err)
 	}

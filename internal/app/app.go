@@ -80,6 +80,11 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		return err
 	}
 	lib := library.NewService(conn)
+	// Before anything reads the library: a library from before each kind
+	// had its own folder moves to the new layout.
+	if err := lib.Arrange(ctx); err != nil {
+		slog.Error("library not fully arranged", "err", err)
+	}
 	runner := jobs.New(conn)
 	tmdbClient := tmdb.New(conn, box)
 	opts := anime.Options{Library: lib, Bangumi: bangumi.New(version), Jobs: runner, TMDB: tmdbClient,

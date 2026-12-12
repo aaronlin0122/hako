@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/aaronlin0122/hako/internal/auth"
@@ -89,7 +90,7 @@ type ImportPreview struct {
 	// rename.
 	SameVolume bool
 	// InLibrary is true when the source is already inside the library,
-	// dropped into the files folder by hand: it can only be moved.
+	// dropped into a category folder by hand: it can only be moved.
 	InLibrary bool
 	FreeBytes uint64
 }
@@ -134,7 +135,7 @@ func (s *Service) checkSource(ctx context.Context, source string) (bool, error) 
 	if !st.Configured || !library.Within(st.Root, source) {
 		return false, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT folder FROM resources WHERE folder LIKE 'files/%'`)
+	rows, err := s.db.QueryContext(ctx, `SELECT folder FROM resources WHERE folder NOT LIKE '.hako/%'`)
 	if err != nil {
 		return false, err
 	}
@@ -150,7 +151,7 @@ func (s *Service) checkSource(ctx context.Context, source string) (bool, error) 
 	if err := rows.Err(); err != nil {
 		return false, err
 	}
-	return st.CheckSource(source, st.FilesDir, taken)
+	return st.CheckSource(source, categoryDirs(st), taken)
 }
 
 // StartImport publishes the resource now, empty, and queues placing its
@@ -258,8 +259,8 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		}
 		progress(int(done), int(total))
 	}
-	if p.Mode == place.ModeMove && library.Within(abs(root, library.FilesDir), p.Source) {
-		place.RemoveEmptyDirs(p.Source) // what was dropped into files and is now sorted
+	if p.Mode == place.ModeMove && slices.ContainsFunc(library.ResourceDirs, func(dir string) bool { return library.Within(abs(root, dir), p.Source) }) {
+		place.RemoveEmptyDirs(p.Source) // what was dropped into a category folder and is now sorted
 	}
 	s.coverFromPictures(ctx, r.ID)
 	if len(failed) > 0 {
@@ -271,7 +272,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 // importFolder is where an import goes. A folder dropped into the right
 // category folder under the name it will have stays where it is.
 func (s *Service) importFolder(ctx context.Context, root, source string, c Category, title string) (string, error) {
-	want := path.Join(library.FilesDir, c.Label(), place.SafeName(title))
+	want := path.Join(c.Dir(), place.SafeName(title))
 	if fi, err := os.Stat(source); err == nil && fi.IsDir() && library.Within(abs(root, want), source) && library.Within(source, abs(root, want)) {
 		var n int
 		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM resources WHERE fold(folder) = fold(?)`, want).Scan(&n); err != nil {
@@ -282,4 +283,13 @@ func (s *Service) importFolder(ctx context.Context, root, source string, c Categ
 		}
 	}
 	return s.publishedFolder(ctx, root, c, title, 0)
+}
+
+// categoryDirs are the full paths of the category folders.
+func categoryDirs(st library.Status) []string {
+	dirs := make([]string, len(library.ResourceDirs))
+	for i, name := range library.ResourceDirs {
+		dirs[i] = st.Dir(name)
+	}
+	return dirs
 }

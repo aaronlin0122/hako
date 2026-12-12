@@ -237,7 +237,7 @@ func TestImportThenWatch(t *testing.T) {
 	if j := f.runJobs(t, jobID); j.Status != jobs.Done || j.DoneUnits != j.TotalUnits || j.TotalUnits != 22 {
 		t.Fatalf("job: %+v", j)
 	}
-	dir := filepath.Join(f.root, "anime", "葬送的芙莉蓮 (2023)", "Season 01")
+	dir := filepath.Join(f.root, library.AnimeDir, "葬送的芙莉蓮 (2023)", "Season 01")
 	if readFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E01.mp4")) != "episode one" ||
 		readFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E01.tc.ass")) != "subtitle" ||
 		readFile(t, filepath.Join(dir, "葬送的芙莉蓮 - S01E01.sc.ass")) != "simplified" {

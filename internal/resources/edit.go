@@ -406,9 +406,9 @@ func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource
 	return s.byID(ctx, id)
 }
 
-// publishedFolder is files/<分類>/<名稱>, numbered when the name is taken.
+// publishedFolder is <分類>/<名稱>, numbered when the name is taken.
 func (s *Service) publishedFolder(ctx context.Context, root string, c Category, title string, id int64) (string, error) {
-	base := path.Join("files", c.Label(), place.SafeName(title))
+	base := path.Join(c.Dir(), place.SafeName(title))
 	for i := 1; ; i++ {
 		folder := base
 		if i > 1 {
@@ -465,7 +465,7 @@ func (s *Service) moveFolder(ctx context.Context, root string, r *Resource, fold
 	return nil
 }
 
-// publish moves a resource into files and shows it on the card wall.
+// publish moves a resource into its category folder and shows it on the card wall.
 // reviewer is set when the admin approved someone else's upload.
 func (s *Service) publish(ctx context.Context, r *Resource, reviewer *auth.User) error {
 	s.moveMu.Lock()

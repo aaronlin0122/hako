@@ -251,7 +251,7 @@ func (s *server) registerAdmin() {
 		OperationID: "setLibrary",
 		Method:      http.MethodPut,
 		Path:        "/admin/library",
-		Summary:     "Change the media library root, creating anime and files under it",
+		Summary:     "Change the media library root, creating a folder for each kind under it",
 		Tags:        tags,
 		Middlewares: admin,
 	}, func(ctx context.Context, in *setLibraryInput) (*libraryOutput, error) {

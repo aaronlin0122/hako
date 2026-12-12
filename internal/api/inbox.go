@@ -44,7 +44,7 @@ func (s *server) registerInbox() {
 		OperationID: "listInbox",
 		Method:      http.MethodGet,
 		Path:        "/admin/inbox",
-		Summary:     "What was put into the anime and files folders by hand",
+		Summary:     "What was put into the anime and category folders by hand",
 		Tags:        tags,
 		Middlewares: admin,
 	}, func(ctx context.Context, _ *struct{}) (*inboxOutput, error) {

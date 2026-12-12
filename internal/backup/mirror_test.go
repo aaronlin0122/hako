@@ -14,7 +14,7 @@ func TestMirror(t *testing.T) {
 	f := newFixture(t)
 	lib := t.TempDir()
 	f.svc.opts.Library = func(context.Context) string { return lib }
-	files := filepath.Join(lib, "files")
+	files := lib
 	write := func(rel, body string) {
 		t.Helper()
 		p := filepath.Join(files, filepath.FromSlash(rel))
@@ -163,10 +163,10 @@ func TestMirrorLater(t *testing.T) {
 	f := newFixture(t)
 	lib := t.TempDir()
 	f.svc.opts.Library = func(context.Context) string { return lib }
-	if err := os.MkdirAll(filepath.Join(lib, "files", "書"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(lib, "電子書"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(lib, "files", "書", "1.txt"), []byte("one"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(lib, "電子書", "1.txt"), []byte("one"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
@@ -187,7 +187,7 @@ func TestMirrorLater(t *testing.T) {
 			t.Fatal("mirror still running after 10 s")
 		}
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, ResourcesDir, "書", "1.txt")); string(b) != "one" {
+	if b, _ := os.ReadFile(filepath.Join(dir, ResourcesDir, "電子書", "1.txt")); string(b) != "one" {
 		t.Fatal("not mirrored")
 	}
 	stop()

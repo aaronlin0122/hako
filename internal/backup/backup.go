@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -176,7 +177,9 @@ func (s *Service) SetDir(ctx context.Context, dir string) (Status, error) {
 	if library.Within(s.opts.DataDir, dir) {
 		return Status{}, ErrDirInData
 	}
-	if root := s.library(ctx); root != "" && library.Within(filepath.Join(root, library.FilesDir), dir) {
+	if root := s.library(ctx); root != "" && slices.ContainsFunc(library.ResourceDirs, func(name string) bool {
+		return library.Within(filepath.Join(root, name), dir)
+	}) {
 		return Status{}, ErrDirInFiles
 	}
 	if err := checkWritable(filepath.Join(dir, DatabaseDir)); err != nil {

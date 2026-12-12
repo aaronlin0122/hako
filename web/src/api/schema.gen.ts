@@ -361,7 +361,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** What was put into the anime and files folders by hand */
+    /** What was put into the anime and category folders by hand */
     get: operations['listInbox'];
     put?: never;
     post?: never;
@@ -484,7 +484,7 @@ export interface paths {
     };
     /** The media library root */
     get: operations['getLibrary'];
-    /** Change the media library root, creating anime and files under it */
+    /** Change the media library root, creating a folder for each kind under it */
     put: operations['setLibrary'];
     post?: never;
     delete?: never;
@@ -2645,9 +2645,9 @@ export interface components {
       jobs: components['schemas']['Job'][];
     };
     Library: {
-      animeDir: string;
       configured: boolean;
-      filesDir: string;
+      /** @description The folders under the root, one for each kind of content */
+      folders: string[];
       /**
        * Format: int64
        * @description Free space on the root's volume; 0 if unknown
@@ -2827,7 +2827,7 @@ export interface components {
       source: string;
       /** @description Subtitle files that go with it, Traditional Chinese first */
       subtitles: string[];
-      /** @description Path it would get under <library>/anime */
+      /** @description Path it would get under the anime folder */
       target: string;
     };
     PreviewInputBody: {

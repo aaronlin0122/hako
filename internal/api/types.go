@@ -70,17 +70,16 @@ func toInvite(i *auth.Invite) Invite {
 
 // Library describes the media library root.
 type Library struct {
-	Configured bool   `json:"configured"`
-	Root       string `json:"root"`
-	AnimeDir   string `json:"animeDir"`
-	FilesDir   string `json:"filesDir"`
-	FreeBytes  uint64 `json:"freeBytes" doc:"Free space on the root's volume; 0 if unknown"`
-	Missing    bool   `json:"missing" doc:"The root is not a folder there: a drive not plugged in, or the folder moved"`
+	Configured bool     `json:"configured"`
+	Root       string   `json:"root"`
+	Folders    []string `json:"folders" doc:"The folders under the root, one for each kind of content"`
+	FreeBytes  uint64   `json:"freeBytes" doc:"Free space on the root's volume; 0 if unknown"`
+	Missing    bool     `json:"missing" doc:"The root is not a folder there: a drive not plugged in, or the folder moved"`
 }
 
 func toLibrary(s library.Status) Library {
 	return Library{
-		Configured: s.Configured, Root: s.Root, AnimeDir: s.AnimeDir, FilesDir: s.FilesDir,
+		Configured: s.Configured, Root: s.Root, Folders: library.Folders,
 		FreeBytes: s.FreeBytes, Missing: s.Missing,
 	}
 }

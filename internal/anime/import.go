@@ -57,7 +57,7 @@ type PreviewFile struct {
 	// Subtitles are the subtitle files that go with it, Traditional
 	// Chinese first.
 	Subtitles []string
-	// Target is the path under <library>/anime it would get.
+	// Target is the path under the anime folder it would get.
 	Target string
 }
 
@@ -321,7 +321,7 @@ func traditionalFirst(subs []string) []string {
 	return subs
 }
 
-// targetPath is the episode's path under <library>/anime, with / separators.
+// targetPath is the episode's path under the anime folder, with / separators.
 func targetPath(folder, title string, number float64, video string) string {
 	return folder + "/" + seasonFolder + "/" + EpisodeBase(title, number) + strings.ToLower(filepath.Ext(video))
 }
@@ -451,7 +451,7 @@ func (s *Service) checkSource(ctx context.Context, source string) (bool, error) 
 	if err := rows.Err(); err != nil {
 		return false, err
 	}
-	return st.CheckSource(source, st.AnimeDir, taken)
+	return st.CheckSource(source, []string{st.AnimeDir}, taken)
 }
 
 // runImport places each file and records it on its episode. A file that

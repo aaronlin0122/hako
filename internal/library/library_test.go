@@ -35,7 +35,8 @@ func TestSetRoot(t *testing.T) {
 	if !st.Configured || st.Root != root || st.FreeBytes == 0 {
 		t.Fatalf("status = %+v", st)
 	}
-	for _, d := range []string{st.AnimeDir, st.FilesDir} {
+	for _, name := range Folders {
+		d := st.Dir(name)
 		if fi, err := os.Stat(d); err != nil || !fi.IsDir() {
 			t.Errorf("%s not created: %v", d, err)
 		}
@@ -50,24 +51,26 @@ func TestSetRoot(t *testing.T) {
 
 func TestCheckSource(t *testing.T) {
 	root := t.TempDir()
-	st := Status{Configured: true, Root: root, AnimeDir: filepath.Join(root, AnimeDir), FilesDir: filepath.Join(root, FilesDir)}
-	taken := []string{"files/軟體/工具"}
+	st := Status{Configured: true, Root: root, AnimeDir: filepath.Join(root, AnimeDir)}
+	dirs := []string{st.Dir(SoftwareDir), st.Dir(OtherDir)}
+	taken := []string{"軟體/工具"}
 	for _, c := range []struct {
 		source    string
 		inLibrary bool
 		err       error
 	}{
 		{filepath.Join(filepath.Dir(root), "elsewhere"), false, nil},
-		{filepath.Join(root, "files", "軟體", "新的"), true, nil},
-		{filepath.Join(root, "files", "雜物.zip"), true, nil},
-		{filepath.Join(root, "files", "軟體"), true, ErrSourceIsLibrary},            // holds a resource
-		{filepath.Join(root, "files", "軟體", "工具", "a"), true, ErrSourceIsLibrary}, // inside one
-		{filepath.Join(root, "files"), true, ErrSourceIsLibrary},
-		{filepath.Join(root, "anime", "新番"), true, ErrSourceIsLibrary}, // the other import's folder
+		{filepath.Join(root, "軟體", "新的"), true, nil},
+		{filepath.Join(root, "其他", "雜物.zip"), true, nil},
+		{filepath.Join(root, "軟體"), true, ErrSourceIsLibrary},            // holds a resource
+		{filepath.Join(root, "軟體", "工具", "a"), true, ErrSourceIsLibrary}, // inside one
+		{filepath.Join(root, "其他"), true, ErrSourceIsLibrary},
+		{filepath.Join(root, "動漫", "新番"), true, ErrSourceIsLibrary}, // the other import's folder
+		{filepath.Join(root, "雜物"), true, ErrSourceIsLibrary},       // loose at the root
 		{root, true, ErrSourceIsLibrary},
 		{filepath.Join(root, ".hako", "trash"), true, ErrSourceIsLibrary},
 	} {
-		in, err := st.CheckSource(c.source, st.FilesDir, taken)
+		in, err := st.CheckSource(c.source, dirs, taken)
 		if in != c.inLibrary || !errors.Is(err, c.err) {
 			t.Errorf("%s: got %v %v", c.source, in, err)
 		}

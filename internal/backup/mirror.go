@@ -17,7 +17,8 @@ import (
 )
 
 // ResourcesDir, under the chosen folder, mirrors the published resources
-// (<library>/files) when the admin asks for it. A file removed from hako
+// (the library's category folders, each in a folder of the same name) when
+// the admin asks for it. A file removed from hako
 // moves to removedDir/<date> and is deleted after keepRemoved, so a mistake
 // is not copied over the only other copy at once.
 const (
@@ -146,10 +147,15 @@ func (s *Service) mirrorClaimed(ctx context.Context) (err error) {
 		return ErrLibraryMissing
 	}
 	now := s.opts.Now()
-	copied, bytes, removed, err := mirror(ctx, filepath.Join(root, library.FilesDir), filepath.Join(dir, ResourcesDir),
-		filepath.Join(dir, removedDir, now.Format(dayLayout)))
-	if err != nil {
-		return err
+	var copied, removed int
+	var bytes int64
+	for _, name := range library.ResourceDirs {
+		c, b, r, err := mirror(ctx, filepath.Join(root, name), filepath.Join(dir, ResourcesDir, name),
+			filepath.Join(dir, removedDir, now.Format(dayLayout), name))
+		copied, bytes, removed = copied+c, bytes+b, removed+r
+		if err != nil {
+			return err
+		}
 	}
 	pruneRemoved(filepath.Join(dir, removedDir), now)
 	_, err = s.opts.DB.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)

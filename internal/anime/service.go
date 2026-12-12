@@ -102,7 +102,7 @@ func (s *Service) Search(ctx context.Context, keyword string) ([]bangumi.Subject
 	return s.bgm.Search(ctx, keyword, 20)
 }
 
-// animeRoot is <library>/anime.
+// animeRoot is the library's anime folder.
 func (s *Service) animeRoot(ctx context.Context) (string, error) {
 	st, err := s.lib.Status(ctx)
 	if err != nil {

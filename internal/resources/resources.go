@@ -3,7 +3,7 @@
 //
 // A resource's files live in one folder under the library root. While it is
 // a draft, waiting for review or rejected, that folder is
-// .hako/uploads/<id>; once published it is files/<分類>/<名稱>. Both are on
+// .hako/uploads/<id>; once published it is <分類>/<名稱>. Both are on
 // the library's volume, so publishing is a rename.
 package resources
 
@@ -65,23 +65,23 @@ const (
 // Categories lists every category in display order.
 var Categories = []Category{Software, Book, Music, Other}
 
-// Label is the category's name, also its folder under files.
-func (c Category) Label() string {
+// Dir is the category's folder under the library root.
+func (c Category) Dir() string {
 	switch c {
 	case Software:
-		return "軟體"
+		return library.SoftwareDir
 	case Book:
-		return "電子書"
+		return library.BookDir
 	case Music:
-		return "音樂"
+		return library.MusicDir
 	case Other:
-		return "其他"
+		return library.OtherDir
 	}
 	return ""
 }
 
 // Valid reports whether c is one of Categories.
-func (c Category) Valid() bool { return c.Label() != "" }
+func (c Category) Valid() bool { return c.Dir() != "" }
 
 // Status is where a resource is in its life.
 type Status string

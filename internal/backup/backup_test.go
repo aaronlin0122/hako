@@ -109,7 +109,7 @@ func TestSetDir(t *testing.T) {
 	}
 	lib := t.TempDir()
 	f.svc.opts.Library = func(context.Context) string { return lib }
-	if _, err := f.svc.SetDir(ctx, filepath.Join(lib, "files", "備份")); !errors.Is(err, ErrDirInFiles) {
+	if _, err := f.svc.SetDir(ctx, filepath.Join(lib, "軟體", "備份")); !errors.Is(err, ErrDirInFiles) {
 		t.Fatalf("inside the resources: %v", err)
 	}
 	file := filepath.Join(t.TempDir(), "file")

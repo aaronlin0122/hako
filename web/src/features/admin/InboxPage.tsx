@@ -72,12 +72,7 @@ function Row({ e }: { e: Entry }) {
   const skip = $api.useMutation('put', '/admin/inbox/skipped', {
     onSettled: () => invalidatePaths(queryClient, '/admin/inbox'),
   });
-  const where =
-    e.kind === 'anime'
-      ? m.nav_anime()
-      : e.category
-        ? m.inbox_resource_in({ category: categoryLabel(e.category) })
-        : m.nav_resources();
+  const where = e.category ? m.inbox_resource_in({ category: categoryLabel(e.category) }) : m.nav_anime();
   const details = [
     where,
     e.isDir ? m.resource_file_count({ count: e.files }) : m.inbox_single_file(),

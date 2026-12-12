@@ -182,12 +182,7 @@ function LibrarySection() {
           }
           hint={library.freeBytes > 0 ? m.settings_free({ size: formatBytes(library.freeBytes) }) : undefined}
         />
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-muted-foreground md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
-          <dt>{m.nav_anime()}</dt>
-          <dd className="font-mono text-[13px] break-all text-foreground">{library.animeDir}</dd>
-          <dt>{m.nav_resources()}</dt>
-          <dd className="font-mono text-[13px] break-all text-foreground">{library.filesDir}</dd>
-        </dl>
+        <p className="text-muted-foreground">{m.settings_root_folders({ folders: library.folders.join('、') })}</p>
         {changed && (
           <div className="flex gap-2">
             <Button type="submit" disabled={save.isPending}>
