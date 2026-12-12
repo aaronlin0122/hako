@@ -108,6 +108,8 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
       const at = goTo.current?.at ?? readingPlace(url)?.char;
       goTo.current = undefined;
       el.scrollTop = at === undefined ? 0 : top(el, at);
+      // The keys (Page Down, space, arrows) scroll the text, not the page behind.
+      el.focus({ preventScroll: true });
     },
     [url],
   );
@@ -238,7 +240,14 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
                   <button
                     key={chapter.at}
                     type="button"
-                    ref={i === current ? (b) => b?.scrollIntoView({ block: 'center' }) : undefined}
+                    ref={
+                      i === current
+                        ? (b) => {
+                            b?.focus({ preventScroll: true });
+                            b?.scrollIntoView({ block: 'center' });
+                          }
+                        : undefined
+                    }
                     aria-current={i === current ? 'location' : undefined}
                     onClick={() => pick(chapter)}
                     className={cn(
@@ -253,8 +262,9 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
             ) : (
               <div
                 ref={show}
+                tabIndex={-1}
                 onScroll={(e) => onScroll(e.currentTarget)}
-                className="min-h-0 flex-1 overflow-auto rounded-md bg-muted p-4"
+                className="min-h-0 flex-1 overflow-auto rounded-md bg-muted p-4 outline-none"
               >
                 <pre style={{ fontSize }} className="font-reading leading-relaxed break-words whitespace-pre-wrap">
                   {body}
