@@ -31,6 +31,16 @@ type adminWorksOutput struct {
 	Body []AdminWork
 }
 
+type matchingWorksInput struct {
+	Q string `query:"q" minLength:"1" maxLength:"200" required:"true" doc:"Part of a title, original title or folder name"`
+}
+
+type matchingWorksOutput struct {
+	Body struct {
+		IDs []int64 `json:"ids" doc:"The works that match, in no order"`
+	}
+}
+
 type renameWorkInput struct {
 	ID   int64 `path:"id"`
 	Body struct {
@@ -116,6 +126,23 @@ func (s *server) registerWorksAdmin() {
 				CreatedAt: w.CreatedAt, LastWatchedAt: w.LastWatchedAt,
 			})
 		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "matchingWorks",
+		Method:      http.MethodGet,
+		Path:        "/admin/anime/works/matching",
+		Summary:     "Which works a filter finds, Traditional and Simplified Chinese alike",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *matchingWorksInput) (*matchingWorksOutput, error) {
+		ids, err := s.deps.Anime.Matching(ctx, in.Q)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &matchingWorksOutput{}
+		out.Body.IDs = ids
 		return out, nil
 	})
 

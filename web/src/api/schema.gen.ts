@@ -89,6 +89,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/anime/works/matching': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Which works a filter finds, Traditional and Simplified Chinese alike */
+    get: operations['matchingWorks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/anime/works/{id}': {
     parameters: {
       query?: never;
@@ -2610,6 +2627,10 @@ export interface components {
       /** @description The logged-in user; missing when a code is needed */
       user?: components['schemas']['User'];
     };
+    MatchingWorksOutputBody: {
+      /** @description The works that match, in no order */
+      ids: number[];
+    };
     MyResourcesOutputBody: {
       /**
        * Format: int64
@@ -3636,6 +3657,38 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['AdminWork'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  matchingWorks: {
+    parameters: {
+      query: {
+        /** @description Part of a title, original title or folder name */
+        q: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MatchingWorksOutputBody'];
         };
       };
       /** @description Error */

@@ -236,6 +236,30 @@ func (s *Service) Find(ctx context.Context, q string, limit int) ([]WorkCard, er
 	return out, rows.Err()
 }
 
+// Matching returns the ids of every work whose title, original title or
+// folder contains q, as textfold compares them, for the admin's list.
+func (s *Service) Matching(ctx context.Context, q string) ([]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, title, original_title, folder FROM works`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []int64{}
+	for rows.Next() {
+		var (
+			id                      int64
+			title, original, folder string
+		)
+		if err := rows.Scan(&id, &title, &original, &folder); err != nil {
+			return nil, err
+		}
+		if textfold.Contains(title, q) || textfold.Contains(original, q) || textfold.Contains(folder, q) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
+}
+
 // prefixed scans one extra column before the ones scanCard reads.
 type prefixed struct {
 	rows  interface{ Scan(...any) error }

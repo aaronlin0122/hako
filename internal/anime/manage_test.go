@@ -46,6 +46,12 @@ func TestManageWorks(t *testing.T) {
 	if err := f.svc.Rename(ctx, id, "  芙莉蓮  "); err != nil {
 		t.Fatal(err)
 	}
+	// The admin's filter folds Chinese scripts and finds the folder too.
+	for q, want := range map[string]int{"芙莉莲": 1, "芙莉蓮": 1, filepath.Base(folder): 1, "nothing": 0} {
+		if ids, err := f.svc.Matching(ctx, q); err != nil || len(ids) != want || (want == 1 && ids[0] != id) {
+			t.Errorf("Matching(%q) = %v, %v", q, ids, err)
+		}
+	}
 	works, _ = f.svc.Works(ctx)
 	if works[0].Title != "芙莉蓮" || !works[0].CustomTitle {
 		t.Fatalf("renamed: %+v", works[0])

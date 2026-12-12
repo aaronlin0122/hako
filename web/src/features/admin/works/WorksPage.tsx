@@ -2,9 +2,9 @@ import { buttonVariants } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { $api, type AdminWork } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Pills } from '@/components/ui/pills';
@@ -55,10 +55,15 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
   const [onlyTrouble, setOnlyTrouble] = useState(false);
   const [open, setOpen] = useState<AdminWork | undefined>(() => works.find((w) => w.id === manage));
   const trouble = works.filter(inTrouble);
-  const needle = filter.trim().toLowerCase();
-  const shown = (onlyTrouble ? trouble : works)
-    .filter((w) => !needle || `${w.title} ${w.originalTitle} ${w.folder}`.toLowerCase().includes(needle))
-    .toSorted(compare(sort));
+  // The server compares, so 「學生會」 finds 「学生会」; until it answers, the last answer holds.
+  const needle = useDeferredValue(filter.trim());
+  const matching = useQuery({
+    ...$api.queryOptions('get', '/admin/anime/works/matching', { params: { query: { q: needle } } }),
+    enabled: needle !== '',
+    placeholderData: keepPreviousData,
+  });
+  const found = needle && matching.data ? new Set(matching.data.ids) : undefined;
+  const shown = (onlyTrouble ? trouble : works).filter((w) => !found || found.has(w.id)).toSorted(compare(sort));
 
   return (
     <div className="flex flex-col gap-5">
