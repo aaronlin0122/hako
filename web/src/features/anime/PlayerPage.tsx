@@ -228,8 +228,8 @@ function EpisodeRow({ episode: e, workId, current }: EpisodeRowProps) {
       params={{ workId, episodeId: e.id }}
       aria-current={current ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-accent',
-        current && 'bg-accent',
+        'flex items-center gap-3 rounded-lg p-1.5 transition-colors',
+        current ? 'bg-primary-muted' : 'hover:bg-accent',
       )}
     >
       <span

@@ -17,7 +17,7 @@ const buttonClasses = cva(
         secondary: 'bg-secondary text-secondary-foreground hover:bg-accent',
         ghost:
           'text-muted-foreground hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground',
-        destructive: 'text-destructive hover:bg-destructive-muted focus-visible:ring-destructive/20',
+        destructive: 'text-destructive hover:bg-primary-muted focus-visible:ring-destructive/20',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

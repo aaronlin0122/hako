@@ -28,7 +28,8 @@
   /* The avatar takes the accent's hue: a tint behind, a deep shade in front. */
   --avatar: color-mix(in srgb, var(--primary) 16%, var(--card));
   --on-avatar: color-mix(in srgb, var(--primary) 80%, var(--foreground));
-  --destructive-muted: #fbe9e3;
+  /* A faint wash of the accent, under text in the accent. */
+  --primary-muted: color-mix(in srgb, var(--primary) 10%, var(--card));
   --shadow-rgb: 28 20 12;
   /* The player is dark in both themes. */
   --player-bg: #0b0b0b;
@@ -36,7 +37,7 @@
   --player-fg: #ededec;
   --player-muted: #a3a3a0;
   --player-line: #333333;
-  --player-accent: #ff5757;
+  --player-accent: #ff3333;
   /* QR codes stay dark on light in both themes, so every phone can scan them. */
   --qr-bg: #ffffff;
   --qr-fg: #000000;
@@ -68,12 +69,13 @@
   --faint-foreground: #5c5c5c;
   --border: #2e2e2e;
   --border-soft: #242424;
-  --primary: #ff5757;
+  --primary: #ff3333;
   --primary-foreground: #121212;
   --success: #7cc192;
   --avatar: color-mix(in srgb, var(--primary) 20%, var(--background));
   --on-avatar: var(--primary);
-  --destructive-muted: #3a1f20;
+  /* Darker than a card, so text in the accent still reads on it. */
+  --primary-muted: color-mix(in srgb, var(--primary) 6%, var(--background));
   --shadow-rgb: 0 0 0;
   color-scheme: dark;
 }
@@ -86,7 +88,7 @@
  */
 [data-accent='red'] {
   --primary: #cc0f1d;
-  --player-accent: #ff5757;
+  --player-accent: #ff3333;
 }
 [data-accent='blue'] {
   --primary: #2456c2;
@@ -123,7 +125,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-muted: var(--destructive-muted);
+  --color-primary-muted: var(--primary-muted);
   --color-border: var(--border);
   --color-border-soft: var(--border-soft);
   --color-input: var(--input);
