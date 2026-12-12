@@ -16,6 +16,7 @@ export const Route = createFileRoute('/_app/works/$workId')({
   component: function Work() {
     const { workId } = Route.useParams();
     const { user, origin } = Route.useRouteContext();
-    return <WorkPage workId={workId} canEdit={user.role === 'admin' && origin !== 'public'} />;
+    // A page per work: going from one to another starts its state afresh.
+    return <WorkPage key={workId} workId={workId} canEdit={user.role === 'admin' && origin !== 'public'} />;
   },
 });

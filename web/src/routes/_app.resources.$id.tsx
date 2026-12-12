@@ -23,6 +23,7 @@ export const Route = createFileRoute('/_app/resources/$id')({
     useEffect(() => {
       if (read) void navigate({ search: { read: undefined }, replace: true });
     }, [read, navigate]);
-    return <ResourcePage id={id} user={user} reading={read === 'novel'} />;
+    // A page per resource: going from one to another starts its state afresh.
+    return <ResourcePage key={id} id={id} user={user} reading={read === 'novel'} />;
   },
 });
