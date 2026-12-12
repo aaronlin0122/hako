@@ -1984,6 +1984,8 @@ export interface components {
       id: number;
       /** Format: date-time */
       lastDownloadAt?: string;
+      /** @description Its maker's account is disabled: the link opens nothing until the account is enabled again */
+      paused: boolean;
       /** Format: int64 */
       resourceId: number;
       title: string;

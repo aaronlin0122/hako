@@ -45,6 +45,7 @@ export function SharesSection() {
                         m.settings_shares_by({ name: l.createdBy || m.settings_shares_gone() }),
                         l.expiresAt ? m.share_link_expires({ date: formatDate(l.expiresAt) }) : m.share_expiry_never(),
                         l.hasPassword && m.share_link_has_password(),
+                        l.paused && m.settings_shares_paused(),
                         shareUse(l),
                       ]}
                     />

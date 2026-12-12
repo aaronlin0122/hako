@@ -30,6 +30,7 @@ type AdminShareLink struct {
 	ResourceID int64  `json:"resourceId"`
 	Title      string `json:"title"`
 	CreatedBy  string `json:"createdBy" doc:"Display name of who made it; empty if the account is gone"`
+	Paused     bool   `json:"paused" doc:"Its maker's account is disabled: the link opens nothing until the account is enabled again"`
 }
 
 type adminSharesOutput struct {
@@ -195,7 +196,7 @@ func (s *server) registerShares() {
 			l := &links[i]
 			a := AdminShareLink{ShareLink: toShareLink(l), ResourceID: l.Target.ID, Title: s.resourceTitle(ctx, l.Target.ID)}
 			if u, err := s.deps.Auth.User(ctx, l.CreatedBy); err == nil {
-				a.CreatedBy = u.DisplayName
+				a.CreatedBy, a.Paused = u.DisplayName, u.Disabled
 			}
 			out.Body = append(out.Body, a)
 		}
