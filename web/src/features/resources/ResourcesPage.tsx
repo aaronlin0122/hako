@@ -1,5 +1,5 @@
 import { Facts } from '@/components/ui/facts';
-import { ChevronRight, Clock } from 'lucide-react';
+import { BookOpenText, ChevronRight, Clock } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -11,7 +11,8 @@ import { $api, type Category, type ResourceCard, type User } from '@/api/client'
 import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categories, categoryLabel } from './categories';
-import { Cover, coverURL } from './Cover';
+import { Cover, CoverThumb, coverURL } from './Cover';
+import { readingResources } from './reading';
 import { newSince } from './seen';
 import { Badge } from '@/components/ui/badge';
 import { m } from '@/paraglide/messages';
@@ -47,6 +48,10 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   const canUpload = user.role === 'admin' || user.canUpload;
   // What arrived since the last visit is marked; once per mount, as storage is written.
   const [since] = useState(() => newSince());
+  // Books left part way in this browser, on the unfiltered list.
+  const [reading] = useState(readingResources);
+  const all = list.data && !category && !deferredQ.trim() ? list.data.resources : [];
+  const books = reading.flatMap((id) => all.filter((r) => r.id === id && r.category === 'book')).slice(0, readingShown);
 
   return (
     <main className="mx-auto flex max-w-[1320px] flex-col gap-5 px-5 pt-6 pb-24 sm:gap-7 md:px-10 md:pt-8">
@@ -114,6 +119,8 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
         </Select>
       </div>
 
+      {books.length > 0 && <ReadingShelf books={books} />}
+
       {list.isError ? (
         <p role="alert" className="text-destructive">
           {m.resources_unreadable()}
@@ -135,6 +142,34 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
         </ul>
       )}
     </main>
+  );
+}
+
+/** At most this many books in 繼續閱讀. */
+const readingShown = 4;
+
+/** The books left part way, each opening where reading stopped. */
+function ReadingShelf({ books }: { books: ResourceCard[] }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{m.resource_read_on()}</h2>
+      <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
+        {books.map((r) => (
+          <li key={r.id}>
+            <Link
+              to="/resources/$id"
+              params={{ id: r.id }}
+              search={{ read: 'novel' }}
+              className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card transition-colors hover:bg-accent"
+            >
+              <CoverThumb src={coverURL(r)} category={r.category} className="size-12 rounded-lg" />
+              <span className="line-clamp-2 min-w-0 flex-1 font-medium">{r.title}</span>
+              <BookOpenText size={18} aria-hidden className="shrink-0 text-subtle-foreground" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

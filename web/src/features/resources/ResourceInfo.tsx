@@ -36,6 +36,8 @@ type FileListProps = {
   actions?: (f: ResourceFile) => ReactNode;
   /** The resource, as the lock screen shows its music. */
   album?: Album;
+  /** Whether the page opens reading the resource's novel. */
+  reading?: boolean;
 };
 
 /** Past this many files the list can be filtered. */
@@ -48,9 +50,9 @@ const gridFrom = 4;
 const albumFrom = 2;
 
 /** Each file with its own download, which browsers can resume. */
-export function FileList({ files, href, actions, album }: FileListProps) {
+export function FileList({ files, href, actions, album, reading }: FileListProps) {
   const [filter, setFilter] = useState('');
-  const preview = useFilePreview(files, href, { album });
+  const preview = useFilePreview(files, href, { album, reading });
   const pictures = files.filter((f) => f.preview === 'image').length;
   const canGrid = pictures >= gridFrom;
   const tracks = files.filter((f) => f.preview === 'audio').length;

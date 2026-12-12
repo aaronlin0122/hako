@@ -19,7 +19,7 @@ import { m } from '@/paraglide/messages';
 const detailQuery = (id: number) => $api.queryOptions('get', '/resources/{id}', { params: { path: { id } } });
 
 /** One resource: cover, facts, downloads, and for its uploader the files and status. */
-export function ResourcePage({ id, user }: { id: number; user: User }) {
+export function ResourcePage({ id, user, reading }: { id: number; user: User; reading: boolean }) {
   const { data: r } = useSuspenseQuery(detailQuery(id));
   useTitle(r.title);
   const [sharing, setSharing] = useState(false);
@@ -74,6 +74,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
         files={r.files}
         href={(f) => `${base}/files/${f.id}`}
         album={{ title: r.title, cover: coverURL(r, 'full') }}
+        reading={reading}
         actions={r.canEditFiles ? (f) => <RemoveFile resourceId={r.id} fileId={f.id} /> : undefined}
       />
       {r.canEditFiles && <FileUploader resourceId={r.id} existing={r.files} onBusy={setUploading} />}

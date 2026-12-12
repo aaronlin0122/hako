@@ -40,6 +40,17 @@ export function keepReadingPlace(file: string, place: ReadingPlace | undefined) 
   }
 }
 
+const resourceFile = /^\/api\/resources\/(\d+)\/files\/\d+$/;
+
+/** The resources with a text left part way, by id, the one read last first. */
+export function readingResources(): number[] {
+  const ids = places()
+    .map(([f]) => Number(resourceFile.exec(f)?.[1]))
+    .filter((id) => id > 0)
+    .reverse();
+  return [...new Set(ids)];
+}
+
 const SIZE_KEY = 'hako.text-size';
 /** The sizes reading text comes in, in pixels. */
 export const TEXT_SIZES = [13, 14, 16, 18, 20, 22];

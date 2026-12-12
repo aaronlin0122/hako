@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, test } from 'vite-plus/test';
-import { keepPicturePlace, keepReadingPlace, keepTextSize, picturePlace, readingPlace, textSize } from './reading';
+import {
+  keepPicturePlace,
+  keepReadingPlace,
+  keepTextSize,
+  picturePlace,
+  readingPlace,
+  readingResources,
+  textSize,
+} from './reading';
 
 beforeEach(() => {
   const store = new Map<string, string>();
@@ -18,6 +26,14 @@ describe('reading places', () => {
     keepReadingPlace('/a', { char: 2_000_000, parts: 3 });
     expect(readingPlace('/a')).toEqual({ char: 2_000_000, parts: 3 });
     expect(readingPlace('/b')).toEqual({ char: 10, parts: 1 });
+  });
+
+  test('lists the resources left part way, the one read last first', () => {
+    keepReadingPlace('/api/resources/3/files/9', { char: 5, parts: 1 });
+    keepReadingPlace('/api/s/token/files/4', { char: 5, parts: 1 });
+    keepReadingPlace('/api/resources/7/files/20', { char: 5, parts: 1 });
+    keepReadingPlace('/api/resources/3/files/10', { char: 5, parts: 1 });
+    expect(readingResources()).toEqual([3, 7]);
   });
 
   test('forgets a file given no place', () => {
