@@ -41,3 +41,9 @@ export function keepListeningPlace(file: string, seconds: number, duration: numb
     // Not kept: the track starts from the top next time.
   }
 }
+
+/** Keeps where audio is in its track: every few seconds, and before it stops or moves on. */
+export function keepAudioPlace(audio: HTMLAudioElement) {
+  if (!audio.currentSrc || !Number.isFinite(audio.duration)) return;
+  keepListeningPlace(new URL(audio.currentSrc).pathname, audio.currentTime, audio.duration);
+}

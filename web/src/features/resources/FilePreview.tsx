@@ -4,7 +4,7 @@ import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { AudioBar, type Album } from './AudioBar';
-import { listeningPlace } from './listening';
+import { keepAudioPlace, listeningPlace } from './listening';
 import { ImageViewer } from './ImageViewer';
 import { keepPicturePlace, lastRead, picturePlace, readingPlace } from './reading';
 import { TextViewer } from './TextViewer';
@@ -49,33 +49,45 @@ export function useFilePreview(
     hrefRef.current = href;
   });
   // Called from the tap or the track's end itself: iOS plays only then.
-  const play = useCallback((f: ResourceFile | undefined) => {
-    setTrack(f?.id);
-    setFailed(false);
+  const play = useCallback(
+    (f: ResourceFile | undefined) => {
+      setTrack(f?.id);
+      setFailed(false);
+      const audio = audioRef.current;
+      if (!audio) return;
+      // Before the source changes, which forgets where the last one was.
+      if (keepPlace) keepAudioPlace(audio);
+      if (!f) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        return;
+      }
+      const url = hrefRef.current(f);
+      audio.src = `${url}?view=page`;
+      // A long track left part way carries on there, once its length is known.
+      const at = listeningPlace(url);
+      if (at !== undefined) {
+        audio.addEventListener(
+          'loadedmetadata',
+          () => {
+            if (audio.currentSrc.endsWith(`${url}?view=page`)) audio.currentTime = at;
+          },
+          { once: true },
+        );
+      }
+      // Refused (no tap behind it): the controls are there to press play.
+      audio.play().catch(() => {});
+    },
+    [keepPlace],
+  );
+  // Leaving the page keeps where the music was, as closing the bar does.
+  useEffect(() => {
     const audio = audioRef.current;
-    if (!audio) return;
-    if (!f) {
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
-      return;
-    }
-    const url = hrefRef.current(f);
-    audio.src = `${url}?view=page`;
-    // A long track left part way carries on there, once its length is known.
-    const at = listeningPlace(url);
-    if (at !== undefined) {
-      audio.addEventListener(
-        'loadedmetadata',
-        () => {
-          if (audio.currentSrc.endsWith(`${url}?view=page`)) audio.currentTime = at;
-        },
-        { once: true },
-      );
-    }
-    // Refused (no tap behind it): the controls are there to press play.
-    audio.play().catch(() => {});
-  }, []);
+    return () => {
+      if (audio && keepPlace) keepAudioPlace(audio);
+    };
+  }, [keepPlace]);
   const book = images.map((f) => f.id);
   const show = (id: number | undefined) => {
     setImage(id);

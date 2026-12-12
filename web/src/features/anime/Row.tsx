@@ -22,8 +22,12 @@ export function Row({ title, className, children }: RowProps) {
   const measure = useCallback(() => {
     const el = ref.current;
     if (!el) return;
-    setEnds({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 });
+    const start = el.scrollLeft <= 1;
+    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+    setEnds((was) => (was.start === start && was.end === end ? was : { start, end }));
   }, []);
+  // Items come and go without the row's own box changing size.
+  useEffect(measure);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;

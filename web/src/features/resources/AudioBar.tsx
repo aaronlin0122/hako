@@ -5,7 +5,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
-import { keepListeningPlace } from './listening';
+import { keepAudioPlace } from './listening';
 
 /** The <audio> whose track the lock screen shows, if any. */
 let sessionOwner: HTMLAudioElement | null = null;
@@ -50,13 +50,13 @@ export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, hr
   const previous = index > 0 ? tracks[index - 1] : undefined;
   const next = index >= 0 ? tracks[index + 1] : undefined;
 
-  // Where a long track is, kept every few seconds and when it stops.
+  // Where a long track is, kept every few seconds and when it pauses or ends;
+  // play keeps it before the track changes or the bar closes.
   const saved = useRef(0);
   const keep = (audio: HTMLAudioElement, every: number) => {
-    if (!keepPlace || !track || !Number.isFinite(audio.duration)) return;
-    if (Math.abs(audio.currentTime - saved.current) < every) return;
+    if (!keepPlace || Math.abs(audio.currentTime - saved.current) < every) return;
     saved.current = audio.currentTime;
-    keepListeningPlace(href(track), audio.currentTime, audio.duration);
+    keepAudioPlace(audio);
   };
 
   // The track playing was taken out of the resource.
