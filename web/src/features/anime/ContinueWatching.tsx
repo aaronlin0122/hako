@@ -67,7 +67,8 @@ export function Hero({ item }: { item: ContinueItem }) {
             <Progress
               aria-label={m.common_watch_progress()}
               value={watchedFraction(item.position, item.duration) * 100}
-              className="max-w-[300px] bg-on-scrim/25"
+              variant="scrim"
+              className="h-1 max-w-[300px] bg-on-scrim/25"
             />
           )}
           <div className="mt-2 flex flex-wrap gap-2.5">
@@ -192,6 +193,7 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
           <Progress
             aria-label={m.common_watch_progress()}
             value={watchedFraction(item.position, item.duration) * 100}
+            variant="scrim"
             className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
           />
         )}

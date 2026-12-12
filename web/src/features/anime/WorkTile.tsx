@@ -38,6 +38,7 @@ export function WorkTile({ work: w, season, badge, className }: WorkTileProps) {
             <Progress
               aria-label={m.anime_tile_progress({ watched: w.watched, available: w.available })}
               value={(w.watched / Math.max(1, w.available)) * 100}
+              variant="scrim"
               className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
             />
           )}

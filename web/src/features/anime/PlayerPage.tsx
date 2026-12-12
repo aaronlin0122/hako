@@ -281,6 +281,7 @@ function EpisodeRow({ episode: e, workId, current }: EpisodeRowProps) {
           <Progress
             aria-label={m.common_watch_progress()}
             value={watchedFraction(e.position, e.durationSeconds) * 100}
+            variant="scrim"
             className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
           />
         )}

@@ -78,6 +78,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
           <Progress
             aria-label={m.common_watch_progress()}
             value={watchedFraction(item.position, item.duration) * 100}
+            variant="scrim"
             className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
           />
         )}
