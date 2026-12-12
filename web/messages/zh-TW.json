@@ -632,6 +632,7 @@
   "common_back": "上一步",
   "common_show_more": "展開全部",
   "common_show_less": "收合",
+  "common_show_password": "顯示密碼",
   "import_submit": "匯入 {count} 集",
   "import_search_label": "在 Bangumi 搜尋作品",
   "import_search_hint": "中文、日文或英文名稱都可以。",

@@ -1,6 +1,9 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { m } from '@/paraglide/messages';
 import { cn } from 'cn';
 
 type TextFieldProps = Omit<ComponentProps<'input'>, 'onChange'> & {
@@ -13,23 +16,45 @@ type TextFieldProps = Omit<ComponentProps<'input'>, 'onChange'> & {
   onValueChange: (value: string) => void;
 };
 
-/** A labelled text input with an optional hint and error, from shadcn's Field and Input. */
+/**
+ * A labelled text input with an optional hint and error, from shadcn's Field
+ * and Input. A password field has a button that shows what was typed.
+ */
 export function TextField({ label, hideLabel, hint, error, mono, className, onValueChange, ...input }: TextFieldProps) {
   const id = useId();
   const describedBy = `${id}-desc`;
+  const [shown, setShown] = useState(false);
+  const secret = input.type === 'password';
   return (
     <Field data-invalid={error ? true : undefined} className={className}>
       <FieldLabel htmlFor={id} className={cn(hideLabel && 'sr-only')}>
         {label}
       </FieldLabel>
-      <Input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? describedBy : undefined}
-        className={cn(mono && 'font-mono md:text-[13px]')}
-        onChange={(e) => onValueChange(e.target.value)}
-        {...input}
-      />
+      <div className="relative">
+        <Input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || hint ? describedBy : undefined}
+          className={cn(mono && 'font-mono md:text-[13px]', secret && 'pr-12 pointer-coarse:pr-14')}
+          onChange={(e) => onValueChange(e.target.value)}
+          {...input}
+          type={secret && shown ? 'text' : input.type}
+        />
+        {secret && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={m.common_show_password()}
+            aria-pressed={shown}
+            disabled={input.disabled}
+            onClick={() => setShown((s) => !s)}
+            className="absolute inset-y-0 right-1.5 my-auto"
+          >
+            {shown ? <EyeOff /> : <Eye />}
+          </Button>
+        )}
+      </div>
       {error ? (
         <FieldError id={describedBy}>{error}</FieldError>
       ) : (
