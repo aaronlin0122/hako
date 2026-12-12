@@ -12,7 +12,8 @@ export function formatBytes(bytes: number): string {
     unit++;
   }
   const digits = unit === 0 || value >= 100 ? 0 : 1;
-  return `${value.toFixed(digits)} ${units[unit]}`;
+  // A no-break space: "18.7" and "GB" never part at the end of a line.
+  return `${value.toFixed(digits)}\u00a0${units[unit]}`;
 }
 
 const dateFmt = new Intl.DateTimeFormat(getLocale(), { month: 'long', day: 'numeric' });

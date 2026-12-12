@@ -81,6 +81,10 @@ export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, hr
           ref={audioRef}
           controls
           onEnded={() => onPlay(next)}
+          // One album at a time where a page lists several (the review page).
+          onPlay={(e) => {
+            for (const other of document.querySelectorAll('audio')) if (other !== e.currentTarget) other.pause();
+          }}
           onError={() => track && onFail()}
           className={cn('h-10 min-w-0 flex-1', failed && 'hidden')}
         />

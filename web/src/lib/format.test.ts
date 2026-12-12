@@ -12,11 +12,11 @@ import {
 
 describe('formatBytes', () => {
   it('picks a readable unit', () => {
-    expect(formatBytes(0)).toBe('0 B');
-    expect(formatBytes(1536)).toBe('1.5 KB');
-    expect(formatBytes(20 * 1024 ** 3)).toBe('20.0 GB');
-    expect(formatBytes(3.1 * 1024 ** 4)).toBe('3.1 TB');
-    expect(formatBytes(420 * 1024 ** 3)).toBe('420 GB');
+    expect(formatBytes(0)).toBe('0\u00a0B');
+    expect(formatBytes(1536)).toBe('1.5\u00a0KB');
+    expect(formatBytes(20 * 1024 ** 3)).toBe('20.0\u00a0GB');
+    expect(formatBytes(3.1 * 1024 ** 4)).toBe('3.1\u00a0TB');
+    expect(formatBytes(420 * 1024 ** 3)).toBe('420\u00a0GB');
   });
 });
 

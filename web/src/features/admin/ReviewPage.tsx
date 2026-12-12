@@ -21,7 +21,8 @@ export function ReviewPage() {
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-4">
-          <div className="flex flex-1 flex-col gap-1">
+          {/* Too narrow for both, the space figures go under the lead. */}
+          <div className="flex min-w-64 flex-1 flex-col gap-1">
             <h1 className="text-xl font-semibold">{m.admin_tab_review()}</h1>
             <p className="text-subtle-foreground">{m.review_intro()}</p>
           </div>
