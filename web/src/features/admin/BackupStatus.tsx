@@ -33,7 +33,8 @@ export function BackupStatus() {
     },
   });
   const run = $api.useMutation('post', '/admin/backup/run', set);
-  const failed = setDir.error ?? run.error;
+  // What the latest attempt said: an older failure is not shown after a success.
+  const failed = (setDir.submittedAt > run.submittedAt ? setDir : run).error;
   const newest = b.copies[0];
 
   return (
@@ -158,15 +159,19 @@ function RestoreDialog({ copy, onClose }: RestoreDialogProps) {
   const restore = $api.useMutation('post', '/admin/backup/restore');
   const restarting = restore.data?.restarting;
 
-  // Once hako answers again after the restart, the page starts afresh.
+  // Once hako answers again after the restart, the page starts afresh. The
+  // hako before the restart still says the restore is pending, so an answer
+  // from it is not taken for the new one; neither is a proxy's 502.
   useEffect(() => {
     if (!restarting) return;
-    const started = Date.now();
     const timer = setInterval(async () => {
-      if (Date.now() - started < 3000) return;
       try {
         const res = await fetch('/api/admin/backup', { cache: 'no-store' });
-        if (res.status !== 502 && res.status !== 503) location.reload();
+        // Signed out: the restored database does not know this session.
+        if (res.status === 401 || res.status === 403) location.reload();
+        if (!res.ok) return;
+        const status = (await res.json()) as { restorePending?: boolean };
+        if (status.restorePending === false) location.reload();
       } catch {
         // Still down.
       }
