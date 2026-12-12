@@ -282,7 +282,7 @@ export function PlayerStage({
                 </TimeSlider.Track>
                 <TimeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-accent opacity-0 group-hover/slider:opacity-100" />
                 {playback.storyboard && (
-                  <Slider.Thumbnail.Root className="pointer-events-none absolute bottom-6 left-(--media-slider-pointer) hidden max-w-40 -translate-x-1/2 overflow-hidden rounded border border-on-scrim/20 group-hover/slider:block md:max-w-52">
+                  <Slider.Thumbnail.Root className="pointer-events-none absolute bottom-6 left-[clamp(5rem,var(--media-slider-pointer),calc(100%_-_5rem))] hidden max-w-40 -translate-x-1/2 overflow-hidden rounded border border-on-scrim/20 group-hover/slider:block md:left-[clamp(6.5rem,var(--media-slider-pointer),calc(100%_-_6.5rem))] md:max-w-52">
                     <Slider.Thumbnail.Image />
                   </Slider.Thumbnail.Root>
                 )}
