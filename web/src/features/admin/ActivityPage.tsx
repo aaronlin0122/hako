@@ -46,15 +46,8 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">{m.admin_tab_activity()}</h1>
-      <div className="flex flex-wrap items-center gap-3">
-        <Pills
-          label={m.admin_tab_activity()}
-          options={activityGroups}
-          value={group}
-          onChange={(g) => onFilter({ group: g })}
-          className="flex-1"
-        />
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">{m.admin_tab_activity()}</h1>
         <Select
           items={[
             { value: 0, label: m.activity_everyone() },
@@ -76,6 +69,12 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
           </SelectContent>
         </Select>
       </div>
+      <Pills
+        label={m.admin_tab_activity()}
+        options={activityGroups}
+        value={group}
+        onChange={(g) => onFilter({ group: g })}
+      />
 
       {log.isPending ? (
         <p className="text-subtle-foreground">{m.common_loading()}</p>
