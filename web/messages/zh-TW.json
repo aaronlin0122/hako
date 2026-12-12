@@ -388,6 +388,7 @@
   "resources_not_found": "找不到「{query}」。",
   "resources_empty": "這裡還沒有東西。",
   "resources_anime_empty": "還沒有動漫。",
+  "resources_anime_all": "顯示全部 {count} 部",
   "share_expiry_1d": "1 天",
   "share_expiry_7d": "7 天",
   "share_expiry_30d": "30 天",

@@ -7,11 +7,11 @@ import { Input } from '@/components/ui/input';
 import { useTitle } from '@/components/ui/use-title';
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue, useState } from 'react';
-import { $api, type Category, type ResourceCard, type User } from '@/api/client';
+import { $api, type Category, type ResourceCard, type ShelfWork, type User } from '@/api/client';
 import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatPercent, formatWhen } from '@/lib/format';
 import { canUpload, canUse } from '@/features/auth/guard';
-import { AnimeList } from './AnimeList';
+import { AnimeGrid, findWorks, useAnimeWorks } from './AnimeList';
 import { categories, categoryLabel } from './categories';
 import { Cover, CoverThumb, coverURL } from './Cover';
 import { readingResources } from './reading';
@@ -43,9 +43,13 @@ const sorts: { value: ResourceSort; label: () => string }[] = [
 export function ResourcesPage({ user, category: kind, q, sort, onSearch }: ResourcesPageProps) {
   useTitle(m.nav_resources());
   const deferredQ = useDeferredValue(q);
-  // The anime tab, for those who may watch anime; anyone else gets every resource.
-  const anime = kind === 'anime' && canUse(user, 'anime');
+  // The anime, for those who may watch it: their own tab, and the first part of 全部.
+  // Anyone else asking for the anime tab gets every resource.
+  const watches = canUse(user, 'anime');
+  const anime = kind === 'anime' && watches;
   const category = kind === 'anime' ? undefined : kind;
+  const works = useAnimeWorks(watches);
+  const found = works && findWorks(works, deferredQ, sort);
   const list = $api.useQuery(
     'get',
     '/resources',
@@ -53,7 +57,12 @@ export function ResourcesPage({ user, category: kind, q, sort, onSearch }: Resou
     { placeholderData: (prev) => prev, enabled: !anime },
   );
   const counts = list.data?.counts;
-  const total = counts ? counts.software + counts.book + counts.music + counts.other : undefined;
+  const total =
+    counts && (works || !watches)
+      ? counts.software + counts.book + counts.music + counts.other + (works?.length ?? 0)
+      : undefined;
+  // 全部 starts with the anime that match, a few rows of it.
+  const animeFirst = !kind && found && found.length > 0 ? found : [];
   const uploads = canUpload(user);
   // What arrived since the last visit is marked; once per mount, as storage is written.
   const [since] = useState(() => newSince());
@@ -110,8 +119,8 @@ export function ResourcesPage({ user, category: kind, q, sort, onSearch }: Resou
           label={m.resource_category()}
           options={[
             { value: undefined, label: m.common_all(), count: total },
+            ...(watches ? [{ value: 'anime' as const, label: m.nav_anime(), count: works?.length }] : []),
             ...categories.map((c) => ({ ...c, count: counts?.[c.value] })),
-            ...(canUse(user, 'anime') ? [{ value: 'anime' as const, label: m.nav_anime() }] : []),
           ]}
           value={kind}
           onChange={(c) => onSearch({ category: c })}
@@ -138,7 +147,14 @@ export function ResourcesPage({ user, category: kind, q, sort, onSearch }: Resou
       {books.length > 0 && <ReadingShelf books={books} />}
 
       {anime ? (
-        <AnimeList q={deferredQ} sort={sort} />
+        found &&
+        (found.length === 0 ? (
+          <p className="py-16 text-center text-subtle-foreground">
+            {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_anime_empty()}
+          </p>
+        ) : (
+          <AnimeGrid works={found} />
+        ))
       ) : list.isError ? (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-destructive">
@@ -149,23 +165,53 @@ export function ResourcesPage({ user, category: kind, q, sort, onSearch }: Resou
           </Button>
         </div>
       ) : list.data && list.data.resources.length === 0 ? (
-        <p className="py-16 text-center text-subtle-foreground">
-          {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}
-        </p>
+        animeFirst.length > 0 ? (
+          <AnimeSection works={animeFirst} onAll={() => onSearch({ category: 'anime' })} />
+        ) : (
+          <p className="py-16 text-center text-subtle-foreground">
+            {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}
+          </p>
+        )
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
-          {resources.slice(0, shown).map((r) => (
-            <li key={r.id}>
-              <ResourceTile
-                resource={r}
-                isNew={since !== undefined && Date.parse(r.publishedAt ?? r.updatedAt) > since}
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          {animeFirst.length > 0 && <AnimeSection works={animeFirst} onAll={() => onSearch({ category: 'anime' })} />}
+          {animeFirst.length > 0 && resources.length > 0 && (
+            <h2 className="-mb-1 text-lg font-semibold sm:-mb-3">{m.nav_resources()}</h2>
+          )}
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
+            {resources.slice(0, shown).map((r) => (
+              <li key={r.id}>
+                <ResourceTile
+                  resource={r}
+                  isNew={since !== undefined && Date.parse(r.publishedAt ?? r.updatedAt) > since}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {!anime && resources.length > shown && <MoreTrigger key={shown} onReach={more} />}
     </main>
+  );
+}
+
+/** At most this many works before the resources in 全部. */
+const animeShown = 12;
+
+/** The anime in 全部: the first few, and a way to all of them. */
+function AnimeSection({ works, onAll }: { works: ShelfWork[]; onAll: () => void }) {
+  return (
+    <section className="flex flex-col gap-3 sm:gap-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-semibold">{m.nav_anime()}</h2>
+        {works.length > animeShown && (
+          <Button variant="ghost" size="sm" onClick={onAll}>
+            {m.resources_anime_all({ count: works.length })}
+          </Button>
+        )}
+      </div>
+      <AnimeGrid works={works.slice(0, animeShown)} />
+    </section>
   );
 }
 
