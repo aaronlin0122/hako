@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import {
   Maximize,
   Pause,
@@ -281,11 +282,26 @@ export function PlayerStage({
                   <TimeSlider.Fill className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-player-accent" />
                 </TimeSlider.Track>
                 <TimeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-accent opacity-0 group-hover/slider:opacity-100" />
-                {playback.storyboard && (
-                  <Slider.Thumbnail.Root className="pointer-events-none absolute bottom-6 left-[clamp(5rem,var(--media-slider-pointer),calc(100%_-_5rem))] hidden max-w-40 -translate-x-1/2 overflow-hidden rounded border border-on-scrim/20 group-hover/slider:block md:left-[clamp(6.5rem,var(--media-slider-pointer),calc(100%_-_6.5rem))] md:max-w-52">
-                    <Slider.Thumbnail.Image />
-                  </Slider.Thumbnail.Root>
-                )}
+                {/* What is at the pointer: the frame, when there is a storyboard, over its time. Held
+                    half its width from each end so the player does not clip it. */}
+                <div
+                  className={cn(
+                    'pointer-events-none absolute bottom-6 hidden -translate-x-1/2 flex-col items-center gap-1 group-hover/slider:flex',
+                    playback.storyboard
+                      ? 'left-[clamp(5rem,var(--media-slider-pointer),calc(100%_-_5rem))] md:left-[clamp(6.5rem,var(--media-slider-pointer),calc(100%_-_6.5rem))]'
+                      : 'left-[clamp(1.75rem,var(--media-slider-pointer),calc(100%_-_1.75rem))]',
+                  )}
+                >
+                  {playback.storyboard && (
+                    <Slider.Thumbnail.Root className="max-w-40 overflow-hidden rounded border border-on-scrim/20 md:max-w-52">
+                      <Slider.Thumbnail.Image />
+                    </Slider.Thumbnail.Root>
+                  )}
+                  <TimeSlider.Value
+                    type="pointer"
+                    className="rounded bg-scrim/80 px-1.5 py-0.5 text-[12px] text-player-fg tabular-nums"
+                  />
+                </div>
               </TimeSlider.Root>
               <Controls.Group className="flex items-center gap-1.5">
                 {/* A phone has the previous episode under the video instead. */}
