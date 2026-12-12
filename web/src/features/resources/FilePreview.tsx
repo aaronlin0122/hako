@@ -15,13 +15,13 @@ export function useFilePreview(
   {
     keepPlace = true,
     album,
-    reading = false,
+    reading,
   }: {
     // Off where pictures are only checked, as in review: no place is kept.
     keepPlace?: boolean;
     album?: Album | undefined;
-    /** Whether the page opens reading its novel. */
-    reading?: boolean | undefined;
+    /** The text, by id, the page opens reading. */
+    reading?: number | undefined;
   } = {},
 ) {
   const images = files.filter((f) => f.preview === 'image');
@@ -31,7 +31,7 @@ export function useFilePreview(
   const only = texts.length === 1 ? texts[0] : undefined;
   const novel = only && files.every((f) => f.size <= only.size) ? only : undefined;
   const [image, setImage] = useState<number>();
-  const [text, setText] = useState<ResourceFile | undefined>(() => (reading ? novel : undefined));
+  const [text, setText] = useState<ResourceFile | undefined>(() => texts.find((f) => f.id === reading));
   const [track, setTrack] = useState<number>();
   const [failed, setFailed] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);

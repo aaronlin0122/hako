@@ -19,7 +19,7 @@ import { m } from '@/paraglide/messages';
 const detailQuery = (id: number) => $api.queryOptions('get', '/resources/{id}', { params: { path: { id } } });
 
 /** One resource: cover, facts, downloads, and for its uploader the files and status. */
-export function ResourcePage({ id, user, reading }: { id: number; user: User; reading: boolean }) {
+export function ResourcePage({ id, user, reading }: { id: number; user: User; reading: number | undefined }) {
   const { data: r } = useSuspenseQuery(detailQuery(id));
   useTitle(r.title);
   const [sharing, setSharing] = useState(false);

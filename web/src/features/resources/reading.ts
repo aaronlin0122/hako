@@ -49,17 +49,21 @@ export function keepReadingPlace(file: string, place: ReadingPlace | undefined) 
   }
 }
 
-const resourceFile = /^\/api\/resources\/(\d+)\/files\/\d+$/;
+const resourceFile = /^\/api\/resources\/(\d+)\/files\/(\d+)$/;
 
-/** The resources with a text left part way, the one read last first, with how far through it is. */
-export function readingResources(): { id: number; through: number | undefined }[] {
+/** A resource with a text left part way: which, and how far through it is. */
+export type Reading = { id: number; file: number; through: number | undefined };
+
+/** The resources with a text left part way, the one read last first. */
+export function readingResources(): Reading[] {
   const seen = new Set<number>();
-  const found: { id: number; through: number | undefined }[] = [];
+  const found: Reading[] = [];
   for (const [f, , , through] of places().reverse()) {
-    const id = Number(resourceFile.exec(f)?.[1]);
-    if (!(id > 0) || seen.has(id)) continue;
+    const m = resourceFile.exec(f);
+    const id = Number(m?.[1]);
+    if (!m || seen.has(id)) continue;
     seen.add(id);
-    found.push({ id, through: fraction(through) });
+    found.push({ id, file: Number(m[2]), through: fraction(through) });
   }
   return found;
 }

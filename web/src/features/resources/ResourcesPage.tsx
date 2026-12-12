@@ -52,7 +52,9 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   const [reading] = useState(readingResources);
   const all = list.data && !category && !deferredQ.trim() ? list.data.resources : [];
   const books = reading
-    .flatMap(({ id, through }) => all.filter((r) => r.id === id && r.category === 'book').map((r) => ({ r, through })))
+    .flatMap(({ id, file, through }) =>
+      all.filter((r) => r.id === id && r.category === 'book').map((r) => ({ r, file, through })),
+    )
     .slice(0, readingShown);
 
   return (
@@ -151,17 +153,17 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
 const readingShown = 4;
 
 /** The books left part way, each opening where reading stopped. */
-function ReadingShelf({ books }: { books: { r: ResourceCard; through: number | undefined }[] }) {
+function ReadingShelf({ books }: { books: { r: ResourceCard; file: number; through: number | undefined }[] }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{m.resource_read_on()}</h2>
       <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
-        {books.map(({ r, through }) => (
+        {books.map(({ r, file, through }) => (
           <li key={r.id}>
             <Link
               to="/resources/$id"
               params={{ id: r.id }}
-              search={{ read: 'novel' }}
+              search={{ read: file }}
               className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card transition-colors hover:bg-accent"
             >
               <CoverThumb src={coverURL(r)} category={r.category} className="size-12 rounded-lg" />

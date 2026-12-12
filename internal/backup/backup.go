@@ -320,7 +320,9 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 		return Copy{}, errors.Join(ErrFailed, err)
 	}
 	if err := check(ctx, filepath.Join(tmp, dbFile)); err != nil {
-		if live := integrity(ctx, s.opts.DB); live != nil {
+		// Only a check that ran and found damage says so: a request gone
+		// meanwhile stops it with an error of its own.
+		if live := integrity(ctx, s.opts.DB); errors.Is(live, errDamaged) {
 			return Copy{}, errors.Join(ErrDatabaseDamaged, err)
 		}
 		return Copy{}, errors.Join(ErrCheckFailed, err)
@@ -350,14 +352,18 @@ func check(ctx context.Context, path string) error {
 	return integrity(ctx, conn)
 }
 
-// integrity runs SQLite's integrity check on a database.
+// errDamaged is a database that SQLite's integrity check found wrong.
+var errDamaged = errors.New("integrity check failed")
+
+// integrity runs SQLite's integrity check on a database: errDamaged when it
+// finds something wrong, another error when it cannot run.
 func integrity(ctx context.Context, conn *sql.DB) error {
 	var result string
 	if err := conn.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&result); err != nil {
 		return err
 	}
 	if result != "ok" {
-		return fmt.Errorf("integrity check: %s", result)
+		return fmt.Errorf("%w: %s", errDamaged, result)
 	}
 	return nil
 }

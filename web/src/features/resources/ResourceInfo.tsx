@@ -36,8 +36,8 @@ type FileListProps = {
   actions?: (f: ResourceFile) => ReactNode;
   /** The resource, as the lock screen shows its music. */
   album?: Album;
-  /** Whether the page opens reading the resource's novel. */
-  reading?: boolean;
+  /** The text, by id, the page opens reading. */
+  reading?: number | undefined;
 };
 
 /** Past this many files the list can be filtered. */

@@ -34,17 +34,17 @@ describe('reading places', () => {
     keepReadingPlace('/api/resources/7/files/20', { char: 5, parts: 1 });
     keepReadingPlace('/api/resources/3/files/10', { char: 5, parts: 1 });
     expect(readingResources()).toEqual([
-      { id: 3, through: undefined },
-      { id: 7, through: undefined },
+      { id: 3, file: 10, through: undefined },
+      { id: 7, file: 20, through: undefined },
     ]);
   });
 
   test('keeps how far through a file is', () => {
     keepReadingPlace('/api/resources/3/files/9', { char: 5, parts: 1, through: 0.51234 });
     expect(readingPlace('/api/resources/3/files/9')).toEqual({ char: 5, parts: 1, through: 0.512 });
-    expect(readingResources()).toEqual([{ id: 3, through: 0.512 }]);
+    expect(readingResources()).toEqual([{ id: 3, file: 9, through: 0.512 }]);
     localStorage.setItem('hako.reading', '[["/api/resources/4/files/1",5,1,7]]');
-    expect(readingResources()).toEqual([{ id: 4, through: undefined }]);
+    expect(readingResources()).toEqual([{ id: 4, file: 1, through: undefined }]);
   });
 
   test('forgets a file given no place', () => {

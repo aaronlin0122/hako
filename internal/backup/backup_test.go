@@ -186,10 +186,16 @@ func TestSnapshotDamagedDatabase(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	if integrity(ctx, f.conn) == nil {
+	if !errors.Is(integrity(ctx, f.conn), errDamaged) {
 		t.Fatal("the database is not damaged")
 	}
 	if _, err := f.svc.Snapshot(ctx, Manual); !errors.Is(err, ErrDatabaseDamaged) {
 		t.Fatalf("snapshot of a damaged database: %v", err)
+	}
+	// A check cut short is not damage.
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := integrity(gone, f.conn); err == nil || errors.Is(err, errDamaged) {
+		t.Errorf("check of a cancelled request: %v", err)
 	}
 }
