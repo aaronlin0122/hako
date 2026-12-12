@@ -110,7 +110,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
         />
         {preview.isPending && !p && <p className="text-subtle-foreground">{m.common_loading()}</p>}
         {preview.isError && (
-          <p role="alert" className="text-primary">
+          <p role="alert" className="text-destructive">
             {errorMessage(preview.error)}
           </p>
         )}
@@ -182,7 +182,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
               </TableBody>
             </Table>
             {badNumber && chosen.length > 0 && (
-              <p role="alert" className="text-primary">
+              <p role="alert" className="text-destructive">
                 {m.import_bad_number()}
               </p>
             )}
@@ -200,7 +200,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
           />
 
           {start.isError && (
-            <p role="alert" className="text-primary">
+            <p role="alert" className="text-destructive">
               {errorMessage(start.error)}
             </p>
           )}

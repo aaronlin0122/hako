@@ -32,7 +32,7 @@ export function PasskeyLogin({ onLoggedIn }: { onLoggedIn: (user: User) => void 
         {busy ? m.passkey_waiting() : m.passkey_login()}
       </Button>
       {error && (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {error}
         </p>
       )}

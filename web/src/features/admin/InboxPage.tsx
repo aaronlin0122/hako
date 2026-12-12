@@ -91,7 +91,7 @@ function Row({ e }: { e: Entry }) {
         <span className="text-[13px] text-subtle-foreground">{details.join(' · ')}</span>
         {e.settling && <span className="text-[13px] text-primary">{m.inbox_settling()}</span>}
         {skip.isError && (
-          <span role="alert" className="text-[13px] text-primary">
+          <span role="alert" className="text-[13px] text-destructive">
             {errorMessage(skip.error)}
           </span>
         )}

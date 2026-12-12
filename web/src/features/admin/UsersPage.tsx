@@ -128,7 +128,7 @@ function UserTable() {
       </Table>
       {editing && <UserDialog user={editing} onClose={() => setEditing(undefined)} />}
       {toggleError && (
-        <p role="alert" className="pt-3 text-primary">
+        <p role="alert" className="pt-3 text-destructive">
           {errorMessage(toggleError)}
         </p>
       )}

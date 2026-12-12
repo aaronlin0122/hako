@@ -99,7 +99,7 @@ export function UpdateStatus() {
         </div>
       )}
       {u.state === 'restarting' && (
-        <p className={slow ? 'text-primary' : 'text-foreground'}>
+        <p className={slow ? 'text-destructive' : 'text-foreground'}>
           {slow ? m.settings_update_restart_slow() : m.settings_update_restarting()}
         </p>
       )}
@@ -159,7 +159,7 @@ function TokenEditor({ update: u, onSaved }: TokenEditorProps) {
   if (u.tokenSet && !u.tokenNeeded && !editing) {
     return (
       <div className="flex flex-col items-start gap-2.5">
-        <span className={u.tokenExpiring ? 'text-primary' : 'text-foreground'}>
+        <span className={u.tokenExpiring ? 'text-destructive' : 'text-foreground'}>
           {u.tokenExpires
             ? u.tokenExpiring
               ? m.settings_update_token_expiring({ date: formatDate(u.tokenExpires) })

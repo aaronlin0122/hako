@@ -133,7 +133,7 @@ function Pending({ r }: { r: ReviewItem }) {
         </div>
       )}
       {error && (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {errorMessage(error)}
         </p>
       )}
@@ -149,7 +149,7 @@ function Decided({ r }: { r: ResourceCard }) {
         {r.title}
         <span className="text-subtle-foreground"> · {r.creatorName}</span>
       </span>
-      <span className={r.status === 'rejected' ? 'text-primary' : 'text-success'}>
+      <span className={r.status === 'rejected' ? 'text-destructive' : 'text-success'}>
         {r.status === 'rejected'
           ? r.rejectReason
             ? m.review_rejected_reason({ reason: r.rejectReason })
@@ -166,7 +166,7 @@ function Decided({ r }: { r: ResourceCard }) {
         {m.review_undo()}
       </Button>
       {undo.isError && (
-        <span role="alert" className="text-primary">
+        <span role="alert" className="text-destructive">
           {errorMessage(undo.error)}
         </span>
       )}

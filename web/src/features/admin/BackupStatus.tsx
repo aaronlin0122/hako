@@ -51,8 +51,10 @@ export function BackupStatus() {
               : m.settings_backup_none_yet()}
             <InfoTip>{m.settings_backup_more()}</InfoTip>
           </span>
-          {b.sameDisk && <p className="text-primary">{m.settings_backup_same_disk()}</p>}
-          {b.lowSpace && <p className="text-primary">{m.settings_backup_low_space({ free: formatBytes(b.free) })}</p>}
+          {b.sameDisk && <p className="text-destructive">{m.settings_backup_same_disk()}</p>}
+          {b.lowSpace && (
+            <p className="text-destructive">{m.settings_backup_low_space({ free: formatBytes(b.free) })}</p>
+          )}
           {b.lastError && <p className="text-destructive">{failureMessage(b.lastError)}</p>}
         </>
       ) : (

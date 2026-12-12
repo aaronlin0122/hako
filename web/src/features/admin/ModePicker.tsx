@@ -107,7 +107,7 @@ export function ModePicker({
       </RadioGroup>
       <div className="flex flex-col gap-1 text-[13px] text-muted-foreground">
         <span className="font-mono text-foreground">→ {target}/</span>
-        <span className={cn(mode === 'copy' && !enough && 'text-primary')}>
+        <span className={cn(mode === 'copy' && !enough && 'text-destructive')}>
           {note}
           {mode === 'link' && <InfoTip>{m.mode_link_more()}</InfoTip>}
           {mode === 'move' && <InfoTip>{m.mode_move_more()}</InfoTip>}

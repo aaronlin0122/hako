@@ -164,7 +164,7 @@ function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void 
         </Link>
         <span className="truncate text-[13px] text-subtle-foreground">{facts.join(' · ')}</span>
         {inTrouble(w) && (
-          <span className="text-[13px] text-primary">
+          <span className="text-[13px] text-destructive">
             {[
               w.missing > 0 ? m.works_missing({ count: w.missing }) : '',
               w.unreadable > 0 ? m.works_unreadable({ count: w.unreadable }) : '',

@@ -113,7 +113,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
               </div>
             )}
             {create.isError && (
-              <p role="alert" className="text-primary">
+              <p role="alert" className="text-destructive">
                 {errorMessage(create.error)}
               </p>
             )}

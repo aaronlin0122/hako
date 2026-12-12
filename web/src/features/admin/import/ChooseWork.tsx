@@ -47,7 +47,7 @@ export function ChooseWork({
 
       {results.isFetching && <p className="text-subtle-foreground">{m.common_searching()}</p>}
       {results.isError && (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {errorMessage(results.error)}
         </p>
       )}

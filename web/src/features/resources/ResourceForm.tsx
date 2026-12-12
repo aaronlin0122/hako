@@ -82,7 +82,7 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
         />
       )}
       {error && (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {error}
         </p>
       )}

@@ -106,7 +106,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
       </div>
 
       {list.isError ? (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {m.resources_unreadable()}
         </p>
       ) : list.data && list.data.resources.length === 0 ? (

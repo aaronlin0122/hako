@@ -76,7 +76,7 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
 
         <div className="h-[420px] overflow-y-auto rounded-lg border border-border">
           {listing.isError && (
-            <p role="alert" className="p-4 text-primary">
+            <p role="alert" className="p-4 text-destructive">
               {errorMessage(listing.error)}
             </p>
           )}

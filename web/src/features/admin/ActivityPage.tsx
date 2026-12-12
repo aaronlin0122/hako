@@ -77,7 +77,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
       {log.isPending ? (
         <p className="text-subtle-foreground">{m.common_loading()}</p>
       ) : log.isError ? (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {errorMessage(log.error)}
         </p>
       ) : entries.length === 0 ? (

@@ -84,7 +84,7 @@ export function SecuritySection() {
             </ul>
           )}
           {lift.isError && (
-            <span role="alert" className="text-primary">
+            <span role="alert" className="text-destructive">
               {errorMessage(lift.error)}
             </span>
           )}
@@ -128,7 +128,7 @@ function Lifetimes() {
         />
       </div>
       {save.isError && (
-        <span role="alert" className="text-primary">
+        <span role="alert" className="text-destructive">
           {errorMessage(save.error)}
         </span>
       )}

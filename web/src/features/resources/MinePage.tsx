@@ -76,7 +76,7 @@ function Row({ r }: { r: ResourceCard }) {
           </span>
         )}
         {r.status === 'rejected' && r.rejectReason && (
-          <span className="text-[13px] text-primary">{m.mine_reason({ reason: r.rejectReason })}</span>
+          <span className="text-[13px] text-destructive">{m.mine_reason({ reason: r.rejectReason })}</span>
         )}
       </Link>
     </li>

@@ -17,7 +17,7 @@ export function PasswordStrength({ password }: { password: string }) {
           <span key={i} className={cn('h-[3px] flex-1 rounded-full', i <= level ? color : 'bg-border')} />
         ))}
       </span>
-      <span className={cn('text-[12.5px]', level === 1 ? 'text-primary' : 'text-subtle-foreground')}>
+      <span className={cn('text-[12.5px]', level === 1 ? 'text-destructive' : 'text-subtle-foreground')}>
         {level === 1 ? m.password_short({ missing: MIN_PASSWORD - n, min: MIN_PASSWORD }) : m.password_ok({ count: n })}
       </span>
     </span>

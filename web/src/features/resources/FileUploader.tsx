@@ -208,7 +208,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
                 />
               )}
               {it.error && (
-                <span role="alert" className="text-[13px] text-primary">
+                <span role="alert" className="text-[13px] text-destructive">
                   {it.error}
                 </span>
               )}

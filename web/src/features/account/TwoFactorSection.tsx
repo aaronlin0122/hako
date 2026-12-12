@@ -87,7 +87,7 @@ function Setup({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
           {m.twofactor_enable()}
         </Button>
         {begin.isError && (
-          <span role="alert" className="text-primary">
+          <span role="alert" className="text-destructive">
             {errorMessage(begin.error)}
           </span>
         )}

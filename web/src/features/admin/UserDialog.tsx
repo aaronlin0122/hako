@@ -73,7 +73,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
             </div>
           )}
           {save.isError && (
-            <p role="alert" className="text-primary">
+            <p role="alert" className="text-destructive">
               {errorMessage(save.error)}
             </p>
           )}
@@ -124,7 +124,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
             </div>
           )}
           {reset.isError && (
-            <p role="alert" className="text-primary">
+            <p role="alert" className="text-destructive">
               {errorMessage(reset.error)}
             </p>
           )}

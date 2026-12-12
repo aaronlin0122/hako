@@ -121,7 +121,7 @@ function SubmitBar({ r, user, uploading }: { r: ResourceDetail; user: User; uplo
             : m.resource_submit_friend_note()}
       </span>
       {submit.isError && (
-        <span role="alert" className="text-primary">
+        <span role="alert" className="text-destructive">
           {errorMessage(submit.error)}
         </span>
       )}
@@ -178,7 +178,7 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
         {confirming ? m.common_confirm_delete() : m.common_delete()}
       </Button>
       {remove.isError && (
-        <span role="alert" className="self-center text-primary">
+        <span role="alert" className="self-center text-destructive">
           {errorMessage(remove.error)}
         </span>
       )}
@@ -233,7 +233,7 @@ function CoverPicker({ id }: { id: number }) {
         }}
       />
       {set.isError && (
-        <span role="alert" className="text-[13px] text-primary">
+        <span role="alert" className="text-[13px] text-destructive">
           {set.error.message}
         </span>
       )}

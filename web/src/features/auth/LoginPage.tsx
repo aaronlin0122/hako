@@ -121,7 +121,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
           )}
         </form.Field>
         {submitError && (
-          <p role="alert" className="text-primary">
+          <p role="alert" className="text-destructive">
             {submitError}
           </p>
         )}

@@ -87,7 +87,7 @@ export function NetworkSection() {
             {test.isPending ? m.network_testing() : m.network_test()}
           </Button>
           {test.isError && (
-            <p role="alert" className="text-primary">
+            <p role="alert" className="text-destructive">
               {errorMessage(test.error)}
             </p>
           )}
@@ -102,7 +102,7 @@ export function NetworkSection() {
                     })}
               </li>
               {!test.data.resolveError && (
-                <li className={test.data.reached ? 'text-success' : 'text-primary'}>
+                <li className={test.data.reached ? 'text-success' : 'text-destructive'}>
                   {test.data.reached ? m.network_reached() : m.network_unreachable({ error: test.data.connectError })}
                 </li>
               )}
@@ -131,7 +131,7 @@ function CertStatus({ network }: { network: Network }) {
   }
   if (network.lastError) {
     return (
-      <span className="text-primary">
+      <span className="text-destructive">
         {m.network_cert_failed({
           when: network.lastErrorAt ? formatWhen(network.lastErrorAt) : '',
           error: network.lastError,

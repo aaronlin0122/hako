@@ -108,7 +108,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
               hint={m.share_password_hint()}
             />
             {create.isError && (
-              <p role="alert" className="text-primary">
+              <p role="alert" className="text-destructive">
                 {errorMessage(create.error)}
               </p>
             )}

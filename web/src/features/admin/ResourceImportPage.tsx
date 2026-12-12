@@ -63,7 +63,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
         </div>
         {preview.isPending && <p className="text-subtle-foreground">{m.common_loading()}</p>}
         {preview.isError && (
-          <p role="alert" className="text-primary">
+          <p role="alert" className="text-destructive">
             {errorMessage(preview.error)}
           </p>
         )}
@@ -139,7 +139,7 @@ function ImportStatus({ resourceId, jobId, onAgain }: { resourceId: number; jobI
         />
       </div>
       {job.data?.error && (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {failureMessage(job.data.error)}
         </p>
       )}

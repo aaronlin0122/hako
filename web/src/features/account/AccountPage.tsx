@@ -132,7 +132,7 @@ function Devices() {
         )}
       </Card>
       {error && (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {errorMessage(error)}
         </p>
       )}

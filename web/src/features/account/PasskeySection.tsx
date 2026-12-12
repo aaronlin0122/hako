@@ -53,7 +53,7 @@ export function PasskeySection() {
         </ul>
       )}
       {remove.isError && (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {errorMessage(remove.error)}
         </p>
       )}
@@ -100,7 +100,7 @@ function AddPasskey({ site }: { site: string }) {
         </Button>
       </div>
       {error ? (
-        <span role="alert" className="text-[12.5px] text-primary">
+        <span role="alert" className="text-[12.5px] text-destructive">
           {error}
         </span>
       ) : (

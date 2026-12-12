@@ -49,7 +49,7 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
         />
       </div>
       {job.data?.error && (
-        <p role="alert" className="text-primary">
+        <p role="alert" className="text-destructive">
           {failureMessage(job.data.error)}
         </p>
       )}
