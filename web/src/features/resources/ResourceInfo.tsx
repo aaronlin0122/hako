@@ -12,6 +12,7 @@ import { m } from '@/paraglide/messages';
 import { fileIcon } from './fileKind';
 import { FileGrid } from './FileGrid';
 import { FileName, useFilePreview } from './FilePreview';
+import type { Album } from './AudioBar';
 
 /** The facts next to the cover: 大小, 檔案, 分享者, 新增. */
 export function FactTable({ rows }: { rows: [string, ReactNode][] }) {
@@ -33,6 +34,8 @@ type FileListProps = {
   href: (f: ResourceFile) => string;
   /** Extra controls per file, e.g. delete. */
   actions?: (f: ResourceFile) => ReactNode;
+  /** The resource, as the lock screen shows its music. */
+  album?: Album;
 };
 
 /** Past this many files the list can be filtered. */
@@ -45,9 +48,9 @@ const gridFrom = 4;
 const albumFrom = 2;
 
 /** Each file with its own download, which browsers can resume. */
-export function FileList({ files, href, actions }: FileListProps) {
+export function FileList({ files, href, actions, album }: FileListProps) {
   const [filter, setFilter] = useState('');
-  const preview = useFilePreview(files, href);
+  const preview = useFilePreview(files, href, { album });
   const pictures = files.filter((f) => f.preview === 'image').length;
   const canGrid = pictures >= gridFrom;
   const tracks = files.filter((f) => f.preview === 'audio').length;

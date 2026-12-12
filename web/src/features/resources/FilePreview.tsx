@@ -3,7 +3,7 @@ import type { ResourceFile } from '@/api/client';
 import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
-import { AudioBar } from './AudioBar';
+import { AudioBar, type Album } from './AudioBar';
 import { ImageViewer } from './ImageViewer';
 import { keepPicturePlace, picturePlace, readingPlace } from './reading';
 import { TextViewer } from './TextViewer';
@@ -12,8 +12,14 @@ import { TextViewer } from './TextViewer';
 export function useFilePreview(
   files: ResourceFile[],
   href: (f: ResourceFile) => string,
-  // Off where pictures are only checked, as in review: no place is kept.
-  { keepPlace = true }: { keepPlace?: boolean } = {},
+  {
+    keepPlace = true,
+    album,
+  }: {
+    // Off where pictures are only checked, as in review: no place is kept.
+    keepPlace?: boolean;
+    album?: Album | undefined;
+  } = {},
 ) {
   const images = files.filter((f) => f.preview === 'image');
   const tracks = files.filter((f) => f.preview === 'audio');
@@ -67,6 +73,7 @@ export function useFilePreview(
         onPlay={play}
         onFail={() => setFailed(true)}
         href={href}
+        album={album}
       />
       <ImageViewer images={images} shown={image} onShow={show} href={href} />
       <TextViewer file={text} onClose={() => setText(undefined)} href={href} />

@@ -30,14 +30,18 @@ type AudioBarProps = {
   onPlay: (f: ResourceFile | undefined) => void;
   onFail: () => void;
   href: (f: ResourceFile) => string;
+  /** What the lock screen names the music after, and its picture. */
+  album?: Album | undefined;
 };
+
+export type Album = { title: string; cover?: string | undefined };
 
 /**
  * An album played in the page, track after track, in a bar that stays in
  * view while the list scrolls; above the tab bar on a phone, whose lock
  * screen shows the track and skips with its own buttons.
  */
-export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, href }: AudioBarProps) {
+export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, href, album }: AudioBarProps) {
   const index = tracks.findIndex((f) => f.id === playing);
   const track = index < 0 ? undefined : tracks[index];
   const previous = index > 0 ? tracks[index - 1] : undefined;
@@ -56,14 +60,18 @@ export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, hr
     const claim = () => {
       sessionOwner = audio;
       const session = navigator.mediaSession;
-      session.metadata = new MediaMetadata({ title: track.name.slice(track.name.lastIndexOf('/') + 1) });
+      session.metadata = new MediaMetadata({
+        title: track.name.slice(track.name.lastIndexOf('/') + 1),
+        album: album?.title ?? '',
+        artwork: album?.cover ? [{ src: album.cover }] : [],
+      });
       session.setActionHandler('previoustrack', previous ? () => onPlay(previous) : null);
       session.setActionHandler('nexttrack', next ? () => onPlay(next) : null);
     };
     if (sessionOwner === audio || !audio.paused) claim();
     audio.addEventListener('play', claim);
     return () => audio.removeEventListener('play', claim);
-  }, [audioRef, track, previous, next, onPlay]);
+  }, [audioRef, track, previous, next, onPlay, album?.title, album?.cover]);
   // Closed, or gone with its page: the lock screen lets go of it.
   const closed = track === undefined;
   useEffect(() => {

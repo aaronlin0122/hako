@@ -63,7 +63,11 @@ export function SharePage({ token }: { token: string }) {
           <Description text={r.description} />
         </div>
       </div>
-      <FileList files={r.files} href={(f) => `${base}/files/${f.id}`} />
+      <FileList
+        files={r.files}
+        href={(f) => `${base}/files/${f.id}`}
+        album={{ title: r.title, cover: r.hasCover ? `${base}/cover` : undefined }}
+      />
     </Shell>
   );
 }

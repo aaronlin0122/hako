@@ -73,6 +73,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
       <FileList
         files={r.files}
         href={(f) => `${base}/files/${f.id}`}
+        album={{ title: r.title, cover: coverURL(r, 'full') }}
         actions={r.canEditFiles ? (f) => <RemoveFile resourceId={r.id} fileId={f.id} /> : undefined}
       />
       {r.canEditFiles && <FileUploader resourceId={r.id} existing={r.files} onBusy={setUploading} />}

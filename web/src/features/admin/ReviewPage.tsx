@@ -13,6 +13,7 @@ import { categoryLabel } from '@/features/resources/categories';
 import { m } from '@/paraglide/messages';
 import { FilePath } from '@/components/ui/file-path';
 import { FileName, useFilePreview } from '@/features/resources/FilePreview';
+import { coverURL } from '@/features/resources/Cover';
 
 /** Friends' uploads waiting for the admin, and the decisions just made. */
 export function ReviewPage() {
@@ -69,7 +70,10 @@ function Pending({ r }: { r: ReviewItem }) {
   const reject = $api.useMutation('post', '/admin/reviews/{id}/reject', after);
   const error = approve.error ?? reject.error;
   const fileURL = (f: ResourceFile) => `/api/resources/${r.id}/files/${f.id}`;
-  const preview = useFilePreview(r.files, fileURL, { keepPlace: false });
+  const preview = useFilePreview(r.files, fileURL, {
+    keepPlace: false,
+    album: { title: r.title, cover: coverURL(r, 'full') },
+  });
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border p-5">
