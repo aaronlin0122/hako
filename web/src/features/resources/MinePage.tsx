@@ -33,15 +33,17 @@ export function MinePage() {
     <main id="main" className="mx-auto flex max-w-[880px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
       <BackLink to="/resources">{m.back_to_resources()}</BackLink>
       <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
-      {data.quotaBytes > 0 && (
+      {(data.quotaBytes > 0 || data.usedBytes > 0) && (
         <Card className="flex flex-col gap-2 p-4 shadow-card">
           <div className="flex justify-between text-muted-foreground">
             <span>{m.mine_quota()}</span>
             <span className="tabular-nums">
-              {formatBytes(data.usedBytes)} / {formatBytes(data.quotaBytes)}
+              {formatBytes(data.usedBytes)} / {data.quotaBytes > 0 ? formatBytes(data.quotaBytes) : m.quota_unlimited()}
             </span>
           </div>
-          <Progress aria-label={m.mine_quota()} value={Math.min(1, data.usedBytes / data.quotaBytes) * 100} />
+          {data.quotaBytes > 0 && (
+            <Progress aria-label={m.mine_quota()} value={Math.min(1, data.usedBytes / data.quotaBytes) * 100} />
+          )}
         </Card>
       )}
       {data.resources.length === 0 ? (
