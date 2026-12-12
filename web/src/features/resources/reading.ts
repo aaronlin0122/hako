@@ -64,3 +64,31 @@ export function keepTextSize(px: number) {
     // Not kept: the next text opens at the usual size.
   }
 }
+
+const PICTURES_KEY = 'hako.pictures';
+
+/** The picture last looked at in each picture book, by file id, oldest first. */
+function seenPictures(): number[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(PICTURES_KEY) ?? '[]');
+    return Array.isArray(v) ? (v as unknown[]).filter((id): id is number => count(id, 1)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Which of a book's pictures, by id, was looked at last, if it was left part way. */
+export function picturePlace(book: number[]): number | undefined {
+  return seenPictures().findLast((id) => book.includes(id));
+}
+
+/** Keeps the picture looked at in a book of pictures; its last one, the book read through, forgets it. */
+export function keepPicturePlace(book: number[], id: number) {
+  const rest = seenPictures().filter((p) => !book.includes(p));
+  const next = id === book.at(-1) ? rest : [...rest, id];
+  try {
+    localStorage.setItem(PICTURES_KEY, JSON.stringify(next.slice(-KEPT)));
+  } catch {
+    // Not kept: the book opens at its first picture.
+  }
+}

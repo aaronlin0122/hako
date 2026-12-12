@@ -5,6 +5,7 @@ import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { AudioBar } from './AudioBar';
 import { ImageViewer } from './ImageViewer';
+import { keepPicturePlace, picturePlace } from './reading';
 import { TextViewer } from './TextViewer';
 
 /** Opens a resource's pictures, text and music in the page; render `viewers` once after the list. */
@@ -37,8 +38,13 @@ export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) =>
     // Refused (no tap behind it): the controls are there to press play.
     audio.play().catch(() => {});
   }, []);
+  const book = images.map((f) => f.id);
+  const show = (id: number | undefined) => {
+    setImage(id);
+    if (id !== undefined) keepPicturePlace(book, id);
+  };
   const open = (f: ResourceFile) => {
-    if (f.preview === 'image') setImage(f.id);
+    if (f.preview === 'image') show(f.id);
     else if (f.preview === 'audio') play(f);
     else setText(f);
   };
@@ -53,11 +59,21 @@ export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) =>
         onFail={() => setFailed(true)}
         href={href}
       />
-      <ImageViewer images={images} shown={image} onShow={setImage} href={href} />
+      <ImageViewer images={images} shown={image} onShow={show} href={href} />
       <TextViewer file={text} onClose={() => setText(undefined)} href={href} />
     </>
   );
-  return { open, viewers, playing: track };
+  // Where the pictures were left, read when the page draws (the viewer
+  // closing draws it), to open them there again.
+  const kept = picturePlace(book);
+  const place = kept === undefined ? -1 : book.indexOf(kept);
+  return {
+    open,
+    viewers,
+    playing: track,
+    pictures: { place, read: () => show(book[Math.max(place, 0)]) },
+    playAll: () => play(tracks[0]),
+  };
 }
 
 /** What opening a file does, for its button's name. */

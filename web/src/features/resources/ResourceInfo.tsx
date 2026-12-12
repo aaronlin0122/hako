@@ -1,8 +1,8 @@
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Pills } from '@/components/ui/pills';
-import { AudioLines } from 'lucide-react';
+import { AudioLines, BookOpen, Play } from 'lucide-react';
 import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
@@ -40,12 +40,16 @@ const filterFrom = 12;
 /** From this many pictures the files can be shown as thumbnails. */
 const gridFrom = 4;
 
+/** From this many tracks the files can be played one after another. */
+const albumFrom = 2;
+
 /** Each file with its own download, which browsers can resume. */
 export function FileList({ files, href, actions }: FileListProps) {
   const [filter, setFilter] = useState('');
   const preview = useFilePreview(files, href);
   const pictures = files.filter((f) => f.preview === 'image').length;
   const canGrid = pictures >= gridFrom;
+  const tracks = files.filter((f) => f.preview === 'audio').length;
   // Mostly pictures, as an art book: thumbnails first, unless the list is being edited.
   const [layout, setLayout] = useState<'list' | 'grid'>(() =>
     canGrid && pictures * 2 >= files.length && !actions ? 'grid' : 'list',
@@ -63,6 +67,20 @@ export function FileList({ files, href, actions }: FileListProps) {
           )}
         </h2>
         <span className="flex-1" />
+        {tracks >= albumFrom && preview.playing === undefined && (
+          <Button variant="outline" size="sm" onClick={preview.playAll}>
+            <Play aria-hidden />
+            {m.resource_play_all()}
+          </Button>
+        )}
+        {canGrid && (
+          <Button variant="outline" size="sm" onClick={preview.pictures.read}>
+            <BookOpen aria-hidden />
+            {preview.pictures.place > 0
+              ? m.resource_pictures_resume({ number: preview.pictures.place + 1 })
+              : m.resource_pictures_read()}
+          </Button>
+        )}
         {canGrid && (
           <Pills
             label={m.resource_files_view()}

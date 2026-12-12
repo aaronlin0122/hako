@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vite-plus/test';
-import { keepReadingPlace, keepTextSize, readingPlace, textSize } from './reading';
+import { keepPicturePlace, keepReadingPlace, keepTextSize, picturePlace, readingPlace, textSize } from './reading';
 
 beforeEach(() => {
   const store = new Map<string, string>();
@@ -56,5 +56,30 @@ describe('textSize', () => {
   test('ignores a size it does not offer', () => {
     localStorage.setItem('hako.text-size', '99');
     expect(textSize()).toBe(14);
+  });
+});
+
+describe('picture places', () => {
+  test('keeps the picture looked at in each book', () => {
+    expect(picturePlace([1, 2, 3])).toBeUndefined();
+    keepPicturePlace([1, 2, 3], 2);
+    keepPicturePlace([7, 8, 9], 7);
+    expect(picturePlace([1, 2, 3])).toBe(2);
+    expect(picturePlace([7, 8, 9])).toBe(7);
+    keepPicturePlace([1, 2, 3], 1);
+    expect(picturePlace([1, 2, 3])).toBe(1);
+  });
+
+  test('forgets a book read to its last picture', () => {
+    keepPicturePlace([1, 2, 3], 2);
+    keepPicturePlace([1, 2, 3], 3);
+    expect(picturePlace([1, 2, 3])).toBeUndefined();
+  });
+
+  test('ignores what it cannot read', () => {
+    localStorage.setItem('hako.pictures', '[0,"2",3.5,4]');
+    expect(picturePlace([2, 4])).toBe(4);
+    localStorage.setItem('hako.pictures', 'nope');
+    expect(picturePlace([2, 4])).toBeUndefined();
   });
 });
