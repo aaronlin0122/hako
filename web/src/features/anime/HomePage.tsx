@@ -204,8 +204,13 @@ function Hero({ item }: { item: ContinueItem }) {
         <div className="flex max-w-[620px] flex-col gap-3">
           <span className="text-[12px] font-semibold tracking-[0.12em] text-on-scrim/70">{m.anime_continue()}</span>
           <h1 className="text-[30px] leading-tight font-bold md:text-[42px]">{item.work.title}</h1>
-          <span className="text-[15px] text-on-scrim/80">
-            {continueLabel(item.episode.number, item.position, item.duration)}
+          <span className="flex flex-col gap-0.5">
+            <span className="text-[15px] text-on-scrim/80">
+              {continueLabel(item.episode.number, item.position, item.duration)}
+            </span>
+            {item.episode.title && (
+              <span className="line-clamp-1 text-[14px] text-on-scrim/65">{item.episode.title}</span>
+            )}
           </span>
           {item.position > 0 && (
             <Progress
