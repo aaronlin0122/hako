@@ -1,17 +1,18 @@
 name: CI
 
+# Actions minutes are metered and the owner does not pay for CI, so CI runs
+# only for a release: a push that changes VERSION. Every other push is
+# checked by the session before it goes out. It can also be run by hand.
 on:
   push:
     branches: [main]
-  pull_request:
+    paths: [VERSION]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# The jobs run on the owner's PC (a self-hosted runner in WSL Ubuntu), one
-# at a time: a newer push to the same branch makes an older run moot, so that
-# run stops. Release follows the newest green run, which carries the newest
-# VERSION.
+# A newer release push makes an older run moot, so that run stops.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -22,7 +23,7 @@ jobs:
     strategy:
       matrix:
         goos: [linux, windows]
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -66,7 +67,7 @@ jobs:
     strategy:
       matrix:
         shard: [app, auth-media, rest]
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -110,7 +111,7 @@ jobs:
           go test -race $pkgs
 
   web:
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
