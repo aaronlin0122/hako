@@ -18,7 +18,7 @@ export function useFilePreview(
     reading,
     isBook = false,
   }: {
-    // Off where pictures are only checked, as in review: no place is kept.
+    // Off where files are only checked, as in review: no picture or reading place is kept.
     keepPlace?: boolean;
     album?: Album | undefined;
     /** The text, by id, the page opens reading. */
@@ -86,7 +86,7 @@ export function useFilePreview(
         album={album}
       />
       <ImageViewer images={images} shown={image} onShow={show} href={href} />
-      <TextViewer file={text} onClose={() => setText(undefined)} href={href} />
+      <TextViewer file={text} onClose={() => setText(undefined)} href={href} keepPlace={keepPlace} />
     </>
   );
   // Where the pictures were left, read when the page draws (the viewer

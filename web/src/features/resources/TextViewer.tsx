@@ -29,10 +29,12 @@ type TextViewerProps = {
   file: ResourceFile | undefined;
   onClose: () => void;
   href: (f: ResourceFile) => string;
+  /** Whether where reading stopped is kept; not where texts are only checked, as in review. */
+  keepPlace: boolean;
 };
 
 /** A text file read in the page: a novel, a readme, subtitles. A long one comes a megabyte at a time as it is read. */
-export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
+export function TextViewer({ file: open, onClose, href, keepPlace }: TextViewerProps) {
   const file = useLast(open);
   const url = file && href(file);
   const sample = useQuery({
@@ -113,15 +115,23 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
   const [where, setWhere] = useState<{ url: string; chapter: string | undefined; through: number }>();
 
   // The place is kept as the character at the top, with the parts it is in.
-  const latest = useRef({ url, pages, whole: !hasNextPage, headings, body, through: 0 });
+  const latest = useRef({ url, pages, whole: !hasNextPage, headings, body, through: 0, keepPlace });
   useEffect(() => {
-    latest.current = { url, pages, whole: !hasNextPage, headings, body, through: size > 0 ? read / size : 1 };
+    latest.current = {
+      url,
+      pages,
+      whole: !hasNextPage,
+      headings,
+      body,
+      through: size > 0 ? read / size : 1,
+      keepPlace,
+    };
   });
   const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
   const save = useCallback(() => {
     clearTimeout(saving.current);
     const el = box.current;
-    const { url, pages, whole, headings, body, through } = latest.current;
+    const { url, pages, whole, headings, body, through, keepPlace } = latest.current;
     if (!el?.isConnected || !url || !pages) return;
     const char = charAt(el);
     const end = whole && el.scrollTop >= el.scrollHeight - el.clientHeight - 2;
@@ -130,6 +140,7 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     // A text of a few screens, as a readme, needs no telling where in it one is.
     const long = !whole || el.scrollHeight > 3 * el.clientHeight;
     setWhere(long ? { url, chapter: headings.findLast((h) => h.at <= char)?.title, through: far } : undefined);
+    if (!keepPlace) return;
     let parts = 0;
     for (let len = 0; parts < pages.length && len <= char; parts++) len += pages[parts]!.length;
     keepReadingPlace(url, char === 0 || end ? undefined : { char, parts: Math.max(1, parts), through: far });
