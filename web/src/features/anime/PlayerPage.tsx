@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTitle } from '@/components/ui/use-title';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { $api, api, errorMessage } from '@/api/client';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { $api, api, errorMessage, type Episode } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { cn } from 'cn';
 import { formatEpisode } from '@/lib/format';
@@ -17,7 +18,10 @@ type PlayerPageProps = { workId: number; episodeId: number; fromStart: boolean }
 
 const SAVE_EVERY_MS = 10_000;
 
-/** Full-page dark player with the episode list beside it. */
+/**
+ * The episode playing, what it is, and the episodes to go to: beside the
+ * video on a wide screen, under it on a narrow one.
+ */
 export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
   const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
   const queryClient = useQueryClient();
@@ -57,7 +61,6 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
   }, [episode, work, previousId, followingId, navigate]);
 
   const playback = $api.useQuery('get', '/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } });
-  const [panel, setPanel] = useState(true);
   const playing = useRef(false);
 
   // The last position seen, with its episode: when switching episodes the
@@ -107,150 +110,161 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
     };
   }, [save, queryClient]);
 
-  // A long series scrolls its list, on wide screens: keep the episode
+  // On a wide screen the list scrolls beside the video: keep the episode
   // playing in view.
-  const list = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = list.current;
     const current = box?.querySelector<HTMLElement>('[aria-current="page"]');
     if (box && current && box.scrollHeight > box.clientHeight) {
       box.scrollTop = current.offsetTop - box.clientHeight / 2 + current.offsetHeight / 2;
     }
-  }, [episodeId, panel]);
+  }, [episodeId]);
 
   // Switching episodes keeps this page mounted: save the one being left.
   useEffect(() => () => save(true), [episodeId, save]);
 
-  if (!episode?.available) {
-    return (
-      <PlayerShell title={work.title} subtitle="" workId={workId}>
-        <p className="p-6 text-player-muted">{m.player_no_file()}</p>
-      </PlayerShell>
-    );
-  }
+  const resumeAt =
+    episode && !fromStart && !episode.finished && episode.position > 0 ? Math.max(0, episode.position - 3) : 0;
 
-  const resumeAt = !fromStart && !episode.finished && episode.position > 0 ? Math.max(0, episode.position - 3) : 0;
+  let stage: ReactNode;
+  if (!episode?.available) stage = <StageNote>{m.player_no_file()}</StageNote>;
+  else if (!playback.data)
+    stage = <StageNote>{playback.error ? errorMessage(playback.error) : m.common_preparing()}</StageNote>;
+  else
+    stage = (
+      <PlayerStage
+        key={episodeId}
+        episodeId={episodeId}
+        playback={playback.data}
+        startAt={resumeAt}
+        onNext={next && (() => goTo(next.id))}
+        onPrevious={previous && (() => goTo(previous.id))}
+        onProgress={onProgress}
+        onPause={() => {
+          playing.current = false;
+          save();
+        }}
+        onEnded={() => {
+          save();
+          if (next) goTo(next.id);
+        }}
+      />
+    );
 
   return (
-    <PlayerShell
-      title={work.title}
-      subtitle={formatEpisode(episode.number)}
-      workId={workId}
-      panelOpen={panel}
-      onTogglePanel={() => setPanel((p) => !p)}
-    >
-      <div className="flex flex-1 flex-wrap content-start gap-4 px-4 pb-4">
-        <div className="flex min-w-0 flex-[999_1_640px] flex-col">
-          {playback.data ? (
-            <PlayerStage
-              key={episodeId}
-              episodeId={episodeId}
-              playback={playback.data}
-              startAt={resumeAt}
-              onNext={next && (() => goTo(next.id))}
-              onPrevious={previous && (() => goTo(previous.id))}
-              onProgress={onProgress}
-              onPause={() => {
-                playing.current = false;
-                save();
-              }}
-              onEnded={() => {
-                save();
-                if (next) goTo(next.id);
-              }}
-            />
-          ) : (
-            <div className="grid aspect-video place-items-center rounded-lg bg-scrim p-8 text-center text-player-muted">
-              {playback.error ? errorMessage(playback.error) : m.common_preparing()}
-            </div>
-          )}
-          {playback.data && (
-            <p className="mx-0.5 mt-3.5 text-[13px] text-player-muted pointer-coarse:hidden">{m.player_keys()}</p>
-          )}
+    <main className="mx-auto grid max-w-[1320px] gap-6 pb-16 md:px-10 md:pt-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+      <div className="flex min-w-0 flex-col gap-5">
+        {/* Edge to edge on a phone, a framed screen on anything wider. */}
+        <div className="md:overflow-hidden md:rounded-xl md:shadow-lift">{stage}</div>
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 md:px-0">
+          <div className="flex min-w-0 flex-col gap-1">
+            <Link
+              to="/works/$workId"
+              params={{ workId }}
+              className="self-start text-[13px] font-medium text-subtle-foreground hover:text-foreground"
+            >
+              {work.title}
+            </Link>
+            <h1 className="text-xl leading-snug font-semibold">
+              {episode && formatEpisode(episode.number)}
+              {episode?.title && <span className="ml-2 font-normal text-muted-foreground">{episode.title}</span>}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="mr-1 pointer-coarse:hidden">
+              <InfoTip>{m.player_keys()}</InfoTip>
+            </span>
+            <Button variant="outline" size="sm" disabled={!previous} onClick={() => previous && goTo(previous.id)}>
+              <ChevronLeft />
+              {m.player_previous()}
+            </Button>
+            <Button variant="outline" size="sm" disabled={!next} onClick={() => next && goTo(next.id)}>
+              {m.player_next()}
+              <ChevronRight />
+            </Button>
+          </div>
         </div>
-
-        {panel && (
-          <aside
-            ref={list}
-            aria-label={m.anime_episode_list()}
-            className="relative flex min-w-0 flex-[1_1_300px] flex-col md:max-w-[360px] gap-1 self-start rounded-lg bg-player-panel p-3 md:max-h-[calc(100dvh-88px)] md:overflow-y-auto"
-          >
-            <div className="sticky -top-3 z-10 max-md:top-[52px] -mx-3 -mt-3 flex justify-between bg-player-panel px-4.5 pt-4 pb-2.5">
-              <span className="font-semibold">{m.anime_episode_list()}</span>
-              <span className="text-[13px] text-player-muted">{m.player_playable({ count: playable.length })}</span>
-            </div>
-            {playable.map((e) => (
-              <Link
-                key={e.id}
-                to="/watch/$workId/$episodeId"
-                params={{ workId, episodeId: e.id }}
-                aria-current={e.id === episodeId ? 'page' : undefined}
-                className={cn(
-                  'flex items-center gap-3 rounded-md px-2 py-2 hover:bg-on-scrim/5',
-                  e.id === episodeId && 'bg-on-scrim/10',
-                )}
-              >
-                <span
-                  className={cn('w-8 tabular-nums', e.id === episodeId ? 'text-player-accent' : 'text-player-muted')}
-                >
-                  {Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : e.number}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="truncate">{e.title || formatEpisode(e.number)}</span>
-                  {!e.finished && e.position > 0 && e.id !== episodeId && (
-                    <Progress
-                      aria-label={m.common_watch_progress()}
-                      value={watchedFraction(e.position, e.durationSeconds) * 100}
-                      className="bg-on-scrim/15 **:data-[slot=progress-indicator]:bg-player-accent"
-                    />
-                  )}
-                </span>
-                <span className="text-xs text-player-muted">{e.finished ? m.player_finished() : ''}</span>
-              </Link>
-            ))}
-          </aside>
-        )}
       </div>
-    </PlayerShell>
+
+      <section
+        aria-label={m.anime_episode_list()}
+        className="flex min-w-0 flex-col gap-3 self-start px-5 md:px-0 lg:sticky lg:top-24"
+      >
+        <div className="flex items-baseline justify-between px-1">
+          <h2 className="font-semibold">{m.anime_episode_list()}</h2>
+          <span className="text-[13px] text-subtle-foreground">{m.player_playable({ count: playable.length })}</span>
+        </div>
+        <div
+          ref={list}
+          className="relative -mx-1 flex flex-col gap-1 px-1 lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto"
+        >
+          {playable.map((e) => (
+            <EpisodeRow key={e.id} episode={e} workId={workId} current={e.id === episodeId} />
+          ))}
+        </div>
+      </section>
+    </main>
   );
 }
 
-type PlayerShellProps = {
-  title: string;
-  subtitle: string;
-  workId: number;
-  panelOpen?: boolean;
-  onTogglePanel?: () => void;
-  children: ReactNode;
-};
-
-function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, children }: PlayerShellProps) {
+/** Where the video goes, while there is none to show. */
+function StageNote({ children }: { children: ReactNode }) {
   return (
-    <div data-slot="player-page" className="flex min-h-dvh flex-col bg-player-bg text-player-fg">
-      <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-3 bg-player-bg px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link
-            to="/works/$workId"
-            params={{ workId }}
-            aria-label={m.player_back()}
-            className="grid size-9 place-items-center rounded-md hover:bg-on-scrim/10 pointer-coarse:size-10"
-          >
-            <ChevronLeft size={20} aria-hidden />
-          </Link>
-          <h1 className="truncate font-semibold">{title}</h1>
-          <span className="text-player-muted">{subtitle}</span>
-        </div>
-        {onTogglePanel && (
-          <Button
-            variant="ghost"
-            onClick={onTogglePanel}
-            className="rounded-md px-3 font-normal text-player-fg hover:bg-on-scrim/10 hover:text-player-fg"
-          >
-            {panelOpen ? m.player_hide_episodes() : m.anime_episode_list()}
-          </Button>
-        )}
-      </header>
-      <main className="flex flex-1 flex-col">{children}</main>
+    <div className="grid aspect-video place-items-center bg-muted p-8 text-center text-muted-foreground">
+      {children}
     </div>
+  );
+}
+
+type EpisodeRowProps = { episode: Episode; workId: number; current: boolean };
+
+/** One episode in the list: its still, its number and title, how far along. */
+function EpisodeRow({ episode: e, workId, current }: EpisodeRowProps) {
+  const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
+  return (
+    <Link
+      to="/watch/$workId/$episodeId"
+      params={{ workId, episodeId: e.id }}
+      aria-current={current ? 'page' : undefined}
+      className={cn(
+        'flex items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-accent',
+        current && 'bg-accent',
+      )}
+    >
+      <span
+        className={cn(
+          'relative aspect-video w-28 shrink-0 overflow-hidden rounded-md bg-muted',
+          current && 'ring-2 ring-primary',
+        )}
+      >
+        {e.thumbnail ? (
+          <img src={`/api/anime/episodes/${e.id}/thumbnail`} alt="" loading="lazy" className="size-full object-cover" />
+        ) : (
+          <span className="grid size-full place-items-center text-lg font-bold text-subtle-foreground tabular-nums">
+            {number}
+          </span>
+        )}
+        {!current && !e.finished && e.position > 0 && (
+          <Progress
+            aria-label={m.common_watch_progress()}
+            value={watchedFraction(e.position, e.durationSeconds) * 100}
+            className="absolute inset-x-0 bottom-0 rounded-none bg-scrim/40"
+          />
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={cn('text-[12px] font-medium', current ? 'text-primary' : 'text-subtle-foreground')}>
+          {formatEpisode(e.number)}
+        </span>
+        {e.title && <span className="line-clamp-2 text-[13px] leading-snug font-medium">{e.title}</span>}
+        {e.finished && (
+          <span className="flex items-center gap-1 text-[12px] text-subtle-foreground">
+            <Check size={12} aria-hidden />
+            {m.anime_watched()}
+          </span>
+        )}
+      </span>
+    </Link>
   );
 }

@@ -230,7 +230,7 @@ export function PlayerStage({
   return (
     <I18nProvider locale="zh-TW">
       <VideoPlayer>
-        <Container className="group/player relative aspect-video overflow-hidden rounded-lg bg-scrim data-[user-active=false]:cursor-none">
+        <Container className="group/player relative aspect-video overflow-hidden bg-scrim data-[user-active=false]:cursor-none">
           {playback.mode === 'hls' ? (
             <HlsJsVideo {...media} source={source}>
               {storyboard}
@@ -288,12 +288,13 @@ export function PlayerStage({
                 )}
               </TimeSlider.Root>
               <Controls.Group className="flex items-center gap-1.5">
+                {/* A phone has the previous episode under the video instead. */}
                 {onPrevious && (
                   <button
                     type="button"
                     onClick={onPrevious}
                     aria-label={m.player_previous()}
-                    className={`${button} max-[380px]:hidden`}
+                    className={`${button} max-sm:hidden`}
                   >
                     <SkipBack size={18} fill="currentColor" aria-hidden />
                   </button>
@@ -356,7 +357,7 @@ export function PlayerStage({
                     variant="outline"
                     size="sm"
                     onClick={() => skipOpening(videoRef.current, opening)}
-                    className="shrink-0 border-on-scrim/25 bg-transparent text-sm text-player-fg hover:bg-on-scrim/10 hover:text-player-fg"
+                    className="shrink-0 border-on-scrim/25 bg-transparent text-sm text-player-fg hover:bg-on-scrim/10 hover:text-player-fg max-sm:px-2.5 max-sm:text-[13px]"
                     title={m.player_skip_opening({ seconds: SKIP_OPENING })}
                   >
                     {m.player_skip_intro()}

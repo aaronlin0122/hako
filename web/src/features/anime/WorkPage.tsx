@@ -24,7 +24,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
   // The player is the heaviest code; fetch it while the page is read, so play starts at once.
   const router = useRouter();
   useEffect(() => {
-    void router.loadRouteChunk(router.routesById['/watch/$workId/$episodeId']);
+    void router.loadRouteChunk(router.routesById['/_app/watch/$workId/$episodeId']);
   }, [router]);
   const total = Math.max(work.total, work.episodes.length);
   const finished = work.episodes.filter((e) => e.finished).length;
