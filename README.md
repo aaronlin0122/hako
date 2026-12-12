@@ -1,7 +1,5 @@
 # hako
 
-在自己一直開著的 Windows 電腦上架的小型影音與資源網站：放動漫給朋友看，也放檔案給朋友下載。
-
 ## 安裝（Windows）
 
 1. 從 Releases 下載 `hako.exe`，雙擊它。
