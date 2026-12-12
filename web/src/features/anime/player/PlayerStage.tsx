@@ -4,6 +4,7 @@ import {
   Pause,
   PictureInPicture2,
   Play,
+  RotateCcw,
   SkipBack,
   SkipForward,
   Volume1,
@@ -29,7 +30,7 @@ import {
 import '@videojs/react/i18n/locales/zh-TW/register';
 import { HlsJsVideo } from '@videojs/react/media/hlsjs-video';
 import { Video, VideoPlayer } from '@videojs/react/video';
-import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import type { Playback } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
@@ -60,6 +61,8 @@ type PlayerStageProps = {
   onProgress: (video: HTMLVideoElement) => void;
   onPause: () => void;
   onEnded: () => void;
+  /** Shown over the picture when the last episode ends, beside a button to watch it again. */
+  finale?: ReactNode;
 };
 
 // Most TV anime open with a 90-second song; 85 seconds lands just after it
@@ -124,6 +127,7 @@ export function PlayerStage({
   onProgress,
   onPause,
   onEnded,
+  finale,
 }: PlayerStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [subtitle, setSubtitle] = useState(() => preferredSubtitle(playback.subtitles) ?? SUBTITLES_OFF);
@@ -133,6 +137,7 @@ export function PlayerStage({
   // Switching audio reloads the stream: resume where it was.
   const seekTo = useRef(startAt);
   const [error, setError] = useState<string>();
+  const [over, setOver] = useState(false);
   const opening = playback.opening;
   const ending = playback.ending;
   const [inOpening, setInOpening] = useState(false);
@@ -229,8 +234,10 @@ export function PlayerStage({
     onRateChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
     onEnded: (e: SyntheticEvent<HTMLVideoElement>) => {
       onProgress(e.currentTarget);
+      setOver(!onNext);
       onEnded();
     },
+    onPlay: () => setOver(false),
     onError: () => setError(m.player_unreadable()),
   };
   const storyboard = playback.storyboard && (
@@ -276,6 +283,23 @@ export function PlayerStage({
             <Button variant="outline" onClick={onNext} className={overlayButton}>
               {m.player_next()} ›
             </Button>
+          )}
+          {over && finale && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-scrim/80 p-8 text-center text-player-fg">
+              {finale}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (!videoRef.current) return;
+                  videoRef.current.currentTime = 0;
+                  void videoRef.current.play();
+                }}
+                className="border-on-scrim/30 bg-transparent text-player-fg hover:bg-on-scrim/10 hover:text-player-fg"
+              >
+                <RotateCcw size={16} />
+                {m.player_replay()}
+              </Button>
+            </div>
           )}
           {error && (
             <div className="absolute inset-0 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">

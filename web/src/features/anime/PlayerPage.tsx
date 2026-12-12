@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTitle } from '@/components/ui/use-title';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
@@ -149,6 +149,19 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
           save();
           if (next) goTo(next.id);
         }}
+        finale={
+          <>
+            <p className="text-lg font-semibold">{m.player_finished({ title: work.title })}</p>
+            {playable.length < work.total && <p className="text-[14px] opacity-80">{m.player_finished_more()}</p>}
+            <Link
+              to="/works/$workId"
+              params={{ workId }}
+              className={cn(buttonVariants(), 'bg-player-accent text-player-bg hover:bg-player-accent/90')}
+            >
+              {m.player_back_to_work()}
+            </Link>
+          </>
+        }
       />
     );
 
