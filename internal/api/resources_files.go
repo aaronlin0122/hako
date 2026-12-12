@@ -199,25 +199,31 @@ func (s *server) coverAt(path string, err error) (*huma.StreamResponse, error) {
 	return serveFile(path, resources.CoverType(path), "private, no-cache"), nil
 }
 
-// zipResource streams every file of r as one ZIP, stored without
-// compression: most resources are already compressed, and it keeps the
-// download as fast as the disk.
+// zipResource streams every file of r as one ZIP.
 func (s *server) zipResource(ctx context.Context, r *resources.Resource, via *share.Link) (*huma.StreamResponse, error) {
 	if len(r.Files) == 0 {
 		return nil, toHTTP(resources.ErrNoFiles)
 	}
-	type entry struct{ path, name string }
-	entries := make([]entry, 0, len(r.Files))
+	entries := make([]zipEntry, 0, len(r.Files))
 	for _, f := range r.Files {
 		path, _, err := s.deps.Resources.FilePath(ctx, r, f.ID)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		entries = append(entries, entry{path, f.Name})
+		entries = append(entries, zipEntry{path, f.Name})
 	}
-	title := r.Title
-	s.record(ctx, activity.Zip, title)
+	s.record(ctx, activity.Zip, r.Title)
 	s.countDownload(ctx, r, via)
+	return streamZip(r.Title, entries), nil
+}
+
+// zipEntry is a file on this computer and its name in a ZIP.
+type zipEntry struct{ path, name string }
+
+// streamZip sends entries as one ZIP saved as title.zip, stored without
+// compression: videos and most resources are already compressed, and it
+// keeps the download as fast as the disk.
+func streamZip(title string, entries []zipEntry) *huma.StreamResponse {
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		hctx.SetHeader("Content-Type", "application/zip")
 		hctx.SetHeader("Content-Disposition", attachment(title+".zip"))
@@ -228,14 +234,14 @@ func (s *server) zipResource(ctx context.Context, r *resources.Resource, via *sh
 			if err := addToZip(zw, e.path, e.name); err != nil {
 				// Headers are sent: all that is left is to stop, so the
 				// browser reports the download as failed.
-				slog.Warn("zip download stopped", "resource", r.ID, "file", e.name, "err", err)
+				slog.Warn("zip download stopped", "zip", title, "file", e.name, "err", err)
 				return
 			}
 		}
 		if err := zw.Close(); err != nil {
-			slog.Warn("zip download stopped", "resource", r.ID, "err", err)
+			slog.Warn("zip download stopped", "zip", title, "err", err)
 		}
-	}}, nil
+	}}
 }
 
 func addToZip(zw *zip.Writer, path, name string) error {

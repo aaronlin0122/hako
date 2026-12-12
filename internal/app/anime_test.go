@@ -1,6 +1,8 @@
 package app
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -220,4 +222,65 @@ func TestImportErrorsAreReadable(t *testing.T) {
 	expect(t, admin.do("POST", "/api/admin/anime/preview", map[string]any{"source": t.TempDir(), "subjectId": 99}),
 		http.StatusUnprocessableEntity) // no videos is checked before Bangumi
 	expect(t, admin.do("GET", "/api/admin/jobs/99", nil), http.StatusNotFound)
+}
+
+// TestAnimeDownload saves episodes only for those let download anime.
+func TestAnimeDownload(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+	src := t.TempDir()
+	video := filepath.Join(src, "[Sub] Test - 01.mp4")
+	if err := os.WriteFile(video, []byte("0123456789"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w := admin.do("POST", "/api/admin/anime/import", map[string]any{"subjectId": 1, "title": "測試", "source": src,
+		"mode": "copy", "items": []map[string]any{{"source": video, "number": 1}}})
+	expect(t, w, http.StatusAccepted)
+	started := decode[struct{ WorkID, JobID int64 }](t, w)
+	waitJob(t, admin, started.JobID)
+	work := fmt.Sprintf("/api/anime/works/%d", started.WorkID)
+	type detail struct {
+		CanDownload bool
+		Episodes    []struct{ ID int64 }
+	}
+	d := decode[detail](t, admin.do("GET", work, nil))
+	episode := fmt.Sprintf("/api/anime/episodes/%d/download", d.Episodes[0].ID)
+
+	friend := inviteFriend(t, h, admin, "ming", true)
+	if decode[detail](t, friend.do("GET", work, nil)).CanDownload {
+		t.Fatal("a friend who may only watch is told they may download")
+	}
+	for _, path := range []string{episode, work + "/zip"} {
+		w = friend.do("GET", path, nil)
+		expect(t, w, http.StatusForbidden)
+		if !strings.Contains(w.Body.String(), `"code":"cannot_download"`) {
+			t.Fatalf("%s: %s", path, w.Body.String())
+		}
+	}
+
+	users := decode[[]struct {
+		ID       int64
+		Username string
+	}](t, admin.do("GET", "/api/admin/users", nil))
+	for _, u := range users {
+		if u.Username == "ming" {
+			expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", u.ID), map[string]any{
+				"anime": "download", "resources": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0,
+			}), http.StatusOK)
+		}
+	}
+	if !decode[detail](t, friend.do("GET", work, nil)).CanDownload {
+		t.Fatal("a friend let download is told they may not")
+	}
+	w = friend.do("GET", episode, nil)
+	expect(t, w, http.StatusOK)
+	if w.Body.String() != "0123456789" || !strings.Contains(w.Header().Get("Content-Disposition"), "attachment") {
+		t.Fatalf("episode: %q %q", w.Body.String(), w.Header().Get("Content-Disposition"))
+	}
+	w = friend.do("GET", work+"/zip", nil)
+	expect(t, w, http.StatusOK)
+	zr, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
+	if err != nil || len(zr.File) != 1 || !strings.HasSuffix(zr.File[0].Name, ".mp4") {
+		t.Fatalf("zip: %v %+v", err, zr)
+	}
 }

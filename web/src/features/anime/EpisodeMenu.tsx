@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { $api, errorMessage, type Episode } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
-import { Ellipsis } from 'lucide-react';
+import { Download, Ellipsis } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +13,15 @@ import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 
 /** A small menu on an episode card to mark it watched or not without playing it. */
-export function EpisodeMenu({ episode, first, className }: { episode: Episode; first: boolean; className?: string }) {
+type EpisodeMenuProps = {
+  episode: Episode;
+  first: boolean;
+  /** Whether the viewer may save the episode's file. */
+  canDownload: boolean;
+  className?: string;
+};
+
+export function EpisodeMenu({ episode, first, canDownload, className }: EpisodeMenuProps) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const mark = $api.useMutation('put', '/anime/episodes/{id}/watched', {
@@ -49,6 +57,12 @@ export function EpisodeMenu({ episode, first, className }: { episode: Episode; f
         {!first && (
           <DropdownMenuItem closeOnClick={false} disabled={mark.isPending} onClick={() => send(true, true)}>
             {m.anime_mark_watched_through()}
+          </DropdownMenuItem>
+        )}
+        {canDownload && (
+          <DropdownMenuItem render={<a href={`/api/anime/episodes/${episode.id}/download`} download />}>
+            <Download />
+            {m.anime_download_episode()}
           </DropdownMenuItem>
         )}
         {mark.error && <p className="px-3 py-1.5 text-[13px] text-destructive">{errorMessage(mark.error)}</p>}

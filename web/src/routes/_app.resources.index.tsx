@@ -6,7 +6,7 @@ import { ResourcesPage } from '@/features/resources/ResourcesPage';
 
 export const Route = createFileRoute('/_app/resources/')({
   validateSearch: searchOf({
-    category: oneOf('software', 'book', 'music', 'other'),
+    category: oneOf('software', 'book', 'music', 'other', 'anime'),
     q: text,
     sort: oneOf('newest', 'popular', 'title'),
   }),

@@ -904,6 +904,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/anime/episodes/{id}/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Save the episode's video file as it is, for those who may download anime */
+    get: operations['downloadEpisode'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/anime/episodes/{id}/hls/master.m3u8': {
     parameters: {
       query?: never;
@@ -1185,6 +1202,23 @@ export interface paths {
     };
     /** The work's poster image */
     get: operations['animePoster'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/anime/works/{id}/zip': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Save every episode of the work with its subtitle files as one ZIP, for those who may download anime */
+    get: operations['zipWork'];
     put?: never;
     post?: never;
     delete?: never;
@@ -3616,6 +3650,8 @@ export interface components {
        * @description Episodes with a file
        */
       available: number;
+      /** @description The user may save the episodes, one by one or the whole work as a ZIP */
+      canDownload: boolean;
       episodes: components['schemas']['Episode'][];
       hasBackdrop: boolean;
       hasPoster: boolean;
@@ -5574,6 +5610,37 @@ export interface operations {
       };
     };
   };
+  downloadEpisode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   animeHLSMaster: {
     parameters: {
       query?: {
@@ -6107,6 +6174,37 @@ export interface operations {
         };
         content: {
           'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  zipWork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/zip': unknown;
         };
       };
       /** @description Error */

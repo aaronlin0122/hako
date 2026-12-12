@@ -4,11 +4,13 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/auth"
@@ -125,6 +127,7 @@ type WorkDetail struct {
 	Episodes      []Episode   `json:"episodes"`
 	Next          *EpisodeRef `json:"next,omitempty" doc:"The episode the play button starts"`
 	Resume        bool        `json:"resume" doc:"True when the user has watched some of the work"`
+	CanDownload   bool        `json:"canDownload" doc:"The user may save the episodes, one by one or the whole work as a ZIP"`
 }
 
 type posterInput struct {
@@ -292,6 +295,7 @@ func (s *server) registerAnime() {
 		d := WorkDetail{
 			WorkCard: toWorkCard(w.WorkCard), OriginalTitle: w.OriginalTitle, Summary: w.Summary,
 			Episodes: make([]Episode, 0, len(w.Episodes)), Resume: w.Resume,
+			CanDownload: currentUser(ctx).Can(auth.KindAnime, auth.AccessDownload),
 		}
 		for _, e := range w.Episodes {
 			d.Episodes = append(d.Episodes, Episode{
@@ -358,6 +362,62 @@ func (s *server) registerAnime() {
 			return nil, toHTTP(err)
 		}
 		return serveFile(path, videoType(path), "private, no-cache"), nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "downloadEpisode",
+		Method:      http.MethodGet,
+		Path:        "/anime/episodes/{id}/download",
+		Summary:     "Save the episode's video file as it is, for those who may download anime",
+		Tags:        tags,
+		Middlewares: watcher,
+		Responses:   binaryResponse("application/octet-stream"),
+	}, func(ctx context.Context, in *idInput) (*huma.StreamResponse, error) {
+		if !currentUser(ctx).Can(auth.KindAnime, auth.AccessDownload) {
+			return nil, toHTTP(auth.ErrCannotDownload)
+		}
+		path, err := s.deps.Anime.EpisodeFile(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		title, _, err := s.deps.Anime.EpisodeOf(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		name := filepath.Base(path)
+		inner := serveFile(path, "application/octet-stream", "private, no-cache")
+		return &huma.StreamResponse{Body: func(hctx huma.Context) {
+			// A resumed download asks for a later range: count only the start.
+			if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
+				s.record(ctx, activity.Download, title+" / "+name)
+			}
+			hctx.SetHeader("Content-Disposition", attachment(name))
+			inner.Body(hctx)
+		}}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "zipWork",
+		Method:      http.MethodGet,
+		Path:        "/anime/works/{id}/zip",
+		Summary:     "Save every episode of the work with its subtitle files as one ZIP, for those who may download anime",
+		Tags:        tags,
+		Middlewares: watcher,
+		Responses:   binaryResponse("application/zip"),
+	}, func(ctx context.Context, in *idInput) (*huma.StreamResponse, error) {
+		if !currentUser(ctx).Can(auth.KindAnime, auth.AccessDownload) {
+			return nil, toHTTP(auth.ErrCannotDownload)
+		}
+		title, files, err := s.deps.Anime.WorkFiles(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		entries := make([]zipEntry, 0, len(files))
+		for _, f := range files {
+			entries = append(entries, zipEntry{f.Path, f.Name})
+		}
+		s.record(ctx, activity.Zip, title)
+		return streamZip(title, entries), nil
 	})
 
 	huma.Register(s.api, huma.Operation{

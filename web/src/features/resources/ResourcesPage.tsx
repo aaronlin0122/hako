@@ -10,7 +10,8 @@ import { useDeferredValue, useState } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
 import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatPercent, formatWhen } from '@/lib/format';
-import { canUpload } from '@/features/auth/guard';
+import { canUpload, canUse } from '@/features/auth/guard';
+import { AnimeList } from './AnimeList';
 import { categories, categoryLabel } from './categories';
 import { Cover, CoverThumb, coverURL } from './Cover';
 import { readingResources } from './reading';
@@ -21,12 +22,15 @@ import { m } from '@/paraglide/messages';
 
 export type ResourceSort = 'newest' | 'popular' | 'title';
 
+/** What the page lists: a category of resources, or the anime. */
+export type ResourceKind = Category | 'anime';
+
 type ResourcesPageProps = {
   user: User;
-  category: Category | undefined;
+  category: ResourceKind | undefined;
   q: string;
   sort: ResourceSort;
-  onSearch: (next: { category?: Category | undefined; q?: string; sort?: ResourceSort }) => void;
+  onSearch: (next: { category?: ResourceKind | undefined; q?: string; sort?: ResourceSort }) => void;
 };
 
 const sorts: { value: ResourceSort; label: () => string }[] = [
@@ -35,15 +39,17 @@ const sorts: { value: ResourceSort; label: () => string }[] = [
   { value: 'title', label: m.resources_sort_title },
 ];
 
-/** The card wall: every published resource, by category, with a search box. */
-export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPageProps) {
+/** The card wall: every published resource, by category, and the anime, with a search box. */
+export function ResourcesPage({ user, category: kind, q, sort, onSearch }: ResourcesPageProps) {
   useTitle(m.nav_resources());
   const deferredQ = useDeferredValue(q);
+  const anime = kind === 'anime';
+  const category = anime ? undefined : kind;
   const list = $api.useQuery(
     'get',
     '/resources',
     { params: { query: { category, q: deferredQ.trim() || undefined, sort } } },
-    { placeholderData: (prev) => prev },
+    { placeholderData: (prev) => prev, enabled: !anime },
   );
   const counts = list.data?.counts;
   const total = counts ? counts.software + counts.book + counts.music + counts.other : undefined;
@@ -52,14 +58,14 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   const [since] = useState(() => newSince());
   // Books left part way in this browser, on the unfiltered list.
   const [reading] = useState(readingResources);
-  const all = list.data && !category && !deferredQ.trim() ? list.data.resources : [];
+  const all = list.data && !kind && !deferredQ.trim() ? list.data.resources : [];
   const books = reading
     .flatMap(({ id, file, through }) =>
       all.filter((r) => r.id === id && r.category === 'book').map((r) => ({ r, file, through })),
     )
     .slice(0, readingShown);
   const resources = list.data?.resources ?? [];
-  const { shown, more } = useBatches(`${category ?? ''}|${sort}|${deferredQ.trim()}`);
+  const { shown, more } = useBatches(`${kind ?? ''}|${sort}|${deferredQ.trim()}`);
 
   return (
     <main id="main" className="mx-auto flex max-w-[1320px] flex-col gap-5 px-5 pt-6 pb-24 sm:gap-7 md:px-10 md:pt-8">
@@ -104,8 +110,9 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           options={[
             { value: undefined, label: m.common_all(), count: total },
             ...categories.map((c) => ({ ...c, count: counts?.[c.value] })),
+            ...(canUse(user, 'anime') ? [{ value: 'anime' as const, label: m.nav_anime() }] : []),
           ]}
-          value={category}
+          value={kind}
           onChange={(c) => onSearch({ category: c })}
           className="min-w-0 flex-1 flex-wrap"
         />
@@ -129,7 +136,9 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
 
       {books.length > 0 && <ReadingShelf books={books} />}
 
-      {list.isError ? (
+      {anime ? (
+        <AnimeList q={deferredQ} sort={sort} />
+      ) : list.isError ? (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-destructive">
             {m.resources_unreadable()}
@@ -154,7 +163,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           ))}
         </ul>
       )}
-      {resources.length > shown && <MoreTrigger key={shown} onReach={more} />}
+      {!anime && resources.length > shown && <MoreTrigger key={shown} onReach={more} />}
     </main>
   );
 }

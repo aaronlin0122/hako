@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import { $api, type Episode } from '@/api/client';
-import { Check, Play } from 'lucide-react';
+import { Check, Download, Play } from 'lucide-react';
 import { Pills } from '@/components/ui/pills';
 import { Progress } from '@/components/ui/progress';
 import { cn } from 'cn';
@@ -113,6 +113,16 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                   {m.anime_from_start()}
                 </Link>
               )}
+              {work.canDownload && work.episodes.some((e) => e.available) && (
+                <a
+                  href={`/api/anime/works/${work.id}/zip`}
+                  download
+                  className="flex items-center gap-2 rounded-full border border-border bg-background/60 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-accent"
+                >
+                  <Download size={16} />
+                  {m.anime_download_all()}
+                </a>
+              )}
               {canEdit && (
                 <span className="flex">
                   <Link
@@ -171,6 +181,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                 current={e.id === work.next?.id && work.resume}
                 params={params(e)}
                 blur={blur}
+                canDownload={work.canDownload}
               />
             ))}
           </div>
@@ -211,9 +222,10 @@ type EpisodeCardProps = {
   params: { workId: number; episodeId: number };
   /** Whether its still is blurred, the work marked R18. */
   blur: boolean;
+  canDownload: boolean;
 };
 
-function EpisodeCard({ episode: e, first, current, params, blur }: EpisodeCardProps) {
+function EpisodeCard({ episode: e, first, current, params, blur, canDownload }: EpisodeCardProps) {
   const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
   const airs = upcomingDay(e.airDate);
   const info = e.available
@@ -303,6 +315,7 @@ function EpisodeCard({ episode: e, first, current, params, blur }: EpisodeCardPr
       <EpisodeMenu
         episode={e}
         first={first}
+        canDownload={canDownload}
         className="absolute top-2 left-2 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100"
       />
     </div>
