@@ -77,6 +77,15 @@ function within(span: Span | undefined, time: number): boolean {
   return span !== undefined && time >= span.start && time < span.end - 1;
 }
 
+/** The player's clock: "1:05" or "1:02:05". */
+function clock(seconds: number): string {
+  const t = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(t / 3600);
+  const min = Math.floor((t % 3600) / 60);
+  const sec = String(t % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(min).padStart(2, '0')}:${sec}` : `${min}:${sec}`;
+}
+
 /** Jumps past the opening while it plays, otherwise forward by SKIP_OPENING. */
 function skipOpening(video: HTMLVideoElement | null, opening: Span | undefined) {
   if (!video) return;
@@ -280,6 +289,16 @@ export function PlayerStage({
                 <TimeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-on-scrim/20 transition-[height] group-hover/slider:h-1.5">
                   <TimeSlider.Buffer className="absolute inset-y-0 left-0 w-(--media-slider-buffer) bg-on-scrim/30" />
                   <TimeSlider.Fill className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-player-accent" />
+                  {/* Breaks at the ends of the opening and the ending, as between chapters. */}
+                  {[opening?.start, opening?.end, ending?.start, ending?.end]
+                    .filter((t): t is number => t !== undefined && t > 0 && t < playback.duration)
+                    .map((t) => (
+                      <span
+                        key={t}
+                        className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-scrim"
+                        style={{ left: `${(t / playback.duration) * 100}%` }}
+                      />
+                    ))}
                 </TimeSlider.Track>
                 <TimeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-accent opacity-0 group-hover/slider:opacity-100" />
                 {/* What is at the pointer: the frame, when there is a storyboard, over its time. Held
@@ -299,6 +318,13 @@ export function PlayerStage({
                   )}
                   <TimeSlider.Value
                     type="pointer"
+                    format={(t) =>
+                      within(opening, t)
+                        ? `${clock(t)} · ${m.player_opening()}`
+                        : within(ending, t)
+                          ? `${clock(t)} · ${m.player_ending()}`
+                          : clock(t)
+                    }
                     className="rounded bg-scrim/80 px-1.5 py-0.5 text-[12px] text-player-fg tabular-nums"
                   />
                 </div>

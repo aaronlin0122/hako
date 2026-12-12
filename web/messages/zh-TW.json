@@ -202,6 +202,8 @@
   "player_volume": "音量",
   "player_skip_opening": "跳過片頭（往後 {seconds} 秒）",
   "player_skip_intro": "跳過片頭",
+  "player_opening": "片頭",
+  "player_ending": "片尾",
   "player_auto_skip": "自動跳過片頭",
   "player_auto_skip_on": "開",
   "player_auto_skip_off": "關",
