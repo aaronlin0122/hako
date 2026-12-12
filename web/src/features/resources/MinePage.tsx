@@ -8,6 +8,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from './categories';
+import { CoverThumb, coverURL } from './Cover';
 import { m } from '@/paraglide/messages';
 
 const statusLabel = {
@@ -80,31 +81,34 @@ function hoursLeft(updatedAt: string): number {
 function Row({ r }: { r: ResourceCard }) {
   return (
     <li>
-      <Link to="/resources/$id" params={{ id: r.id }} className="flex flex-col gap-1 px-4 py-3.5 hover:bg-accent">
-        <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 truncate font-medium">{r.title}</span>
-          <Badge variant={r.status === 'rejected' ? 'destructive' : 'secondary'} className="px-2.5 text-[12.5px]">
-            {statusLabel[r.status]}
-          </Badge>
-        </div>
-        <span className="text-[13px] text-subtle-foreground">
-          <Facts
-            items={[
-              categoryLabel(r.category),
-              formatBytes(r.sizeBytes),
-              m.resource_file_count({ count: r.fileCount }),
-              formatWhen(r.updatedAt),
-            ]}
-          />
-        </span>
-        {r.status === 'draft' && (
-          <span className="text-[13px] text-muted-foreground">
-            {m.mine_draft_expires({ hours: hoursLeft(r.updatedAt) })}
+      <Link to="/resources/$id" params={{ id: r.id }} className="flex items-start gap-3.5 px-4 py-3.5 hover:bg-accent">
+        <CoverThumb src={coverURL(r)} category={r.category} className="mt-0.5 size-12 rounded-lg max-sm:hidden" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 truncate font-medium">{r.title}</span>
+            <Badge variant={r.status === 'rejected' ? 'destructive' : 'secondary'} className="px-2.5 text-[12.5px]">
+              {statusLabel[r.status]}
+            </Badge>
+          </div>
+          <span className="text-[13px] text-subtle-foreground">
+            <Facts
+              items={[
+                categoryLabel(r.category),
+                formatBytes(r.sizeBytes),
+                m.resource_file_count({ count: r.fileCount }),
+                formatWhen(r.updatedAt),
+              ]}
+            />
           </span>
-        )}
-        {r.status === 'rejected' && r.rejectReason && (
-          <span className="text-[13px] text-destructive">{m.mine_reason({ reason: r.rejectReason })}</span>
-        )}
+          {r.status === 'draft' && (
+            <span className="text-[13px] text-muted-foreground">
+              {m.mine_draft_expires({ hours: hoursLeft(r.updatedAt) })}
+            </span>
+          )}
+          {r.status === 'rejected' && r.rejectReason && (
+            <span className="text-[13px] text-destructive">{m.mine_reason({ reason: r.rejectReason })}</span>
+          )}
+        </div>
       </Link>
     </li>
   );

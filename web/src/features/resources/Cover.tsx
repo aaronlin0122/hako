@@ -28,14 +28,19 @@ export function Cover({ src, category, className }: CoverProps) {
 }
 
 /** A resource's cover as a small square in a list row, or where there is none its category's icon. */
-export function CoverThumb({ src, category }: { src: string | undefined; category: Category }) {
+export function CoverThumb({ src, category, className }: CoverProps) {
   const Icon = icons[category];
   return (
-    <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-subtle-foreground">
+    <span
+      className={cn(
+        'grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-subtle-foreground',
+        className,
+      )}
+    >
       {src ? (
         <img src={src} alt="" loading="lazy" className="size-full object-cover" />
       ) : (
-        <Icon aria-hidden size={16} />
+        <Icon aria-hidden className="size-1/2" strokeWidth={1.8} />
       )}
     </span>
   );
