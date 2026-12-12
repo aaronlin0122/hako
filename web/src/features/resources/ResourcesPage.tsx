@@ -6,12 +6,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import { useTitle } from '@/components/ui/use-title';
 import { Link } from '@tanstack/react-router';
-import { useDeferredValue } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
 import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { categories, categoryLabel } from './categories';
 import { Cover, coverURL } from './Cover';
+import { newSince } from './seen';
+import { Badge } from '@/components/ui/badge';
 import { m } from '@/paraglide/messages';
 
 export type ResourceSort = 'newest' | 'popular' | 'title';
@@ -43,6 +45,8 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   const counts = list.data?.counts;
   const total = counts ? counts.software + counts.book + counts.music + counts.other : undefined;
   const canUpload = user.role === 'admin' || user.canUpload;
+  // What arrived since the last visit is marked; once per mount, as storage is written.
+  const [since] = useState(() => newSince());
 
   return (
     <main className="mx-auto flex max-w-[1320px] flex-col gap-7 px-5 pt-6 pb-24 md:px-10 md:pt-8">
@@ -121,7 +125,10 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
           {list.data?.resources.map((r) => (
             <li key={r.id}>
-              <ResourceTile resource={r} />
+              <ResourceTile
+                resource={r}
+                isNew={since !== undefined && Date.parse(r.publishedAt ?? r.updatedAt) > since}
+              />
             </li>
           ))}
         </ul>
@@ -130,7 +137,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   );
 }
 
-function ResourceTile({ resource: r }: { resource: ResourceCard }) {
+function ResourceTile({ resource: r, isNew }: { resource: ResourceCard; isNew: boolean }) {
   return (
     <Card
       render={<Link to="/resources/$id" params={{ id: r.id }} />}
@@ -143,7 +150,10 @@ function ResourceTile({ resource: r }: { resource: ResourceCard }) {
         className="m-3 mr-0 w-24 shrink-0 rounded-md sm:m-0 sm:w-auto sm:rounded-none"
       />
       <div className="flex min-w-0 flex-col gap-1 p-3 sm:p-4">
-        <span className="line-clamp-2 font-semibold">{r.title}</span>
+        <span className="line-clamp-2 font-semibold">
+          {isNew && <Badge className="mr-1.5 align-[2px]">{m.resources_new()}</Badge>}
+          {r.title}
+        </span>
         <span className="text-[13px] text-subtle-foreground">
           <Facts
             items={[
