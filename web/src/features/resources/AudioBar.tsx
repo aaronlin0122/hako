@@ -1,16 +1,22 @@
-import { SkipBack, SkipForward, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { Download, SkipBack, SkipForward, X } from 'lucide-react';
+import { useEffect, type RefObject } from 'react';
 import type { ResourceFile } from '@/api/client';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { FilePath } from '@/components/ui/file-path';
+import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 
 type AudioBarProps = {
+  /** The one <audio> the music plays in, kept for the whole page: iOS lets an element play only once a tap has started it. */
+  audioRef: RefObject<HTMLAudioElement | null>;
   /** The resource's music, in list order. */
   tracks: ResourceFile[];
   /** The id of the one playing, or undefined while closed. */
   playing: number | undefined;
-  onPlay: (id: number | undefined) => void;
+  /** Whether the browser could not play it. */
+  failed: boolean;
+  onPlay: (f: ResourceFile | undefined) => void;
+  onFail: () => void;
   href: (f: ResourceFile) => string;
 };
 
@@ -19,19 +25,23 @@ type AudioBarProps = {
  * view while the list scrolls; above the tab bar on a phone, whose lock
  * screen shows the track and skips with its own buttons.
  */
-export function AudioBar({ tracks, playing, onPlay, href }: AudioBarProps) {
+export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, href }: AudioBarProps) {
   const index = tracks.findIndex((f) => f.id === playing);
   const track = index < 0 ? undefined : tracks[index];
   const previous = index > 0 ? tracks[index - 1] : undefined;
   const next = index >= 0 ? tracks[index + 1] : undefined;
-  const src = track && `${href(track)}?view=page`;
+
+  // The track playing was taken out of the resource.
+  useEffect(() => {
+    if (playing !== undefined && index < 0) onPlay(undefined);
+  }, [playing, index, onPlay]);
 
   useEffect(() => {
     if (!track || !('mediaSession' in navigator)) return;
     const session = navigator.mediaSession;
     session.metadata = new MediaMetadata({ title: track.name.slice(track.name.lastIndexOf('/') + 1) });
-    session.setActionHandler('previoustrack', previous ? () => onPlay(previous.id) : null);
-    session.setActionHandler('nexttrack', next ? () => onPlay(next.id) : null);
+    session.setActionHandler('previoustrack', previous ? () => onPlay(previous) : null);
+    session.setActionHandler('nexttrack', next ? () => onPlay(next) : null);
     return () => {
       session.metadata = null;
       session.setActionHandler('previoustrack', null);
@@ -39,18 +49,18 @@ export function AudioBar({ tracks, playing, onPlay, href }: AudioBarProps) {
     };
   }, [track, previous, next, onPlay]);
 
-  if (!track) return null;
   return (
     <div
       role="region"
       aria-label={m.resource_audio_player()}
+      hidden={!track}
       className="sticky bottom-4 z-20 flex flex-col gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur-xl max-md:[body:has([data-slot=mobile-nav])_&]:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:gap-3"
     >
       <div className="flex min-w-0 items-center gap-2 sm:w-64 sm:shrink-0">
-        <p className="min-w-0 flex-1 truncate text-[14px] font-medium" title={track.name}>
-          <FilePath name={track.name} />
+        <p className="min-w-0 flex-1 truncate text-[14px] font-medium" title={track?.name}>
+          {track && <FilePath name={track.name} />}
         </p>
-        {tracks.length > 1 && (
+        {tracks.length > 1 && track && (
           <span className="shrink-0 text-[12px] text-subtle-foreground tabular-nums">
             {m.resource_position({ index: index + 1, count: tracks.length })}
           </span>
@@ -61,25 +71,33 @@ export function AudioBar({ tracks, playing, onPlay, href }: AudioBarProps) {
           variant="ghost"
           size="icon-sm"
           disabled={!previous}
-          onClick={() => previous && onPlay(previous.id)}
+          onClick={() => previous && onPlay(previous)}
           aria-label={m.resource_audio_previous()}
         >
           <SkipBack />
         </Button>
-        {/* key: a new track starts from its beginning, with autoplay. */}
+        {/* Its source is set by whoever starts a track, in the same tap. */}
         <audio
-          key={track.id}
-          src={src}
+          ref={audioRef}
           controls
-          autoPlay
-          onEnded={() => onPlay(next?.id)}
-          className="h-10 min-w-0 flex-1"
+          onEnded={() => onPlay(next)}
+          onError={() => track && onFail()}
+          className={cn('h-10 min-w-0 flex-1', failed && 'hidden')}
         />
+        {failed && track && (
+          <p role="alert" className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
+            <span className="min-w-0 flex-1">{m.resource_audio_unplayable()}</span>
+            <a href={href(track)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              <Download />
+              {m.resource_download()}
+            </a>
+          </p>
+        )}
         <Button
           variant="ghost"
           size="icon-sm"
           disabled={!next}
-          onClick={() => next && onPlay(next.id)}
+          onClick={() => next && onPlay(next)}
           aria-label={m.resource_audio_next()}
         >
           <SkipForward />

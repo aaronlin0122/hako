@@ -317,8 +317,9 @@ type Wall struct {
 	MyPending int
 }
 
-// List returns published resources, newest first, in category (all when
-// empty) whose title or description contains q, as textfold compares them.
+// List returns published resources in category (all when empty), in
+// sort's order, and with q those whose title, description or a file's name
+// contains it, as textfold compares them: by title or description first.
 func (s *Service) List(ctx context.Context, u *auth.User, category Category, q string, sort Sort) (*Wall, error) {
 	where := `WHERE r.status = 'published'`
 	var args []any
@@ -362,7 +363,8 @@ func (s *Service) List(ctx context.Context, u *auth.User, category Category, q s
 }
 
 // Search finds up to limit published resources whose title, description
-// or a file name contains q, newest first.
+// or a file name contains q, newest first, those named for it before those
+// holding a file named for it.
 func (s *Service) Search(ctx context.Context, q string, limit int) ([]Resource, error) {
 	list, err := s.query(ctx, `WHERE r.status = 'published' ORDER BY r.published_at DESC, r.id DESC`)
 	if err != nil {
@@ -395,18 +397,27 @@ func (s *Service) matching(ctx context.Context, list []Resource, q string, limit
 	if q == "" {
 		return list[:min(limit, len(list))], nil
 	}
+	// Those named for it first, then those holding a file named for it:
+	// "01" or "flac" is in many file names, and should not crowd them out.
+	var named, holding []Resource
+	for _, r := range list {
+		if textfold.Contains(r.Title, q) || textfold.Contains(r.Description, q) {
+			named = append(named, r)
+		} else {
+			holding = append(holding, r)
+		}
+	}
+	if len(named) >= limit || len(holding) == 0 {
+		return named[:min(limit, len(named))], nil
+	}
 	names, err := s.publishedFileNames(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := list[:0]
-	for _, r := range list {
+	out := named
+	for _, r := range holding {
 		if len(out) == limit {
 			break
-		}
-		if textfold.Contains(r.Title, q) || textfold.Contains(r.Description, q) {
-			out = append(out, r)
-			continue
 		}
 		for _, name := range names[r.ID] {
 			if textfold.Contains(name, q) {

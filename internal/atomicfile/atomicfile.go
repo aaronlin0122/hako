@@ -11,6 +11,16 @@ import (
 // Write writes data to path through a temporary file of its own in the same
 // folder, made first if missing, and renames it into place.
 func Write(path string, data []byte) error {
+	return write(path, data, time.Time{})
+}
+
+// WriteStamped is Write with the file's modified time set to mod, so a
+// file made from another can say which version of it it was made from.
+func WriteStamped(path string, data []byte, mod time.Time) error {
+	return write(path, data, mod)
+}
+
+func write(path string, data []byte, mod time.Time) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -26,6 +36,13 @@ func Write(path string, data []byte) error {
 	}
 	if err := tmp.Close(); err != nil {
 		return err
+	}
+	// Stamped before the rename: once in place someone may be reading it,
+	// and Windows then refuses to change its times.
+	if !mod.IsZero() {
+		if err := os.Chtimes(tmp.Name(), mod, mod); err != nil {
+			return err
+		}
 	}
 	// On Windows a file someone is reading cannot be replaced; a poster or
 	// subtitle is read in moments, so try again for a little while.

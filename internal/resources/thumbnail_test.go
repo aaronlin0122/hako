@@ -56,6 +56,18 @@ func TestThumbnail(t *testing.T) {
 	if _, _, err := f.s.Thumbnail(ctx, r, txt.ID); !errors.Is(err, ErrFileNotFound) {
 		t.Errorf("text thumbnail: %v", err)
 	}
+	// A picture that will not scale is marked, and not read again.
+	f.upload(t, f.admin, r.ID, "03.jpg", "not a picture")
+	if r, err = f.s.Get(ctx, f.admin, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	bad := r.Files[2]
+	if path, typ, err := f.s.Thumbnail(ctx, r, bad.ID); err != nil || path != mustPath(t, f, r, bad.ID) || typ != "image/jpeg" {
+		t.Errorf("unreadable picture %q %q %v", path, typ, err)
+	}
+	if !exists(f.s.asIsPath(r.ID, bad.ID)) {
+		t.Error("unreadable picture not marked")
+	}
 
 	if err := f.s.RemoveFile(ctx, f.admin, r.ID, jpg.ID); err != nil {
 		t.Fatal(err)

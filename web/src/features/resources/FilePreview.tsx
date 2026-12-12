@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
@@ -14,14 +14,43 @@ export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) =>
   const [image, setImage] = useState<number>();
   const [text, setText] = useState<ResourceFile>();
   const [track, setTrack] = useState<number>();
+  const [failed, setFailed] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  // Called from the tap or the track's end itself: iOS plays only then.
+  const play = useCallback(
+    (f: ResourceFile | undefined) => {
+      setTrack(f?.id);
+      setFailed(false);
+      const audio = audioRef.current;
+      if (!audio) return;
+      if (!f) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        return;
+      }
+      audio.src = `${href(f)}?view=page`;
+      // Refused (no tap behind it): the controls are there to press play.
+      audio.play().catch(() => {});
+    },
+    [href],
+  );
   const open = (f: ResourceFile) => {
     if (f.preview === 'image') setImage(f.id);
-    else if (f.preview === 'audio') setTrack(f.id);
+    else if (f.preview === 'audio') play(f);
     else setText(f);
   };
   const viewers = (
     <>
-      <AudioBar tracks={tracks} playing={track} onPlay={setTrack} href={href} />
+      <AudioBar
+        audioRef={audioRef}
+        tracks={tracks}
+        playing={track}
+        failed={failed}
+        onPlay={play}
+        onFail={() => setFailed(true)}
+        href={href}
+      />
       <ImageViewer images={images} shown={image} onShow={setImage} href={href} />
       <TextViewer file={text} onClose={() => setText(undefined)} href={href} />
     </>

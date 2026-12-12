@@ -34,10 +34,15 @@ export function decodeText(bytes: Uint8Array): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return decode(bytes, 'utf-16le');
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return decode(bytes, 'utf-16be');
   const utf8 = decode(bytes, 'utf-8');
-  // Big5 or GBK read as UTF-8 breaks at nearly every character.
+  // Big5 or GBK read as UTF-8 breaks at nearly every character past ASCII,
+  // however much English is around it.
   let broken = 0;
-  for (const ch of utf8) if (ch === '\uFFFD') broken++;
-  if (broken * 1000 <= utf8.length) return utf8;
+  let wide = 0;
+  for (const ch of utf8) {
+    if (ch === '\uFFFD') broken++;
+    if (ch > '\u007f') wide++;
+  }
+  if (broken * 100 <= wide) return utf8;
   const big5 = decode(bytes, 'big5');
   const gbk = decode(bytes, 'gbk');
   return score(gbk) > score(big5) ? gbk : big5;

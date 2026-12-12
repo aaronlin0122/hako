@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestWrite(t *testing.T) {
@@ -32,5 +33,16 @@ func TestWrite(t *testing.T) {
 	left, _ := os.ReadDir(filepath.Dir(path))
 	if len(left) != 1 {
 		t.Errorf("%d files left, want 1", len(left))
+	}
+}
+
+func TestWriteStamped(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "thumb")
+	mod := time.Date(2024, 5, 1, 12, 0, 0, 0, time.UTC)
+	if err := WriteStamped(path, []byte("x"), mod); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(path); err != nil || !fi.ModTime().Equal(mod) {
+		t.Fatalf("modified %v, want %v (%v)", fi.ModTime(), mod, err)
 	}
 }

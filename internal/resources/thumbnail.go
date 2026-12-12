@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/picture"
@@ -38,10 +39,24 @@ func (s *Service) thumbPath(resourceID, fileID int64) string {
 	return filepath.Join(s.thumbDir(resourceID), strconv.FormatInt(fileID, 10)+".jpg")
 }
 
+// asIsPath marks a picture found not to scale (transparent, unreadable,
+// too large), so it is not read again until it changes.
+func (s *Service) asIsPath(resourceID, fileID int64) string {
+	return filepath.Join(s.thumbDir(resourceID), strconv.FormatInt(fileID, 10)+".as-is")
+}
+
+// madeFrom says whether path was made from the version of a picture last
+// modified at mod: thumbnails and marks carry their picture's time.
+func madeFrom(path string, mod time.Time) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.ModTime().Equal(mod)
+}
+
 // Thumbnail returns one of r's pictures scaled down for the grid, and its
 // content type. It is made the first time and again whenever the picture
-// changes. A picture that cannot be scaled is returned as it is, unless it
-// is too large for a grid. The caller has already checked that r may be seen.
+// changes, one picture at a time however many ask. A picture that cannot be
+// scaled is returned as it is, unless it is too large for a grid. The
+// caller has already checked that r may be seen.
 func (s *Service) Thumbnail(ctx context.Context, r *Resource, fileID int64) (string, string, error) {
 	src, f, err := s.FilePath(ctx, r, fileID)
 	if err != nil {
@@ -64,9 +79,12 @@ func (s *Service) Thumbnail(ctx context.Context, r *Resource, fileID int64) (str
 	if !scalable[strings.ToLower(path.Ext(f.Name))] || fi.Size() > maxThumbSource {
 		return asIs()
 	}
-	thumb := s.thumbPath(r.ID, fileID)
-	if ti, err := os.Stat(thumb); err == nil && !ti.ModTime().Before(fi.ModTime()) {
+	thumb, mark := s.thumbPath(r.ID, fileID), s.asIsPath(r.ID, fileID)
+	if madeFrom(thumb, fi.ModTime()) {
 		return thumb, "image/jpeg", nil
+	}
+	if madeFrom(mark, fi.ModTime()) {
+		return asIs()
 	}
 
 	select {
@@ -75,20 +93,32 @@ func (s *Service) Thumbnail(ctx context.Context, r *Resource, fileID int64) (str
 	case <-ctx.Done():
 		return "", "", ctx.Err()
 	}
+	// Another request may have made it while this one waited, or the
+	// browser may have gone.
+	if madeFrom(thumb, fi.ModTime()) {
+		return thumb, "image/jpeg", nil
+	}
+	if madeFrom(mark, fi.ModTime()) {
+		return asIs()
+	}
+	if err := ctx.Err(); err != nil {
+		return "", "", err
+	}
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return "", "", ErrFileNotFound
 	}
 	scaled, ok := picture.Shrink(data, thumbWidth, 0)
+	out := thumb
 	if !ok {
-		return asIs()
+		out = mark
 	}
-	err = os.MkdirAll(filepath.Dir(thumb), 0o755)
-	if err == nil {
-		err = atomicfile.Write(thumb, scaled)
-	}
-	if err != nil {
+	// Stamped with the time of the picture read, not of now: a picture
+	// uploaded again meanwhile is newer, and is scaled again.
+	if err := atomicfile.WriteStamped(out, scaled, fi.ModTime()); err != nil {
 		slog.Warn("thumbnail not written", "resource", r.ID, "file", fileID, "err", err)
+	}
+	if !ok {
 		return asIs()
 	}
 	return thumb, "image/jpeg", nil

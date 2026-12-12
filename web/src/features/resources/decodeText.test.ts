@@ -20,6 +20,11 @@ describe('decodeText', () => {
     expect(decodeText(broken)).toBe(`${text.slice(0, 10)}\uFFFD${text.slice(10)}`);
   });
 
+  test('reads Big5 among plenty of ASCII as Big5', () => {
+    const ascii = new TextEncoder().encode('Readme for the folder below. '.repeat(100));
+    expect(decodeText(Uint8Array.from([...ascii, ...big5]))).toContain('這是測試的文字。');
+  });
+
   test('tells Big5 from GBK', () => {
     expect(decodeText(big5)).toBe('這是測試的文字。');
     expect(decodeText(gbk)).toBe('这是测试的文字。');

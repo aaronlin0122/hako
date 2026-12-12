@@ -168,12 +168,17 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM resources WHERE id = ?`, r.ID); err != nil {
 		return err
 	}
+	// The resource is gone; a picture of it someone is still fetching
+	// (Windows will not delete it then) is only left behind.
 	for _, path := range []string{s.coverPath(r.ID), s.smallCoverPath(r.ID)} {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+			slog.Warn("cover not removed", "resource", r.ID, "err", err)
 		}
 	}
-	return os.RemoveAll(s.thumbDir(r.ID))
+	if err := os.RemoveAll(s.thumbDir(r.ID)); err != nil {
+		slog.Warn("thumbnails not removed", "resource", r.ID, "err", err)
+	}
+	return nil
 }
 
 // filesEditable: the uploader adds files to a draft; the admin also to a
@@ -253,8 +258,10 @@ func (s *Service) RemoveFile(ctx context.Context, u *auth.User, id, fileID int64
 	if err := os.Rename(p, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return place.InUse(err)
 	}
-	if err := os.Remove(s.thumbPath(id, fileID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		slog.Warn("thumbnail not removed", "resource", id, "file", fileID, "err", err)
+	for _, p := range []string{s.thumbPath(id, fileID), s.asIsPath(id, fileID)} {
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			slog.Warn("thumbnail not removed", "resource", id, "file", fileID, "err", err)
+		}
 	}
 	_, err = s.db.ExecContext(ctx, `DELETE FROM resource_files WHERE id = ? AND resource_id = ?`, fileID, id)
 	return err

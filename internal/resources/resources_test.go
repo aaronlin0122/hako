@@ -401,3 +401,31 @@ func TestRemoveFileGoesToTrash(t *testing.T) {
 		t.Fatalf("after remove: %+v %v", r, err)
 	}
 }
+
+// TestSearchPutsTitlesFirst checks that a resource named for the search
+// comes before a newer one that only holds a file named for it.
+func TestSearchPutsTitlesFirst(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	publish := func(title, file string) {
+		t.Helper()
+		r, err := f.s.Create(ctx, f.admin, Details{Title: title, Category: Music})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.upload(t, f.admin, r.ID, file, "x")
+		if _, err := f.s.Submit(ctx, f.admin, r.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publish("01 精選", "a.flac")
+	publish("原聲帶", "01.flac")
+	got, err := f.s.Search(ctx, "01", 1)
+	if err != nil || len(got) != 1 || got[0].Title != "01 精選" {
+		t.Fatalf("limit 1: %+v %v", got, err)
+	}
+	got, err = f.s.Search(ctx, "01", 8)
+	if err != nil || len(got) != 2 || got[0].Title != "01 精選" || got[1].MatchedFile != "01.flac" {
+		t.Fatalf("limit 8: %+v %v", got, err)
+	}
+}

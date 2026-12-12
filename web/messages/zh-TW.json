@@ -296,6 +296,7 @@
   "resource_audio_previous": "上一首",
   "resource_audio_next": "下一首",
   "resource_audio_close": "停止播放",
+  "resource_audio_unplayable": "這個瀏覽器播不了這種格式，可以下載來聽。",
   "resource_position": "{index} / {count}",
   "resource_view_file": "看 {name}",
   "resource_play_file": "播放 {name}",
