@@ -59,6 +59,7 @@ type Kind string
 const (
 	KindAnime     Kind = "anime"
 	KindResources Kind = "resources"
+	KindManga     Kind = "manga"
 )
 
 // Access is how far a friend may go with one kind of content.
@@ -87,6 +88,8 @@ func (u *User) Can(k Kind, a Access) bool {
 		return u.Anime >= a
 	case KindResources:
 		return u.Resources >= a
+	case KindManga:
+		return u.Manga >= a
 	}
 	return false
 }
@@ -98,6 +101,9 @@ func (p Permissions) clean() Permissions {
 	}
 	if !p.Resources.Valid() {
 		p.Resources = AccessNone
+	}
+	if !p.Manga.Valid() {
+		p.Manga = AccessNone
 	}
 	p.UploadQuotaBytes = max(p.UploadQuotaBytes, 0)
 	return p
@@ -111,6 +117,7 @@ func (u *User) SeesR18() bool { return u.IsAdmin() || u.R18 }
 type Permissions struct {
 	Anime            Access
 	Resources        Access
+	Manga            Access
 	R18              bool
 	CanUpload        bool
 	UploadQuotaBytes int64
@@ -432,10 +439,10 @@ func (s *Service) SetDisabled(ctx context.Context, userID int64, disabled bool) 
 
 func insertUser(ctx context.Context, tx *sql.Tx, username, displayName, hash, role string, p Permissions, now time.Time) (int64, error) {
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO users (username, display_name, password_hash, role, anime_access, resources_access, can_r18,
-			can_upload, upload_quota_bytes, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		username, displayName, hash, role, p.Anime, p.Resources, p.R18, p.CanUpload, p.UploadQuotaBytes, now.Unix())
+		`INSERT INTO users (username, display_name, password_hash, role, anime_access, resources_access, manga_access,
+			can_r18, can_upload, upload_quota_bytes, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		username, displayName, hash, role, p.Anime, p.Resources, p.Manga, p.R18, p.CanUpload, p.UploadQuotaBytes, now.Unix())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed: users.username") {
 			return 0, ErrUsernameTaken
@@ -445,7 +452,7 @@ func insertUser(ctx context.Context, tx *sql.Tx, username, displayName, hash, ro
 	return res.LastInsertId()
 }
 
-const userSelect = `SELECT u.id, u.username, u.display_name, u.role, u.anime_access, u.resources_access, u.can_r18,
+const userSelect = `SELECT u.id, u.username, u.display_name, u.role, u.anime_access, u.resources_access, u.manga_access, u.can_r18,
 	u.can_upload, u.upload_quota_bytes, u.blur_r18, u.disabled_at, u.created_at, u.last_login_at`
 
 type scanner interface{ Scan(dest ...any) error }
@@ -456,7 +463,7 @@ func scanUser(r scanner, withSessions bool) (*User, error) {
 		disabled, lastSeen sql.NullInt64
 		created            int64
 	)
-	dest := []any{&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Anime, &u.Resources, &u.R18, &u.CanUpload,
+	dest := []any{&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Anime, &u.Resources, &u.Manga, &u.R18, &u.CanUpload,
 		&u.UploadQuotaBytes, &u.BlurR18, &disabled, &created, &lastSeen}
 	if withSessions {
 		dest = append(dest, &u.ActiveSessions)
@@ -495,9 +502,9 @@ func (s *Service) SetPermissions(ctx context.Context, userID int64, p Permission
 		return nil, ErrCannotChangeAdmin
 	}
 	p = p.clean()
-	if _, err := s.db.ExecContext(ctx, `UPDATE users SET anime_access = ?, resources_access = ?, can_r18 = ?,
-		can_upload = ?, upload_quota_bytes = ? WHERE id = ?`,
-		p.Anime, p.Resources, p.R18, p.CanUpload, p.UploadQuotaBytes, userID); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE users SET anime_access = ?, resources_access = ?, manga_access = ?,
+		can_r18 = ?, can_upload = ?, upload_quota_bytes = ? WHERE id = ?`,
+		p.Anime, p.Resources, p.Manga, p.R18, p.CanUpload, p.UploadQuotaBytes, userID); err != nil {
 		return nil, err
 	}
 	return s.userByID(ctx, userID)

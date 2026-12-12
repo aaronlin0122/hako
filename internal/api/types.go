@@ -38,6 +38,7 @@ func toUser(u *auth.User) User {
 type Permissions struct {
 	Anime            string `json:"anime" enum:"none,view,download" doc:"Watch on the site; download the files too"`
 	Resources        string `json:"resources" enum:"none,view,download" doc:"Browse on the site; download the files too"`
+	Manga            string `json:"manga" enum:"none,view,download" doc:"Read on the site; download the files too"`
 	R18              bool   `json:"r18" doc:"Sees what is marked R18"`
 	CanUpload        bool   `json:"canUpload"`
 	UploadQuotaBytes int64  `json:"uploadQuotaBytes" minimum:"0" doc:"0 means no limit"`
@@ -63,12 +64,14 @@ func parseAccess(name string) auth.Access {
 }
 
 func toPermissions(p auth.Permissions) Permissions {
-	return Permissions{Anime: accessName(p.Anime), Resources: accessName(p.Resources), R18: p.R18,
+	return Permissions{Anime: accessName(p.Anime), Resources: accessName(p.Resources), Manga: accessName(p.Manga),
+		R18:       p.R18,
 		CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes}
 }
 
 func (p Permissions) toAuth() auth.Permissions {
-	return auth.Permissions{Anime: parseAccess(p.Anime), Resources: parseAccess(p.Resources), R18: p.R18,
+	return auth.Permissions{Anime: parseAccess(p.Anime), Resources: parseAccess(p.Resources), Manga: parseAccess(p.Manga),
+		R18:       p.R18,
 		CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes}
 }
 

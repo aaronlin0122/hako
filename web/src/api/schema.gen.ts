@@ -544,6 +544,160 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/manga': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every series, for managing them */
+    get: operations['adminManga'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/manga/import': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add the series now and queue its volumes */
+    post: operations['startMangaImport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/manga/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** What importing a folder of volumes would do */
+    post: operations['previewMangaImport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/manga/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Search Bangumi for a book */
+    get: operations['searchBooks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/manga/volumes/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Take a volume out of the library */
+    delete: operations['removeVolume'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/manga/volumes/{id}/number': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change which volume a volume is */
+    put: operations['setVolumeNumber'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/manga/volumes/{id}/rebuild': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Make a volume's pages again */
+    post: operations['rebuildVolume'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/manga/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change a series' title, summary, authors and R18 mark */
+    put: operations['editManga'];
+    post?: never;
+    /** Take a series out of the library */
+    delete: operations['removeManga'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/manga/{id}/refresh': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Read a series' summary, authors and cover from Bangumi again */
+    post: operations['refreshManga'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/network': {
     parameters: {
       query?: never;
@@ -1602,6 +1756,159 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/manga/home': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Continue reading and every series */
+    get: operations['mangaHome'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manga/series/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A series with its volumes and the user's progress */
+    get: operations['mangaSeries'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manga/series/{id}/cover': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The series' cover */
+    get: operations['mangaCover'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manga/series/{id}/zip': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Save every volume of the series as one ZIP, for those who may download manga */
+    get: operations['zipManga'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manga/volumes/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A volume to read: its pages' sizes and where the user left off */
+    get: operations['mangaVolume'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manga/volumes/{id}/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Save the volume's file as it is, or a folder volume as a ZIP, for those who may download manga */
+    get: operations['downloadVolume'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manga/volumes/{id}/pages/{page}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A page of the volume, made smaller to read online */
+    get: operations['mangaPage'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manga/volumes/{id}/progress': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Record the page the user has open */
+    put: operations['saveReadProgress'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/manga/volumes/{id}/read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mark a volume read or unread */
+    put: operations['setVolumeRead'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/password-resets/{token}': {
     parameters: {
       query?: never;
@@ -1896,7 +2203,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Works and published resources whose names contain q */
+    /** Works, manga and published resources whose names contain q */
     get: operations['search'];
     put?: never;
     post?: never;
@@ -2031,6 +2338,36 @@ export interface components {
        * @description 0 for a guest or a failed login
        */
       userId: number;
+    };
+    AdminManga: {
+      /**
+       * Format: int64
+       * @description 0 for a series entered by hand
+       */
+      bangumiId: number;
+      /**
+       * Format: int64
+       * @description Volumes whose pages could not be made
+       */
+      failed: number;
+      hasCover: boolean;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      imageVersion: number;
+      /**
+       * Format: int64
+       * @description Volumes whose pages are not made yet
+       */
+      pending: number;
+      r18: boolean;
+      /** Format: int64 */
+      sizeBytes: number;
+      title: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: int64 */
+      volumes: number;
     };
     AdminShareLink: {
       /** Format: date-time */
@@ -2240,6 +2577,24 @@ export interface components {
       at: string;
       /** @description The copy that was restored */
       name: string;
+    };
+    BangumiBook: {
+      authors: string[];
+      date: string;
+      /** Format: int64 */
+      id: number;
+      imageUrl: string;
+      originalTitle: string;
+      /** @description Bangumi's kind of book, such as 漫画 or 小说 */
+      platform: string;
+      /** @description A whole series rather than one volume */
+      series: boolean;
+      title: string;
+      /**
+       * Format: int64
+       * @description 0 if unknown
+       */
+      volumes: number;
     };
     BangumiSubject: {
       airDate: string;
@@ -2460,12 +2815,19 @@ export interface components {
         | 'cannot_change_admin'
         | 'cannot_disable_admin'
         | 'cannot_download'
+        | 'cannot_read_manga'
         | 'cannot_undo'
         | 'cannot_upload'
         | 'cannot_use_resources'
         | 'cannot_watch_anime'
         | 'challenge_invalid'
         | 'chunk_too_big'
+        | 'comic_encrypted'
+        | 'comic_no_pages'
+        | 'comic_not_pictures'
+        | 'comic_page_too_large'
+        | 'comic_unknown_format'
+        | 'comic_unreadable'
         | 'description_too_long'
         | 'episode_not_found'
         | 'episode_unreadable'
@@ -2505,12 +2867,16 @@ export interface components {
         | 'library_root_not_absolute'
         | 'library_unreachable'
         | 'login_locked'
+        | 'manga_not_found'
+        | 'manga_source_not_absolute'
+        | 'manga_title_required'
         | 'move_only'
         | 'no_ffmpeg'
         | 'no_files'
         | 'no_such_track'
         | 'no_such_variant'
         | 'no_videos'
+        | 'no_volumes'
         | 'not_authenticated'
         | 'not_draft'
         | 'not_enough_space'
@@ -2518,6 +2884,7 @@ export interface components {
         | 'not_pending'
         | 'nothing_to_import'
         | 'outside_source'
+        | 'page_not_found'
         | 'passkey_busy'
         | 'passkey_failed'
         | 'passkey_not_found'
@@ -2567,6 +2934,9 @@ export interface components {
         | 'upload_taken'
         | 'user_not_found'
         | 'username_taken'
+        | 'volume_not_found'
+        | 'volume_not_ready'
+        | 'volumes_not_imported'
         | 'work_busy'
         | 'work_not_found'
         | 'wrong_code'
@@ -2576,6 +2946,8 @@ export interface components {
       };
     };
     FindOutputBody: {
+      /** @description Empty for users who may not read manga */
+      manga: components['schemas']['MangaCard'][];
       resources: components['schemas']['ResourceCard'][];
       /** @description Empty for users who may not watch anime */
       works: components['schemas']['WorkCard'][];
@@ -2765,6 +3137,207 @@ export interface components {
       /** @description The logged-in user; missing when a code is needed */
       user?: components['schemas']['User'];
     };
+    MangaCard: {
+      authors: string;
+      hasCover: boolean;
+      /** Format: int64 */
+      id: number;
+      /**
+       * Format: int64
+       * @description Changes with the cover; its URL carries it as v
+       */
+      imageVersion: number;
+      r18: boolean;
+      title: string;
+      /**
+       * Format: int64
+       * @description Volumes ready to read
+       */
+      volumes: number;
+    };
+    MangaDetail: {
+      authors: string;
+      canDownload: boolean;
+      /** @description YYYY-MM-DD it began, or empty */
+      date: string;
+      hasCover: boolean;
+      /** Format: int64 */
+      id: number;
+      /**
+       * Format: int64
+       * @description Changes with the cover; its URL carries it as v
+       */
+      imageVersion: number;
+      /** @description Where the read button opens */
+      next?: components['schemas']['ReadingItem'];
+      originalTitle: string;
+      r18: boolean;
+      summary: string;
+      title: string;
+      /**
+       * Format: int64
+       * @description Volumes Bangumi lists, 0 if unknown
+       */
+      totalVolumes: number;
+      volumes: components['schemas']['MangaVolume'][];
+    };
+    MangaEditInputBody: {
+      authors: string;
+      r18: boolean;
+      summary: string;
+      title: string;
+    };
+    MangaHomeOutputBody: {
+      continue: components['schemas']['ReadingItem'][];
+      /** @description Latest added to first */
+      series: components['schemas']['MangaShelfItem'][];
+    };
+    MangaImportInputBody: {
+      items: components['schemas']['MangaImportItem'][];
+      /** @enum {string} */
+      mode: 'link' | 'copy' | 'move';
+      source: string;
+      /** Format: int64 */
+      subjectId: number;
+      title: string;
+    };
+    MangaImportItem: {
+      /**
+       * Format: double
+       * @description 0 for none: sorted by name
+       */
+      number: number;
+      source: string;
+    };
+    MangaImportOutputBody: {
+      /** Format: int64 */
+      jobId: number;
+      /** Format: int64 */
+      mangaId: number;
+    };
+    MangaPage: {
+      /** Format: int64 */
+      h: number;
+      /** Format: int64 */
+      w: number;
+    };
+    MangaPreviewInputBody: {
+      /** @description A folder or volume on this computer */
+      source: string;
+      /**
+       * Format: int64
+       * @description The Bangumi book; 0 for a series named by title alone
+       */
+      subjectId: number;
+      /** @description Replaces Bangumi's title; required without a book */
+      title?: string;
+    };
+    MangaPreviewOutputBody: {
+      authors: string[];
+      date: string;
+      folder: string;
+      /** Format: int64 */
+      freeBytes: number;
+      /** @description The source is already in the library: it can only be moved */
+      inLibrary: boolean;
+      /** @enum {string} */
+      lastMode: 'link' | 'copy' | 'move';
+      /**
+       * Format: int64
+       * @description Set when the series is already in the library
+       */
+      mangaId: number;
+      originalTitle: string;
+      sameVolume: boolean;
+      title: string;
+      /** Format: int64 */
+      totalBytes: number;
+      /** Format: int64 */
+      totalVolumes: number;
+      volumes: components['schemas']['PreviewVolume'][];
+    };
+    MangaReader: {
+      canDownload: boolean;
+      finished: boolean;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      mangaId: number;
+      /** @description The file's or folder's name */
+      name: string;
+      next?: components['schemas']['VolumeRef'];
+      /**
+       * Format: double
+       * @description 0 when its name gives none
+       */
+      number: number;
+      /**
+       * Format: int64
+       * @description Where the user left off, from 0
+       */
+      page: number;
+      /**
+       * Format: int64
+       * @description Changes when the pages are made again; page URLs carry it as v
+       */
+      pageVersion: number;
+      pages: components['schemas']['MangaPage'][];
+      prev?: components['schemas']['VolumeRef'];
+      /** @description The series' title */
+      title: string;
+    };
+    MangaShelfItem: {
+      authors: string;
+      hasCover: boolean;
+      /** Format: int64 */
+      id: number;
+      /**
+       * Format: int64
+       * @description Changes with the cover; its URL carries it as v
+       */
+      imageVersion: number;
+      r18: boolean;
+      /**
+       * Format: int64
+       * @description Volumes the user has finished
+       */
+      read: number;
+      started: boolean;
+      title: string;
+      /**
+       * Format: int64
+       * @description Volumes ready to read
+       */
+      volumes: number;
+    };
+    MangaVolume: {
+      finished: boolean;
+      /** @enum {string} */
+      format: 'zip' | 'rar' | 'folder' | 'pdf' | 'epub';
+      /** Format: int64 */
+      id: number;
+      /** @description The file's or folder's name */
+      name: string;
+      /**
+       * Format: double
+       * @description 0 when its name gives none
+       */
+      number: number;
+      /** Format: int64 */
+      page: number;
+      /** Format: int64 */
+      pages: number;
+      /** Format: int64 */
+      sizeBytes: number;
+      started: boolean;
+      /**
+       * @description Whether its pages are made to read online
+       * @enum {string}
+       */
+      view: 'pending' | 'ready' | 'failed';
+      /** @description Why its pages could not be made: an error code */
+      viewError: string;
+    };
     MatchingWorksOutputBody: {
       /** @description The works that match, in no order */
       ids: number[];
@@ -2853,6 +3426,11 @@ export interface components {
        */
       anime: 'none' | 'view' | 'download';
       canUpload: boolean;
+      /**
+       * @description Read on the site; download the files too
+       * @enum {string}
+       */
+      manga: 'none' | 'view' | 'download';
       /** @description Sees what is marked R18 */
       r18: boolean;
       /**
@@ -2951,6 +3529,27 @@ export interface components {
        */
       workId: number;
     };
+    PreviewVolume: {
+      /** @enum {string} */
+      format: 'zip' | 'rar' | 'folder' | 'pdf' | 'epub';
+      name: string;
+      /**
+       * Format: double
+       * @description Recognised volume, 0 if none
+       */
+      number: number;
+      /**
+       * @description Why it is skipped
+       * @enum {string}
+       */
+      reason: 'duplicate' | 'already_have' | '';
+      /** Format: int64 */
+      size: number;
+      skip: boolean;
+      source: string;
+      /** @description Path it would get under the manga folder */
+      target: string;
+    };
     Problem: {
       /** @enum {string} */
       code:
@@ -2984,12 +3583,19 @@ export interface components {
         | 'cannot_change_admin'
         | 'cannot_disable_admin'
         | 'cannot_download'
+        | 'cannot_read_manga'
         | 'cannot_undo'
         | 'cannot_upload'
         | 'cannot_use_resources'
         | 'cannot_watch_anime'
         | 'challenge_invalid'
         | 'chunk_too_big'
+        | 'comic_encrypted'
+        | 'comic_no_pages'
+        | 'comic_not_pictures'
+        | 'comic_page_too_large'
+        | 'comic_unknown_format'
+        | 'comic_unreadable'
         | 'description_too_long'
         | 'episode_not_found'
         | 'episode_unreadable'
@@ -3029,12 +3635,16 @@ export interface components {
         | 'library_root_not_absolute'
         | 'library_unreachable'
         | 'login_locked'
+        | 'manga_not_found'
+        | 'manga_source_not_absolute'
+        | 'manga_title_required'
         | 'move_only'
         | 'no_ffmpeg'
         | 'no_files'
         | 'no_such_track'
         | 'no_such_variant'
         | 'no_videos'
+        | 'no_volumes'
         | 'not_authenticated'
         | 'not_draft'
         | 'not_enough_space'
@@ -3042,6 +3652,7 @@ export interface components {
         | 'not_pending'
         | 'nothing_to_import'
         | 'outside_source'
+        | 'page_not_found'
         | 'passkey_busy'
         | 'passkey_failed'
         | 'passkey_not_found'
@@ -3091,6 +3702,9 @@ export interface components {
         | 'upload_taken'
         | 'user_not_found'
         | 'username_taken'
+        | 'volume_not_found'
+        | 'volume_not_ready'
+        | 'volumes_not_imported'
         | 'work_busy'
         | 'work_not_found'
         | 'wrong_code'
@@ -3111,6 +3725,26 @@ export interface components {
       duration: number;
       /** Format: double */
       position: number;
+    };
+    ReadInputBody: {
+      read: boolean;
+    };
+    ReadProgressInputBody: {
+      /** @description The user went past the last page */
+      finished?: boolean;
+      /** Format: int64 */
+      page: number;
+    };
+    ReadingItem: {
+      /**
+       * Format: int64
+       * @description Where to open it, from 0
+       */
+      page: number;
+      /** Format: int64 */
+      pages: number;
+      series: components['schemas']['MangaCard'];
+      volume: components['schemas']['VolumeRef'];
     };
     RecentWork: {
       /**
@@ -3592,6 +4226,24 @@ export interface components {
       /** @enum {string} */
       role: 'admin' | 'friend';
       username: string;
+    };
+    VolumeNumberInputBody: {
+      /**
+       * Format: double
+       * @description 0 for none: sorted by name
+       */
+      number: number;
+    };
+    VolumeRef: {
+      /** Format: int64 */
+      id: number;
+      /** @description The file's or folder's name */
+      name: string;
+      /**
+       * Format: double
+       * @description 0 when its name gives none
+       */
+      number: number;
     };
     WatchedInputBody: {
       /** @description Also the work's earlier episodes */
@@ -4856,6 +5508,320 @@ export interface operations {
         'application/json': components['schemas']['LoginLockKey'];
       };
     };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  adminManga: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminManga'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  startMangaImport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MangaImportInputBody'];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MangaImportOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  previewMangaImport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MangaPreviewInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MangaPreviewOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  searchBooks: {
+    parameters: {
+      query?: {
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BangumiBook'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  removeVolume: {
+    parameters: {
+      query?: {
+        /** @description Also move its files to the library's trash */
+        deleteFiles?: boolean;
+      };
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setVolumeNumber: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VolumeNumberInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  rebuildVolume: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  editManga: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MangaEditInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  removeManga: {
+    parameters: {
+      query?: {
+        /** @description Also move its files to the library's trash */
+        deleteFiles?: boolean;
+      };
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  refreshManga: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       /** @description No Content */
       204: {
@@ -6935,6 +7901,294 @@ export interface operations {
         content: {
           'application/json': components['schemas']['User'];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  mangaHome: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MangaHomeOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  mangaSeries: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MangaDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  mangaCover: {
+    parameters: {
+      query?: {
+        /** @description The work's imageVersion, so a new image is not hidden by the cache */
+        v?: number;
+      };
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  zipManga: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/zip': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  mangaVolume: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MangaReader'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  downloadVolume: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  mangaPage: {
+    parameters: {
+      query?: {
+        /** @description The volume's pageVersion */
+        v?: number;
+      };
+      header?: never;
+      path: {
+        id: number;
+        page: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  saveReadProgress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReadProgressInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setVolumeRead: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReadInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

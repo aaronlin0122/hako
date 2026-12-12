@@ -9,10 +9,11 @@ import { cn } from 'cn';
 import { quotaOptions } from './quota';
 import { m } from '@/paraglide/messages';
 
-type Kind = 'anime' | 'resources';
+type Kind = 'anime' | 'manga' | 'resources';
 
 const kinds: { kind: Kind; name: () => string; view: () => string; download: () => string }[] = [
   { kind: 'anime', name: m.nav_anime, view: m.perm_anime_view, download: m.perm_anime_download },
+  { kind: 'manga', name: m.nav_manga, view: m.perm_manga_view, download: m.perm_manga_download },
   { kind: 'resources', name: m.nav_resources, view: m.perm_resources_view, download: m.perm_resources_download },
 ];
 

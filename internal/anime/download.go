@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/aaronlin0122/hako/internal/library"
 )
 
 // SavedFile is one file of a work to save: where it is on this computer,
@@ -64,7 +66,7 @@ func (s *Service) WorkFiles(ctx context.Context, workID int64) (title string, fi
 		files = append(files, SavedFile{Path: abs, Name: freeName(path.Base(rel), taken)})
 	}
 	if len(files) == 0 {
-		return "", nil, ErrFileMissing
+		return "", nil, library.ErrFileMissing
 	}
 	return title, files, nil
 }

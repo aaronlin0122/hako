@@ -1,4 +1,4 @@
-// Package bangumi reads anime metadata from the Bangumi API (bgm.tv).
+// Package bangumi reads anime and book metadata from the Bangumi API (bgm.tv).
 package bangumi
 
 import (
@@ -9,7 +9,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
@@ -25,7 +27,7 @@ var ErrUnavailable = apperr.New(apperr.Upstream, "bangumi_unavailable")
 // ErrNotFound means the subject does not exist.
 var ErrNotFound = apperr.New(apperr.NotFound, "bangumi_not_found")
 
-// Subject is an anime as Bangumi describes it.
+// Subject is an anime or a book as Bangumi describes it.
 type Subject struct {
 	ID            int64  `json:"id"`
 	Name          string `json:"name"`
@@ -35,6 +37,14 @@ type Subject struct {
 	Platform      string `json:"platform"`
 	Eps           int    `json:"eps"`
 	TotalEpisodes int    `json:"total_episodes"`
+	// Volumes is how many volumes a book has, 0 if unknown.
+	Volumes int `json:"volumes"`
+	// Series is true for a book that is a whole series, not one volume.
+	Series  bool `json:"series"`
+	Infobox []struct {
+		Key   string          `json:"key"`
+		Value json.RawMessage `json:"value"`
+	} `json:"infobox"`
 	// NSFW is Bangumi's R18 mark.
 	NSFW   bool `json:"nsfw"`
 	Images struct {
@@ -51,6 +61,35 @@ func (s *Subject) Title() string {
 		return hant.Convert(s.NameCN)
 	}
 	return s.Name
+}
+
+// Authors lists a book's authors as its infobox names them, those who
+// drew it and wrote it, each once, in Traditional characters.
+func (s *Subject) Authors() []string {
+	var out []string
+	for _, f := range s.Infobox {
+		if f.Key != "作者" && f.Key != "作画" && f.Key != "原作" {
+			continue
+		}
+		var one string
+		var many []struct {
+			V string `json:"v"`
+		}
+		var names []string
+		if json.Unmarshal(f.Value, &one) == nil {
+			names = strings.FieldsFunc(one, func(r rune) bool { return r == '、' || r == '/' || r == '，' || r == ',' })
+		} else if json.Unmarshal(f.Value, &many) == nil {
+			for _, m := range many {
+				names = append(names, m.V)
+			}
+		}
+		for _, n := range names {
+			if n = hant.Convert(strings.TrimSpace(n)); n != "" && !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
 }
 
 // Episodes is the number of main episodes, preferring the broadcast count.
@@ -99,12 +138,21 @@ func New(version string) *Client {
 	}
 }
 
-// Search finds anime by keyword, best matches first.
-func (c *Client) Search(ctx context.Context, keyword string, limit int) ([]Subject, error) {
+// Kind is a kind of subject.
+type Kind int
+
+// The kinds of subject hako looks for, as Bangumi numbers them.
+const (
+	Book  Kind = 1
+	Anime Kind = 2
+)
+
+// Search finds subjects of kind by keyword, best matches first.
+func (c *Client) Search(ctx context.Context, kind Kind, keyword string, limit int) ([]Subject, error) {
 	body, _ := json.Marshal(map[string]any{
 		"keyword": keyword,
 		"sort":    "match",
-		"filter":  map[string]any{"type": []int{2}},
+		"filter":  map[string]any{"type": []Kind{kind}},
 	})
 	var out struct {
 		Data []Subject `json:"data"`
@@ -116,7 +164,7 @@ func (c *Client) Search(ctx context.Context, keyword string, limit int) ([]Subje
 	return out.Data, nil
 }
 
-// Subject returns one anime.
+// Subject returns one subject.
 func (c *Client) Subject(ctx context.Context, id int64) (*Subject, error) {
 	var s Subject
 	if err := c.do(ctx, http.MethodGet, "/v0/subjects/"+strconv.FormatInt(id, 10), nil, &s); err != nil {

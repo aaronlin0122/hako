@@ -16,6 +16,7 @@ type InviteDialogProps = { open: boolean; onClose: () => void };
 /** A new friend may use everything on the site and download nothing. */
 const newFriend: Permissions = {
   anime: 'view',
+  manga: 'view',
   resources: 'view',
   r18: false,
   canUpload: false,

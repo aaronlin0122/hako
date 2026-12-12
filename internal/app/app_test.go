@@ -19,6 +19,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 	"github.com/aaronlin0122/hako/internal/presence"
@@ -141,8 +142,10 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 		Activity: activity.NewService(conn),
 		Library:  lib,
 		Anime:    anime.NewService(conn, opts),
-		TMDB:     tm,
-		Jobs:     runner,
+		Manga: manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
+			CoverDir: filepath.Join(cache, "manga-covers"), ViewDir: filepath.Join(cache, "manga-pages")}),
+		TMDB: tm,
+		Jobs: runner,
 		Resources: resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 			CoverDir: filepath.Join(cache, "covers")}),
 		Inbox:    inbox.NewService(conn, lib),
@@ -205,7 +208,7 @@ func TestInviteFlowAndRoles(t *testing.T) {
 
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
 		"note":        "表妹",
-		"permissions": map[string]any{"anime": "view", "resources": "download", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
+		"permissions": map[string]any{"anime": "view", "resources": "download", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
 	})
 	expect(t, w, http.StatusCreated)
 	var created struct {
@@ -243,7 +246,7 @@ func TestInviteFlowAndRoles(t *testing.T) {
 
 var newInvite = map[string]any{
 	"note":        "",
-	"permissions": map[string]any{"anime": "view", "resources": "download", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
+	"permissions": map[string]any{"anime": "view", "resources": "download", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
 }
 
 func TestCrossSiteRequestsRefused(t *testing.T) {
@@ -284,7 +287,7 @@ func TestEveryAdminRouteChecksRoleAndOrigin(t *testing.T) {
 
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
 		"note":        "朋友",
-		"permissions": map[string]any{"anime": "view", "resources": "download", "r18": false, "canUpload": true, "uploadQuotaBytes": 0},
+		"permissions": map[string]any{"anime": "view", "resources": "download", "manga": "none", "r18": false, "canUpload": true, "uploadQuotaBytes": 0},
 	})
 	expect(t, w, http.StatusCreated)
 	var invite struct {

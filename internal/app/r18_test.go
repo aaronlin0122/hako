@@ -89,7 +89,7 @@ func TestR18(t *testing.T) {
 		}
 	}
 	expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", mingID), map[string]any{
-		"anime": "view", "resources": "view", "r18": true, "canUpload": false, "uploadQuotaBytes": 0,
+		"anime": "view", "resources": "view", "manga": "none", "r18": true, "canUpload": false, "uploadQuotaBytes": 0,
 	}), http.StatusOK)
 	if body := friend.do("GET", "/api/anime/home", nil).Body.String(); !strings.Contains(body, `"r18":true`) {
 		t.Fatalf("home: %s", body)

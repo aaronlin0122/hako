@@ -20,6 +20,7 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
 )
 
@@ -111,7 +112,7 @@ func (s *Service) episodeFile(ctx context.Context, id int64) (*episodeFile, erro
 	f := &episodeFile{id: id, video: filepath.Join(root, filepath.FromSlash(path.String))}
 	fi, err := os.Stat(f.video)
 	if err != nil {
-		return nil, ErrFileMissing
+		return nil, library.ErrFileMissing
 	}
 	f.size, f.mtime = fi.Size(), fi.ModTime().UnixNano()
 	rows, err := s.db.QueryContext(ctx, `SELECT path FROM episode_subtitles WHERE episode_id = ? ORDER BY position`, id)

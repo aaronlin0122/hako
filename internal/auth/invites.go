@@ -35,10 +35,10 @@ func (s *Service) CreateInvite(ctx context.Context, createdBy int64, note string
 	}
 	now := s.now()
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO invites (token_hash, note, anime_access, resources_access, can_r18, can_upload, upload_quota_bytes,
-			created_by, created_at, expires_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		hash, note, p.Anime, p.Resources, p.R18, p.CanUpload, p.UploadQuotaBytes, createdBy, now.Unix(), now.Add(inviteTTL).Unix())
+		`INSERT INTO invites (token_hash, note, anime_access, resources_access, manga_access, can_r18, can_upload,
+			upload_quota_bytes, created_by, created_at, expires_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		hash, note, p.Anime, p.Resources, p.Manga, p.R18, p.CanUpload, p.UploadQuotaBytes, createdBy, now.Unix(), now.Add(inviteTTL).Unix())
 	if err != nil {
 		return "", nil, err
 	}
@@ -132,10 +132,10 @@ func (s *Service) AcceptInvite(ctx context.Context, token, username, displayName
 		p        Permissions
 	)
 	err = tx.QueryRowContext(ctx,
-		`SELECT id, anime_access, resources_access, can_r18, can_upload, upload_quota_bytes FROM invites
+		`SELECT id, anime_access, resources_access, manga_access, can_r18, can_upload, upload_quota_bytes FROM invites
 		 WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
 		secret.HashToken(token), now.Unix(),
-	).Scan(&inviteID, &p.Anime, &p.Resources, &p.R18, &p.CanUpload, &p.UploadQuotaBytes)
+	).Scan(&inviteID, &p.Anime, &p.Resources, &p.Manga, &p.R18, &p.CanUpload, &p.UploadQuotaBytes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInviteInvalid
 	}
@@ -163,7 +163,7 @@ func (s *Service) AcceptInvite(ctx context.Context, token, username, displayName
 	return s.userByID(ctx, userID)
 }
 
-const inviteSelect = `SELECT i.id, i.note, i.anime_access, i.resources_access, i.can_r18, i.can_upload, i.upload_quota_bytes,
+const inviteSelect = `SELECT i.id, i.note, i.anime_access, i.resources_access, i.manga_access, i.can_r18, i.can_upload, i.upload_quota_bytes,
 	u.display_name, i.created_at, i.expires_at
 	FROM invites i JOIN users u ON u.id = i.created_by`
 
@@ -172,7 +172,8 @@ func scanInvite(r scanner) (*Invite, error) {
 		inv              Invite
 		created, expires int64
 	)
-	if err := r.Scan(&inv.ID, &inv.Note, &inv.Permissions.Anime, &inv.Permissions.Resources, &inv.Permissions.R18,
+	if err := r.Scan(&inv.ID, &inv.Note, &inv.Permissions.Anime, &inv.Permissions.Resources, &inv.Permissions.Manga,
+		&inv.Permissions.R18,
 		&inv.Permissions.CanUpload, &inv.Permissions.UploadQuotaBytes, &inv.CreatedBy, &created, &expires); err != nil {
 		return nil, err
 	}

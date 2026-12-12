@@ -22,6 +22,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 	"github.com/aaronlin0122/hako/internal/presence"
 	"github.com/aaronlin0122/hako/internal/publicnet"
@@ -37,6 +38,7 @@ type Deps struct {
 	Activity  *activity.Service
 	Library   *library.Service
 	Anime     *anime.Service
+	Manga     *manga.Service
 	Jobs      *jobs.Runner
 	Resources *resources.Service
 	Inbox     *inbox.Service
@@ -89,6 +91,8 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerSearch()
 	s.registerPlayback()
 	s.registerAnimeAdmin()
+	s.registerManga()
+	s.registerMangaAdmin()
 	s.registerWorksAdmin()
 	s.registerResources()
 	s.registerResourceUploads()
@@ -147,6 +151,7 @@ func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
 // waits.
 var transferOps = map[string]bool{
 	"downloadResourceFile": true, "downloadResourceZip": true, "shareFile": true, "shareZip": true,
+	"downloadEpisode": true, "zipWork": true, "downloadVolume": true, "zipManga": true,
 }
 
 func (s *server) trackTransfers(ctx huma.Context, next func(huma.Context)) {

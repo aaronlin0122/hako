@@ -1,0 +1,209 @@
+package app
+
+import (
+	"archive/zip"
+	"bytes"
+	"fmt"
+	"image"
+	"image/jpeg"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// writeVolume writes a CBZ of pages pages, each width wide.
+func writeVolume(t *testing.T, path string, pages, width int) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	for i := range pages {
+		w, _ := zw.Create(fmt.Sprintf("%03d.jpg", i+1))
+		_ = jpeg.Encode(w, image.NewGray(image.Rect(0, 0, width, 300)), nil)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+}
+
+func TestMangaImportReadDownload(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+	src := t.TempDir()
+	v1, v2 := filepath.Join(src, "测试漫画 第01卷.cbz"), filepath.Join(src, "测试漫画 第02卷.cbz")
+	writeVolume(t, v1, 3, 200)
+	writeVolume(t, v2, 2, 201)
+	os.WriteFile(filepath.Join(src, "readme.txt"), []byte("not a volume"), 0o644)
+
+	w := admin.do("GET", "/api/admin/manga/search?q=test", nil)
+	expect(t, w, http.StatusOK)
+	if hits := decode[[]struct{ ID int64 }](t, w); len(hits) != 1 || hits[0].ID != 2 {
+		t.Fatalf("search: %s", w.Body.String())
+	}
+	w = admin.do("POST", "/api/admin/manga/preview", map[string]any{"source": src, "subjectId": 2})
+	expect(t, w, http.StatusOK)
+	preview := decode[struct {
+		Title, Folder string
+		Authors       []string
+		Volumes       []struct {
+			Source string
+			Number float64
+			Format string
+			Skip   bool
+		}
+	}](t, w)
+	if preview.Title != "測試漫畫" || preview.Folder != "測試漫畫 (2020)" || len(preview.Volumes) != 2 ||
+		preview.Volumes[0].Number != 1 || preview.Volumes[1].Number != 2 || preview.Volumes[0].Format != "zip" ||
+		len(preview.Authors) != 1 {
+		t.Fatalf("preview: %s", w.Body.String())
+	}
+
+	friend := inviteFriend(t, h, admin, "ming", false)
+	body := map[string]any{"subjectId": 2, "title": "", "source": src, "mode": "copy",
+		"items": []map[string]any{{"source": v1, "number": 1}, {"source": v2, "number": 2}}}
+	expect(t, friend.do("POST", "/api/admin/manga/import", body), http.StatusForbidden)
+	w = admin.do("POST", "/api/admin/manga/import", body)
+	expect(t, w, http.StatusAccepted)
+	started := decode[struct{ MangaID, JobID int64 }](t, w)
+	waitJob(t, admin, started.JobID)
+	waitIdle(t, admin)
+
+	series := fmt.Sprintf("/api/manga/series/%d", started.MangaID)
+	type detail struct {
+		Title       string
+		HasCover    bool
+		CanDownload bool
+		Volumes     []struct {
+			ID     int64
+			Number float64
+			Pages  int
+			View   string
+		}
+		Next *struct {
+			Volume struct{ ID int64 }
+			Page   int
+		}
+	}
+	d := decode[detail](t, admin.do("GET", series, nil))
+	if d.Title != "測試漫畫" || !d.HasCover || len(d.Volumes) != 2 || d.Volumes[0].Pages != 3 ||
+		d.Volumes[1].View != "ready" || d.Next == nil || d.Next.Volume.ID != d.Volumes[0].ID {
+		t.Fatalf("series: %+v", d)
+	}
+	expect(t, admin.do("GET", series+"/cover", nil), http.StatusOK)
+
+	// A friend made before manga existed may read it; this one was invited
+	// with none.
+	expect(t, friend.do("GET", "/api/manga/home", nil), http.StatusForbidden)
+	setPermissions(t, admin, "ming", map[string]any{"anime": "none", "resources": "none", "manga": "view",
+		"r18": false, "canUpload": false, "uploadQuotaBytes": 0})
+
+	vol := fmt.Sprintf("/api/manga/volumes/%d", d.Volumes[0].ID)
+	w = friend.do("GET", vol, nil)
+	expect(t, w, http.StatusOK)
+	reader := decode[struct {
+		Pages []struct{ W, H int }
+		Next  *struct{ ID int64 }
+	}](t, w)
+	if len(reader.Pages) != 3 || reader.Pages[0].W != 200 || reader.Next == nil || reader.Next.ID != d.Volumes[1].ID {
+		t.Fatalf("volume: %s", w.Body.String())
+	}
+	w = friend.do("GET", vol+"/pages/2", nil)
+	expect(t, w, http.StatusOK)
+	if cfg, _, err := image.DecodeConfig(bytes.NewReader(w.Body.Bytes())); err != nil || cfg.Width != 200 {
+		t.Fatalf("page: %v %v", cfg, err)
+	}
+	expect(t, friend.do("GET", vol+"/pages/3", nil), http.StatusNotFound)
+
+	// Reading to the last page finishes the volume; the next is where to go on.
+	expect(t, friend.do("PUT", vol+"/progress", map[string]any{"page": 2}), http.StatusNoContent)
+	home := decode[struct {
+		Continue []struct {
+			Volume struct{ ID int64 }
+			Page   int
+		}
+		Series []struct{ Read int }
+	}](t, friend.do("GET", "/api/manga/home", nil))
+	if len(home.Continue) != 1 || home.Continue[0].Volume.ID != d.Volumes[1].ID || len(home.Series) != 1 || home.Series[0].Read != 1 {
+		t.Fatalf("home: %+v", home)
+	}
+
+	// Only those who may download get the files.
+	for _, path := range []string{vol + "/download", series + "/zip"} {
+		w = friend.do("GET", path, nil)
+		expect(t, w, http.StatusForbidden)
+		if !strings.Contains(w.Body.String(), `"code":"cannot_download"`) {
+			t.Fatalf("%s: %s", path, w.Body.String())
+		}
+	}
+	w = admin.do("GET", vol+"/download", nil)
+	expect(t, w, http.StatusOK)
+	if orig, _ := os.ReadFile(v1); !bytes.Equal(w.Body.Bytes(), orig) {
+		t.Fatal("the download is not the volume's file")
+	}
+	w = admin.do("GET", series+"/zip", nil)
+	expect(t, w, http.StatusOK)
+	if zr, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len())); err != nil || len(zr.File) != 2 {
+		t.Fatalf("zip: %v", err)
+	}
+
+	// Marked R18, the series is gone for the friend, as if it never was.
+	expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/manga/%d", started.MangaID), map[string]any{
+		"title": "測試漫畫", "summary": "", "authors": "某人", "r18": true}), http.StatusNoContent)
+	for _, path := range []string{series, vol, vol + "/pages/0"} {
+		expect(t, friend.do("GET", path, nil), http.StatusNotFound)
+	}
+	if home := decode[struct{ Series []any }](t, friend.do("GET", "/api/manga/home", nil)); len(home.Series) != 0 {
+		t.Fatalf("home shows an R18 series: %+v", home)
+	}
+	if found := decode[struct{ Manga []any }](t, friend.do("GET", "/api/search?q=測試", nil)); len(found.Manga) != 0 {
+		t.Fatal("search finds an R18 series")
+	}
+	if found := decode[struct{ Manga []any }](t, admin.do("GET", "/api/search?q=测试", nil)); len(found.Manga) != 1 {
+		t.Fatal("search does not find the series")
+	}
+
+	// Taken out with its files, which go to the trash.
+	expect(t, admin.do("DELETE", fmt.Sprintf("/api/admin/manga/%d?deleteFiles=true", started.MangaID), nil), http.StatusNoContent)
+	expect(t, admin.do("GET", series, nil), http.StatusNotFound)
+}
+
+// setPermissions changes what the friend called username may do.
+func setPermissions(t *testing.T, admin *client, username string, p map[string]any) {
+	t.Helper()
+	users := decode[[]struct {
+		ID       int64
+		Username string
+	}](t, admin.do("GET", "/api/admin/users", nil))
+	for _, u := range users {
+		if u.Username == username {
+			expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", u.ID), p), http.StatusOK)
+			return
+		}
+	}
+	t.Fatalf("no user %s", username)
+}
+
+// waitIdle waits until no job is queued or running.
+func waitIdle(t *testing.T, c *client) {
+	t.Helper()
+	for range 3000 {
+		jobs := decode[struct {
+			Jobs []struct{ Status string }
+		}](t, c.do("GET", "/api/admin/jobs", nil))
+		busy := false
+		for _, j := range jobs.Jobs {
+			busy = busy || j.Status == "queued" || j.Status == "running"
+		}
+		if !busy {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("jobs still running")
+}

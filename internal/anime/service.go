@@ -24,7 +24,6 @@ import (
 var (
 	ErrWorkNotFound    = apperr.New(apperr.NotFound, "work_not_found")
 	ErrEpisodeNotFound = apperr.New(apperr.NotFound, "episode_not_found")
-	ErrFileMissing     = apperr.New(apperr.NotFound, "file_missing")
 )
 
 // Service manages the anime library.
@@ -99,7 +98,7 @@ func (s *Service) streamer() *media.Streamer { return s.ffmpeg.Load().streamer }
 
 // Search finds anime on Bangumi.
 func (s *Service) Search(ctx context.Context, keyword string) ([]bangumi.Subject, error) {
-	return s.bgm.Search(ctx, keyword, 20)
+	return s.bgm.Search(ctx, bangumi.Anime, keyword, 20)
 }
 
 // animeRoot is the library's anime folder.

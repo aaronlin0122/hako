@@ -31,9 +31,7 @@ const (
 var (
 	ErrSourceNotAbsolute = apperr.New(apperr.Invalid, "anime_source_not_absolute")
 	ErrNoVideos          = apperr.New(apperr.Invalid, "no_videos")
-	ErrNothingToImport   = apperr.New(apperr.Invalid, "nothing_to_import")
 	ErrBadEpisodeNumber  = apperr.New(apperr.Invalid, "bad_episode_number")
-	ErrOutsideSource     = apperr.New(apperr.Invalid, "outside_source")
 	// ErrEpisodesFailed ends an import job in which some files were not placed.
 	ErrEpisodesFailed = apperr.New(apperr.Internal, "episodes_not_imported")
 )
@@ -368,7 +366,7 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 		return 0, 0, library.ErrInvalidMode
 	}
 	if len(req.Items) == 0 {
-		return 0, 0, ErrNothingToImport
+		return 0, 0, library.ErrNothingToImport
 	}
 	if _, err := s.animeRoot(ctx); err != nil {
 		return 0, 0, err
@@ -390,7 +388,7 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 		numbers[it.Number] = true
 		for _, p := range append([]string{it.Source}, it.Subtitles...) {
 			if !library.Within(root, p) {
-				return 0, 0, ErrOutsideSource
+				return 0, 0, library.ErrOutsideSource
 			}
 		}
 		if !IsVideo(it.Source) || slices.ContainsFunc(it.Subtitles, func(p string) bool { return !IsSubtitle(p) }) {

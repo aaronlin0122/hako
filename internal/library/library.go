@@ -22,6 +22,7 @@ const settingKey = "library_root"
 // sees them in Explorer.
 const (
 	AnimeDir    = "動漫"
+	MangaDir    = "漫畫"
 	SoftwareDir = "軟體"
 	BookDir     = "電子書"
 	MusicDir    = "音樂"
@@ -35,7 +36,7 @@ const (
 var ResourceDirs = []string{SoftwareDir, BookDir, MusicDir, OtherDir}
 
 // Folders lists every kind's folder, in the order the settings show them.
-var Folders = append([]string{AnimeDir}, ResourceDirs...)
+var Folders = append([]string{AnimeDir, MangaDir}, ResourceDirs...)
 
 // Errors of the library root and of import sources.
 var (
@@ -45,6 +46,12 @@ var (
 	ErrNotSet          = apperr.New(apperr.Conflict, "library_not_set")
 	ErrSourceNotFound  = apperr.New(apperr.Invalid, "source_not_found")
 	ErrInvalidMode     = apperr.New(apperr.Invalid, "invalid_mode")
+	// The import of a work, by anime or manga, chose nothing to bring in,
+	// or chose a file from outside the folder being imported.
+	ErrNothingToImport = apperr.New(apperr.Invalid, "nothing_to_import")
+	ErrOutsideSource   = apperr.New(apperr.Invalid, "outside_source")
+	// A file in the database is gone from the disk.
+	ErrFileMissing = apperr.New(apperr.NotFound, "file_missing")
 )
 
 // Status describes the configured root.

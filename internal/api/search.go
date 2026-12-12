@@ -19,6 +19,7 @@ type findInput struct {
 type findOutput struct {
 	Body struct {
 		Works     []WorkCard     `json:"works" doc:"Empty for users who may not watch anime"`
+		Manga     []MangaCard    `json:"manga" doc:"Empty for users who may not read manga"`
 		Resources []ResourceCard `json:"resources"`
 	}
 }
@@ -28,7 +29,7 @@ func (s *server) registerSearch() {
 		OperationID: "search",
 		Method:      http.MethodGet,
 		Path:        "/search",
-		Summary:     "Works and published resources whose names contain q",
+		Summary:     "Works, manga and published resources whose names contain q",
 		Tags:        []string{"search"},
 		Middlewares: huma.Middlewares{s.requireUser},
 	}, func(ctx context.Context, in *findInput) (*findOutput, error) {
@@ -43,6 +44,16 @@ func (s *server) registerSearch() {
 			}
 			for _, w := range works {
 				out.Body.Works = append(out.Body.Works, toWorkCard(w))
+			}
+		}
+		out.Body.Manga = []MangaCard{}
+		if q != "" && u.Can(auth.KindManga, auth.AccessView) {
+			found, err := s.deps.Manga.Find(ctx, q, searchLimit, u.SeesR18())
+			if err != nil {
+				return nil, toHTTP(err)
+			}
+			for _, c := range found {
+				out.Body.Manga = append(out.Body.Manga, toMangaCard(c))
 			}
 		}
 		out.Body.Resources = []ResourceCard{}

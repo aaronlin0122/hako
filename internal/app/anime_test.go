@@ -19,13 +19,24 @@ import (
 	"github.com/aaronlin0122/hako/internal/bangumi"
 )
 
-// fakeBangumi serves subject 1 with three episodes.
+// fakeBangumi serves subject 1, an anime with three episodes, and subject
+// 2, a manga of two volumes, which a search for books finds.
 func fakeBangumi(t *testing.T) *bangumi.Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v0/search/subjects":
+			var body struct{ Filter struct{ Type []int } }
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if len(body.Filter.Type) == 1 && body.Filter.Type[0] == 1 {
+				fmt.Fprint(w, `{"data":[{"id":2,"name":"Book","name_cn":"测试漫画","date":"2020-01-01","volumes":2,"series":true}]}`)
+				return
+			}
 			fmt.Fprint(w, `{"data":[{"id":1,"name":"Test","name_cn":"測試","date":"2024-04-05","eps":3}]}`)
+		case "/v0/subjects/2":
+			fmt.Fprint(w, `{"id":2,"name":"Book","name_cn":"测试漫画","summary":"一个故事","date":"2020-01-01","volumes":2,
+				"platform":"漫画","infobox":[{"key":"作者","value":"某人"}],
+				"images":{"large":"https://lain.bgm.tv/pic/cover/l/1.jpg"}}`)
 		case "/v0/subjects/1":
 			fmt.Fprint(w, `{"id":1,"name":"Test","name_cn":"測試","date":"2024-04-05","eps":3,
 				"images":{"large":"https://lain.bgm.tv/pic/cover/l/1.jpg"}}`)
@@ -75,7 +86,7 @@ func inviteFriend(t *testing.T, h http.Handler, admin *client, username string, 
 	}
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
 		"note":        "",
-		"permissions": map[string]any{"anime": anime, "resources": "download", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
+		"permissions": map[string]any{"anime": anime, "resources": "download", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
 	})
 	expect(t, w, http.StatusCreated)
 	token := decode[struct{ Token string }](t, w).Token
@@ -265,7 +276,7 @@ func TestAnimeDownload(t *testing.T) {
 	for _, u := range users {
 		if u.Username == "ming" {
 			expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", u.ID), map[string]any{
-				"anime": "download", "resources": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0,
+				"anime": "download", "resources": "none", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0,
 			}), http.StatusOK)
 		}
 	}

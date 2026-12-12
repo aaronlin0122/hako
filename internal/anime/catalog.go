@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/textfold"
 )
 
@@ -598,7 +599,7 @@ func (s *Service) EpisodeFile(ctx context.Context, episodeID int64) (string, err
 	}
 	abs := filepath.Join(root, filepath.FromSlash(path.String))
 	if _, err := os.Stat(abs); err != nil {
-		return "", ErrFileMissing
+		return "", library.ErrFileMissing
 	}
 	return abs, nil
 }

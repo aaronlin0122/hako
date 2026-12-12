@@ -21,6 +21,7 @@ var (
 	errAdminOnly      = apperr.New(apperr.Forbidden, "admin_only")
 	errSetupLocalOnly = apperr.New(apperr.Forbidden, "setup_local_only")
 	errCannotWatch    = apperr.New(apperr.Forbidden, "cannot_watch_anime")
+	errCannotRead     = apperr.New(apperr.Forbidden, "cannot_read_manga")
 
 	// Huma's own failures: a malformed or invalid request, an unknown path.
 	errBadRequest    = apperr.New(apperr.Incomplete, "bad_request")

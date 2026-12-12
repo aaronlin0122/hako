@@ -510,7 +510,7 @@ func TestImportThenWatch(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "葬送的芙莉蓮 - S01E01.mp4")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.EpisodeFile(ctx, ep1ID); !errors.Is(err, ErrFileMissing) {
+	if _, err := f.svc.EpisodeFile(ctx, ep1ID); !errors.Is(err, library.ErrFileMissing) {
 		t.Errorf("missing file: %v", err)
 	}
 
@@ -542,11 +542,11 @@ func TestStartImportValidates(t *testing.T) {
 		want error
 	}{
 		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: "zip", Items: []ImportItem{{Source: video, Number: 1}}}, library.ErrInvalidMode},
-		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink}, ErrNothingToImport},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink}, library.ErrNothingToImport},
 		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: video, Number: 0}}}, ErrBadEpisodeNumber},
 		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: video, Number: 1}, {Source: video, Number: 1}}}, ErrBadEpisodeNumber},
-		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: filepath.Join(f.root, "x.mp4"), Number: 1}}}, ErrOutsideSource},
-		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: filepath.Join(f.src, "..", "x.mp4"), Number: 1}}}, ErrOutsideSource},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: filepath.Join(f.root, "x.mp4"), Number: 1}}}, library.ErrOutsideSource},
+		{ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink, Items: []ImportItem{{Source: filepath.Join(f.src, "..", "x.mp4"), Number: 1}}}, library.ErrOutsideSource},
 	}
 	for i, c := range cases {
 		if _, _, err := f.svc.StartImport(ctx, c.req); !errors.Is(err, c.want) {

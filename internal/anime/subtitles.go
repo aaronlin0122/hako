@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
 )
 
@@ -136,7 +137,7 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 		// subtitle file shows up without re-probing the video.
 		fi, err := os.Stat(sub)
 		if err != nil {
-			return "", ErrFileMissing
+			return "", library.ErrFileMissing
 		}
 		// Key the cache by the file, not its place in the list, which
 		// changes when files are added.

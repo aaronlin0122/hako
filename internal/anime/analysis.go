@@ -12,6 +12,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/library"
 )
 
 // Errors shown to the user.
@@ -131,7 +132,7 @@ func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.P
 // go on.
 func (s *Service) analyzeUnlessBroken(ctx context.Context, id int64) (bool, error) {
 	f, err := s.episodeFile(ctx, id)
-	if errors.Is(err, ErrFileMissing) {
+	if errors.Is(err, library.ErrFileMissing) {
 		return true, nil // nothing to analyze; the work page shows the file as missing
 	}
 	if err != nil {

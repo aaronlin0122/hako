@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"testing"
 )
@@ -40,7 +41,7 @@ func TestSearchSendsKeywordAndUserAgent(t *testing.T) {
 		}
 		fmt.Fprint(w, `{"data":[{"id":400602,"name":"葬送のフリーレン","name_cn":"葬送的芙莉莲","date":"2023-09-29","eps":28}]}`)
 	})
-	got, err := c.Search(context.Background(), "芙莉蓮", 10)
+	got, err := c.Search(context.Background(), Anime, "芙莉蓮", 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,5 +87,20 @@ func TestErrors(t *testing.T) {
 	}
 	if _, err := c.Image(context.Background(), "https://evil.example/a.jpg"); err == nil {
 		t.Error("image from another host was accepted")
+	}
+}
+
+func TestAuthors(t *testing.T) {
+	var s Subject
+	err := json.Unmarshal([]byte(`{"infobox":[
+		{"key":"中文名","value":"间谍过家家"},
+		{"key":"作者","value":"遠藤達哉"},
+		{"key":"作画","value":[{"v":"遠藤達哉"},{"v":"某 画师"}]},
+		{"key":"原作","value":"甲、乙"}]}`), &s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Authors(); !slices.Equal(got, []string{"遠藤達哉", "某 畫師", "甲", "乙"}) {
+		t.Errorf("Authors = %q", got)
 	}
 }

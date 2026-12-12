@@ -28,6 +28,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/presence"
 	"github.com/aaronlin0122/hako/internal/publicnet"
@@ -94,6 +95,11 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		opts.Tools = tools
 	}
 	animeSvc := anime.NewService(conn, opts)
+	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
+		CoverDir: cfg.MangaCoverDir(), ViewDir: cfg.MangaPageDir()})
+	if err := mangaSvc.Recheck(ctx); err != nil {
+		slog.Warn("manga pages not checked", "err", err)
+	}
 
 	backups := backup.New(backup.Options{DB: conn, DataDir: cfg.DataDir, CertDir: cfg.CertDir(),
 		Library: func(ctx context.Context) string {
@@ -196,6 +202,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Activity:  log,
 		Library:   lib,
 		Anime:     animeSvc,
+		Manga:     mangaSvc,
 		Jobs:      runner,
 		Resources: resourceSvc,
 		Inbox:     inbox.NewService(conn, lib),
