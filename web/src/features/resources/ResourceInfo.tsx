@@ -6,13 +6,14 @@ import { AudioLines, BookOpen, BookOpenText, Play } from 'lucide-react';
 import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
-import { formatBytes } from '@/lib/format';
+import { formatBytes, formatPercent } from '@/lib/format';
 import { linkParts } from '@/lib/text';
 import { m } from '@/paraglide/messages';
 import { fileIcon } from './fileKind';
 import { FileGrid } from './FileGrid';
 import { FileName, useFilePreview } from './FilePreview';
 import type { Album } from './AudioBar';
+import { readThrough } from './reading';
 
 /** The facts next to the cover: 大小, 檔案, 分享者, 新增. */
 export function FactTable({ rows }: { rows: [string, ReactNode][] }) {
@@ -70,6 +71,8 @@ export function FileList({ files, href, actions, album, reading, isBook }: FileL
   const grid = canGrid && layout === 'grid';
   const q = filter.trim().toLowerCase();
   const shown = q ? files.filter((f) => f.name.toLowerCase().includes(q)) : files;
+  // Read afresh at each render, so closing a text shows how far it got.
+  const through = readThrough(files.map(href));
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -135,6 +138,7 @@ export function FileList({ files, href, actions, album, reading, isBook }: FileL
       ) : (
         <Card render={<ul />} variant="list">
           {shown.map((f) => {
+            const far = through.get(href(f));
             const playing = preview.playing === f.id;
             const Icon = playing ? AudioLines : fileIcon(f.name);
             return (
@@ -144,7 +148,16 @@ export function FileList({ files, href, actions, album, reading, isBook }: FileL
                   aria-hidden
                   className={cn('-mr-1 shrink-0', playing ? 'text-primary' : 'text-subtle-foreground')}
                 />
-                <FileName file={f} onOpen={preview.open} className="min-w-0 flex-1 break-all" />
+                {far === undefined ? (
+                  <FileName file={f} onOpen={preview.open} className="min-w-0 flex-1 break-all" />
+                ) : (
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <FileName file={f} onOpen={preview.open} className="break-all" />
+                    <span className="text-[13px] text-subtle-foreground tabular-nums">
+                      {m.resource_read_through({ percent: formatPercent(far) })}
+                    </span>
+                  </span>
+                )}
                 <span className="text-[13px] text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
                 <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                   {m.resource_download()}

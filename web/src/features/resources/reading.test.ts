@@ -7,6 +7,7 @@ import {
   picturePlace,
   readingPlace,
   readingResources,
+  readThrough,
   textSize,
 } from './reading';
 
@@ -46,6 +47,13 @@ describe('reading places', () => {
     expect(readingResources()).toEqual([{ id: 3, file: 9, through: 0.512 }]);
     localStorage.setItem('hako.reading', '[["/api/resources/4/files/1",5,1,7]]');
     expect(readingResources()).toEqual([{ id: 4, file: 1, through: undefined }]);
+  });
+
+  test('tells how far through each of some files reading stopped', () => {
+    keepReadingPlace('/a', { char: 5, parts: 1, through: 0.25 });
+    keepReadingPlace('/b', { char: 5, parts: 1 });
+    keepReadingPlace('/c', { char: 5, parts: 1, through: 0.5 });
+    expect(readThrough(['/a', '/b', '/d'])).toEqual(new Map([['/a', 0.25]]));
   });
 
   test('tells which of some files was left part way last', () => {

@@ -33,6 +33,16 @@ export function readingPlace(file: string): ReadingPlace | undefined {
   return p && { char: p[1], parts: p[2], through: fraction(p[3]) };
 }
 
+/** How far through each of files reading stopped, for those left part way and measured. */
+export function readThrough(files: string[]): Map<string, number> {
+  const through = new Map<string, number>();
+  for (const [f, , , far] of places()) {
+    const v = fraction(far);
+    if (v !== undefined && files.includes(f)) through.set(f, v);
+  }
+  return through;
+}
+
 /** Which of files was left part way last, if any. */
 export function lastRead(files: string[]): string | undefined {
   return places().findLast(([f]) => files.includes(f))?.[0];
