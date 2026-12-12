@@ -374,6 +374,7 @@
   "share_created": "拿到連結的人不用帳號就能下載「{title}」。連結只顯示這一次{password}。",
   "share_created_password": "，記得另外告訴對方密碼",
   "share_link": "分享連結",
+  "share_link_qr": "分享連結的 QR 碼，用手機相機掃描就能打開",
   "common_copy_link": "複製連結",
   "share_expiry": "有效期限",
   "share_password": "密碼（可不填）",

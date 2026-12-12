@@ -7,7 +7,7 @@ import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
-import { QrCode } from './QrCode';
+import { QrCode } from '@/components/ui/qr-code';
 import { m } from '@/paraglide/messages';
 import { twoFactorQuery } from './queries';
 

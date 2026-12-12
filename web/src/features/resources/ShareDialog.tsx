@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
 import { Pills } from '@/components/ui/pills';
+import { QrCode } from '@/components/ui/qr-code';
 import { formatDate, formatWhen } from '@/lib/format';
 import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
@@ -69,6 +70,10 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
               onFocus={(e) => e.target.select()}
               className="bg-muted font-mono md:text-[13px]"
             />
+            {/* For a phone at hand: its camera opens the link. */}
+            <div className="mx-auto">
+              <QrCode text={link} label={m.share_link_qr()} />
+            </div>
             <HomeOnlyNote show={homeOnly} />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={close}>
