@@ -125,21 +125,14 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     if (!el?.isConnected || !url || !pages) return;
     const char = charAt(el);
     const end = whole && el.scrollTop >= el.scrollHeight - el.clientHeight - 2;
+    // The parts read in are about that much of the file.
+    const far = end ? 1 : body.length > 0 ? (char / body.length) * through : 0;
     // A text of a few screens, as a readme, needs no telling where in it one is.
     const long = !whole || el.scrollHeight > 3 * el.clientHeight;
-    setWhere(
-      long
-        ? {
-            url,
-            chapter: headings.findLast((h) => h.at <= char)?.title,
-            // The parts read in are about that much of the file.
-            through: end ? 1 : body.length > 0 ? (char / body.length) * through : 0,
-          }
-        : undefined,
-    );
+    setWhere(long ? { url, chapter: headings.findLast((h) => h.at <= char)?.title, through: far } : undefined);
     let parts = 0;
     for (let len = 0; parts < pages.length && len <= char; parts++) len += pages[parts]!.length;
-    keepReadingPlace(url, char === 0 || end ? undefined : { char, parts: Math.max(1, parts) });
+    keepReadingPlace(url, char === 0 || end ? undefined : { char, parts: Math.max(1, parts), through: far });
   }, []);
   useEffect(() => () => clearTimeout(saving.current), []);
 

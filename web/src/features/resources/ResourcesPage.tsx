@@ -9,7 +9,7 @@ import { Link } from '@tanstack/react-router';
 import { useDeferredValue, useState } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
 import { Pills } from '@/components/ui/pills';
-import { formatBytes, formatWhen } from '@/lib/format';
+import { formatBytes, formatPercent, formatWhen } from '@/lib/format';
 import { categories, categoryLabel } from './categories';
 import { Cover, CoverThumb, coverURL } from './Cover';
 import { readingResources } from './reading';
@@ -51,7 +51,9 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   // Books left part way in this browser, on the unfiltered list.
   const [reading] = useState(readingResources);
   const all = list.data && !category && !deferredQ.trim() ? list.data.resources : [];
-  const books = reading.flatMap((id) => all.filter((r) => r.id === id && r.category === 'book')).slice(0, readingShown);
+  const books = reading
+    .flatMap(({ id, through }) => all.filter((r) => r.id === id && r.category === 'book').map((r) => ({ r, through })))
+    .slice(0, readingShown);
 
   return (
     <main className="mx-auto flex max-w-[1320px] flex-col gap-5 px-5 pt-6 pb-24 sm:gap-7 md:px-10 md:pt-8">
@@ -149,12 +151,12 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
 const readingShown = 4;
 
 /** The books left part way, each opening where reading stopped. */
-function ReadingShelf({ books }: { books: ResourceCard[] }) {
+function ReadingShelf({ books }: { books: { r: ResourceCard; through: number | undefined }[] }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{m.resource_read_on()}</h2>
       <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
-        {books.map((r) => (
+        {books.map(({ r, through }) => (
           <li key={r.id}>
             <Link
               to="/resources/$id"
@@ -163,7 +165,14 @@ function ReadingShelf({ books }: { books: ResourceCard[] }) {
               className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card transition-colors hover:bg-accent"
             >
               <CoverThumb src={coverURL(r)} category={r.category} className="size-12 rounded-lg" />
-              <span className="line-clamp-2 min-w-0 flex-1 font-medium">{r.title}</span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="line-clamp-2 font-medium">{r.title}</span>
+                {through !== undefined && (
+                  <span className="text-[13px] text-subtle-foreground tabular-nums">
+                    {m.resource_read_through({ percent: formatPercent(through) })}
+                  </span>
+                )}
+              </span>
               <BookOpenText size={18} aria-hidden className="shrink-0 text-subtle-foreground" />
             </Link>
           </li>

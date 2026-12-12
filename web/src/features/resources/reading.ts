@@ -1,13 +1,17 @@
 const KEY = 'hako.reading';
 const KEPT = 50;
 
-/** Where reading a text file stopped: the character at the top, in the text of its first parts parts. */
-export type ReadingPlace = { char: number; parts: number };
+/**
+ * Where reading a text file stopped: the character at the top, in the text
+ * of its first parts parts, and about how far through the file that is (0–1).
+ */
+export type ReadingPlace = { char: number; parts: number; through?: number | undefined };
 
 /** Each text file's place, oldest first, kept in this browser. */
-type Places = [file: string, char: number, parts: number][];
+type Places = [file: string, char: number, parts: number, through?: number][];
 
 const count = (v: unknown, least: number) => Number.isInteger(v) && (v as number) >= least;
+const fraction = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : undefined);
 
 function places(): Places {
   try {
@@ -26,13 +30,18 @@ function places(): Places {
 /** Where reading of file stopped, if it was left part way. */
 export function readingPlace(file: string): ReadingPlace | undefined {
   const p = places().find(([f]) => f === file);
-  return p && { char: p[1], parts: p[2] };
+  return p && { char: p[1], parts: p[2], through: fraction(p[3]) };
 }
 
 /** Keeps where reading of file stopped; none, at its start or end, forgets it. */
 export function keepReadingPlace(file: string, place: ReadingPlace | undefined) {
   const rest = places().filter(([f]) => f !== file);
-  const next: Places = place ? [...rest, [file, place.char, place.parts]] : rest;
+  const kept: Places[number] | undefined =
+    place &&
+    (place.through === undefined
+      ? [file, place.char, place.parts]
+      : [file, place.char, place.parts, Math.round(place.through * 1000) / 1000]);
+  const next: Places = kept ? [...rest, kept] : rest;
   try {
     localStorage.setItem(KEY, JSON.stringify(next.slice(-KEPT)));
   } catch {
@@ -42,13 +51,17 @@ export function keepReadingPlace(file: string, place: ReadingPlace | undefined) 
 
 const resourceFile = /^\/api\/resources\/(\d+)\/files\/\d+$/;
 
-/** The resources with a text left part way, by id, the one read last first. */
-export function readingResources(): number[] {
-  const ids = places()
-    .map(([f]) => Number(resourceFile.exec(f)?.[1]))
-    .filter((id) => id > 0)
-    .reverse();
-  return [...new Set(ids)];
+/** The resources with a text left part way, the one read last first, with how far through it is. */
+export function readingResources(): { id: number; through: number | undefined }[] {
+  const seen = new Set<number>();
+  const found: { id: number; through: number | undefined }[] = [];
+  for (const [f, , , through] of places().reverse()) {
+    const id = Number(resourceFile.exec(f)?.[1]);
+    if (!(id > 0) || seen.has(id)) continue;
+    seen.add(id);
+    found.push({ id, through: fraction(through) });
+  }
+  return found;
 }
 
 const SIZE_KEY = 'hako.text-size';
