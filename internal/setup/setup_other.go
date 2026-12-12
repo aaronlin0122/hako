@@ -22,3 +22,6 @@ func Remove(int, bool, string) error { return errors.ErrUnsupported }
 
 // NoteVersion does nothing outside Windows.
 func NoteVersion(string) {}
+
+// KeepShortcut does nothing outside Windows.
+func KeepShortcut() {}

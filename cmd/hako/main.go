@@ -84,6 +84,7 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
+		setup.KeepShortcut()
 		return tray.Run(tray.LocalURL(cfg.Addr))
 	case "two-factor":
 		return twoFactorCmd(args)

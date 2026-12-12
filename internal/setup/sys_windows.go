@@ -303,12 +303,6 @@ func removeUserItems() {
 	}
 }
 
-// writeShortcut writes a shortcut at path that starts target. Windows
-// Search finds Start menu entries by their file name.
-func writeShortcut(path, target string) error {
-	return os.WriteFile(path, shortcut(target), 0o644)
-}
-
 // shortcutPath is hako's entry in this user's Start menu.
 func shortcutPath() (string, error) {
 	dir, err := windows.KnownFolderPath(windows.FOLDERID_Programs, 0)
