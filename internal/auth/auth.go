@@ -68,6 +68,7 @@ type Service struct {
 	dummyHash string
 
 	passkeyCeremonies ceremonies
+	attempts          attempts
 }
 
 // NewService returns a Service using db, sealing two-step verification keys
@@ -153,9 +154,11 @@ func (s *Service) Setup(ctx context.Context, username, displayName, password str
 func (s *Service) Login(ctx context.Context, username, password string, c Client) (*LoginResult, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
 	keys := lockKeys(c, username)
-	if err := s.checkLock(ctx, keys, c); err != nil {
+	done, err := s.checkLock(ctx, keys, c)
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	id, err := s.checkPassword(ctx, username, password)
 	if errors.Is(err, ErrInvalidCredentials) && c.Limited {
 		remaining, until, ferr := s.recordFailure(ctx, keys)

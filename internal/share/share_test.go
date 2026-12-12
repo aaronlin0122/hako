@@ -3,7 +3,9 @@ package share
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -116,6 +118,54 @@ func TestPasswordGrant(t *testing.T) {
 	*now = now.Add(attemptWindow + time.Second)
 	if _, err := s.Unlock(ctx, token, "secret", "5.6.7.8"); err != nil {
 		t.Fatalf("after the window: %v", err)
+	}
+
+	// One IPv6 /64 is one address.
+	for i := range maxAttempts {
+		_, _ = s.Unlock(ctx, token, "nope", fmt.Sprintf("2001:db8::%x", i+1))
+	}
+	if _, err := s.Unlock(ctx, token, "secret", "2001:db8::ff"); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("another address in the same /64: got %v", err)
+	}
+	// Guesses sent together each count, and the link as a whole has a limit.
+	*now = now.Add(attemptWindow + time.Second)
+	var wg sync.WaitGroup
+	for i := range maxLinkAttempts + 10 {
+		wg.Go(func() { _, _ = s.Unlock(ctx, token, "nope", fmt.Sprintf("10.0.%d.%d", i/maxAttempts, i)) })
+	}
+	wg.Wait()
+	if _, err := s.Unlock(ctx, token, "secret", "192.0.2.1"); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("after %d failures on the link: got %v", maxLinkAttempts, err)
+	}
+	if n := len(s.failures[failureKey{s.mustID(t, token), ""}]); n != maxLinkAttempts {
+		t.Errorf("%d failures counted on the link, want %d", n, maxLinkAttempts)
+	}
+}
+
+func (s *Service) mustID(t *testing.T, token string) int64 {
+	t.Helper()
+	r, err := s.byToken(context.Background(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r.ID
+}
+
+func TestDisabledMaker(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	token, _, _ := s.Create(ctx, 1, target, "7d", "")
+	if _, err := s.db.Exec(`UPDATE users SET disabled_at = 1 WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a disabled maker's link: got %v", err)
+	}
+	if _, err := s.db.Exec(`UPDATE users SET disabled_at = NULL WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); err != nil {
+		t.Fatalf("enabled again: %v", err)
 	}
 }
 

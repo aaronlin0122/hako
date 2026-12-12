@@ -11,6 +11,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
+	"net/netip"
+	"slices"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -67,10 +69,13 @@ type Link struct {
 	LastDownloadAt *time.Time
 }
 
-// Password attempts allowed per link and address in attemptWindow.
+// Wrong passwords allowed in attemptWindow: per link and address (an IPv6
+// address by its /64, what one home or server gets), and per link from all
+// addresses together.
 const (
-	maxAttempts   = 5
-	attemptWindow = 10 * time.Minute
+	maxAttempts     = 5
+	maxLinkAttempts = 30
+	attemptWindow   = 10 * time.Minute
 )
 
 // Service stores share links.
@@ -82,6 +87,7 @@ type Service struct {
 	failures map[failureKey][]time.Time
 }
 
+// failureKey is a link and an address, or a link alone with ip "".
 type failureKey struct {
 	link int64
 	ip   string
@@ -149,9 +155,12 @@ func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 		created         int64
 		expires, revoke sql.NullInt64
 	)
-	err := s.db.QueryRowContext(ctx, `SELECT id, target_kind, target_id, password_hash, created_by, created_at,
-			expires_at, revoked_at
-		FROM share_links WHERE token_hash = ?`, secret.HashToken(token)).
+	// A link stops with its maker's account: deleted, it takes its links
+	// along; disabled, they wait until it is enabled again.
+	err := s.db.QueryRowContext(ctx, `SELECT l.id, l.target_kind, l.target_id, l.password_hash, l.created_by,
+			l.created_at, l.expires_at, l.revoked_at
+		FROM share_links l JOIN users u ON u.id = l.created_by
+		WHERE l.token_hash = ? AND u.disabled_at IS NULL`, secret.HashToken(token)).
 		Scan(&r.ID, &r.Target.Kind, &r.Target.ID, &pw, &r.CreatedBy, &created, &expires, &revoke)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInvalid
@@ -200,39 +209,79 @@ func (s *Service) Unlock(ctx context.Context, token, password, ip string) (strin
 	if !r.HasPassword {
 		return "", nil
 	}
-	key := failureKey{r.ID, ip}
-	if s.recentFailures(key) >= maxAttempts {
+	keys := []failureKey{{r.ID, addressKey(ip)}, {r.ID, ""}}
+	at, ok := s.reserve(keys)
+	if !ok {
 		return "", ErrTooManyAttempts
 	}
-	ok, err := secret.VerifyPassword(password, r.passwordHash)
+	ok, err = secret.VerifyPassword(password, r.passwordHash)
+	if err != nil || ok {
+		s.release(keys, at)
+	}
 	if err != nil {
 		return "", err
 	}
 	if !ok {
-		s.mu.Lock()
-		s.failures[key] = append(s.failures[key], s.now())
-		s.mu.Unlock()
 		return "", ErrWrongPassword
 	}
 	return grant(token, r.passwordHash), nil
 }
 
-func (s *Service) recentFailures(key failureKey) int {
+// addressKey is ip, or for IPv6 its /64.
+func addressKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil || a.Unmap().Is4() {
+		return ip
+	}
+	p, _ := a.Prefix(64)
+	return p.String()
+}
+
+// reserve counts a wrong password for each key before the password is
+// checked, so guesses sent together all count; release takes it back when
+// it was right. False when a key has had its share.
+func (s *Service) reserve(keys []failureKey) (time.Time, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cutoff := s.now().Add(-attemptWindow)
-	kept := s.failures[key][:0]
-	for _, t := range s.failures[key] {
-		if t.After(cutoff) {
-			kept = append(kept, t)
+	now := s.now()
+	cutoff := now.Add(-attemptWindow)
+	// Old failures go, from every key: an address that never comes back
+	// would otherwise stay for good.
+	for k, ts := range s.failures {
+		kept := slices.DeleteFunc(ts, func(t time.Time) bool { return !t.After(cutoff) })
+		if len(kept) == 0 {
+			delete(s.failures, k)
+		} else {
+			s.failures[k] = kept
 		}
 	}
-	if len(kept) == 0 {
-		delete(s.failures, key)
-	} else {
-		s.failures[key] = kept
+	for _, k := range keys {
+		limit := maxAttempts
+		if k.ip == "" {
+			limit = maxLinkAttempts
+		}
+		if len(s.failures[k]) >= limit {
+			return now, false
+		}
 	}
-	return len(kept)
+	for _, k := range keys {
+		s.failures[k] = append(s.failures[k], now)
+	}
+	return now, true
+}
+
+func (s *Service) release(keys []failureKey, at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, k := range keys {
+		ts := s.failures[k]
+		if i := slices.Index(ts, at); i >= 0 {
+			s.failures[k] = slices.Delete(ts, i, i+1)
+		}
+		if len(s.failures[k]) == 0 {
+			delete(s.failures, k)
+		}
+	}
 }
 
 // List returns the live links to t, or to anything when t is nil, newest

@@ -114,9 +114,11 @@ func (s *Service) confirmPassword(ctx context.Context, userID int64, password st
 		return err
 	}
 	keys := lockKeys(c, u.Username)
-	if err := s.checkLock(ctx, keys, c); err != nil {
+	done, err := s.checkLock(ctx, keys, c)
+	if err != nil {
 		return err
 	}
+	defer done()
 	if _, err := s.checkPassword(ctx, u.Username, password); err != nil {
 		if !errors.Is(err, ErrInvalidCredentials) {
 			return err

@@ -296,9 +296,11 @@ func (s *Service) LoginWithCode(ctx context.Context, challenge, code string, c C
 		return "", nil, err
 	}
 	keys := lockKeys(c, u.Username)
-	if err := s.checkLock(ctx, keys, c); err != nil {
+	done, err := s.checkLock(ctx, keys, c)
+	if err != nil {
 		return "", u, err
 	}
+	defer done()
 	ok, err := s.useCode(ctx, userID, code)
 	if err != nil {
 		return "", nil, err

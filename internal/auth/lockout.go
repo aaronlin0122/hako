@@ -202,19 +202,22 @@ func (s *Service) Unlock(ctx context.Context, kind, value string) error {
 }
 
 // checkLock returns a LockedError while keys are locked, for requests from
-// the internet.
-func (s *Service) checkLock(ctx context.Context, keys []lockKey, c Client) error {
+// the internet. Otherwise the check that follows has the keys to itself
+// until it calls done, after counting any failure.
+func (s *Service) checkLock(ctx context.Context, keys []lockKey, c Client) (done func(), err error) {
 	if !c.Limited {
-		return nil
+		return func() {}, nil
 	}
+	done = s.attempts.lock(keys)
 	until, err := s.lockedUntil(ctx, keys)
+	if err == nil && !until.IsZero() {
+		err = &LockedError{Until: until}
+	}
 	if err != nil {
-		return err
+		done()
+		return nil, err
 	}
-	if !until.IsZero() {
-		return &LockedError{Until: until}
-	}
-	return nil
+	return done, nil
 }
 
 // countFailure records a failure for requests from the internet, returning

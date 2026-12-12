@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 )
@@ -207,5 +208,45 @@ func TestForgetExpiredDropsSessionsPastTheirEnd(t *testing.T) {
 	*now = now.Add(8 * 24 * time.Hour)
 	if err := s.ForgetExpired(ctx); err != nil || count() != 0 {
 		t.Fatalf("expired session kept: %d %v", count(), err)
+	}
+}
+
+// TestLoginLockoutAtOnce sends a burst of guesses together: each sees the
+// failures counted before it, so the lock still comes after freeFailures.
+func TestLoginLockoutAtOnce(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	if _, err := s.Setup(ctx, "aaron", "Aaron", goodPassword); err != nil {
+		t.Fatal(err)
+	}
+	stranger := Client{IP: "203.0.113.9", Limited: true}
+	const burst = 12
+	errs := make(chan error, burst)
+	var wg sync.WaitGroup
+	for range burst {
+		wg.Go(func() {
+			_, _, err := login(s, ctx, "aaron", "wrong password!", stranger)
+			errs <- err
+		})
+	}
+	wg.Wait()
+	close(errs)
+	wrong := 0
+	for err := range errs {
+		var w *WrongPasswordError
+		var l *LockedError
+		switch {
+		case errors.As(err, &w):
+			wrong++
+		case !errors.As(err, &l):
+			t.Errorf("unexpected: %v", err)
+		}
+	}
+	var failures int
+	if err := s.db.QueryRow(`SELECT failures FROM login_failures WHERE key = 'user:aaron'`).Scan(&failures); err != nil {
+		t.Fatal(err)
+	}
+	if wrong != freeFailures-1 || failures != freeFailures {
+		t.Errorf("%d told how many are left, %d counted; want %d and %d", wrong, failures, freeFailures-1, freeFailures)
 	}
 }

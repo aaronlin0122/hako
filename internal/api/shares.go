@@ -238,7 +238,9 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		if _, err := s.sharedResource(ctx, l.Target.ID); err != nil && !currentUser(ctx).IsAdmin() {
+		// Any link is the admin's to stop, from where admin pages open.
+		admin := currentUser(ctx).IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()
+		if _, err := s.sharedResource(ctx, l.Target.ID); err != nil && !admin {
 			return nil, toHTTP(share.ErrLinkNotFound)
 		}
 		if err := s.deps.Shares.Revoke(ctx, in.ID); err != nil {

@@ -59,6 +59,16 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (*U
 	if err := checkPasswordStrength(password); err != nil {
 		return nil, err
 	}
+	// A link that is no good is refused before the costly hash, and again
+	// below, once it is about to be used up.
+	var live bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM password_resets
+		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?)`, secret.HashToken(token), s.now().Unix()).Scan(&live); err != nil {
+		return nil, err
+	}
+	if !live {
+		return nil, ErrResetInvalid
+	}
 	hash, err := secret.HashPassword(password)
 	if err != nil {
 		return nil, err

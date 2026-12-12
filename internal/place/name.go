@@ -32,8 +32,9 @@ func SafeName(s string) string {
 
 // reserved are the base names Windows keeps for devices.
 var reserved = func() map[string]bool {
-	m := map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true}
-	for _, d := range "0123456789" {
+	m := map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true, "CONIN$": true, "CONOUT$": true}
+	// Windows counts the superscript digits as digits here too.
+	for _, d := range "0123456789¹²³" {
 		m["COM"+string(d)] = true
 		m["LPT"+string(d)] = true
 	}

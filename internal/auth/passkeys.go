@@ -59,7 +59,8 @@ type ceremony struct {
 const (
 	ceremonyTTL = 5 * time.Minute
 	// Login ceremonies start before anyone is logged in, so their number is
-	// capped to keep a flood of requests from filling memory.
+	// capped to keep a flood of requests from filling memory; past it, a new
+	// one takes the oldest login's place.
 	maxCeremonies = 1000
 )
 
@@ -84,7 +85,18 @@ func (c *ceremonies) put(cer ceremony) (string, error) {
 		}
 	}
 	if len(c.open) >= maxCeremonies {
-		return "", ErrPasskeyBusy
+		// A flood of logins pushes out the oldest login, not everyone's:
+		// one started a moment ago still finishes.
+		oldest := ""
+		for k, v := range c.open {
+			if v.userID == 0 && (oldest == "" || v.expires.Before(c.open[oldest].expires)) {
+				oldest = k
+			}
+		}
+		if oldest == "" {
+			return "", ErrPasskeyBusy
+		}
+		delete(c.open, oldest)
 	}
 	c.open[token] = cer
 	return token, nil

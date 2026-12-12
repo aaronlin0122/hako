@@ -26,13 +26,25 @@ const (
 
 var b64 = base64.RawStdEncoding
 
+// argonSlots caps the hashes worked out at once: each takes argonMemoryKiB,
+// and a burst of logins or sign-ups from the internet must not run the
+// computer out of memory. The rest wait their turn.
+var argonSlots = make(chan struct{}, 4)
+
+// idKey is argon2.IDKey, waiting for a free slot.
+func idKey(pw, salt []byte, iters, mem uint32, threads uint8, keyLen uint32) []byte {
+	argonSlots <- struct{}{}
+	defer func() { <-argonSlots }()
+	return argon2.IDKey(pw, salt, iters, mem, threads, keyLen)
+}
+
 // HashPassword returns an encoded Argon2id hash in the PHC string format.
 func HashPassword(pw string) (string, error) {
 	salt := make([]byte, argonSaltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key := argon2.IDKey([]byte(pw), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+	key := idKey([]byte(pw), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemoryKiB, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
@@ -64,7 +76,7 @@ func VerifyPassword(pw, encoded string) (bool, error) {
 	if err != nil {
 		return false, errBadHash
 	}
-	got := argon2.IDKey([]byte(pw), salt, iters, mem, threads, uint32(len(want)))
+	got := idKey([]byte(pw), salt, iters, mem, threads, uint32(len(want)))
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 

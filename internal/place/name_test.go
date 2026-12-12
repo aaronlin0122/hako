@@ -12,6 +12,8 @@ func TestSafeName(t *testing.T) {
 		"Nul.tar.gz": "Nul_.tar.gz",
 		"COM1 .log":  "COM1 _.log",
 		"LPT9":       "LPT9_",
+		"com².txt":   "com²_.txt",
+		"CONOUT$":    "CONOUT$_",
 		"console":    "console",
 		"COM10.txt":  "COM10.txt",
 		"aux-1.txt":  "aux-1.txt",

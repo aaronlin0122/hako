@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/descope/virtualwebauthn"
 )
@@ -82,5 +83,28 @@ func TestPasskeyAddAndLogin(t *testing.T) {
 	}
 	if _, err := login(rp); !errors.Is(err, ErrPasskeyFailed) {
 		t.Fatalf("removed key: got %v", err)
+	}
+}
+
+// TestCeremoniesFull keeps taking logins once full, pushing out the oldest
+// login and never a registration.
+func TestCeremoniesFull(t *testing.T) {
+	var c ceremonies
+	soon := time.Now().Add(ceremonyTTL)
+	first, err := c.put(ceremony{userID: 7, expires: soon})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldest, _ := c.put(ceremony{expires: soon.Add(-time.Minute)})
+	for i := range maxCeremonies {
+		if _, err := c.put(ceremony{expires: soon.Add(time.Duration(i) * time.Millisecond)}); err != nil {
+			t.Fatalf("login %d: %v", i, err)
+		}
+	}
+	if _, ok := c.take(first); !ok {
+		t.Error("a registration was pushed out")
+	}
+	if _, ok := c.take(oldest); ok {
+		t.Error("the oldest login is still there")
 	}
 }
