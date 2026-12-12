@@ -16,6 +16,13 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(digits)}\u00a0${units[unit]}`;
 }
 
+const percentFmt = new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 0 });
+
+/** 0.125 → "13%": how far through something, in whole percents. */
+export function formatPercent(fraction: number): string {
+  return percentFmt.format(fraction);
+}
+
 const dateFmt = new Intl.DateTimeFormat(getLocale(), { month: 'long', day: 'numeric' });
 const dateTimeFmt = new Intl.DateTimeFormat(getLocale(), {
   month: 'long',

@@ -8,7 +8,8 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { FilePath } from '@/components/ui/file-path';
 import { Pills } from '@/components/ui/pills';
-import { formatBytes } from '@/lib/format';
+import { Facts } from '@/components/ui/facts';
+import { formatBytes, formatPercent } from '@/lib/format';
 import { useLast } from '@/lib/use-last';
 import { m } from '@/paraglide/messages';
 import { type Chapter, chapters } from './chapters';
@@ -77,6 +78,7 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
   };
 
   const body = useMemo(() => pages?.join('') ?? '', [pages]);
+  const read = Math.min(size, (pages?.length ?? 0) * PART_BYTES);
   const headings = useMemo(() => chapters(body), [body]);
 
   // The table of contents: opening it reads in the parts after this one
@@ -105,8 +107,43 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     b?.scrollIntoView({ block: 'center' });
   }, []);
 
-  // Where the text goes once it is shown: the chapter picked, or the place reading stopped.
   const box = useRef<HTMLDivElement>(null);
+
+  // Where the reader is: the chapter, and how far through the file.
+  const [where, setWhere] = useState<{ url: string; chapter: string | undefined; through: number }>();
+
+  // The place is kept as the character at the top, with the parts it is in.
+  const latest = useRef({ url, pages, whole: !hasNextPage, headings, body, through: 0 });
+  useEffect(() => {
+    latest.current = { url, pages, whole: !hasNextPage, headings, body, through: size > 0 ? read / size : 1 };
+  });
+  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const save = useCallback(() => {
+    clearTimeout(saving.current);
+    const el = box.current;
+    const { url, pages, whole, headings, body, through } = latest.current;
+    if (!el?.isConnected || !url || !pages) return;
+    const char = charAt(el);
+    const end = whole && el.scrollTop >= el.scrollHeight - el.clientHeight - 2;
+    // A text of a few screens, as a readme, needs no telling where in it one is.
+    const long = !whole || el.scrollHeight > 3 * el.clientHeight;
+    setWhere(
+      long
+        ? {
+            url,
+            chapter: headings.findLast((h) => h.at <= char)?.title,
+            // The parts read in are about that much of the file.
+            through: end ? 1 : body.length > 0 ? (char / body.length) * through : 0,
+          }
+        : undefined,
+    );
+    let parts = 0;
+    for (let len = 0; parts < pages.length && len <= char; parts++) len += pages[parts]!.length;
+    keepReadingPlace(url, char === 0 || end ? undefined : { char, parts: Math.max(1, parts) });
+  }, []);
+  useEffect(() => () => clearTimeout(saving.current), []);
+
+  // Where the text goes once it is shown: the chapter picked, or the place reading stopped.
   const goTo = useRef<Chapter>(undefined);
   const show = useCallback(
     (el: HTMLDivElement | null) => {
@@ -117,28 +154,13 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
       el.scrollTop = at === undefined ? 0 : top(el, at);
       // The keys (Page Down, space, arrows) scroll the text, not the page behind.
       el.focus({ preventScroll: true });
+      // Where it opened shows under the text once the page is drawn.
+      clearTimeout(saving.current);
+      saving.current = setTimeout(save, 300);
     },
-    [url],
+    [url, save],
   );
 
-  // The place is kept as the character at the top, with the parts it is in.
-  const latest = useRef({ url, pages, whole: !hasNextPage });
-  useEffect(() => {
-    latest.current = { url, pages, whole: !hasNextPage };
-  });
-  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const save = useCallback(() => {
-    clearTimeout(saving.current);
-    const el = box.current;
-    const { url, pages, whole } = latest.current;
-    if (!el?.isConnected || !url || !pages) return;
-    const char = charAt(el);
-    const end = whole && el.scrollTop >= el.scrollHeight - el.clientHeight - 2;
-    let parts = 0;
-    for (let len = 0; parts < pages.length && len <= char; parts++) len += pages[parts]!.length;
-    keepReadingPlace(url, char === 0 || end ? undefined : { char, parts: Math.max(1, parts) });
-  }, []);
-  useEffect(() => () => clearTimeout(saving.current), []);
   const onScroll = (el: HTMLDivElement) => {
     // The next part comes before the end of this one is reached.
     if (el.scrollHeight - el.clientHeight - el.scrollTop < 2 * el.clientHeight) more();
@@ -171,7 +193,6 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     goTo.current = chapter;
     if (url) setContents({ url, open: false });
   };
-  const read = Math.min(size, (pages?.length ?? 0) * PART_BYTES);
 
   // The reader picks the size of the text; the place in it holds.
   const [fontSize, setFontSize] = useState(textSize);
@@ -294,8 +315,17 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
                   onChange={(v) => url && setChoice({ url, traditional: v === 'traditional' })}
                 />
               )}
-              <span className="flex-1" />
-              <a href={url} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {/* A phone gives where the reader is a line of its own, over the buttons. */}
+              <span className="min-w-0 flex-1 truncate text-[13px] text-subtle-foreground tabular-nums max-sm:order-first max-sm:basis-full">
+                {where && where.url === url && !contentsOpen && (
+                  <Facts items={[formatPercent(where.through), where.chapter]} />
+                )}
+              </span>
+              <a
+                href={url}
+                download
+                className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ml-auto' })}
+              >
                 <Download />
                 {m.resource_download()}
               </a>
