@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import { invalidatePaths } from '@/api/queries';
+import { $api, errorMessage } from '@/api/client';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,6 +33,9 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
   const [items, setItems] = useState<Item[]>([]);
   const [dragging, setDragging] = useState(false);
   const [skipped, setSkipped] = useState(0);
+  // The room left when the files waiting to go need more than that.
+  const [overQuota, setOverQuota] = useState<string>();
+  const { data: mine } = $api.useQuery('get', '/resources/mine');
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
@@ -78,7 +82,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        update({ state: 'failed', error: err instanceof Error ? err.message : m.upload_failed() });
+        update({ state: 'failed', error: errorMessage(err) });
       })
       .finally(() => {
         busy.current = false;
@@ -91,6 +95,12 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
     const have = new Set(existing.map((f) => `${f.name.toLowerCase()}\0${f.size}`));
     const fresh = files.filter((f) => !have.has(`${f.name.toLowerCase()}\0${f.file.size}`));
     setSkipped(files.length - fresh.length);
+    const room = mine && mine.quotaBytes > 0 ? mine.quotaBytes - mine.usedBytes : Infinity;
+    const queued = items
+      .filter((it) => it.state === 'waiting' || it.state === 'sending')
+      .reduce((n, it) => n + it.file.size - it.sent, 0);
+    const wanted = fresh.reduce((n, f) => n + f.file.size, queued);
+    setOverQuota(wanted > room ? formatBytes(Math.max(0, room)) : undefined);
     const added = fresh.map((f): Item => ({ ...f, key: nextKey.current++, sent: 0, state: 'waiting' }));
     setItems((list) => [...list.filter((it) => it.state !== 'done'), ...added]);
   };
@@ -162,6 +172,11 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
           }}
         />
         <span className="text-[13px] text-subtle-foreground">{m.upload_resume_hint()}</span>
+        {overQuota && (
+          <span role="status" className="text-[13px] text-foreground">
+            {m.upload_over_quota({ size: overQuota })}
+          </span>
+        )}
         {skipped > 0 && (
           <span role="status" className="text-[13px] text-muted-foreground">
             {m.upload_skipped({ count: skipped })}

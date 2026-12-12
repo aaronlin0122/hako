@@ -4,7 +4,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { useTitle } from '@/components/ui/use-title';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
-import { $api, errorMessage, type ResourceDetail, type User } from '@/api/client';
+import { $api, errorMessage, failureMessage, type Failure, type ResourceDetail, type User } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -215,8 +215,12 @@ function CoverPicker({ id }: { id: number }) {
     mutationFn: async (file: File) => {
       const res = await fetch(`/api/resources/${id}/cover`, { method: 'PUT', body: file });
       if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { detail?: string };
-        throw new Error(body.detail ?? m.upload_failed_status({ status: res.status }));
+        const body = (await res.json().catch(() => ({}))) as Partial<Failure>;
+        throw new Error(
+          typeof body.code === 'string'
+            ? failureMessage({ code: body.code, params: body.params })
+            : m.upload_failed_status({ status: res.status }),
+        );
       }
     },
     onSuccess: () => invalidatePaths(queryClient, '/resources'),
@@ -239,7 +243,7 @@ function CoverPicker({ id }: { id: number }) {
       />
       {set.isError && (
         <span role="alert" className="text-[13px] text-destructive">
-          {set.error.message}
+          {errorMessage(set.error)}
         </span>
       )}
     </div>
