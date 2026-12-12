@@ -66,7 +66,7 @@ func TestManageWorks(t *testing.T) {
 		t.Fatal(err)
 	}
 	works, _ = f.svc.Works(ctx)
-	if works[0].Title != "葬送的芙莉莲" || works[0].CustomTitle {
+	if works[0].Title != "葬送的芙莉蓮" || works[0].CustomTitle {
 		t.Fatalf("title back from Bangumi: %+v", works[0])
 	}
 

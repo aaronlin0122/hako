@@ -44,7 +44,7 @@ func TestSearchSendsKeywordAndUserAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].ID != 400602 || got[0].Title() != "葬送的芙莉莲" || got[0].Episodes() != 28 {
+	if len(got) != 1 || got[0].ID != 400602 || got[0].Title() != "葬送的芙莉蓮" || got[0].Episodes() != 28 {
 		t.Fatalf("got %+v", got)
 	}
 }

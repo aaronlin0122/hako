@@ -47,12 +47,12 @@ func TestTextFromTMDB(t *testing.T) {
 	ep1 := filepath.Join(f.src, "Frieren - 01.mp4")
 	writeFile(t, ep1, "episode one")
 
-	// Without a key, Bangumi's text as it is.
+	// Without a key, Bangumi's text in Traditional characters.
 	p, err := f.svc.Preview(ctx, f.src, 400602, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Title != "葬送的芙莉莲" || p.Metadata != FromBangumiNoKey {
+	if p.Title != "葬送的芙莉蓮" || p.Metadata != FromBangumiNoKey {
 		t.Fatalf("no key: %q %q", p.Title, p.Metadata)
 	}
 

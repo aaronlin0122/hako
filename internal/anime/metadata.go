@@ -6,9 +6,12 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/aaronlin0122/hako/internal/bangumi"
+	"github.com/aaronlin0122/hako/internal/hant"
 	"github.com/aaronlin0122/hako/internal/tmdb"
 )
 
@@ -16,7 +19,8 @@ import (
 const (
 	// FromTMDB is Traditional Chinese written on TMDB.
 	FromTMDB = "tmdb"
-	// FromBangumi is Bangumi's text as it is: TMDB has none for the work.
+	// FromBangumi is Bangumi's text, its Chinese in Traditional characters:
+	// TMDB has none for the work.
 	FromBangumi = "bangumi"
 	// FromBangumiNoKey is Bangumi's text because no TMDB key is set.
 	FromBangumiNoKey = "bangumi_no_key"
@@ -45,10 +49,11 @@ type episodeText struct{ title, summary string }
 // Bangumi's text for the rest. known is the TMDB entry matched before, if
 // any; without it TMDB is searched.
 func (s *Service) metadata(ctx context.Context, subj *bangumi.Subject, eps []bangumi.Episode, known *tmdb.Match) metadata {
-	md := metadata{title: subj.Title(), summary: subj.Summary, episodes: map[float64]episodeText{}, from: FromBangumi}
+	md := metadata{title: subj.Title(), summary: traditional(subj.Summary), episodes: map[float64]episodeText{},
+		from: FromBangumi}
 	for i := range eps {
 		// Bangumi's episode summaries are mostly the Japanese of the official site.
-		md.episodes[eps[i].Ep] = episodeText{title: eps[i].Title(), summary: tmdb.Chinese(eps[i].Desc)}
+		md.episodes[eps[i].Ep] = episodeText{title: eps[i].Title(), summary: hant.Convert(tmdb.Chinese(eps[i].Desc))}
 	}
 	if !s.tmdb.Configured(ctx) {
 		md.from = FromBangumiNoKey
@@ -91,6 +96,20 @@ func (s *Service) metadata(ctx context.Context, subj *bangumi.Subject, eps []ban
 		md.episodes[n] = text
 	}
 	return md
+}
+
+// traditional writes Bangumi's Chinese in Traditional characters, line by
+// line: a summary often goes on with the Japanese original, which stays.
+func traditional(s string) string {
+	var b strings.Builder
+	for line := range strings.Lines(s) {
+		if strings.IndexFunc(line, func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana) }) >= 0 {
+			b.WriteString(line)
+		} else {
+			b.WriteString(hant.Convert(line))
+		}
+	}
+	return b.String()
 }
 
 // RefreshSoon has every work's text read again now, as after a TMDB key is

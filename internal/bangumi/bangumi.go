@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/hant"
 )
 
 // DefaultBaseURL is the public Bangumi API.
@@ -42,10 +43,10 @@ type Subject struct {
 	} `json:"images"`
 }
 
-// Title is the Chinese name when there is one.
+// Title is the Chinese name, in Traditional characters, when there is one.
 func (s *Subject) Title() string {
 	if s.NameCN != "" {
-		return s.NameCN
+		return hant.Convert(s.NameCN)
 	}
 	return s.Name
 }
@@ -71,10 +72,10 @@ type Episode struct {
 	Desc string `json:"desc"`
 }
 
-// Title is the Chinese name when there is one.
+// Title is the Chinese name, in Traditional characters, when there is one.
 func (e *Episode) Title() string {
 	if e.NameCN != "" {
-		return e.NameCN
+		return hant.Convert(e.NameCN)
 	}
 	return e.Name
 }
