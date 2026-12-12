@@ -1,3 +1,4 @@
+import { Facts } from '@/components/ui/facts';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
 import { useState, type ReactNode } from 'react';
@@ -36,8 +37,12 @@ export function PasskeySection() {
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="font-medium">{p.name}</span>
                 <span className="text-[13px] text-subtle-foreground">
-                  {m.passkey_added({ site: p.site, date: formatWhen(p.createdAt) })} ·{' '}
-                  {p.lastUsedAt ? m.passkey_last_used({ date: formatWhen(p.lastUsedAt) }) : m.passkey_never_used()}
+                  <Facts
+                    items={[
+                      m.passkey_added({ site: p.site, date: formatWhen(p.createdAt) }),
+                      p.lastUsedAt ? m.account_last_used({ date: formatWhen(p.lastUsedAt) }) : m.passkey_never_used(),
+                    ]}
+                  />
                 </span>
               </div>
               <Button

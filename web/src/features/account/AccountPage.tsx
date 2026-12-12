@@ -1,3 +1,4 @@
+import { Facts } from '@/components/ui/facts';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useTitle } from '@/components/ui/use-title';
 import { useNavigate, useRouter } from '@tanstack/react-router';
@@ -132,11 +133,13 @@ function Devices() {
                 )}
               </span>
               <span className="text-[13px] text-subtle-foreground">
-                {m.account_device_detail({
-                  ip: d.ip,
-                  lastSeen: formatWhen(d.lastSeenAt),
-                  since: formatWhen(d.createdAt),
-                })}
+                <Facts
+                  items={[
+                    d.ip,
+                    m.account_last_used({ date: formatWhen(d.lastSeenAt) }),
+                    m.account_signed_in({ date: formatWhen(d.createdAt) }),
+                  ]}
+                />
               </span>
             </div>
             {!d.current && (

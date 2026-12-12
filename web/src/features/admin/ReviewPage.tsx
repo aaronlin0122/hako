@@ -1,3 +1,4 @@
+import { Facts } from '@/components/ui/facts';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Card } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -73,8 +74,15 @@ function Pending({ r }: { r: ReviewItem }) {
           {r.title}
         </Link>
         <span className="text-[13px] text-subtle-foreground">
-          {r.creatorName} · {formatWhen(r.updatedAt)} · {categoryLabel(r.category)} ·{' '}
-          {m.resource_file_count({ count: r.fileCount })} · {formatBytes(r.sizeBytes)}
+          <Facts
+            items={[
+              r.creatorName,
+              formatWhen(r.updatedAt),
+              categoryLabel(r.category),
+              m.resource_file_count({ count: r.fileCount }),
+              formatBytes(r.sizeBytes),
+            ]}
+          />
         </span>
       </div>
       {r.note && <p className="rounded-md bg-muted px-3 py-2 text-muted-foreground">「{r.note}」</p>}
