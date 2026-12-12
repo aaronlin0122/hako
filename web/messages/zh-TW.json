@@ -180,6 +180,8 @@
   "anime_resolution_4k": "4K",
   "anime_watched": "已看完",
   "anime_recent": "最近新增",
+  "anime_row_back": "往前",
+  "anime_row_forward": "往後",
   "anime_continue_hide": "從繼續觀看移除",
   "anime_continue_hide_hint": "觀看紀錄會保留，再看這部時會回來",
   "anime_recent_new": "新 {count} 集",

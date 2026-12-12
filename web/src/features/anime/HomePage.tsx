@@ -6,6 +6,7 @@ import { m } from '@/paraglide/messages';
 import { watchState, type WatchState } from './progress';
 import { seasonLabel } from './season';
 import { WorkTile } from './WorkTile';
+import { Row } from './Row';
 import { ContinueCard, Hero } from './ContinueWatching';
 import { Pills } from '@/components/ui/pills';
 
@@ -53,29 +54,29 @@ export function HomePage({ user, show, onShow }: HomePageProps) {
     <main className={`${page} gap-12 pt-5 pb-24 md:pt-8`}>
       {first && <Hero item={first} />}
       {more.length > 0 && (
-        <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">{m.anime_continue()}</h2>
-          <div className="-mx-5 flex snap-x gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] md:mx-0 md:scroll-px-0 md:px-0">
-            {more.map((item) => (
-              <ContinueCard key={item.episode.id} item={item} />
-            ))}
-          </div>
-        </section>
+        <Row
+          title={m.anime_continue()}
+          className="-mx-5 flex snap-x gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] md:mx-0 md:scroll-px-0 md:px-0"
+        >
+          {more.map((item) => (
+            <ContinueCard key={item.episode.id} item={item} />
+          ))}
+        </Row>
       )}
       {data.recent.length > 0 && (
-        <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">{m.anime_recent()}</h2>
-          <div className="-mx-5 flex snap-x gap-3 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] sm:gap-5 md:mx-0 md:scroll-px-0 md:px-0">
-            {data.recent.map((r) => (
-              <WorkTile
-                key={r.work.id}
-                work={r.work}
-                badge={m.anime_recent_new({ count: r.newEpisodes })}
-                className="w-[30%] shrink-0 snap-start sm:w-[160px]"
-              />
-            ))}
-          </div>
-        </section>
+        <Row
+          title={m.anime_recent()}
+          className="-mx-5 flex snap-x gap-3 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] sm:gap-5 md:mx-0 md:scroll-px-0 md:px-0"
+        >
+          {data.recent.map((r) => (
+            <WorkTile
+              key={r.work.id}
+              work={r.work}
+              badge={m.anime_recent_new({ count: r.newEpisodes })}
+              className="w-[30%] shrink-0 snap-start sm:w-[160px]"
+            />
+          ))}
+        </Row>
       )}
       {latest && (
         <Shelf title={seasonLabel(latest.key)} count={latest.works.length}>
