@@ -87,12 +87,12 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		Status   string
 		CanShare bool
 		Files    []struct {
-			ID    int64
-			Name  string
-			Image bool
+			ID      int64
+			Name    string
+			Preview string
 		}
 	}](t, viewer.do("GET", base, nil))
-	if detail.Status != "published" || detail.CanShare || len(detail.Files) != 3 || detail.Files[1].Image || !detail.Files[2].Image {
+	if detail.Status != "published" || detail.CanShare || len(detail.Files) != 3 || detail.Files[1].Preview != "text" || detail.Files[2].Preview != "image" {
 		t.Fatalf("viewer detail: %+v", detail)
 	}
 	fileURL := fmt.Sprintf("%s/files/%d", base, detail.Files[1].ID) // b.txt, 卷一/第1章.txt, 畫/01.png
@@ -110,19 +110,19 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	if err != nil || len(zr.File) != 3 || zr.File[1].Name != "卷一/第1章.txt" {
 		t.Fatalf("zip: %v %+v", err, zr)
 	}
-	// A picture shows in the page; anything else is still saved.
+	// A picture or text shows in the page, uncounted; anything else is still saved.
 	w = viewer.do("GET", fmt.Sprintf("%s/files/%d?view=true", base, detail.Files[2].ID), nil)
 	expect(t, w, http.StatusOK)
 	if w.Header().Get("Content-Type") != "image/png" || w.Header().Get("Content-Disposition") != "" {
 		t.Fatalf("view picture: %q %q", w.Header().Get("Content-Type"), w.Header().Get("Content-Disposition"))
 	}
 	w = viewer.do("GET", fileURL+"?view=true", nil)
-	if w.Header().Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") {
-		t.Fatalf("view text: %q %q", w.Header().Get("Content-Type"), w.Header().Get("Content-Disposition"))
+	if w.Header().Get("Content-Type") != "text/plain" || w.Body.String() != "hello world" {
+		t.Fatalf("view text: %q %q", w.Header().Get("Content-Type"), w.Body.String())
 	}
-	// The resumed range and the picture shown did not count; the ZIP and the text saved did.
-	if got := decode[struct{ Downloads int }](t, viewer.do("GET", base, nil)).Downloads; got != 2 {
-		t.Fatalf("downloads = %d, want 2", got)
+	// The resumed range and what was shown did not count; the ZIP did.
+	if got := decode[struct{ Downloads int }](t, viewer.do("GET", base, nil)).Downloads; got != 1 {
+		t.Fatalf("downloads = %d, want 1", got)
 	}
 
 	// Share with a password; the link needs no account.

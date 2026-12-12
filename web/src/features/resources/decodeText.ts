@@ -1,0 +1,39 @@
+// The most used characters, in both Traditional and Simplified forms, with
+// Chinese punctuation. Text read in the wrong legacy encoding turns into
+// rare characters and kana, so the reading with more of these is the right one.
+const common = new Set(
+  '的一是不了在人有我他這这個个們们中來来上大為为和國国地到以說说時时要就出會会可也你對对生能而子那得於于著着下自之年過过' +
+    '發发後后作裡里用道行所然家種种事成方多經经麼么去法學学如都同現现當当沒没動动面起看定天分還还進进好小部其些主樣样理心' +
+    '她本前開开但因只從从想實实日者意無无力它與与長长把機机十民第公此已工使情明性知全三又關关點点正外將将兩两高間间由問问' +
+    '很最重並并物手應应向頭头文體体美相見见被利什二等或新己身果加月話话合回代內内信表化老給给位次度門门任常先海通教兒儿原' +
+    '聲声提立及比解水名真處处走各入幾几口認认條条平氣气題题活更別别打女變变四神總总何電电數数安少才結结反受目太量再感做' +
+    '接必場场件管直指克許许至形便空決决展馬马五眼書书非則则聽听白卻却光放強强即像難难且思王完設设色路記记品住告類类求程' +
+    '邊边死張张該该交萬万取拉望覺觉領领共確确傳传師师觀观清今切讓让識识候帶带笑飛飞風风步改收根造言每車车親亲快辦办往元' +
+    '始怎呢存未遠远叫台單单影具字愛爱流連连深算百需價价花城石離离請请似線线火斷断滿满支視视越容照須须九寫写稱称包片乎早' +
+    '除找吧阿圖图念六引首另周較较語语落青隨随選选紅红響响雖虽半節节土某黑七興兴孩站留講讲終终答緊紧黃黄絕绝奇母依群故按' +
+    '河江害雙双客舉举殺杀父密低朝友止細细願愿千男錢钱破熱热助倒坐船臉脸刻樂乐否剛刚久錯错晚試试，。、「」『』！？：；…',
+);
+
+function score(text: string): number {
+  let hits = 0;
+  for (const ch of text) if (common.has(ch)) hits++;
+  return hits;
+}
+
+/**
+ * Reads a text file's bytes, which may stop partway through a character:
+ * UTF-8 or UTF-16 when they fit, otherwise Big5 or GBK, whichever reads as
+ * more ordinary Chinese.
+ */
+export function decodeText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  try {
+    // stream: a character cut off at the end is held back, not an error.
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: true });
+  } catch {
+    const big5 = new TextDecoder('big5').decode(bytes);
+    const gbk = new TextDecoder('gbk').decode(bytes);
+    return score(gbk) > score(big5) ? gbk : big5;
+  }
+}

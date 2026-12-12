@@ -45,11 +45,12 @@ type ResourceFile struct {
 	Name    string    `json:"name" doc:"Path inside the resource, '/'-separated"`
 	Size    int64     `json:"size"`
 	AddedAt time.Time `json:"addedAt"`
-	Image   bool      `json:"image" doc:"A picture the page can show, fetched with view=true"`
+	Preview string    `json:"preview" enum:"none,image,text" doc:"How the page can show it, fetched with view=true"`
 }
 
 func toResourceFile(f *resources.File) *ResourceFile {
-	return &ResourceFile{ID: f.ID, Name: f.Name, Size: f.Size, AddedAt: f.AddedAt, Image: resources.ImageType(f.Name) != ""}
+	preview, _ := resources.PreviewOf(f.Name)
+	return &ResourceFile{ID: f.ID, Name: f.Name, Size: f.Size, AddedAt: f.AddedAt, Preview: string(preview)}
 }
 
 // ResourceDetail is a resource with its files and what the viewer may do.
@@ -170,7 +171,7 @@ type resourceFileInput struct {
 type fileDownloadInput struct {
 	ID     int64 `path:"id"`
 	FileID int64 `path:"fileId"`
-	View   bool  `query:"view" doc:"Show an image in the page instead of saving it; other files are still saved"`
+	View   bool  `query:"view" doc:"Send a picture or text file for the page to show; other files are still saved"`
 }
 
 // streamInput takes a request body that may be far larger than memory: it
@@ -519,15 +520,16 @@ func (s *server) registerResources() {
 	})
 }
 
-// downloadFile saves one file of r, or with view shows it in the page when
-// it is an image a browser draws: never SVG or HTML, which could run script.
+// downloadFile saves one file of r, or with view sends a picture or text
+// file for the page to show (resources.PreviewOf), which is not counted as
+// a download.
 func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view bool) (*huma.StreamResponse, error) {
 	path, f, err := s.deps.Resources.FilePath(ctx, r, fileID)
 	if err != nil {
 		return nil, toHTTP(err)
 	}
 	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
-	if t := resources.ImageType(name); view && t != "" {
+	if preview, t := resources.PreviewOf(name); view && preview != resources.PreviewNone {
 		return serveFile(path, t, "private, max-age=3600"), nil
 	}
 	inner := serveFile(path, "application/octet-stream", "private, no-cache")

@@ -325,7 +325,7 @@ func (s *Service) coverFromPictures(ctx context.Context, r *Resource) {
 		return
 	}
 	for _, f := range files {
-		if ImageType(f.Name) == "" || f.Size > maxCoverBytes {
+		if p, _ := PreviewOf(f.Name); p != PreviewImage || f.Size > maxCoverBytes {
 			continue
 		}
 		file, err := os.Open(abs(root, r.folder+"/"+f.Name))

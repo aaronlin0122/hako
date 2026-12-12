@@ -12,7 +12,7 @@ import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from '@/features/resources/categories';
 import { m } from '@/paraglide/messages';
 import { FilePath } from '@/components/ui/file-path';
-import { ImageViewer } from '@/features/resources/ImageViewer';
+import { FileName, useFilePreview } from '@/features/resources/FilePreview';
 
 /** Friends' uploads waiting for the admin, and the decisions just made. */
 export function ReviewPage() {
@@ -67,9 +67,8 @@ function Pending({ r }: { r: ReviewItem }) {
   const approve = $api.useMutation('post', '/admin/reviews/{id}/approve', after);
   const reject = $api.useMutation('post', '/admin/reviews/{id}/reject', after);
   const error = approve.error ?? reject.error;
-  const images = r.files.filter((f) => f.image);
-  const [viewing, setViewing] = useState<number>();
   const fileURL = (f: ResourceFile) => `/api/resources/${r.id}/files/${f.id}`;
+  const preview = useFilePreview(r.files, fileURL);
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border p-5">
@@ -96,25 +95,18 @@ function Pending({ r }: { r: ReviewItem }) {
           <ul className="flex flex-col pt-2">
             {r.files.map((f) => (
               <li key={f.id} className="flex gap-4 py-1 text-[13px]">
-                {f.image ? (
-                  <button
-                    type="button"
-                    onClick={() => setViewing(images.indexOf(f))}
-                    aria-label={m.resource_view_image({ name: f.name })}
-                    className="min-w-0 flex-1 cursor-pointer text-left break-all hover:underline"
-                  >
-                    <FilePath name={f.name} />
-                  </button>
-                ) : (
+                {f.preview === 'none' ? (
                   <a href={fileURL(f)} download className="min-w-0 flex-1 break-all hover:underline">
                     <FilePath name={f.name} />
                   </a>
+                ) : (
+                  <FileName file={f} onOpen={preview.open} className="min-w-0 flex-1 break-all" />
                 )}
                 <span className="text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
               </li>
             ))}
           </ul>
-          <ImageViewer images={images} index={viewing} onIndex={setViewing} href={fileURL} />
+          {preview.viewers}
         </CollapsibleContent>
       </Collapsible>
       {rejecting ? (

@@ -1,0 +1,24 @@
+import { describe, expect, test } from 'vite-plus/test';
+import { decodeText } from './decodeText';
+
+const bytes = (...b: number[]) => Uint8Array.from(b);
+// 「這是測試的文字。」 in Big5, and 「这是测试的文字。」 in GBK.
+const big5 = bytes(0xb3, 0x6f, 0xac, 0x4f, 0xb4, 0xfa, 0xb8, 0xd5, 0xaa, 0xba, 0xa4, 0xe5, 0xa6, 0x72, 0xa1, 0x43);
+const gbk = bytes(0xd5, 0xe2, 0xca, 0xc7, 0xb2, 0xe2, 0xca, 0xd4, 0xb5, 0xc4, 0xce, 0xc4, 0xd7, 0xd6, 0xa1, 0xa3);
+
+describe('decodeText', () => {
+  test('reads UTF-8, even cut off inside a character', () => {
+    const utf8 = new TextEncoder().encode('第一章　開始');
+    expect(decodeText(utf8)).toBe('第一章　開始');
+    expect(decodeText(utf8.slice(0, -1))).toBe('第一章　開');
+  });
+
+  test('tells Big5 from GBK', () => {
+    expect(decodeText(big5)).toBe('這是測試的文字。');
+    expect(decodeText(gbk)).toBe('这是测试的文字。');
+  });
+
+  test('follows a UTF-16 byte order mark', () => {
+    expect(decodeText(bytes(0xff, 0xfe, 0x2c, 0x7b))).toBe('第');
+  });
+});
