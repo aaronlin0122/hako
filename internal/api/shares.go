@@ -107,6 +107,7 @@ type shareFileInput struct {
 type openShareOutput struct {
 	Body struct {
 		Locked    bool            `json:"locked" doc:"A password is needed first"`
+		R18       bool            `json:"r18" doc:"The resource is marked R18: the page asks the visitor to confirm they are an adult before showing it. False while locked"`
 		ExpiresAt *time.Time      `json:"expiresAt,omitempty"`
 		Resource  *SharedResource `json:"resource,omitempty" doc:"Absent while locked"`
 	}
@@ -279,7 +280,7 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		out.Body.ExpiresAt = l.ExpiresAt
+		out.Body.ExpiresAt, out.Body.R18 = l.ExpiresAt, r.R18
 		out.Body.Resource = &SharedResource{
 			Title: r.Title, Category: string(r.Category), Description: r.Description, HasCover: r.HasCover,
 			SizeBytes: r.SizeBytes, CreatorName: r.CreatorName, PublishedAt: r.PublishedAt, Files: toResourceFiles(r.Files),

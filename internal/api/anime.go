@@ -2,11 +2,15 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/anime"
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/auth"
 )
 
@@ -21,12 +25,13 @@ type WorkCard struct {
 	ImageVersion int64  `json:"imageVersion" doc:"Changes when the poster or backdrop does; image URLs carry it as v"`
 	Available    int    `json:"available" doc:"Episodes with a file"`
 	Total        int    `json:"total" doc:"Episodes Bangumi lists"`
+	R18          bool   `json:"r18"`
 }
 
 func toWorkCard(c anime.WorkCard) WorkCard {
 	return WorkCard{
 		ID: c.ID, Title: c.Title, AirDate: c.AirDate, Season: c.Season, HasPoster: c.HasPoster, HasBackdrop: c.HasBackdrop,
-		ImageVersion: c.ImagesAt, Available: c.Available, Total: c.Total,
+		ImageVersion: c.ImagesAt, Available: c.Available, Total: c.Total, R18: c.R18,
 	}
 }
 
@@ -162,15 +167,53 @@ type watchedInput struct {
 }
 
 // Job is a background job's state.
-// requireWatcher lets through users who may watch anime.
+// requireWatcher lets through users who may watch anime. A work marked
+// R18, or one of its episodes, is not found for those who may not see it.
 func (s *server) requireWatcher(ctx huma.Context, next func(huma.Context)) {
 	s.requireUser(ctx, func(ctx huma.Context) {
-		if u := currentUser(ctx.Context()); u == nil || !u.Can(auth.KindAnime, auth.AccessView) {
+		u := currentUser(ctx.Context())
+		if u == nil || !u.Can(auth.KindAnime, auth.AccessView) {
 			s.writeErr(ctx, errCannotWatch)
 			return
 		}
+		if !u.SeesR18() {
+			if err := s.hideR18(ctx); err != nil {
+				s.writeErr(ctx, err)
+				return
+			}
+		}
 		next(ctx)
 	})
+}
+
+// hideR18 refuses, as not found, a request for a work marked R18 or one of
+// its episodes.
+func (s *server) hideR18(ctx huma.Context) *apperr.Error {
+	path := ctx.Operation().Path
+	work := strings.HasPrefix(path, "/anime/works/{id}")
+	if !work && !strings.HasPrefix(path, "/anime/episodes/{id}") {
+		return nil
+	}
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		return nil // huma refuses it
+	}
+	var r18 bool
+	if work {
+		r18, err = s.deps.Anime.R18(ctx.Context(), id, 0)
+	} else {
+		r18, err = s.deps.Anime.R18(ctx.Context(), 0, id)
+	}
+	switch {
+	case err != nil:
+		slog.Error("check R18", "err", err)
+		return apperr.ErrInternal
+	case r18 && work:
+		return anime.ErrWorkNotFound
+	case r18:
+		return anime.ErrEpisodeNotFound
+	}
+	return nil
 }
 
 func (s *server) registerAnime() {
@@ -185,7 +228,7 @@ func (s *server) registerAnime() {
 		Tags:        tags,
 		Middlewares: watcher,
 	}, func(ctx context.Context, _ *struct{}) (*homeOutput, error) {
-		h, err := s.deps.Anime.Home(ctx, currentUser(ctx).ID)
+		h, err := s.deps.Anime.Home(ctx, currentUser(ctx).ID, currentUser(ctx).SeesR18())
 		if err != nil {
 			return nil, toHTTP(err)
 		}
@@ -219,7 +262,7 @@ func (s *server) registerAnime() {
 		Tags:        tags,
 		Middlewares: watcher,
 	}, func(ctx context.Context, _ *struct{}) (*historyOutput, error) {
-		items, err := s.deps.Anime.History(ctx, currentUser(ctx).ID)
+		items, err := s.deps.Anime.History(ctx, currentUser(ctx).ID, currentUser(ctx).SeesR18())
 		if err != nil {
 			return nil, toHTTP(err)
 		}

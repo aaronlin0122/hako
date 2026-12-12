@@ -329,7 +329,7 @@ func TestImportThenWatch(t *testing.T) {
 		t.Errorf("re-import work: %d %q", p.WorkID, p.Folder)
 	}
 
-	home, err := f.svc.Home(ctx, f.user)
+	home, err := f.svc.Home(ctx, f.user, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestImportThenWatch(t *testing.T) {
 		INSERT INTO episodes (work_id, number, path, added_at) VALUES (99, 1, '舊作/01.mp4', 0)`); err != nil {
 		t.Fatal(err)
 	}
-	if home, _ = f.svc.Home(ctx, f.user); len(home.Recent) != 1 || home.Recent[0].Work.ID != workID ||
+	if home, _ = f.svc.Home(ctx, f.user, false); len(home.Recent) != 1 || home.Recent[0].Work.ID != workID ||
 		home.Recent[0].NewEpisodes != 2 {
 		t.Fatalf("recent: %+v", home.Recent)
 	}
@@ -355,7 +355,7 @@ func TestImportThenWatch(t *testing.T) {
 		time.Now().Unix()); err != nil {
 		t.Fatal(err)
 	}
-	if home, _ = f.svc.Home(ctx, f.user); len(home.Recent) != 2 {
+	if home, _ = f.svc.Home(ctx, f.user, false); len(home.Recent) != 2 {
 		t.Fatalf("recent with every work airing: %+v", home.Recent)
 	}
 	if _, err := f.db.Exec(`DELETE FROM works WHERE id = 99`); err != nil {
@@ -389,7 +389,7 @@ func TestImportThenWatch(t *testing.T) {
 	if err := f.svc.SaveProgress(ctx, f.user, ep1ID, 700, 1440); err != nil {
 		t.Fatal(err)
 	}
-	home, _ = f.svc.Home(ctx, f.user)
+	home, _ = f.svc.Home(ctx, f.user, false)
 	if len(home.Continue) != 1 || home.Continue[0].Episode.ID != ep1ID || home.Continue[0].Position != 700 {
 		t.Fatalf("continue after half: %+v", home.Continue)
 	}
@@ -416,7 +416,7 @@ func TestImportThenWatch(t *testing.T) {
 	if err := f.svc.SaveProgress(ctx, f.user, ep1ID, 1400, 1440); err != nil {
 		t.Fatal(err)
 	}
-	home, _ = f.svc.Home(ctx, f.user)
+	home, _ = f.svc.Home(ctx, f.user, false)
 	if len(home.Continue) != 1 || home.Continue[0].Episode.ID != ep2ID {
 		t.Fatalf("continue after finishing: %+v", home.Continue)
 	}
@@ -432,7 +432,7 @@ func TestImportThenWatch(t *testing.T) {
 	if err := f.svc.HideFromContinue(ctx, f.user, workID); err != nil {
 		t.Fatal(err)
 	}
-	if home, _ = f.svc.Home(ctx, f.user); len(home.Continue) != 0 {
+	if home, _ = f.svc.Home(ctx, f.user, false); len(home.Continue) != 0 {
 		t.Fatalf("continue after hiding: %+v", home.Continue)
 	}
 	if w, _ = f.svc.Work(ctx, workID, f.user); !w.Episodes[0].Finished {
@@ -440,7 +440,7 @@ func TestImportThenWatch(t *testing.T) {
 	}
 	time.Sleep(2 * time.Millisecond)
 	_ = f.svc.SaveProgress(ctx, f.user, ep2ID, 10, 1440)
-	if home, _ = f.svc.Home(ctx, f.user); len(home.Continue) != 1 || home.Continue[0].Episode.ID != ep2ID {
+	if home, _ = f.svc.Home(ctx, f.user, false); len(home.Continue) != 1 || home.Continue[0].Episode.ID != ep2ID {
 		t.Fatalf("continue after watching again: %+v", home.Continue)
 	}
 	if err := f.svc.HideFromContinue(ctx, f.user, 12345); !errors.Is(err, ErrWorkNotFound) {
@@ -450,19 +450,19 @@ func TestImportThenWatch(t *testing.T) {
 	// Finished the last episode with a file: nothing to continue.
 	time.Sleep(2 * time.Millisecond)
 	_ = f.svc.SaveProgress(ctx, f.user, ep2ID, 1440, 1440)
-	home, _ = f.svc.Home(ctx, f.user)
+	home, _ = f.svc.Home(ctx, f.user, false)
 	if len(home.Continue) != 0 {
 		t.Fatalf("continue after the last episode: %+v", home.Continue)
 	}
 	if sw := home.Shelves[0].Works[0]; sw.Watched != sw.Available {
 		t.Fatalf("shelf after every episode with a file: %+v", sw)
 	}
-	if h, err := f.svc.History(ctx, f.user); err != nil || len(h) != 2 || h[0].Episode.ID != ep2ID ||
+	if h, err := f.svc.History(ctx, f.user, false); err != nil || len(h) != 2 || h[0].Episode.ID != ep2ID ||
 		!h[0].Finished || h[0].Work.ID != workID || h[0].Work.Title == "" || h[1].Episode.ID != ep1ID ||
 		h[0].At < h[1].At {
 		t.Fatalf("history: %+v %v", h, err)
 	}
-	if h, err := f.svc.History(ctx, f.user+1); err != nil || len(h) != 0 {
+	if h, err := f.svc.History(ctx, f.user+1, false); err != nil || len(h) != 0 {
 		t.Fatalf("someone else's history: %+v %v", h, err)
 	}
 
@@ -482,10 +482,10 @@ func TestImportThenWatch(t *testing.T) {
 	if !w.Episodes[0].Finished || !w.Episodes[1].Finished || w.Episodes[2].Finished {
 		t.Fatalf("after marking through episode 2: %+v", w.Episodes)
 	}
-	if home, _ = f.svc.Home(ctx, f.user); len(home.Continue) != 0 {
+	if home, _ = f.svc.Home(ctx, f.user, false); len(home.Continue) != 0 {
 		t.Fatalf("continue after marking through the last episode: %+v", home.Continue)
 	}
-	if h, _ := f.svc.History(ctx, f.user); len(h) != 1 || h[0].Episode.ID != ep2ID {
+	if h, _ := f.svc.History(ctx, f.user, false); len(h) != 1 || h[0].Episode.ID != ep2ID {
 		t.Fatalf("history after marking through episode 2: %+v", h)
 	}
 	// An episode whose file was taken out is not offered again.
@@ -496,7 +496,7 @@ func TestImportThenWatch(t *testing.T) {
 	if _, err := f.db.Exec(`UPDATE episodes SET path = NULL WHERE id = ?`, ep2ID); err != nil {
 		t.Fatal(err)
 	}
-	if h, _ := f.svc.History(ctx, f.user); len(h) != 0 {
+	if h, _ := f.svc.History(ctx, f.user, false); len(h) != 0 {
 		t.Fatalf("history without the file: %+v", h)
 	}
 	if _, err := f.db.Exec(`UPDATE episodes SET path = ? WHERE id = ?`, ep2Path, ep2ID); err != nil {

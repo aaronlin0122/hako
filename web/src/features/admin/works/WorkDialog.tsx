@@ -30,6 +30,7 @@ export function WorkDialog({ work: w, onClose }: WorkDialogProps) {
             <div className="flex flex-col gap-6">
               <p className="text-[13px] text-subtle-foreground">{m.works_folder({ folder: w.folder })}</p>
               <Rename work={w} />
+              <R18 work={w} />
               <Actions work={w} onImages={() => setImages(true)} />
               <div className="flex justify-end border-t border-border-soft pt-5">
                 <Button variant="destructive" onClick={() => setRemoving(true)}>
@@ -80,6 +81,33 @@ function Rename({ work: w }: { work: AdminWork }) {
         {rename.isSuccess && <span className="self-center text-[13px] text-subtle-foreground">{m.works_saved()}</span>}
       </div>
     </form>
+  );
+}
+
+function R18({ work: w }: { work: AdminWork }) {
+  const refresh = useRefreshLists();
+  const [r18, setR18] = useState(w.r18);
+  const mark = $api.useMutation('put', '/admin/anime/works/{id}/r18', {
+    onSuccess: refresh,
+    onError: () => setR18(w.r18),
+  });
+  return (
+    <div className="flex flex-col gap-1">
+      <Label className="cursor-pointer gap-2.5 font-normal">
+        <Checkbox
+          checked={r18}
+          disabled={mark.isPending}
+          onCheckedChange={(next) => {
+            setR18(next);
+            mark.mutate({ params: { path: { id: w.id } }, body: { r18: next } });
+          }}
+        />
+        {m.resource_r18()}
+      </Label>
+      <p className="pl-[26px] text-[13px] text-subtle-foreground">
+        {mark.error ? errorMessage(mark.error) : m.resource_r18_hint()}
+      </p>
+    </div>
   );
 }
 

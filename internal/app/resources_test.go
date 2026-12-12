@@ -19,7 +19,7 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	viewer := inviteFriend(t, h, admin, "ken", false)
 
 	// Friends upload only with permission.
-	fields := map[string]any{"title": "好書", "category": "book", "description": "說明", "note": "請收"}
+	fields := map[string]any{"title": "好書", "category": "book", "description": "說明", "note": "請收", "r18": false}
 	expect(t, friend.do("POST", "/api/resources", fields), http.StatusForbidden)
 	users := decode[[]struct {
 		ID       int64

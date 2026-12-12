@@ -14,6 +14,8 @@ import { m } from '@/paraglide/messages';
 import { EpisodeMenu } from './EpisodeMenu';
 import { ImagesDialog } from './ImagesDialog';
 import { Poster } from './Poster';
+import { R18Image } from '@/components/ui/r18-image';
+import { useBlurR18 } from '@/features/auth/blur';
 import { episodeSummary, watchedFraction } from './progress';
 import { seasonLabel } from './season';
 import { Summary } from './Summary';
@@ -40,13 +42,21 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
   const nextAt = work.next ? work.episodes.findIndex((e) => e.id === work.next?.id) : -1;
   const [range, setRange] = useState(() => Math.max(0, Math.floor(nextAt / RANGE)));
   const shown = ranges.length > 1 ? work.episodes.slice(range * RANGE, (range + 1) * RANGE) : work.episodes;
-  const poster = { workId: work.id, title: work.title, hasPoster: work.hasPoster, version: work.imageVersion };
+  const blur = useBlurR18(work.r18);
+  const poster = {
+    workId: work.id,
+    title: work.title,
+    hasPoster: work.hasPoster,
+    version: work.imageVersion,
+    r18: work.r18,
+  };
 
   return (
     <div className="relative isolate">
       <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[300px] overflow-hidden md:h-[440px]">
         {work.hasBackdrop ? (
-          <img
+          <R18Image
+            blur={blur}
             src={`/api/anime/works/${work.id}/backdrop?v=${work.imageVersion}`}
             alt=""
             className="size-full object-cover"
@@ -160,6 +170,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                 first={e.id === first?.id}
                 current={e.id === work.next?.id && work.resume}
                 params={params(e)}
+                blur={blur}
               />
             ))}
           </div>
@@ -198,9 +209,11 @@ type EpisodeCardProps = {
   first: boolean;
   current: boolean;
   params: { workId: number; episodeId: number };
+  /** Whether its still is blurred, the work marked R18. */
+  blur: boolean;
 };
 
-function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
+function EpisodeCard({ episode: e, first, current, params, blur }: EpisodeCardProps) {
   const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
   const airs = upcomingDay(e.airDate);
   const info = e.available
@@ -227,7 +240,13 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
         )}
       >
         {e.thumbnail ? (
-          <img src={`/api/anime/episodes/${e.id}/thumbnail`} alt="" loading="lazy" className="size-full object-cover" />
+          <R18Image
+            blur={blur}
+            src={`/api/anime/episodes/${e.id}/thumbnail`}
+            alt=""
+            loading="lazy"
+            className="size-full object-cover"
+          />
         ) : (
           <span className="grid size-full place-items-center text-[34px] font-bold text-subtle-foreground tabular-nums">
             {number}

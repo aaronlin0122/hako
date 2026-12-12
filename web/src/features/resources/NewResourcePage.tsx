@@ -24,7 +24,7 @@ export function NewResourcePage({ user }: { user: User }) {
         {full && <p role="status">{m.upload_quota_full()}</p>}
       </div>
       <ResourceForm
-        initial={{ title: '', category: 'software', description: '', note: '' }}
+        initial={{ title: '', category: 'software', description: '', note: '', r18: false }}
         withNote={!admin}
         submitLabel={m.new_resource_next()}
         pendingLabel={m.common_creating()}

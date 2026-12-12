@@ -294,7 +294,7 @@ func TestImportFolder(t *testing.T) {
 	if w, _ = f.s.List(ctx, f.viewer, "", "相簿", SortNewest); len(w.Resources) != 1 || w.Resources[0].MatchedFile != "" {
 		t.Fatalf("search by title: %+v", w)
 	}
-	if found, err := f.s.Search(ctx, "01.flac", 5); err != nil || len(found) != 1 {
+	if found, err := f.s.Search(ctx, "01.flac", 5, false); err != nil || len(found) != 1 {
 		t.Fatalf("quick search by file name: %+v %v", found, err)
 	}
 }
@@ -422,11 +422,11 @@ func TestSearchPutsTitlesFirst(t *testing.T) {
 	}
 	publish("01 精選", "a.flac")
 	publish("原聲帶", "01.flac")
-	got, err := f.s.Search(ctx, "01", 1)
+	got, err := f.s.Search(ctx, "01", 1, false)
 	if err != nil || len(got) != 1 || got[0].Title != "01 精選" {
 		t.Fatalf("limit 1: %+v %v", got, err)
 	}
-	got, err = f.s.Search(ctx, "01", 8)
+	got, err = f.s.Search(ctx, "01", 8, false)
 	if err != nil || len(got) != 2 || got[0].Title != "01 精選" || got[1].MatchedFile != "01.flac" {
 		t.Fatalf("limit 8: %+v %v", got, err)
 	}

@@ -16,7 +16,7 @@ import { PasskeySection } from './PasskeySection';
 import { TwoFactorSection } from './TwoFactorSection';
 import { m } from '@/paraglide/messages';
 import { forgetRecentHits } from '@/features/search/recent';
-import { canUse } from '@/features/auth/guard';
+import { canUse, seesR18 } from '@/features/auth/guard';
 import { WatchHistory } from '@/features/anime/WatchHistory';
 
 /** The viewer's own account: what they watched lately, name, devices, password, passkeys and two-step verification. */
@@ -36,6 +36,7 @@ export function AccountPage({ user }: { user: User }) {
       {canUse(user, 'anime') && <WatchHistory />}
       <DisplayName current={user.displayName} />
       <Theme />
+      {seesR18(user) && <BlurR18 blur={user.blurR18} />}
       <DevicesSection />
       <ChangePassword />
       <PasskeySection />
@@ -90,6 +91,36 @@ function Theme() {
           setThemeChoice(c);
         }}
       />
+    </section>
+  );
+}
+
+/** Whether covers of what is marked R18 show blurred until pointed at or tapped. */
+function BlurR18({ blur }: { blur: boolean }) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const save = $api.useMutation('put', '/auth/blur-r18', {
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: meQuery.queryKey });
+      await router.invalidate();
+    },
+  });
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold">{m.account_r18()}</h2>
+        <p className="text-subtle-foreground">{m.account_r18_intro()}</p>
+      </div>
+      <Pills
+        label={m.account_r18()}
+        options={[
+          { value: 'blur', label: m.account_r18_blur() },
+          { value: 'clear', label: m.account_r18_clear() },
+        ]}
+        value={(save.isPending ? save.variables.body.blur : blur) ? 'blur' : 'clear'}
+        onChange={(v) => save.mutate({ body: { blur: v === 'blur' } })}
+      />
+      {save.error && <p className="text-[13px] text-destructive">{errorMessage(save.error)}</p>}
     </section>
   );
 }

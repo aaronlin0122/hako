@@ -1,10 +1,24 @@
 import type { Category } from '@/api/client';
 
-/** A search result: a work or a resource, as the list shows it. */
+/** A search result: a work or a resource, as the list shows it; those kept before R18 was marked are not. */
 export type Hit =
-  | { kind: 'work'; id: number; title: string; sub: string; poster: { hasPoster: boolean; version: number } }
+  | {
+      kind: 'work';
+      id: number;
+      title: string;
+      sub: string;
+      poster: { hasPoster: boolean; version: number; r18?: boolean };
+    }
   // Results kept before the cover was shown have neither cover nor category.
-  | { kind: 'resource'; id: number; title: string; sub: string; cover?: string | undefined; category?: Category };
+  | {
+      kind: 'resource';
+      id: number;
+      title: string;
+      sub: string;
+      cover?: string | undefined;
+      category?: Category;
+      r18?: boolean;
+    };
 
 const KEY = 'hako.search.recent';
 const CATEGORIES: Category[] = ['software', 'book', 'music', 'other'];

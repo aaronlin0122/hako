@@ -37,7 +37,7 @@ func (s *server) registerSearch() {
 		out.Body.Works = []WorkCard{}
 		u := currentUser(ctx)
 		if q != "" && u.Can(auth.KindAnime, auth.AccessView) {
-			works, err := s.deps.Anime.Find(ctx, q, searchLimit)
+			works, err := s.deps.Anime.Find(ctx, q, searchLimit, u.SeesR18())
 			if err != nil {
 				return nil, toHTTP(err)
 			}
@@ -47,7 +47,7 @@ func (s *server) registerSearch() {
 		}
 		out.Body.Resources = []ResourceCard{}
 		if q != "" && u.Can(auth.KindResources, auth.AccessView) {
-			list, err := s.deps.Resources.Search(ctx, q, searchLimit)
+			list, err := s.deps.Resources.Search(ctx, q, searchLimit, u.SeesR18())
 			if err != nil {
 				return nil, toHTTP(err)
 			}

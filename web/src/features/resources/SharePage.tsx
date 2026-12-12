@@ -17,6 +17,7 @@ export function SharePage({ token }: { token: string }) {
   const share = $api.useQuery('get', '/s/{token}', { params: { path: { token } } });
   useTitle(share.data?.resource?.title);
   const base = `/api/s/${encodeURIComponent(token)}`;
+  const [adult, setAdult] = useState(false);
 
   if (share.isPending) return <Shell>{null}</Shell>;
   if (share.isError) {
@@ -28,12 +29,15 @@ export function SharePage({ token }: { token: string }) {
   }
   const r = share.data.resource;
   if (share.data.locked || !r) return <Unlock token={token} />;
+  if (share.data.r18 && !adult) return <AgeCheck onConfirm={() => setAdult(true)} />;
   return (
     <Shell>
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
         <Cover
           src={r.hasCover ? `${base}/cover` : undefined}
           category={r.category}
+          // Shown to one who said they are an adult.
+          r18={false}
           className="rounded-2xl shadow-card"
         />
         <div className="flex flex-col gap-6">
@@ -74,6 +78,17 @@ function Shell({ children }: { children: ReactNode }) {
       <Logo />
       {children}
     </main>
+  );
+}
+
+/** Before what is marked R18, the visitor says they are an adult. */
+function AgeCheck({ onConfirm }: { onConfirm: () => void }) {
+  return (
+    <AuthLayout title={m.share_r18_title()} intro={m.share_r18_intro()}>
+      <Button className="h-11" onClick={onConfirm}>
+        {m.share_r18_confirm()}
+      </Button>
+    </AuthLayout>
   );
 }
 

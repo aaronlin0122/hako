@@ -143,7 +143,8 @@ func (s *Service) workByID(ctx context.Context, id int64) (*workRow, error) {
 // saveWork creates or updates the work for a Bangumi subject with its
 // episode list and text. An existing work keeps its folder, so files stay
 // where they are; title only renames it on the site, and "" keeps the one
-// it has. custom marks a title the admin typed, which refreshes keep.
+// it has. custom marks a title the admin typed, which refreshes keep. A new
+// work is R18 as Bangumi marks it; after that only the admin changes it.
 func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []bangumi.Episode, md metadata, title string, custom bool) (int64, error) {
 	now := time.Now().Unix()
 	var tmdbKind string
@@ -173,10 +174,10 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO works
 			(bangumi_id, title, original_title, summary, air_date, total_episodes, folder, created_at, updated_at,
-			 tmdb_kind, tmdb_id, tmdb_season, custom_title, refreshed_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 tmdb_kind, tmdb_id, tmdb_season, custom_title, refreshed_at, r18)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			subj.ID, title, subj.Name, md.summary, subj.Date, subj.Episodes(), folder, now, now,
-			tmdbKind, tmdbID, tmdbSeason, custom, now)
+			tmdbKind, tmdbID, tmdbSeason, custom, now, subj.NSFW)
 		if err != nil {
 			return 0, err
 		}

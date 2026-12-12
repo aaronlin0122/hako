@@ -9,6 +9,8 @@ import { Progress } from '@/components/ui/progress';
 import { formatClock, formatEpisode, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { Poster } from './Poster';
+import { R18Image } from '@/components/ui/r18-image';
+import { useBlurR18 } from '@/features/auth/blur';
 import { watchedFraction } from './progress';
 import { historyQuery } from '@/features/account/queries';
 
@@ -49,6 +51,7 @@ export function WatchHistory() {
 
 function HistoryRow({ item }: { item: HistoryItem }) {
   const { work, episode } = item;
+  const blur = useBlurR18(work.r18);
   return (
     <Link
       to="/watch/$workId/$episodeId"
@@ -57,7 +60,8 @@ function HistoryRow({ item }: { item: HistoryItem }) {
     >
       <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-muted sm:w-28">
         {episode.thumbnail ? (
-          <img
+          <R18Image
+            blur={blur}
             src={`/api/anime/episodes/${episode.id}/thumbnail`}
             alt=""
             loading="lazy"
@@ -70,6 +74,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
               title=""
               hasPoster={work.hasPoster}
               version={work.imageVersion}
+              r18={work.r18}
               className="h-full rounded-none"
             />
           </div>

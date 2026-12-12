@@ -29,6 +29,7 @@ type WorkCard struct {
 	// Available counts episodes with a file; Total is Bangumi's count.
 	Available int
 	Total     int
+	R18       bool
 }
 
 // Shelf is the works of one broadcast season.
@@ -124,21 +125,25 @@ type WorkDetail struct {
 }
 
 const cardColumns = `w.id, w.title, w.air_date, w.has_poster, w.backdrop_file != '', w.images_at, w.total_episodes,
-	(SELECT COUNT(*) FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL)`
+	(SELECT COUNT(*) FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL), w.r18`
+
+// shown keeps works marked R18 out unless the first parameter, whether the
+// user may see them, is true.
+const shown = `(? OR w.r18 = 0)`
 
 func scanCard(s interface{ Scan(...any) error }) (WorkCard, error) {
 	var c WorkCard
-	err := s.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.HasBackdrop, &c.ImagesAt, &c.Total, &c.Available)
+	err := s.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.HasBackdrop, &c.ImagesAt, &c.Total, &c.Available, &c.R18)
 	c.Season = season(c.AirDate)
 	return c, err
 }
 
 // Home lists where userID left off and every work with at least one file,
-// grouped by broadcast season.
-func (s *Service) Home(ctx context.Context, userID int64) (*Home, error) {
+// grouped by broadcast season; works marked R18 only if r18.
+func (s *Service) Home(ctx context.Context, userID int64, r18 bool) (*Home, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+` FROM works w
-		WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL)
-		ORDER BY w.air_date DESC, w.title`)
+		WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL) AND `+shown+`
+		ORDER BY w.air_date DESC, w.title`, r18)
 	if err != nil {
 		return nil, err
 	}
@@ -215,11 +220,12 @@ func (s *Service) watchedByWork(ctx context.Context, userID int64) (map[int64]in
 }
 
 // Find finds up to limit works with a file whose title or original title
-// contains q, as textfold compares them, the newest first.
-func (s *Service) Find(ctx context.Context, q string, limit int) ([]WorkCard, error) {
+// contains q, as textfold compares them, the newest first; works marked R18
+// only if r18.
+func (s *Service) Find(ctx context.Context, q string, limit int, r18 bool) ([]WorkCard, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT w.original_title, `+cardColumns+` FROM works w
-		WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL)
-		ORDER BY w.air_date DESC, w.title`)
+		WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL) AND `+shown+`
+		ORDER BY w.air_date DESC, w.title`, r18)
 	if err != nil {
 		return nil, err
 	}
@@ -302,8 +308,10 @@ func (s *Service) recent(ctx context.Context, cards map[int64]WorkCard) ([]Recen
 		if err := rows.Scan(&id, &r.NewEpisodes); err != nil {
 			return nil, err
 		}
-		r.Work = cards[id]
-		out = append(out, r)
+		var ok bool
+		if r.Work, ok = cards[id]; ok {
+			out = append(out, r)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -413,19 +421,19 @@ type HistoryItem struct {
 const historyMax = 30
 
 // History lists the episodes userID watched lately that can still be
-// played, the latest first. An episode marked watched by hand counts as of
+// played, the latest first, of works marked R18 only if r18. An episode marked watched by hand counts as of
 // when it was marked; marked together with the ones before it, it stands
 // for them all, as they were seen elsewhere.
-func (s *Service) History(ctx context.Context, userID int64) ([]HistoryItem, error) {
+func (s *Service) History(ctx context.Context, userID int64, r18 bool) ([]HistoryItem, error) {
 	// MarkWatched stamps the episodes before the one marked a millisecond
 	// earlier than it, all at the same time.
 	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+`, e.id, e.number, e.title, `+hasThumbnail+`,
 		p.position_seconds, p.duration_seconds, p.finished, p.updated_at FROM watch_progress p
 		JOIN episodes e ON e.id = p.episode_id JOIN works w ON w.id = e.work_id
-		WHERE p.user_id = ? AND e.path IS NOT NULL AND NOT EXISTS (SELECT 1 FROM watch_progress q
+		WHERE p.user_id = ? AND e.path IS NOT NULL AND `+shown+` AND NOT EXISTS (SELECT 1 FROM watch_progress q
 			JOIN episodes later ON later.id = q.episode_id WHERE q.user_id = p.user_id
 			AND later.work_id = e.work_id AND later.number > e.number AND q.updated_at IN (p.updated_at, p.updated_at + 1))
-		ORDER BY p.updated_at DESC, e.number DESC LIMIT ?`, userID, historyMax)
+		ORDER BY p.updated_at DESC, e.number DESC LIMIT ?`, userID, r18, historyMax)
 	if err != nil {
 		return nil, err
 	}
@@ -435,7 +443,7 @@ func (s *Service) History(ctx context.Context, userID int64) ([]HistoryItem, err
 		var h HistoryItem
 		c := &h.Work
 		if err := rows.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.HasBackdrop, &c.ImagesAt, &c.Total,
-			&c.Available, &h.Episode.ID, &h.Episode.Number, &h.Episode.Title, &h.Episode.Thumbnail,
+			&c.Available, &c.R18, &h.Episode.ID, &h.Episode.Number, &h.Episode.Title, &h.Episode.Thumbnail,
 			&h.Position, &h.Duration, &h.Finished, &h.At); err != nil {
 			return nil, err
 		}
@@ -465,7 +473,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 	row := s.db.QueryRowContext(ctx, `SELECT `+cardColumns+`, w.original_title, w.summary
 		FROM works w WHERE w.id = ?`, id)
 	err := row.Scan(&d.ID, &d.Title, &d.AirDate, &d.HasPoster, &d.HasBackdrop, &d.ImagesAt, &d.Total, &d.Available,
-		&d.OriginalTitle, &d.Summary)
+		&d.R18, &d.OriginalTitle, &d.Summary)
 	d.Season = season(d.AirDate)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrWorkNotFound
@@ -542,6 +550,23 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 		}
 	}
 	return &d, nil
+}
+
+// R18 reports whether a work is marked R18, by its id or, if workID is 0,
+// by one of its episodes'.
+func (s *Service) R18(ctx context.Context, workID, episodeID int64) (bool, error) {
+	var r18 bool
+	var err error
+	if workID != 0 {
+		err = s.db.QueryRowContext(ctx, `SELECT r18 FROM works WHERE id = ?`, workID).Scan(&r18)
+	} else {
+		err = s.db.QueryRowContext(ctx, `SELECT w.r18 FROM episodes e JOIN works w ON w.id = e.work_id
+			WHERE e.id = ?`, episodeID).Scan(&r18)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return r18, err
 }
 
 // EpisodeOf gives the title of an episode's work and its number, e.g. "3"

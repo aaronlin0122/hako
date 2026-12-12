@@ -176,7 +176,7 @@ function ReadingShelf({ books }: { books: { r: ResourceCard; file: number; throu
               search={{ read: file }}
               className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card transition-colors hover:bg-accent"
             >
-              <CoverThumb src={coverURL(r)} category={r.category} className="size-12 rounded-lg" />
+              <CoverThumb src={coverURL(r)} category={r.category} r18={r.r18} className="size-12 rounded-lg" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="line-clamp-2 font-medium">{r.title}</span>
                 {through !== undefined && (
@@ -204,6 +204,7 @@ function ResourceTile({ resource: r, isNew }: { resource: ResourceCard; isNew: b
       <Cover
         src={coverURL(r)}
         category={r.category}
+        r18={r.r18}
         className="m-3 mr-0 w-24 shrink-0 rounded-md sm:m-0 sm:w-auto sm:rounded-none"
       />
       <div className="flex min-w-0 flex-col gap-1 p-3 sm:p-4">

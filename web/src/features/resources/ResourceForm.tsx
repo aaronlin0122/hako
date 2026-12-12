@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { errorMessage, type Category } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { TextField } from '@/components/ui/text-field';
@@ -8,7 +10,7 @@ import { Pills } from '@/components/ui/pills';
 import { categories } from './categories';
 import { m } from '@/paraglide/messages';
 
-export type ResourceFields = { title: string; category: Category; description: string; note: string };
+export type ResourceFields = { title: string; category: Category; description: string; note: string; r18: boolean };
 
 type ResourceFormProps = {
   initial: ResourceFields;
@@ -20,7 +22,7 @@ type ResourceFormProps = {
   onCancel?: () => void;
 };
 
-/** Name, category, description and the note to the admin. */
+/** Name, category, description, whether it is R18, and the note to the admin. */
 export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onSubmit, onCancel }: ResourceFormProps) {
   const [fields, setFields] = useState(initial);
   const [error, setError] = useState<string>();
@@ -72,6 +74,13 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
           className="field-sizing-fixed"
         />
       </Field>
+      <div className="flex flex-col gap-1">
+        <Label className="cursor-pointer gap-2.5 font-normal">
+          <Checkbox checked={fields.r18} onCheckedChange={(r18) => set({ r18 })} />
+          {m.resource_r18()}
+        </Label>
+        <p className="pl-[26px] text-[13px] text-subtle-foreground">{m.resource_r18_hint()}</p>
+      </div>
       {withNote && (
         <TextField
           label={m.resource_note()}

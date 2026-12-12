@@ -45,9 +45,9 @@ func TestInbox(t *testing.T) {
 	if !decode[struct{ InLibrary bool }](t, w).InLibrary {
 		t.Fatal("preview does not say it is in the library")
 	}
-	start := map[string]any{"source": e.Source, "mode": "link", "title": "新工具", "category": "software", "description": ""}
+	start := map[string]any{"source": e.Source, "mode": "link", "title": "新工具", "category": "software", "description": "", "r18": false}
 	expect(t, admin.do("POST", "/api/admin/resources/import", start), http.StatusUnprocessableEntity)
-	whole := map[string]any{"source": filepath.Join(lib.Root, "軟體"), "mode": "move", "title": "全部", "category": "other", "description": ""}
+	whole := map[string]any{"source": filepath.Join(lib.Root, "軟體"), "mode": "move", "title": "全部", "category": "other", "description": "", "r18": false}
 	expect(t, admin.do("POST", "/api/admin/resources/import", whole), http.StatusUnprocessableEntity)
 
 	expect(t, admin.do("PUT", "/api/admin/inbox/skipped", map[string]any{"path": "軟體/nothing", "skipped": true}), http.StatusNotFound)

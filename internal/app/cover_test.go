@@ -17,7 +17,7 @@ import (
 func TestResourceCoverSizes(t *testing.T) {
 	h := newHandler(t, nil)
 	admin := setupAdmin(t, h)
-	w := admin.do("POST", "/api/resources", map[string]any{"title": "封面", "category": "book", "description": "", "note": ""})
+	w := admin.do("POST", "/api/resources", map[string]any{"title": "封面", "category": "book", "description": "", "note": "", "r18": false})
 	expect(t, w, http.StatusCreated)
 	base := fmt.Sprintf("/api/resources/%d/cover", decode[struct{ ID int64 }](t, w).ID)
 	expect(t, admin.do("GET", base, nil), http.StatusNotFound)

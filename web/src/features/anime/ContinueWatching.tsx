@@ -8,6 +8,8 @@ import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { m } from '@/paraglide/messages';
 import { Poster } from './Poster';
+import { R18Image } from '@/components/ui/r18-image';
+import { useBlurR18 } from '@/features/auth/blur';
 import { continueLabel, watchedFraction } from './progress';
 
 // What the home page offers to go on with: the latest episode large, the
@@ -24,13 +26,14 @@ function heroImage(item: ContinueItem): string | undefined {
 export function Hero({ item }: { item: ContinueItem }) {
   const watch = { workId: item.work.id, episodeId: item.episode.id };
   const image = heroImage(item);
+  const blur = useBlurR18(item.work.r18);
   return (
     <section
       aria-label={m.anime_continue()}
       className="relative isolate -mx-5 overflow-hidden bg-player-bg text-player-fg md:mx-0 md:rounded-2xl"
     >
       {image ? (
-        <img src={image} alt="" className="absolute inset-0 -z-10 size-full object-cover opacity-70" />
+        <R18Image blur={blur} src={image} alt="" className="absolute inset-0 -z-10 size-full object-cover opacity-70" />
       ) : (
         <div aria-hidden className="absolute inset-0 -z-10 scale-125 opacity-70 blur-3xl saturate-150">
           <Poster
@@ -38,6 +41,7 @@ export function Hero({ item }: { item: ContinueItem }) {
             title=""
             hasPoster={item.work.hasPoster}
             version={item.work.imageVersion}
+            r18={item.work.r18}
             className="size-full rounded-none"
           />
         </div>
@@ -50,6 +54,7 @@ export function Hero({ item }: { item: ContinueItem }) {
           title={item.work.title}
           hasPoster={item.work.hasPoster}
           version={item.work.imageVersion}
+          r18={item.work.r18}
           className="hidden w-[150px] shrink-0 shadow-lift lg:block"
         />
         <div className="flex max-w-[620px] flex-col gap-3">
@@ -149,6 +154,7 @@ export function ContinueCard({ item }: { item: ContinueItem }) {
 }
 
 function ContinueLink({ item, image }: { item: ContinueItem; image: string | undefined }) {
+  const blur = useBlurR18(item.work.r18);
   return (
     <Link
       to="/watch/$workId/$episodeId"
@@ -157,7 +163,8 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
     >
       <div className="relative aspect-video overflow-hidden rounded-xl bg-muted shadow-card">
         {image ? (
-          <img
+          <R18Image
+            blur={blur}
             src={image}
             alt=""
             loading="lazy"
@@ -172,6 +179,7 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
                 title=""
                 hasPoster={item.work.hasPoster}
                 version={item.work.imageVersion}
+                r18={item.work.r18}
                 className="size-full rounded-none"
               />
             </div>
@@ -180,6 +188,7 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
               title={item.work.title}
               hasPoster={item.work.hasPoster}
               version={item.work.imageVersion}
+              r18={item.work.r18}
               className="h-[84%] shadow-card"
             />
           </div>

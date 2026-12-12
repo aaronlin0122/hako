@@ -83,9 +83,9 @@ func (s *Service) insert(ctx context.Context, userID int64, d Details, status St
 		published = sql.NullInt64{Int64: now, Valid: true}
 	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO resources
-		(title, category, description, status, folder, created_by, note, created_at, updated_at, published_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		d.Title, d.Category, d.Description, status, placeholder, userID, d.Note, now, now, published)
+		(title, category, description, status, folder, created_by, note, created_at, updated_at, published_at, r18)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		d.Title, d.Category, d.Description, status, placeholder, userID, d.Note, now, now, published, d.R18)
 	if err != nil {
 		return 0, err
 	}
@@ -128,7 +128,7 @@ func (s *Service) Update(ctx context.Context, u *auth.User, id int64, d Details)
 		}
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE resources SET title = ?, category = ?, description = ?, note = ?,
-		updated_at = ? WHERE id = ?`, d.Title, d.Category, d.Description, d.Note, s.now().Unix(), id); err != nil {
+		r18 = ?, updated_at = ? WHERE id = ?`, d.Title, d.Category, d.Description, d.Note, d.R18, s.now().Unix(), id); err != nil {
 		return nil, err
 	}
 	return s.byID(ctx, id)

@@ -19,15 +19,15 @@ type Wall struct {
 	MyPending int
 }
 
-// List returns published resources in category (all when empty), in
+// List returns published resources the viewer may see in category (all when empty), in
 // sort's order, and with q those whose title, description or a file's name
 // contains it, as textfold compares them: by title or description first.
 func (s *Service) List(ctx context.Context, u *auth.User, category Category, q string, sort Sort) (*Wall, error) {
 	if !u.Can(auth.KindResources, auth.AccessView) {
 		return nil, ErrCannotUse
 	}
-	where := `WHERE r.status = 'published'`
-	var args []any
+	where := `WHERE r.status = 'published' AND ` + shown
+	args := []any{u.SeesR18()}
 	if category != "" {
 		where += ` AND r.category = ?`
 		args = append(args, category)
@@ -44,7 +44,8 @@ func (s *Service) List(ctx context.Context, u *auth.User, category Category, q s
 		return nil, err
 	}
 	w := &Wall{Resources: list, Counts: map[Category]int{}}
-	rows, err := s.db.QueryContext(ctx, `SELECT category, COUNT(*) FROM resources WHERE status = 'published' GROUP BY category`)
+	rows, err := s.db.QueryContext(ctx, `SELECT category, COUNT(*) FROM resources r
+		WHERE status = 'published' AND `+shown+` GROUP BY category`, u.SeesR18())
 	if err != nil {
 		return nil, err
 	}
@@ -69,9 +70,9 @@ func (s *Service) List(ctx context.Context, u *auth.User, category Category, q s
 
 // Search finds up to limit published resources whose title, description
 // or a file name contains q, newest first, those named for it before those
-// holding a file named for it.
-func (s *Service) Search(ctx context.Context, q string, limit int) ([]Resource, error) {
-	list, err := s.query(ctx, `WHERE r.status = 'published' ORDER BY r.published_at DESC, r.id DESC`)
+// holding a file named for it; those marked R18 only if r18.
+func (s *Service) Search(ctx context.Context, q string, limit int, r18 bool) ([]Resource, error) {
+	list, err := s.query(ctx, `WHERE r.status = 'published' AND `+shown+` ORDER BY r.published_at DESC, r.id DESC`, r18)
 	if err != nil {
 		return nil, err
 	}

@@ -14,6 +14,7 @@ type User struct {
 	DisplayName string      `json:"displayName"`
 	Role        string      `json:"role" enum:"admin,friend"`
 	Permissions Permissions `json:"permissions" doc:"What a friend may do; the admin may do everything whatever these say"`
+	BlurR18     bool        `json:"blurR18" doc:"The user blurs the covers of what is marked R18 until they point at or tap one"`
 	Disabled    bool        `json:"disabled"`
 	CreatedAt   time.Time   `json:"createdAt"`
 	LastLoginAt *time.Time  `json:"lastLoginAt,omitempty"`
@@ -26,6 +27,7 @@ func toUser(u *auth.User) User {
 		DisplayName: u.DisplayName,
 		Role:        u.Role,
 		Permissions: toPermissions(u.Permissions),
+		BlurR18:     u.BlurR18,
 		Disabled:    u.Disabled,
 		CreatedAt:   u.CreatedAt,
 		LastLoginAt: u.LastLoginAt,

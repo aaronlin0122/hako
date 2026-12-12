@@ -176,6 +176,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/anime/works/{id}/r18': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mark a work R18 or not */
+    put: operations['setWorkR18'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/anime/works/{id}/refresh': {
     parameters: {
       query?: never;
@@ -1176,6 +1193,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/auth/blur-r18': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Choose whether covers of what is marked R18 are blurred */
+    put: operations['setBlurR18'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/auth/display-name': {
     parameters: {
       query?: never;
@@ -1998,6 +2032,8 @@ export interface components {
        * @description Devices currently logged in
        */
       activeSessions: number;
+      /** @description The user blurs the covers of what is marked R18 until they point at or tap one */
+      blurR18: boolean;
       /** Format: date-time */
       createdAt: string;
       disabled: boolean;
@@ -2044,6 +2080,8 @@ export interface components {
        */
       missing: number;
       originalTitle: string;
+      /** @description Hidden from those who may not see R18 */
+      r18: boolean;
       /** Format: int64 */
       sizeBytes: number;
       title: string;
@@ -2179,6 +2217,9 @@ export interface components {
       originalTitle: string;
       platform: string;
       title: string;
+    };
+    BlurR18InputBody: {
+      blur: boolean;
     };
     Browse: {
       entries: components['schemas']['BrowseEntry'][];
@@ -2730,6 +2771,8 @@ export interface components {
       expiresAt?: string;
       /** @description A password is needed first */
       locked: boolean;
+      /** @description The resource is marked R18: the page asks the visitor to confirm they are an adult before showing it. False while locked */
+      r18: boolean;
       /** @description Absent while locked */
       resource?: components['schemas']['SharedResource'];
     };
@@ -3080,6 +3123,7 @@ export interface components {
       note: string;
       /** Format: date-time */
       publishedAt?: string;
+      r18: boolean;
       rejectReason: string;
       /** Format: date-time */
       reviewedAt?: string;
@@ -3120,6 +3164,7 @@ export interface components {
       note: string;
       /** Format: date-time */
       publishedAt?: string;
+      r18: boolean;
       rejectReason: string;
       /** Format: date-time */
       reviewedAt?: string;
@@ -3137,6 +3182,8 @@ export interface components {
       description: string;
       /** @description Shown to the admin when reviewing */
       note: string;
+      /** @description Hidden from those who may not see R18 */
+      r18: boolean;
       title: string;
     };
     ResourceFile: {
@@ -3162,6 +3209,8 @@ export interface components {
       mode: 'link' | 'copy' | 'move';
       /** @description Shown to the admin when reviewing */
       note: string;
+      /** @description Hidden from those who may not see R18 */
+      r18: boolean;
       /** @description A file or folder on this computer */
       source: string;
       title: string;
@@ -3235,6 +3284,7 @@ export interface components {
       note: string;
       /** Format: date-time */
       publishedAt?: string;
+      r18: boolean;
       rejectReason: string;
       /** Format: date-time */
       reviewedAt?: string;
@@ -3344,6 +3394,7 @@ export interface components {
        * @description Changes when the poster or backdrop does; image URLs carry it as v
        */
       imageVersion: number;
+      r18: boolean;
       /** @description Broadcast season by its first month, e.g. 2023-10; empty if unknown */
       season: string;
       /** @description The user has begun at least one of its episodes */
@@ -3492,6 +3543,8 @@ export interface components {
       url: string;
     };
     User: {
+      /** @description The user blurs the covers of what is marked R18 until they point at or tap one */
+      blurR18: boolean;
       /** Format: date-time */
       createdAt: string;
       disabled: boolean;
@@ -3545,6 +3598,7 @@ export interface components {
        * @description Changes when the poster or backdrop does; image URLs carry it as v
        */
       imageVersion: number;
+      r18: boolean;
       /** @description Broadcast season by its first month, e.g. 2023-10; empty if unknown */
       season: string;
       title: string;
@@ -3575,6 +3629,7 @@ export interface components {
       /** @description The episode the play button starts */
       next?: components['schemas']['EpisodeRef'];
       originalTitle: string;
+      r18: boolean;
       /** @description True when the user has watched some of the work */
       resume: boolean;
       /** @description Broadcast season by its first month, e.g. 2023-10; empty if unknown */
@@ -3599,6 +3654,9 @@ export interface components {
       poster: string;
       /** @description Best rated first; empty without a TMDB key or match */
       posters: components['schemas']['TMDBImage'][];
+    };
+    WorkR18InputBody: {
+      r18: boolean;
     };
   };
   responses: never;
@@ -3980,6 +4038,39 @@ export interface operations {
         content: {
           'application/json': components['schemas']['WorkImages'];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setWorkR18: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkR18InputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {
@@ -6017,6 +6108,37 @@ export interface operations {
         content: {
           'image/jpeg': unknown;
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setBlurR18: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BlurR18InputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

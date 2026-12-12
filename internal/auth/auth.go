@@ -39,6 +39,9 @@ type User struct {
 	DisplayName string
 	Role        string
 	Permissions
+	// BlurR18 is the user's choice to blur the covers of what is marked
+	// R18 until they point at or tap one.
+	BlurR18     bool
 	Disabled    bool
 	CreatedAt   time.Time
 	LastLoginAt *time.Time
@@ -443,7 +446,7 @@ func insertUser(ctx context.Context, tx *sql.Tx, username, displayName, hash, ro
 }
 
 const userSelect = `SELECT u.id, u.username, u.display_name, u.role, u.anime_access, u.resources_access, u.can_r18,
-	u.can_upload, u.upload_quota_bytes, u.disabled_at, u.created_at, u.last_login_at`
+	u.can_upload, u.upload_quota_bytes, u.blur_r18, u.disabled_at, u.created_at, u.last_login_at`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -454,7 +457,7 @@ func scanUser(r scanner, withSessions bool) (*User, error) {
 		created            int64
 	)
 	dest := []any{&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Anime, &u.Resources, &u.R18, &u.CanUpload,
-		&u.UploadQuotaBytes, &disabled, &created, &lastSeen}
+		&u.UploadQuotaBytes, &u.BlurR18, &disabled, &created, &lastSeen}
 	if withSessions {
 		dest = append(dest, &u.ActiveSessions)
 	}

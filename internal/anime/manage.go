@@ -31,6 +31,7 @@ type WorkSummary struct {
 	Folder string
 	// CustomTitle is true when the admin typed the title.
 	CustomTitle bool
+	R18         bool
 	// Episodes counts the episodes that have a file; Missing those whose
 	// file is no longer there.
 	Episodes      int
@@ -52,7 +53,7 @@ func (s *Service) Works(ctx context.Context) ([]WorkSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT w.id, w.title, w.original_title, w.air_date, w.folder, w.custom_title,
+	rows, err := s.db.QueryContext(ctx, `SELECT w.id, w.title, w.original_title, w.air_date, w.folder, w.custom_title, w.r18,
 			w.total_episodes, w.has_poster, w.images_at, w.created_at,
 			(SELECT COUNT(*) FROM analysis_failures f JOIN episodes e ON e.id = f.episode_id WHERE e.work_id = w.id),
 			(SELECT MAX(p.updated_at) FROM watch_progress p JOIN episodes e ON e.id = p.episode_id WHERE e.work_id = w.id)
@@ -65,7 +66,7 @@ func (s *Service) Works(ctx context.Context) ([]WorkSummary, error) {
 		var w WorkSummary
 		var created int64
 		var watched sql.NullInt64
-		if err := rows.Scan(&w.ID, &w.Title, &w.OriginalTitle, &w.AirDate, &w.Folder, &w.CustomTitle,
+		if err := rows.Scan(&w.ID, &w.Title, &w.OriginalTitle, &w.AirDate, &w.Folder, &w.CustomTitle, &w.R18,
 			&w.TotalEpisodes, &w.HasPoster, &w.ImagesAt, &created, &w.Unreadable, &watched); err != nil {
 			rows.Close()
 			return nil, err
@@ -143,6 +144,20 @@ func (s *Service) Rename(ctx context.Context, id int64, title string) error {
 	}
 	if title == "" {
 		s.wakeRefresh()
+	}
+	return nil
+}
+
+// SetR18 marks a work R18 or not.
+func (s *Service) SetR18(ctx context.Context, id int64, r18 bool) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE works SET r18 = ? WHERE id = ?`, r18, id)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return ErrWorkNotFound
 	}
 	return nil
 }

@@ -22,6 +22,11 @@ export function canUse(user: User, kind: Kind): boolean {
   return user.role === 'admin' || user.permissions[kind] !== 'none';
 }
 
+/** Whether this user may see what is marked R18; the admin always may. */
+export function seesR18(user: User): boolean {
+  return user.role === 'admin' || user.permissions.r18;
+}
+
 /** Whether this user may upload resources for review; the admin always may. */
 export function canUpload(user: User): boolean {
   return user.role === 'admin' || user.permissions.canUpload;

@@ -91,7 +91,12 @@ function Row({ r }: { r: ResourceCard }) {
   return (
     <li>
       <Link to="/resources/$id" params={{ id: r.id }} className="flex items-start gap-3.5 px-4 py-3.5 hover:bg-accent">
-        <CoverThumb src={coverURL(r)} category={r.category} className="mt-0.5 size-12 rounded-lg max-sm:hidden" />
+        <CoverThumb
+          src={coverURL(r)}
+          category={r.category}
+          r18={r.r18}
+          className="mt-0.5 size-12 rounded-lg max-sm:hidden"
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1 truncate font-medium">{r.title}</span>

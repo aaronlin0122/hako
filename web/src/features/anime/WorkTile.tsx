@@ -32,6 +32,7 @@ export function WorkTile({ work: w, season, badge, className }: WorkTileProps) {
           title={w.title}
           hasPoster={w.hasPoster}
           version={w.imageVersion}
+          r18={w.r18}
           className="shadow-card ring-primary transition duration-200 group-hover:shadow-lift group-focus-visible:ring-2"
         >
           {state === 'watching' && 'watched' in w && (

@@ -16,6 +16,7 @@ type AdminWork struct {
 	AirDate       string     `json:"airDate" doc:"YYYY-MM-DD, or empty"`
 	Folder        string     `json:"folder" doc:"Its folder under the library's anime folder"`
 	CustomTitle   bool       `json:"customTitle" doc:"The admin typed the title"`
+	R18           bool       `json:"r18" doc:"Hidden from those who may not see R18"`
 	Episodes      int        `json:"episodes" doc:"Episodes with a file"`
 	Missing       int        `json:"missing" doc:"Episodes whose file is gone"`
 	Unreadable    int        `json:"unreadable" doc:"Episodes whose file could not be read"`
@@ -45,6 +46,13 @@ type renameWorkInput struct {
 	ID   int64 `path:"id"`
 	Body struct {
 		Title string `json:"title" maxLength:"200" doc:"Empty goes back to the title from TMDB or Bangumi"`
+	}
+}
+
+type workR18Input struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		R18 bool `json:"r18"`
 	}
 }
 
@@ -121,7 +129,7 @@ func (s *server) registerWorksAdmin() {
 		for _, w := range works {
 			out.Body = append(out.Body, AdminWork{
 				ID: w.ID, Title: w.Title, OriginalTitle: w.OriginalTitle, AirDate: w.AirDate, Folder: w.Folder,
-				CustomTitle: w.CustomTitle, Episodes: w.Episodes, Missing: w.Missing, Unreadable: w.Unreadable,
+				CustomTitle: w.CustomTitle, R18: w.R18, Episodes: w.Episodes, Missing: w.Missing, Unreadable: w.Unreadable,
 				Total: w.TotalEpisodes, SizeBytes: w.SizeBytes, HasPoster: w.HasPoster, ImageVersion: w.ImagesAt,
 				CreatedAt: w.CreatedAt, LastWatchedAt: w.LastWatchedAt,
 			})
@@ -156,6 +164,18 @@ func (s *server) registerWorksAdmin() {
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *renameWorkInput) (*struct{}, error) {
 		return nil, toHTTP(s.deps.Anime.Rename(ctx, in.ID, in.Body.Title))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "setWorkR18",
+		Method:        http.MethodPut,
+		Path:          "/admin/anime/works/{id}/r18",
+		Summary:       "Mark a work R18 or not",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *workR18Input) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Anime.SetR18(ctx, in.ID, in.Body.R18))
 	})
 
 	huma.Register(s.api, huma.Operation{

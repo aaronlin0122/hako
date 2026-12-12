@@ -61,7 +61,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               id: w.id,
               title: w.title,
               sub: m.search_work_episodes({ count: w.available }),
-              poster: { hasPoster: w.hasPoster, version: w.imageVersion },
+              poster: { hasPoster: w.hasPoster, version: w.imageVersion, r18: w.r18 },
             })),
             ...result.data.resources.map((r) => ({
               kind: 'resource' as const,
@@ -69,6 +69,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               title: r.title,
               cover: coverURL(r),
               category: r.category,
+              r18: r.r18,
               // Found by a file in it: that file says why.
               sub: r.matchedFile
                 ? m.resources_matched_file({ name: r.matchedFile })
@@ -135,10 +136,16 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
                   className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left outline-none data-highlighted:bg-accent"
                 >
                   {h.kind === 'work' ? (
-                    <Poster workId={h.id} title="" {...h.poster} className="w-8 shrink-0 rounded-md" />
+                    <Poster
+                      workId={h.id}
+                      title=""
+                      {...h.poster}
+                      r18={h.poster.r18 ?? false}
+                      className="w-8 shrink-0 rounded-md"
+                    />
                   ) : (
                     <>
-                      <CoverThumb src={h.cover} category={h.category ?? 'other'} />
+                      <CoverThumb src={h.cover} category={h.category ?? 'other'} r18={h.r18 ?? false} />
                       <span className="sr-only">{m.search_kind_resource()}</span>
                     </>
                   )}

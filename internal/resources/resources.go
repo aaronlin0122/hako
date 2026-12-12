@@ -114,6 +114,7 @@ type Resource struct {
 	SizeBytes    int64
 	FileCount    int
 	Downloads    int64
+	R18          bool
 	// Files is filled in by Get only.
 	Files []File
 	// MatchedFile is set by a search that found the resource by the name
@@ -187,7 +188,7 @@ func abs(root, rel string) string { return filepath.Join(root, filepath.FromSlas
 const resourceSelect = `SELECT r.id, r.title, r.category, r.description, r.status, r.folder, r.has_cover,
 	r.created_by, u.display_name, r.note, r.reject_reason, r.created_at, r.updated_at, r.published_at, r.reviewed_at,
 	r.downloads, COALESCE((SELECT SUM(f.size_bytes) FROM resource_files f WHERE f.resource_id = r.id), 0),
-	(SELECT COUNT(*) FROM resource_files f WHERE f.resource_id = r.id)
+	(SELECT COUNT(*) FROM resource_files f WHERE f.resource_id = r.id), r.r18
 	FROM resources r JOIN users u ON u.id = r.created_by`
 
 func scanResource(r interface{ Scan(...any) error }) (*Resource, error) {
@@ -198,7 +199,7 @@ func scanResource(r interface{ Scan(...any) error }) (*Resource, error) {
 	)
 	if err := r.Scan(&res.ID, &res.Title, &res.Category, &res.Description, &res.Status, &res.folder, &res.HasCover,
 		&res.CreatedBy, &res.CreatorName, &res.Note, &res.RejectReason, &created, &updated, &published, &reviewed,
-		&res.Downloads, &res.SizeBytes, &res.FileCount); err != nil {
+		&res.Downloads, &res.SizeBytes, &res.FileCount, &res.R18); err != nil {
 		return nil, err
 	}
 	res.CreatedAt = time.Unix(created, 0)
@@ -272,13 +273,20 @@ func (s *Service) files(ctx context.Context, id int64) ([]File, error) {
 	return out, rows.Err()
 }
 
-// canView: everyone signed in sees published resources; the rest only the
-// admin and the uploader.
 // canView: the admin and the uploader see it in any state, everyone let
-// into the resource area once it is published.
+// into the resource area once it is published, if it is marked R18 only
+// those who may see that.
 func canView(u *auth.User, r *Resource) bool {
-	return u.IsAdmin() || u.ID == r.CreatedBy || (r.Status == Published && u.Can(auth.KindResources, auth.AccessView))
+	return u.IsAdmin() || u.ID == r.CreatedBy ||
+		(r.Status == Published && u.Can(auth.KindResources, auth.AccessView) && !hidden(u, r))
 }
+
+// hidden: r is marked R18 and u may not see that; it is not there for them.
+func hidden(u *auth.User, r *Resource) bool { return r.R18 && !u.SeesR18() }
+
+// shown keeps resources marked R18 out unless the first parameter, whether
+// the viewer may see them, is true.
+const shown = `(? OR r.r18 = 0)`
 
 // CanDownload reports whether u may have r's files, not just see them on
 // the page: the admin, the uploader, and friends let download resources.
@@ -303,7 +311,7 @@ func (s *Service) viewable(ctx context.Context, u *auth.User, id int64) (*Resour
 		return nil, err
 	}
 	if !canView(u, r) {
-		if r.Status == Published {
+		if r.Status == Published && !hidden(u, r) {
 			return nil, ErrCannotUse
 		}
 		return nil, ErrNotFound
@@ -431,6 +439,7 @@ type Details struct {
 	Category    Category
 	Description string
 	Note        string
+	R18         bool
 }
 
 func (d *Details) clean() error {

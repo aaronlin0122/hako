@@ -30,6 +30,7 @@ type ResourceCard struct {
 	PublishedAt  *time.Time `json:"publishedAt,omitempty"`
 	ReviewedAt   *time.Time `json:"reviewedAt,omitempty"`
 	MatchedFile  string     `json:"matchedFile,omitempty" doc:"The file whose name a search matched, when its title and description did not"`
+	R18          bool       `json:"r18"`
 }
 
 // ResourceFile is one file of a resource.
@@ -62,7 +63,7 @@ func toResourceCard(r *resources.Resource) ResourceCard {
 		ID: r.ID, Title: r.Title, Category: string(r.Category), Status: string(r.Status), HasCover: r.HasCover,
 		SizeBytes: r.SizeBytes, FileCount: r.FileCount, Downloads: r.Downloads, CreatorName: r.CreatorName, Note: r.Note,
 		RejectReason: r.RejectReason, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, PublishedAt: r.PublishedAt,
-		ReviewedAt: r.ReviewedAt, MatchedFile: r.MatchedFile,
+		ReviewedAt: r.ReviewedAt, MatchedFile: r.MatchedFile, R18: r.R18,
 	}
 }
 
@@ -129,11 +130,12 @@ type ResourceFields struct {
 	Category    string `json:"category" enum:"software,book,music,other"`
 	Description string `json:"description" maxLength:"5000"`
 	Note        string `json:"note" maxLength:"200" doc:"Shown to the admin when reviewing"`
+	R18         bool   `json:"r18" doc:"Hidden from those who may not see R18"`
 }
 
 func (f ResourceFields) details() resources.Details {
 	return resources.Details{Title: f.Title, Category: resources.Category(f.Category), Description: f.Description,
-		Note: f.Note}
+		Note: f.Note, R18: f.R18}
 }
 
 type resourceFieldsInput struct {

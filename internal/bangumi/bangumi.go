@@ -35,7 +35,9 @@ type Subject struct {
 	Platform      string `json:"platform"`
 	Eps           int    `json:"eps"`
 	TotalEpisodes int    `json:"total_episodes"`
-	Images        struct {
+	// NSFW is Bangumi's R18 mark.
+	NSFW   bool `json:"nsfw"`
+	Images struct {
 		Large  string `json:"large"`
 		Medium string `json:"medium"`
 		Common string `json:"common"`
@@ -102,7 +104,7 @@ func (c *Client) Search(ctx context.Context, keyword string, limit int) ([]Subje
 	body, _ := json.Marshal(map[string]any{
 		"keyword": keyword,
 		"sort":    "match",
-		"filter":  map[string]any{"type": []int{2}, "nsfw": false},
+		"filter":  map[string]any{"type": []int{2}},
 	})
 	var out struct {
 		Data []Subject `json:"data"`

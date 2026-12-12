@@ -131,6 +131,12 @@ func (s *Service) confirmPassword(ctx context.Context, userID int64, password st
 	return nil
 }
 
+// SetBlurR18 sets whether the user's R18 covers are blurred.
+func (s *Service) SetBlurR18(ctx context.Context, userID int64, blur bool) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE users SET blur_r18 = ? WHERE id = ?`, blur, userID)
+	return err
+}
+
 // SetDisplayName changes the name others see for the user.
 func (s *Service) SetDisplayName(ctx context.Context, userID int64, name string) (string, error) {
 	name, err := normalizeDisplayName(name)

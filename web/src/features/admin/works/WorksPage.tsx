@@ -159,7 +159,14 @@ function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void 
   ];
   return (
     <li className="flex items-center gap-4 px-4 py-3">
-      <Poster workId={w.id} title="" hasPoster={w.hasPoster} version={w.imageVersion} className="w-11 shrink-0" />
+      <Poster
+        workId={w.id}
+        title=""
+        hasPoster={w.hasPoster}
+        version={w.imageVersion}
+        r18={w.r18}
+        className="w-11 shrink-0"
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Link
           to="/works/$workId"

@@ -96,7 +96,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
           />
           <ResourceForm
             key={p.title}
-            initial={{ title: p.title, category, description: '', note: '' }}
+            initial={{ title: p.title, category, description: '', note: '', r18: false }}
             withNote={false}
             submitLabel={m.resource_import_submit()}
             pendingLabel={m.resource_import_submitting()}

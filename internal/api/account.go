@@ -75,6 +75,12 @@ type changePasswordInput struct {
 	}
 }
 
+type blurR18Input struct {
+	Body struct {
+		Blur bool `json:"blur"`
+	}
+}
+
 type displayNameInput struct {
 	Body struct {
 		DisplayName string `json:"displayName" maxLength:"200" doc:"1 to 40 characters once trimmed"`
@@ -154,6 +160,18 @@ func (s *server) registerAccount() {
 		}
 		s.record(ctx, activity.PasswordChanged, u.DisplayName)
 		return nil, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "setBlurR18",
+		Method:        http.MethodPut,
+		Path:          "/auth/blur-r18",
+		Summary:       "Choose whether covers of what is marked R18 are blurred",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *blurR18Input) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Auth.SetBlurR18(ctx, currentUser(ctx).ID, in.Body.Blur))
 	})
 
 	huma.Register(s.api, huma.Operation{

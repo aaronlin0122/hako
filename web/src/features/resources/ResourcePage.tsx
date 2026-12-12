@@ -36,6 +36,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
           <Cover
             src={coverURL(r, 'full')}
             category={r.category}
+            r18={r.r18}
             // Without a picture, a phone gets a strip rather than a screenful of placeholder.
             className={cn('rounded-2xl shadow-card', !r.hasCover && 'max-md:aspect-[16/4]')}
           />
@@ -147,7 +148,7 @@ function EditForm({ r, user, onDone }: { r: ResourceDetail; user: User; onDone: 
   const update = $api.useMutation('put', '/resources/{id}');
   return (
     <ResourceForm
-      initial={{ title: r.title, category: r.category, description: r.description, note: r.note }}
+      initial={{ title: r.title, category: r.category, description: r.description, note: r.note, r18: r.r18 }}
       withNote={user.role !== 'admin'}
       submitLabel={m.common_save()}
       pendingLabel={m.common_saving()}
