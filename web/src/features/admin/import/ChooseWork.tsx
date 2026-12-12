@@ -77,7 +77,7 @@ export function ChooseWork({
                     r.originalTitle !== r.title ? r.originalTitle : '',
                   ]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(m.common_title_separator())}
                 </span>
               </div>
               <Button variant="outline" size="sm" onClick={() => onChoose(r)}>

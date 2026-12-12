@@ -85,7 +85,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-medium">{work.title}</span>
         <span className="truncate text-[13px] text-muted-foreground">
-          {[formatEpisode(episode.number), episode.title].filter(Boolean).join(' · ')}
+          {[formatEpisode(episode.number), episode.title].filter(Boolean).join(m.common_title_separator())}
         </span>
         <span className="text-[13px] text-subtle-foreground">
           <Facts

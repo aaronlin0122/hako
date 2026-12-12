@@ -168,7 +168,9 @@ function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void 
         >
           {w.title}
         </Link>
-        <span className="truncate text-[13px] text-subtle-foreground">{facts.filter(Boolean).join(' · ')}</span>
+        <span className="truncate text-[13px] text-subtle-foreground">
+          {facts.filter(Boolean).join(m.common_title_separator())}
+        </span>
         {inTrouble(w) && (
           <span className="text-[13px] text-destructive">
             {[
@@ -176,7 +178,7 @@ function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void 
               w.unreadable > 0 ? m.works_unreadable({ count: w.unreadable }) : '',
             ]
               .filter(Boolean)
-              .join(' · ')}
+              .join(m.common_title_separator())}
           </span>
         )}
       </div>

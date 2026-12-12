@@ -93,7 +93,9 @@ function Pending({ r }: { r: ReviewItem }) {
           />
         </span>
       </div>
-      {r.note && <p className="rounded-md bg-muted px-3 py-2 text-muted-foreground">「{r.note}」</p>}
+      {r.note && (
+        <p className="rounded-md bg-muted px-3 py-2 text-muted-foreground">{m.review_note({ note: r.note })}</p>
+      )}
       <Collapsible>
         <CollapsibleTrigger className="text-muted-foreground">{m.review_preview()}</CollapsibleTrigger>
         <CollapsibleContent>

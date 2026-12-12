@@ -21,5 +21,5 @@ export function deviceName(userAgent: string): string {
     [/Linux/, 'Linux'],
   ].find(([re]) => (re as RegExp).test(userAgent))?.[1] as string | undefined;
   const parts = [browser, system].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : m.device_unknown();
+  return parts.length > 0 ? parts.join(m.common_title_separator()) : m.device_unknown();
 }

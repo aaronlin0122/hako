@@ -32,9 +32,7 @@ export function AccountPage({ user }: { user: User }) {
       <div className="flex items-start gap-4">
         <div className="flex flex-1 flex-col gap-1">
           <h1 className="text-[28px] font-bold tracking-tight">{m.account_title()}</h1>
-          <p className="text-muted-foreground">
-            {user.displayName}（{user.username}）
-          </p>
+          <p className="text-muted-foreground">{m.account_who({ name: user.displayName, username: user.username })}</p>
         </div>
         <LogoutButton />
       </div>
