@@ -4,6 +4,7 @@ import type { ResourceFile } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { FilePath } from '@/components/ui/file-path';
+import { useLast } from '@/lib/use-last';
 import { m } from '@/paraglide/messages';
 
 type ImageViewerProps = {
@@ -18,9 +19,10 @@ type ImageViewerProps = {
 /** A resource's pictures one at a time, ← and → to turn the page, as in an art book. */
 export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
   // By id, not place: a picture uploaded or removed meanwhile does not swap the one shown.
-  const index = images.findIndex((f) => f.id === shown);
-  const image = index < 0 ? undefined : images[index];
-  const at = (step: number) => (image ? images[(index + step + images.length) % images.length] : undefined);
+  const current = images.find((f) => f.id === shown);
+  const image = useLast(current);
+  const index = images.findIndex((f) => f.id === image?.id);
+  const at = (step: number) => (index < 0 ? undefined : images[(index + step + images.length) % images.length]);
   const go = (step: number) => {
     const to = at(step);
     if (to) onShow(to.id);
@@ -36,7 +38,7 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
   }, [next]);
 
   return (
-    <Dialog open={image !== undefined} onOpenChange={(open) => !open && onShow(undefined)}>
+    <Dialog open={current !== undefined} onOpenChange={(open) => !open && onShow(undefined)}>
       <DialogContent
         className="gap-3 p-3 sm:max-w-[min(1200px,calc(100%-2rem))] sm:p-4"
         onKeyDown={(e) => {

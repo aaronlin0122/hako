@@ -5,6 +5,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { FilePath } from '@/components/ui/file-path';
 import { formatBytes } from '@/lib/format';
+import { useLast } from '@/lib/use-last';
 import { m } from '@/paraglide/messages';
 import { decodeText } from './decodeText';
 
@@ -19,7 +20,8 @@ type TextViewerProps = {
 };
 
 /** A text file read in the page: a novel, a readme, subtitles. */
-export function TextViewer({ file, onClose, href }: TextViewerProps) {
+export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
+  const file = useLast(open);
   const url = file && `${href(file)}?view=page`;
   const text = useQuery({
     queryKey: ['file-text', url, file?.addedAt],
@@ -33,7 +35,7 @@ export function TextViewer({ file, onClose, href }: TextViewerProps) {
   });
 
   return (
-    <Dialog open={file !== undefined} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open !== undefined} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="gap-3 sm:max-w-[820px]">
         {file && (
           <>
