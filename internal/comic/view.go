@@ -116,13 +116,14 @@ func BuildView(ctx context.Context, v *Volume, dir string, progress func(done, t
 					fail(err)
 					continue
 				}
+				// Reported under the lock: progress is not safe to call from
+				// two workers at once, and the counts go up in order.
 				mu.Lock()
 				sizes[j.i] = size
-				done := len(sizes)
-				mu.Unlock()
 				if progress != nil {
-					progress(done, v.Pages())
+					progress(len(sizes), v.Pages())
 				}
+				mu.Unlock()
 			}
 		})
 	}
