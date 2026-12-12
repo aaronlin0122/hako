@@ -1,22 +1,20 @@
 const KEY = 'hako.reading';
 const KEPT = 50;
 
-/** Where reading a text file stopped: at, 0 to 1, of its first parts parts. */
-export type ReadingPlace = { at: number; parts: number };
+/** Where reading a text file stopped: the character at the top, in the text of its first parts parts. */
+export type ReadingPlace = { char: number; parts: number };
 
 /** Each text file's place, oldest first, kept in this browser. */
-type Places = [file: string, at: number, parts?: number][];
+type Places = [file: string, char: number, parts: number][];
+
+const count = (v: unknown, least: number) => Number.isInteger(v) && (v as number) >= least;
 
 function places(): Places {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
     return Array.isArray(v)
       ? (v as unknown[]).filter(
-          (p): p is Places[number] =>
-            Array.isArray(p) &&
-            typeof p[0] === 'string' &&
-            typeof p[1] === 'number' &&
-            (p[2] === undefined || (Number.isInteger(p[2]) && (p[2] as number) >= 1)),
+          (p): p is Places[number] => Array.isArray(p) && typeof p[0] === 'string' && count(p[1], 0) && count(p[2], 1),
         )
       : [];
   } catch {
@@ -25,24 +23,44 @@ function places(): Places {
   }
 }
 
-/** Where reading of file stopped; the top of its first part when it was not read or was read to the end. */
-export function readingPlace(file: string): ReadingPlace {
+/** Where reading of file stopped, if it was left part way. */
+export function readingPlace(file: string): ReadingPlace | undefined {
   const p = places().find(([f]) => f === file);
-  return { at: p?.[1] ?? 0, parts: p?.[2] ?? 1 };
+  return p && { char: p[1], parts: p[2] };
 }
 
-/**
- * Keeps how far file has been read, at of the parts shown; the top of the
- * first part forgets it, and so does the end when whole says the end of the
- * file is shown.
- */
-export function keepReadingPlace(file: string, { at, parts }: ReadingPlace, whole: boolean) {
+/** Keeps where reading of file stopped; none, at its start or end, forgets it. */
+export function keepReadingPlace(file: string, place: ReadingPlace | undefined) {
   const rest = places().filter(([f]) => f !== file);
-  const forget = (at <= 0.002 && parts === 1) || (at >= 0.995 && whole);
-  const next: Places = forget ? rest : [...rest, [file, at, parts]];
+  const next: Places = place ? [...rest, [file, place.char, place.parts]] : rest;
   try {
     localStorage.setItem(KEY, JSON.stringify(next.slice(-KEPT)));
   } catch {
     // Not kept: the text still reads from the top.
+  }
+}
+
+const SIZE_KEY = 'hako.text-size';
+/** The sizes reading text comes in, in pixels. */
+export const TEXT_SIZES = [13, 14, 16, 18, 20, 22];
+const DEFAULT_SIZE = 14;
+
+/** The size the reader chose for reading text, in this browser. */
+export function textSize(): number {
+  try {
+    const v = Number(localStorage.getItem(SIZE_KEY));
+    return TEXT_SIZES.includes(v) ? v : DEFAULT_SIZE;
+  } catch {
+    return DEFAULT_SIZE;
+  }
+}
+
+/** Keeps the size chosen for reading text. */
+export function keepTextSize(px: number) {
+  try {
+    if (px === DEFAULT_SIZE) localStorage.removeItem(SIZE_KEY);
+    else localStorage.setItem(SIZE_KEY, String(px));
+  } catch {
+    // Not kept: the next text opens at the usual size.
   }
 }

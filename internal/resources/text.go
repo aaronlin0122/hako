@@ -48,7 +48,8 @@ var boms = map[string][]byte{
 // the page names, as UTF-8; with traditional, its Simplified Chinese is in
 // Traditional characters, and lines of Japanese stay as they are. A part
 // holds the characters that start in its TextPart bytes, so no character
-// is cut in two. Past the end of the file, or TextParts, it is empty.
+// is cut in two. Parts end after a line break where one comes soon, so each
+// converts whole lines. Past the end of the file, or TextParts, it is empty.
 func ReadText(path, charset string, n int, traditional bool) (string, error) {
 	enc, ok := charsets[charset]
 	if !ok {
@@ -63,18 +64,17 @@ func ReadText(path, charset string, n int, traditional bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	from, to := int64(n)*TextPart, min(int64(n+1)*TextPart, fi.Size())
-	if from >= to || n >= TextParts {
+	if n >= TextParts {
 		return "", nil
 	}
 	dec := enc.NewDecoder()
-	start := int64(0)
-	if from > 0 {
-		// Only reading from the start tells where a character of Big5 or
-		// GBK begins.
-		if start, err = charStart(f, dec, from); err != nil {
-			return "", err
-		}
+	start, err := partStart(f, fi.Size(), charset, dec, n)
+	if err != nil {
+		return "", err
+	}
+	to, err := partStart(f, fi.Size(), charset, dec, n+1)
+	if err != nil || start >= to {
+		return "", err
 	}
 	raw := make([]byte, to-start)
 	if _, err := f.ReadAt(raw, start); err != nil {
@@ -98,6 +98,49 @@ func ReadText(path, charset string, n int, traditional bool) (string, error) {
 		s = hant.ConvertLines(s)
 	}
 	return s, nil
+}
+
+// lineSearch is how far past a part's TextPart bytes its line may run on.
+const lineSearch = 64 << 10
+
+// partStart is where part n of the file f, size bytes long, begins: after
+// the first line break from byte n×TextPart on, or failing one nearby, at the
+// character holding that byte.
+func partStart(f *os.File, size int64, charset string, dec transform.Transformer, n int) (int64, error) {
+	at := int64(n) * TextPart
+	if n == 0 || at >= size {
+		return min(at, size), nil
+	}
+	// A line feed byte is never part of another character in these
+	// charsets; in UTF-16 it is a whole unit.
+	unit, lf := 1, []byte{'\n'}
+	switch charset {
+	case "utf-16le":
+		unit, lf = 2, []byte{'\n', 0}
+	case "utf-16be":
+		unit, lf = 2, []byte{0, '\n'}
+	}
+	at -= at % int64(unit)
+	buf := make([]byte, min(lineSearch, size-at))
+	if _, err := f.ReadAt(buf, at); err != nil {
+		return 0, err
+	}
+	for i := 0; i+len(lf) <= len(buf); i += unit {
+		if bytes.Equal(buf[i:i+len(lf)], lf) {
+			return at + int64(i+len(lf)), nil
+		}
+	}
+	if at+int64(len(buf)) == size {
+		// The last line runs to the end: it belongs to the part before.
+		return size, nil
+	}
+	// Only reading from the start tells where a character of Big5 or GBK
+	// begins.
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return 0, err
+	}
+	dec.Reset()
+	return charStart(f, dec, at)
 }
 
 // charStart is where the character holding byte at of r begins, decoding r

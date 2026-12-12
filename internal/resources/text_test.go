@@ -6,8 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/traditionalchinese"
+	"golang.org/x/text/encoding/unicode"
 )
 
 func TestReadText(t *testing.T) {
@@ -47,14 +49,27 @@ func TestReadText(t *testing.T) {
 
 	// A long file in parts, every character in one of them whole, whatever
 	// its width: one byte of ASCII first shifts the two-byte characters of
-	// Big5 off the parts' edges.
-	text := "a" + strings.Repeat("頭髮與出發。", TextPart/6)
-	big5, err := traditionalchinese.Big5.NewEncoder().String(text)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct{ charset, body string }{{"big5", big5}, {"utf-8", text}} {
-		p := write("long-"+c.charset+".txt", []byte(c.body))
+	// Big5 off the parts' edges. With no line break near a part's edge the
+	// part ends at a character; with one, after the line.
+	oneLine := "a" + strings.Repeat("頭髮與出發。", TextPart/6)
+	lines := "a" + strings.Repeat("頭髮與出發。\n", TextPart/7)
+	utf16 := unicode.UTF16(unicode.LittleEndian, unicode.IgnoreBOM)
+	for _, c := range []struct {
+		charset string
+		enc     encoding.Encoding
+		text    string
+	}{
+		{"big5", traditionalchinese.Big5, oneLine},
+		{"utf-8", unicode.UTF8, oneLine},
+		{"big5", traditionalchinese.Big5, lines},
+		{"gbk", simplifiedchinese.GB18030, lines},
+		{"utf-16le", utf16, lines},
+	} {
+		body, err := c.enc.NewEncoder().String(c.text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := write("long.txt", []byte(body))
 		var parts []string
 		for n := 0; ; n++ {
 			part, err := ReadText(p, c.charset, n, false)
@@ -69,8 +84,11 @@ func TestReadText(t *testing.T) {
 			}
 			parts = append(parts, part)
 		}
-		if got := strings.Join(parts, ""); got != text || len(parts) < 2 {
-			t.Errorf("%s: %d parts, %d of %d bytes", c.charset, len(parts), len(got), len(text))
+		if got := strings.Join(parts, ""); got != c.text || len(parts) < 2 {
+			t.Errorf("%s: %d parts, %d of %d bytes", c.charset, len(parts), len(got), len(c.text))
+		}
+		if c.text == lines && !strings.HasSuffix(parts[0], "\n") {
+			t.Errorf("%s: part 0 ends inside a line: %q", c.charset, parts[0][len(parts[0])-20:])
 		}
 	}
 }

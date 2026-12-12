@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, List } from 'lucide-react';
+import { AArrowDown, AArrowUp, Download, List } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { cn } from 'cn';
 import type { ResourceFile } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -12,11 +13,11 @@ import { useLast } from '@/lib/use-last';
 import { m } from '@/paraglide/messages';
 import { type Chapter, chapters } from './chapters';
 import { decodeText, isSimplified } from './decodeText';
-import { keepReadingPlace, readingPlace } from './reading';
+import { TEXT_SIZES, keepReadingPlace, keepTextSize, readingPlace, textSize } from './reading';
 
 /** What the encoding and the script are told from. */
 const SAMPLE_BYTES = 64 << 10;
-/** How much of the file a part is, and how many parts are read at most: the server's TextPart and TextParts. */
+/** About how much of the file a part is, and how many parts are read at most: the server's TextPart and TextParts. */
 const PART_BYTES = 1 << 20;
 const PARTS = 64;
 /** How many parts the table of contents reads in for chapters further on. */
@@ -63,7 +64,9 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
       if (!res.ok) throw new Error(res.statusText);
       return res.text();
     },
-    getNextPageParam: (_last, all) => (all.length * PART_BYTES < size && all.length < PARTS ? all.length : undefined),
+    // Parts run on to the end of a line, so the last can come early, empty.
+    getNextPageParam: (last, all) =>
+      last !== '' && all.length * PART_BYTES < size && all.length < PARTS ? all.length : undefined,
   });
   const pages = text.data?.pages;
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = text;
@@ -83,28 +86,63 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
   const [current, setCurrent] = useState(0);
 
   // A novel opens where it was left, in this browser, with as many parts as
-  // were read then: the text is in place by the time it is shown.
+  // that needs: the text is in place by the time it is shown. A part that
+  // fails to load leaves the text before it to read.
   const place = url ? readingPlace(url) : undefined;
-  const ready = pages !== undefined && (pages.length >= (place?.parts ?? 1) || !hasNextPage);
-  const gathered = pages !== undefined && (pages.length >= wanted || !hasNextPage);
+  const loaded = pages !== undefined && (!hasNextPage || text.isError);
+  const ready = pages !== undefined && (pages.length >= (place?.parts ?? 1) || loaded);
+  const gathered = pages !== undefined && (pages.length >= wanted || loaded);
   useEffect(() => {
     if (pages && (!ready || !gathered) && hasNextPage && !isFetchingNextPage && !text.isError) void fetchNextPage();
   }, [pages, ready, gathered, hasNextPage, isFetchingNextPage, text.isError, fetchNextPage]);
 
-  // Where the text goes once it is shown: the place reading stopped, or the chapter picked.
+  // Where the text goes once it is shown: the chapter picked, or the place reading stopped.
+  const pre = useRef<HTMLPreElement>(null);
   const goTo = useRef<Chapter>(undefined);
-  const restore = useCallback(
-    (pre: HTMLPreElement | null) => {
-      if (!pre || !url) return;
-      const chapter = goTo.current;
+  const show = useCallback(
+    (el: HTMLPreElement | null) => {
+      pre.current = el;
+      if (!el || !url) return;
+      const at = goTo.current?.at ?? readingPlace(url)?.char;
       goTo.current = undefined;
-      pre.scrollTop = chapter ? top(pre, chapter.at) : readingPlace(url).at * (pre.scrollHeight - pre.clientHeight);
+      el.scrollTop = at === undefined ? 0 : top(el, at);
     },
     [url],
   );
-  const pre = useRef<HTMLPreElement>(null);
+
+  // The place is kept as the character at the top, with the parts it is in.
+  const latest = useRef({ url, pages, whole: !hasNextPage });
+  useEffect(() => {
+    latest.current = { url, pages, whole: !hasNextPage };
+  });
+  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const save = useCallback(() => {
+    clearTimeout(saving.current);
+    const el = pre.current;
+    const { url, pages, whole } = latest.current;
+    if (!el?.isConnected || !url || !pages) return;
+    const char = charAt(el);
+    const end = whole && el.scrollTop >= el.scrollHeight - el.clientHeight - 2;
+    let parts = 0;
+    for (let len = 0; parts < pages.length && len <= char; parts++) len += pages[parts]!.length;
+    keepReadingPlace(url, char === 0 || end ? undefined : { char, parts: Math.max(1, parts) });
+  }, []);
+  useEffect(() => () => clearTimeout(saving.current), []);
+  const onScroll = (el: HTMLPreElement) => {
+    // The next part comes before the end of this one is reached.
+    if (el.scrollHeight - el.clientHeight - el.scrollTop < 2 * el.clientHeight) more();
+    clearTimeout(saving.current);
+    saving.current = setTimeout(save, 300);
+  };
+  const close = () => {
+    save();
+    setContents(undefined);
+    onClose();
+  };
+
   const openContents = () => {
     if (!url) return;
+    save();
     // The chapter being read is marked in the list.
     const shown = pre.current;
     const at = shown ? shown.scrollTop + 1 : 0;
@@ -122,28 +160,30 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     goTo.current = chapter;
     if (url) setContents({ url, open: false });
   };
-  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const onScroll = (pre: HTMLPreElement) => {
-    const max = pre.scrollHeight - pre.clientHeight;
-    // The next part comes before the end of this one is reached.
-    if (max - pre.scrollTop < 2 * pre.clientHeight) more();
-    clearTimeout(saving.current);
-    saving.current = setTimeout(() => {
-      if (url && pages && max > 0)
-        keepReadingPlace(url, { at: pre.scrollTop / max, parts: pages.length }, !hasNextPage);
-    }, 300);
-  };
   const read = Math.min(size, (pages?.length ?? 0) * PART_BYTES);
 
+  // The reader picks the size of the text; the place in it holds.
+  const [fontSize, setFontSize] = useState(textSize);
+  const sizeAt = TEXT_SIZES.indexOf(fontSize);
+  const resize = (step: number) => {
+    const next = TEXT_SIZES[sizeAt + step];
+    const el = pre.current;
+    if (next === undefined || !el) return;
+    const char = charAt(el);
+    flushSync(() => setFontSize(next));
+    el.scrollTop = top(el, char);
+    keepTextSize(next);
+  };
+
   return (
-    <Dialog open={open !== undefined} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open !== undefined} onOpenChange={(open) => !open && close()}>
       <DialogContent className="flex flex-col gap-3 sm:max-w-[820px]">
         {file && (
           <>
             <DialogTitle className="min-w-0 pr-10 text-[15px] font-medium break-all">
               <FilePath name={file.name} />
             </DialogTitle>
-            {sample.isError || (text.isError && !ready) ? (
+            {sample.isError || (text.isError && !pages) ? (
               <p role="alert" className="text-destructive">
                 {m.resource_text_unreadable()}
               </p>
@@ -172,12 +212,10 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
               </nav>
             ) : (
               <pre
-                ref={(el) => {
-                  pre.current = el;
-                  restore(el);
-                }}
+                style={{ fontSize }}
+                ref={show}
                 onScroll={(e) => onScroll(e.currentTarget)}
-                className="min-h-0 flex-1 overflow-auto rounded-md bg-muted p-4 font-reading text-[14px] leading-relaxed break-words whitespace-pre-wrap"
+                className="min-h-0 flex-1 overflow-auto rounded-md bg-muted p-4 font-reading leading-relaxed break-words whitespace-pre-wrap"
               >
                 {body}
               </pre>
@@ -204,6 +242,28 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
                   <List />
                   {contentsOpen ? m.resource_text_back() : m.resource_text_contents()}
                 </Button>
+              )}
+              {ready && !contentsOpen && (
+                <span className="flex">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={m.resource_text_smaller()}
+                    disabled={sizeAt <= 0}
+                    onClick={() => resize(-1)}
+                  >
+                    <AArrowDown />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={m.resource_text_larger()}
+                    disabled={sizeAt >= TEXT_SIZES.length - 1}
+                    onClick={() => resize(1)}
+                  >
+                    <AArrowUp />
+                  </Button>
+                </span>
               )}
               {ready && hasNextPage ? (
                 <Button variant="ghost" size="sm" onClick={more} disabled={isFetchingNextPage}>
@@ -233,13 +293,36 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
 /** How far down pre's text the character at index at is, in its scroll. */
 function top(pre: HTMLPreElement, at: number): number {
   const node = pre.firstChild;
-  if (!(node instanceof Text)) return 0;
+  if (!(node instanceof Text) || node.length === 0) return 0;
+  // A collapsed range has no box in some browsers, nor has a line break in
+  // others: measure a character, the one before a break.
+  let from = Math.min(at, node.length - 1);
+  if (from > 0 && node.data[from] === '\n') from--;
   const range = document.createRange();
-  range.setStart(node, Math.min(at, node.length));
+  range.setStart(node, from);
+  range.setEnd(node, from + 1);
+  // The dialog is scaled while it opens: the page's measures are scaled with it.
+  const box = pre.getBoundingClientRect();
+  const scale = box.height > 0 ? pre.offsetHeight / box.height : 1;
   return (
-    range.getBoundingClientRect().top -
-    pre.getBoundingClientRect().top +
-    pre.scrollTop -
-    parseFloat(getComputedStyle(pre).paddingTop)
+    (range.getBoundingClientRect().top - box.top) * scale + pre.scrollTop - parseFloat(getComputedStyle(pre).paddingTop)
   );
+}
+
+/** The index of the first character on the line at the top of pre's scroll. */
+function charAt(pre: HTMLPreElement): number {
+  const node = pre.firstChild;
+  if (!(node instanceof Text) || pre.scrollTop <= 0) return 0;
+  const y = pre.scrollTop + 1;
+  let lo = 0;
+  let hi = node.length - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (top(pre, mid) <= y) lo = mid;
+    else hi = mid - 1;
+  }
+  // Back to the start of that line, so it shows whole.
+  const line = top(pre, lo);
+  while (lo > 0 && top(pre, lo - 1) >= line - 1) lo--;
+  return lo;
 }
