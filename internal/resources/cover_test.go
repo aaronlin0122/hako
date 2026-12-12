@@ -38,6 +38,51 @@ func widthOf(t *testing.T, path string) int {
 	return cfg.Width
 }
 
+// TestCoverFromPictures checks that a resource sent without a cover takes
+// its first picture a cover accepts, and that a chosen cover is kept.
+func TestCoverFromPictures(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	submit := func(cover bool, files map[string]string) *Resource {
+		t.Helper()
+		r, err := f.s.Create(ctx, f.admin, Details{Title: "原畫集", Category: Book})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range files {
+			f.upload(t, f.admin, r.ID, name, body)
+		}
+		if cover {
+			if err := f.s.SetCover(ctx, f.admin, r.ID, bytes.NewReader(jpegOf(t, 300, 200))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if r, err = f.s.Submit(ctx, f.admin, r.ID); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	page := string(jpegOf(t, 400, 600))
+	r := submit(false, map[string]string{"說明.txt": "hi", "畫/02.jpg": page, "畫/01.gif": "GIF89a", "畫/10.jpg": "x"})
+	if !r.HasCover {
+		t.Fatal("no cover taken from the pictures")
+	}
+	path, err := f.s.CoverFile(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := widthOf(t, path); w != 400 {
+		t.Errorf("cover is %d wide, want 02.jpg's 400 (01.gif is not a cover type)", w)
+	}
+	if r := submit(false, map[string]string{"a.txt": "hi"}); r.HasCover {
+		t.Error("cover without any picture")
+	}
+	r = submit(true, map[string]string{"01.jpg": page})
+	if path, err = f.s.CoverFile(r); err != nil || widthOf(t, path) != 300 {
+		t.Errorf("chosen cover replaced: %v", err)
+	}
+}
+
 // TestCoverIsScaled checks that a large cover is stored scaled down, that
 // cards get a smaller one, and that deleting the resource removes both.
 func TestCoverIsScaled(t *testing.T) {

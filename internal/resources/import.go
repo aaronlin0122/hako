@@ -261,6 +261,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if p.Mode == place.ModeMove && library.Within(abs(root, library.FilesDir), p.Source) {
 		place.RemoveEmptyDirs(p.Source) // what was dropped into files and is now sorted
 	}
+	s.coverFromPictures(ctx, r)
 	if len(failed) > 0 {
 		return ErrFilesFailed.With("count", len(failed), "files", strings.Join(failed, ", "))
 	}

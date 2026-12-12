@@ -285,6 +285,11 @@ func (s *Service) SetCover(ctx context.Context, u *auth.User, id int64, body io.
 	if _, err := s.editable(ctx, u, id); err != nil {
 		return err
 	}
+	return s.saveCover(ctx, id, body)
+}
+
+// saveCover stores body as resource id's cover, scaled down when large.
+func (s *Service) saveCover(ctx context.Context, id int64, body io.Reader) error {
 	data, err := io.ReadAll(io.LimitReader(body, maxCoverBytes+1))
 	if err != nil {
 		return err
@@ -303,6 +308,39 @@ func (s *Service) SetCover(ctx context.Context, u *auth.User, id int64, body io.
 	return err
 }
 
+// coverFromPictures gives a resource without a cover its first picture as
+// one, so an art book shows a page on its card. A picture too large or of a
+// type covers do not take is passed over; the uploader can still choose
+// another cover.
+func (s *Service) coverFromPictures(ctx context.Context, r *Resource) {
+	if r.HasCover {
+		return
+	}
+	root, err := s.root(ctx)
+	if err != nil {
+		return
+	}
+	files, err := s.files(ctx, r.ID)
+	if err != nil {
+		return
+	}
+	for _, f := range files {
+		if ImageType(f.Name) == "" || f.Size > maxCoverBytes {
+			continue
+		}
+		file, err := os.Open(abs(root, r.folder+"/"+f.Name))
+		if err != nil {
+			continue
+		}
+		err = s.saveCover(ctx, r.ID, file)
+		file.Close()
+		if err == nil {
+			r.HasCover = true
+			return
+		}
+	}
+}
+
 // Submit finishes a draft. The admin's own resources are published at once;
 // a friend's wait for review.
 func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource, error) {
@@ -316,6 +354,7 @@ func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource
 	if r.FileCount == 0 {
 		return nil, ErrNoFiles
 	}
+	s.coverFromPictures(ctx, r)
 	if u.IsAdmin() {
 		err = s.publish(ctx, r, nil)
 	} else {
