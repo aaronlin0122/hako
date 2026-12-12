@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -273,4 +274,60 @@ func TestSecurityHeadersAndSPAFallback(t *testing.T) {
 	}
 	expect(t, c.do("GET", "/missing.js", nil), http.StatusNotFound)
 	expect(t, c.do("GET", "/api/nope", nil), http.StatusNotFound)
+}
+
+// Every admin operation, as the OpenAPI document lists them, turns away the
+// admin from the internet and a friend at home, before reading its input.
+func TestEveryAdminRouteChecksRoleAndOrigin(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+
+	w := admin.do("POST", "/api/admin/invites", map[string]any{
+		"note":        "朋友",
+		"permissions": map[string]any{"canWatchAnime": true, "canUpload": true, "uploadQuotaBytes": 0},
+	})
+	expect(t, w, http.StatusCreated)
+	var invite struct {
+		Token string `json:"token"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &invite)
+	friend := &client{t: t, h: h, remote: lan}
+	expect(t, friend.do("POST", "/api/invites/"+invite.Token+"/accept", map[string]string{
+		"username": "friend_a", "displayName": "朋友", "password": "a long enough password",
+	}), http.StatusOK)
+
+	w = admin.do("GET", "/api/openapi.json", nil)
+	expect(t, w, http.StatusOK)
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	param := regexp.MustCompile(`\{[^}]+\}`)
+	checked := 0
+	for path, ops := range doc.Paths {
+		if !strings.HasPrefix(path, "/admin") {
+			continue
+		}
+		url := "/api" + param.ReplaceAllString(path, "1")
+		for method := range ops {
+			method = strings.ToUpper(method)
+			outside := &client{t: t, h: h, remote: public, cookie: admin.cookie}
+			if w := outside.do(method, url, nil); w.Code != http.StatusForbidden {
+				t.Errorf("%s %s from the internet: %d", method, path, w.Code)
+			}
+			if w := friend.do(method, url, nil); w.Code != http.StatusForbidden {
+				t.Errorf("%s %s as a friend: %d", method, path, w.Code)
+			}
+			nobody := &client{t: t, h: h, remote: lan}
+			if w := nobody.do(method, url, nil); w.Code != http.StatusUnauthorized {
+				t.Errorf("%s %s logged out: %d", method, path, w.Code)
+			}
+			checked++
+		}
+	}
+	if checked < 50 {
+		t.Fatalf("only %d admin operations found", checked)
+	}
 }
