@@ -937,7 +937,7 @@
   "error_password_too_long": "密碼最多 256 個字",
   "error_password_too_short": "密碼至少要 12 個字",
   "error_previews_not_ready": "預覽圖還在產生中",
-  "error_quota_exceeded": "超過你的上傳容量",
+  "error_quota_exceeded": "超過你的上傳容量。刪掉一些檔案，或請管理者調高上限。",
   "error_reason_too_long": "原因最多 200 個字",
   "error_request_failed": "沒有成功，請再試一次",
   "error_reset_invalid": "這個重設密碼連結不能用了",
