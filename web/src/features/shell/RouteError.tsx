@@ -12,8 +12,15 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   const queries = useQueryErrorResetBoundary();
   const status = errorStatus(error);
   const missing = status === 404;
-  // A resource page goes back to the resources, where the next one is.
-  const inResources = useLocation({ select: (l) => l.pathname.startsWith('/resources/') });
+  // A resource page goes back to the resources, where the next one is, and
+  // an episode to its work; any other page goes home.
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const work = /^\/watch\/(\d+)\//.exec(pathname)?.[1];
+  const way = pathname.startsWith('/resources/')
+    ? { href: '/resources', label: m.not_found_resources() }
+    : work
+      ? { href: `/works/${work}`, label: m.player_back_to_work() }
+      : { href: '/', label: m.not_found_home() };
   // Not reached at all, or a proxy saying hako is away: it is likely
   // restarting, after an update or a reboot. A failed fetch is a TypeError;
   // any other Error is a fault in the page, which waiting will not mend.
@@ -49,11 +56,8 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       {away && <p className="text-[13px] text-subtle-foreground">{m.route_error_waiting()}</p>}
       <div className="mt-3 flex gap-2.5">
         {!missing && <Button onClick={retry}>{m.common_retry()}</Button>}
-        <a
-          href={inResources ? '/resources' : '/'}
-          className={buttonVariants({ variant: missing ? 'default' : 'outline' })}
-        >
-          {inResources ? m.not_found_resources() : m.not_found_home()}
+        <a href={way.href} className={buttonVariants({ variant: missing ? 'default' : 'outline' })}>
+          {way.label}
         </a>
       </div>
     </main>
