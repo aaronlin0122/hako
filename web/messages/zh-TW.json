@@ -824,6 +824,7 @@
   "settings_root_missing": "找不到這個資料夾：外接硬碟沒接上，或資料夾被搬走了。接回來就好，不用改這裡。",
   "users_intro": "朋友要有邀請連結才能建立帳號。",
   "users_quota": "（已用 {used}／{size}）",
+  "users_quota_full": "（已用 {used}／{size}，已滿）",
   "users_col_name": "名字",
   "users_col_permissions": "權限",
   "users_col_last_login": "最後登入",

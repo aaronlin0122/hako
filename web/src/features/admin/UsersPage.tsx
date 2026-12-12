@@ -42,10 +42,14 @@ function permissionSummary(u: AdminUser): string {
   ].filter(Boolean);
   let text: string = parts.join(m.list_separator());
   if (u.canUpload) {
-    text += m.users_quota({
+    const quota = {
       used: formatBytes(u.uploadedBytes),
       size: u.uploadQuotaBytes > 0 ? formatBytes(u.uploadQuotaBytes) : m.quota_unlimited(),
-    });
+    };
+    text +=
+      u.uploadQuotaBytes > 0 && u.uploadedBytes >= u.uploadQuotaBytes
+        ? m.users_quota_full(quota)
+        : m.users_quota(quota);
   }
   return text;
 }
