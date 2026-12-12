@@ -200,11 +200,12 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 		if e.Ep <= 0 {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO episodes (work_id, number, title, air_date, duration_seconds)
-			VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT (work_id, number) DO UPDATE SET
-				title = excluded.title, air_date = excluded.air_date, duration_seconds = excluded.duration_seconds`,
-			id, e.Ep, md.episodes[e.Ep], e.AirDate, e.DurationSeconds); err != nil {
+		text := md.episodes[e.Ep]
+		if _, err := tx.ExecContext(ctx, `INSERT INTO episodes (work_id, number, title, summary, air_date, duration_seconds)
+			VALUES (?, ?, ?, ?, ?, ?)
+			ON CONFLICT (work_id, number) DO UPDATE SET title = excluded.title, summary = excluded.summary,
+				air_date = excluded.air_date, duration_seconds = excluded.duration_seconds`,
+			id, e.Ep, text.title, text.summary, e.AirDate, e.DurationSeconds); err != nil {
 			return 0, err
 		}
 	}

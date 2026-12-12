@@ -92,9 +92,11 @@ const (
 
 // Episode is an episode with the user's progress on it.
 type Episode struct {
-	ID              int64
-	Number          float64
-	Title           string
+	ID     int64
+	Number float64
+	Title  string
+	// Summary says what happens in it, in Chinese; often empty.
+	Summary         string
 	AirDate         string
 	DurationSeconds int
 	Available       bool
@@ -426,7 +428,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 	}
 
 	// A probed file's own length and picture size replace the listed length.
-	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, e.title, e.air_date,
+	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, e.title, e.summary, e.air_date,
 		COALESCE(CAST(ROUND(json_extract(m.info, '$.duration')) AS INTEGER), e.duration_seconds),
 		COALESCE(json_extract(m.info, '$.video.width'), 0), COALESCE(json_extract(m.info, '$.video.height'), 0),
 		e.path, e.size_bytes, COALESCE(m.has_thumbnail, 0), p.position_seconds, p.duration_seconds, p.finished, p.updated_at
@@ -449,7 +451,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 			finished sql.NullBool
 			updated  sql.NullInt64
 		)
-		if err := rows.Scan(&e.ID, &e.Number, &e.Title, &e.AirDate, &e.DurationSeconds, &e.Width, &e.Height,
+		if err := rows.Scan(&e.ID, &e.Number, &e.Title, &e.Summary, &e.AirDate, &e.DurationSeconds, &e.Width, &e.Height,
 			&path, &e.SizeBytes, &e.Thumbnail, &pos, &dur, &finished, &updated); err != nil {
 			return nil, err
 		}

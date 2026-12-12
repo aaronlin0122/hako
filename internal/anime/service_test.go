@@ -45,7 +45,10 @@ func fakeBangumi(t *testing.T) *bangumi.Client {
 		case "/v0/episodes":
 			var data []map[string]any
 			for i := 1; i <= 4; i++ {
-				data = append(data, map[string]any{"id": i, "ep": i, "sort": i + 12, "name_cn": fmt.Sprintf("第%d話", i), "duration_seconds": 1440})
+				// Bangumi's summaries are Chinese or the official site's Japanese.
+				desc := map[int]string{1: " 勇者一行人凱旋歸來。\n", 2: "フリーレンは旅に出る。"}[i]
+				data = append(data, map[string]any{"id": i, "ep": i, "sort": i + 12, "name_cn": fmt.Sprintf("第%d話", i),
+					"duration_seconds": 1440, "desc": desc})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": data, "total": 4})
 		default:
@@ -351,7 +354,8 @@ func TestImportThenWatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(w.Episodes) != 4 || !w.Episodes[0].Available || w.Episodes[2].Available || w.Episodes[0].Format != "mp4" ||
-		w.Episodes[0].Title != "第1話" || w.Next == nil || w.Next.Number != 1 || w.Resume {
+		w.Episodes[0].Title != "第1話" || w.Episodes[0].Summary != "勇者一行人凱旋歸來。" || w.Episodes[1].Summary != "" ||
+		w.Next == nil || w.Next.Number != 1 || w.Resume {
 		t.Fatalf("work: %+v", w)
 	}
 	ep1ID, ep2ID := w.Episodes[0].ID, w.Episodes[1].ID

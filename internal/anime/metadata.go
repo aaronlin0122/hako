@@ -32,19 +32,23 @@ const (
 
 type metadata struct {
 	title, summary string
-	// episodes maps Bangumi episode numbers to titles.
-	episodes map[float64]string
+	// episodes maps Bangumi episode numbers to their text.
+	episodes map[float64]episodeText
 	match    *tmdb.Match
 	from     string
 }
+
+// episodeText is an episode's title and what happens in it.
+type episodeText struct{ title, summary string }
 
 // metadata takes TMDB's Traditional Chinese where it has some and
 // Bangumi's text for the rest. known is the TMDB entry matched before, if
 // any; without it TMDB is searched.
 func (s *Service) metadata(ctx context.Context, subj *bangumi.Subject, eps []bangumi.Episode, known *tmdb.Match) metadata {
-	md := metadata{title: subj.Title(), summary: subj.Summary, episodes: map[float64]string{}, from: FromBangumi}
+	md := metadata{title: subj.Title(), summary: subj.Summary, episodes: map[float64]episodeText{}, from: FromBangumi}
 	for i := range eps {
-		md.episodes[eps[i].Ep] = eps[i].Title()
+		// Bangumi's episode summaries are mostly the Japanese of the official site.
+		md.episodes[eps[i].Ep] = episodeText{title: eps[i].Title(), summary: tmdb.Chinese(eps[i].Desc)}
 	}
 	if !s.tmdb.Configured(ctx) {
 		md.from = FromBangumiNoKey
@@ -73,10 +77,18 @@ func (s *Service) metadata(ctx context.Context, subj *bangumi.Subject, eps []ban
 	if info.Overview != "" {
 		md.summary = info.Overview
 	}
-	for n := range md.episodes {
-		if t, ok := info.Episodes[int(n)]; ok && n == math.Trunc(n) {
-			md.episodes[n] = t
+	for n, text := range md.episodes {
+		e, ok := info.Episodes[int(n)]
+		if !ok || n != math.Trunc(n) {
+			continue
 		}
+		if e.Title != "" {
+			text.title = e.Title
+		}
+		if e.Overview != "" {
+			text.summary = e.Overview
+		}
+		md.episodes[n] = text
 	}
 	return md
 }

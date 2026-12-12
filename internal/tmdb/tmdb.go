@@ -60,8 +60,14 @@ type Info struct {
 	Match    Match
 	Title    string
 	Overview string
-	// Episodes maps an episode number of the season to its title.
-	Episodes map[int]string
+	// Episodes maps an episode number of the season to its text.
+	Episodes map[int]Episode
+}
+
+// Episode is the Traditional Chinese text of one episode; either may be empty.
+type Episode struct {
+	Title    string
+	Overview string
 }
 
 // Work is what is known of a work from Bangumi, to find it on TMDB.
@@ -262,14 +268,14 @@ type translations struct {
 func (t translations) taiwan() (name, overview string) {
 	for _, tr := range t.Translations {
 		if tr.Language == "zh" && tr.Country == "TW" {
-			return chinese(tr.Data.Name + tr.Data.Title), strings.TrimSpace(tr.Data.Overview)
+			return Chinese(tr.Data.Name + tr.Data.Title), strings.TrimSpace(tr.Data.Overview)
 		}
 	}
 	return "", ""
 }
 
 func (c *Client) fetch(ctx context.Context, key string, m Match) (*Info, error) {
-	info := &Info{Match: m, Episodes: map[int]string{}}
+	info := &Info{Match: m, Episodes: map[int]Episode{}}
 	q := url.Values{"language": {language}, "append_to_response": {"translations"}}
 	if m.Kind == Movie {
 		var movie struct {
@@ -291,8 +297,9 @@ func (c *Client) fetch(ctx context.Context, key string, m Match) (*Info, error) 
 		Name     string `json:"name"`
 		Overview string `json:"overview"`
 		Episodes []struct {
-			Number int    `json:"episode_number"`
-			Name   string `json:"name"`
+			Number   int    `json:"episode_number"`
+			Name     string `json:"name"`
+			Overview string `json:"overview"`
 		} `json:"episodes"`
 		Translations translations `json:"translations"`
 	}
@@ -310,8 +317,12 @@ func (c *Client) fetch(ctx context.Context, key string, m Match) (*Info, error) 
 		info.Overview = overview
 	}
 	for _, e := range season.Episodes {
-		if t := chinese(e.Name); t != "" && !numbered.MatchString(t) {
-			info.Episodes[e.Number] = t
+		ep := Episode{Title: Chinese(e.Name), Overview: Chinese(e.Overview)}
+		if numbered.MatchString(ep.Title) {
+			ep.Title = ""
+		}
+		if ep != (Episode{}) {
+			info.Episodes[e.Number] = ep
 		}
 	}
 	return info, nil
@@ -321,9 +332,10 @@ func (c *Client) fetch(ctx context.Context, key string, m Match) (*Info, error) 
 // "Episode 3", "Season 2".
 var numbered = regexp.MustCompile(`^(第\s*\d+\s*[集話话季]|(Episode|Season)\s*\d+)$`)
 
-// chinese returns s trimmed, or "" when it is not Chinese: TMDB falls back
-// to the Japanese or English original where a translation is missing.
-func chinese(s string) string {
+// Chinese returns s trimmed, or "" when it is not Chinese: it has kana, or
+// no Han at all. TMDB falls back to the Japanese or English original where a
+// translation is missing, and Bangumi often has only the Japanese.
+func Chinese(s string) string {
 	s = strings.TrimSpace(s)
 	han := false
 	for _, r := range s {

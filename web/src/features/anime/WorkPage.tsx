@@ -7,7 +7,6 @@ import { $api, type Episode } from '@/api/client';
 import { Check, Play } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { cn } from 'cn';
-import { tidyLines } from '@/lib/text';
 import { formatBytes, formatClock, formatEpisode, upcomingDay } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { EpisodeMenu } from './EpisodeMenu';
@@ -15,6 +14,7 @@ import { ImagesDialog } from './ImagesDialog';
 import { Poster } from './Poster';
 import { episodeSummary, watchedFraction } from './progress';
 import { seasonLabel } from './season';
+import { Summary } from './Summary';
 
 type WorkPageProps = { workId: number; canEdit: boolean };
 
@@ -155,34 +155,6 @@ function nextAiring(episodes: Episode[]): string {
     if (day) return m.anime_next_airs({ episode: formatEpisode(e.number), date: day });
   }
   return '';
-}
-
-/** The summary, folded to a few lines until asked for. */
-function Summary({ text: raw }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  const text = tidyLines(raw);
-  const long = text.length > 180;
-  return (
-    <div className="flex max-w-[760px] flex-col items-start gap-1.5">
-      <p
-        className={cn(
-          'text-[15px] leading-[1.85] whitespace-pre-line text-muted-foreground',
-          long && !open && 'line-clamp-4',
-        )}
-      >
-        {text}
-      </p>
-      {long && (
-        <Button
-          variant="link"
-          onClick={() => setOpen((o) => !o)}
-          className="h-auto self-start p-0 text-[13px] text-subtle-foreground hover:text-foreground"
-        >
-          {open ? m.common_show_less() : m.common_show_more()}
-        </Button>
-      )}
-    </div>
-  );
 }
 
 type EpisodeCardProps = {

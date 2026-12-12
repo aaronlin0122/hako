@@ -67,6 +67,8 @@ type Episode struct {
 	NameCN          string  `json:"name_cn"`
 	AirDate         string  `json:"airdate"`
 	DurationSeconds int     `json:"duration_seconds"`
+	// Desc says what happens in it, often in Japanese.
+	Desc string `json:"desc"`
 }
 
 // Title is the Chinese name when there is one.

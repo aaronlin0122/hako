@@ -2268,6 +2268,8 @@ export interface components {
       position: number;
       /** Format: int64 */
       sizeBytes: number;
+      /** @description What happens in it, in Chinese; often empty */
+      summary: string;
       thumbnail: boolean;
       title: string;
       /**

@@ -43,9 +43,9 @@ func fakeTMDB(t *testing.T) *httptest.Server {
 		},
 		"/tv/1/season/2": map[string]any{
 			"episodes": []map[string]any{
-				{"episode_number": 1, "name": "重新出發"},
+				{"episode_number": 1, "name": "重新出發", "overview": "一行人離開北方。"},
 				{"episode_number": 2, "name": "第 2 集"},
-				{"episode_number": 3, "name": "フリーレンの旅"},
+				{"episode_number": 3, "name": "フリーレンの旅", "overview": "旅は続く。"},
 			},
 			"translations": tw("第二季", "芙莉蓮再次踏上旅途。"),
 		},
@@ -136,7 +136,7 @@ func TestLookup(t *testing.T) {
 		info.Overview != "芙莉蓮再次踏上旅途。" {
 		t.Errorf("info: %+v", info)
 	}
-	if len(info.Episodes) != 1 || info.Episodes[1] != "重新出發" {
+	if len(info.Episodes) != 1 || info.Episodes[1] != (Episode{Title: "重新出發", Overview: "一行人離開北方。"}) {
 		t.Errorf("episodes: %v", info.Episodes)
 	}
 

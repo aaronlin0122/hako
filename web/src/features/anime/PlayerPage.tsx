@@ -4,6 +4,7 @@ import { useTitle } from '@/components/ui/use-title';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { KeysTip } from './KeysTip';
 import { CopyMoment } from './CopyMoment';
+import { Summary } from './Summary';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { $api, api, errorMessage, type Episode } from '@/api/client';
@@ -207,6 +208,11 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
             </Button>
           </div>
         </div>
+        {episode?.summary && (
+          <div className="px-5 md:px-0">
+            <Summary key={episode.id} text={episode.summary} lines={3} className="text-[14px]" />
+          </div>
+        )}
       </div>
 
       <section

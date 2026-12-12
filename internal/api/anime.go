@@ -90,6 +90,7 @@ type Episode struct {
 	ID              int64   `json:"id"`
 	Number          float64 `json:"number"`
 	Title           string  `json:"title"`
+	Summary         string  `json:"summary" doc:"What happens in it, in Chinese; often empty"`
 	AirDate         string  `json:"airDate"`
 	DurationSeconds int     `json:"durationSeconds"`
 	Available       bool    `json:"available"`
@@ -300,7 +301,7 @@ func (s *server) registerAnime() {
 		}
 		for _, e := range w.Episodes {
 			d.Episodes = append(d.Episodes, Episode{
-				ID: e.ID, Number: e.Number, Title: e.Title, AirDate: e.AirDate, DurationSeconds: e.DurationSeconds,
+				ID: e.ID, Number: e.Number, Title: e.Title, Summary: e.Summary, AirDate: e.AirDate, DurationSeconds: e.DurationSeconds,
 				Available: e.Available, Format: e.Format, SizeBytes: e.SizeBytes,
 				Width: e.Width, Height: e.Height, Thumbnail: e.Thumbnail,
 				Position: e.Position, Duration: e.Duration, Finished: e.Finished,
