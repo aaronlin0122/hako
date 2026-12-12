@@ -1,0 +1,193 @@
+package anime
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/jobs"
+)
+
+// Errors shown to the user.
+var (
+	// ErrAnalysisFailed ends an analysis job in which some files could not be
+	// read, naming the first; ErrAnalysisFailedOne, one in which one could not.
+	ErrAnalysisFailed    = apperr.New(apperr.Internal, "analysis_failed")
+	ErrAnalysisFailedOne = apperr.New(apperr.Internal, "analysis_failed_one")
+)
+
+const analyzeJobKind = "media.analyze"
+
+type analyzePayload struct {
+	// WorkID limits the job to one work; 0 means every episode.
+	WorkID int64 `json:"workId,omitempty"`
+}
+
+// EnqueueAnalysis queues the background job that reads each episode's
+// file and makes its thumbnail and storyboard, unless one is already
+// waiting. workID 0 covers the whole library and replaces the failed
+// analysis jobs before it.
+func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
+	if s.tools() == nil {
+		return nil
+	}
+	if workID == 0 {
+		// A run over the whole library reports every unreadable file again,
+		// so the failures of earlier runs would only repeat it.
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM jobs WHERE kind = ? AND status = ?`,
+			analyzeJobKind, jobs.Failed); err != nil {
+			return err
+		}
+	}
+	var pending bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status = ?)`,
+		analyzeJobKind, jobs.Queued).Scan(&pending); err != nil {
+		return err
+	}
+	if pending && workID == 0 {
+		return nil
+	}
+	_, err := s.jobs.Enqueue(ctx, analyzeJobKind, "", analyzePayload{WorkID: workID})
+	return err
+}
+
+func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.Progress) error {
+	var p analyzePayload
+	if err := json.Unmarshal(job.Payload, &p); err != nil {
+		return err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM episodes WHERE path IS NOT NULL AND (? = 0 OR work_id = ?)
+		ORDER BY work_id, number`, p.WorkID, p.WorkID)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	progress(0, len(ids))
+	var (
+		failed      int
+		firstFailed int64
+	)
+	for i, id := range ids {
+		ok, err := s.analyzeUnlessBroken(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			if failed == 0 {
+				firstFailed = id
+			}
+			failed++
+		}
+		progress(i+1, len(ids))
+	}
+	if failed == 0 {
+		return nil
+	}
+	var (
+		title  string
+		number float64
+	)
+	if err := s.db.QueryRowContext(ctx, `SELECT w.title, e.number FROM episodes e JOIN works w ON w.id = e.work_id
+		WHERE e.id = ?`, firstFailed).Scan(&title, &number); err != nil {
+		return err
+	}
+	episode := strconv.FormatFloat(number, 'f', -1, 64)
+	if failed == 1 {
+		return ErrAnalysisFailedOne.With("title", title, "episode", episode)
+	}
+	return ErrAnalysisFailed.With("count", failed, "title", title, "episode", episode)
+}
+
+// analyzeUnlessBroken analyzes one episode, unless its file failed before
+// and has not changed since, and remembers the file when it fails. It
+// reports whether the file could be read; an error means the job cannot
+// go on.
+func (s *Service) analyzeUnlessBroken(ctx context.Context, id int64) (bool, error) {
+	f, err := s.episodeFile(ctx, id)
+	if errors.Is(err, ErrFileMissing) {
+		return true, nil // nothing to analyze; the work page shows the file as missing
+	}
+	if err != nil {
+		return false, err
+	}
+	var size, mtime int64
+	err = s.db.QueryRowContext(ctx, `SELECT file_size, file_mtime FROM analysis_failures WHERE episode_id = ?`, id).
+		Scan(&size, &mtime)
+	if err == nil && size == f.size && mtime == f.mtime {
+		slog.Info("episode analysis skipped: the file failed before and has not changed", "episode", id, "file", f.video)
+		return false, nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	if err := s.analyzeOne(ctx, f); err != nil {
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		slog.Warn("episode analysis failed", "episode", id, "err", err)
+		_, err := s.db.ExecContext(ctx, `INSERT INTO analysis_failures (episode_id, file_size, file_mtime, failed_at)
+			VALUES (?, ?, ?, ?) ON CONFLICT (episode_id) DO UPDATE SET file_size = excluded.file_size,
+			file_mtime = excluded.file_mtime, failed_at = excluded.failed_at`,
+			id, f.size, f.mtime, time.Now().Unix())
+		return false, err
+	}
+	_, err = s.db.ExecContext(ctx, `DELETE FROM analysis_failures WHERE episode_id = ?`, id)
+	return true, err
+}
+
+// analyzeOne probes an episode and makes what is still missing.
+func (s *Service) analyzeOne(ctx context.Context, f *episodeFile) error {
+	id := f.id
+	info, err := s.mediaInfo(ctx, f)
+	if err != nil {
+		return err
+	}
+	var thumb, board bool
+	if err := s.db.QueryRowContext(ctx, `SELECT has_thumbnail, has_storyboard FROM episode_media WHERE episode_id = ?`, id).
+		Scan(&thumb, &board); err != nil {
+		return err
+	}
+	dir := s.cacheDir(id)
+	if !thumb {
+		if err := s.tools().Thumbnail(ctx, f.video, info, 640, filepath.Join(dir, "thumbnail.jpg")); err != nil {
+			return err
+		}
+		if _, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_thumbnail = 1 WHERE episode_id = ?`, id); err != nil {
+			return err
+		}
+	}
+	if !board {
+		sheet := func(name string) string {
+			return "/api/anime/episodes/" + strconv.FormatInt(id, 10) + "/storyboard/" + name
+		}
+		if err := s.tools().Storyboard(ctx, f.video, info, filepath.Join(dir, "storyboard"), sheet); err != nil {
+			return err
+		}
+		if _, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_storyboard = 1 WHERE episode_id = ?`, id); err != nil {
+			return err
+		}
+	}
+	// Subtitles and fonts are made on first play otherwise; doing it now
+	// makes that first play start sooner.
+	_, err = s.storedFonts(ctx, f, info)
+	return err
+}

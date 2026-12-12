@@ -1,0 +1,100 @@
+package anime
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/place"
+)
+
+// TestAnalysisSkipsBrokenFiles checks that a file analysis could not read
+// is not read again until it changes, and that a run over the whole
+// library replaces the failed runs before it.
+func TestAnalysisSkipsBrokenFiles(t *testing.T) {
+	tools, err := media.FindTools(t.Context())
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	f := newFixture(t)
+	f.svc.UseTools(tools, nil)
+	ctx := context.Background()
+	video := filepath.Join(f.src, "a - 01.mkv")
+	writeFile(t, video, "not a video")
+	_, jobID, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink,
+		Items: []ImportItem{{Source: video, Number: 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := f.runJobs(t, jobID); j.Status != jobs.Done {
+		t.Fatalf("import: %+v", j)
+	}
+	// The import queued an analysis of its own work; let it fail first.
+	if j := f.runJobs(t, jobID+1); j.Kind != analyzeJobKind || j.Status != jobs.Failed {
+		t.Fatalf("work analysis: %+v", j)
+	}
+
+	analyze := func() *jobs.Job {
+		t.Helper()
+		if err := f.svc.EnqueueAnalysis(ctx, 0); err != nil {
+			t.Fatal(err)
+		}
+		var id int64
+		if err := f.db.QueryRow(`SELECT MAX(id) FROM jobs WHERE kind = ?`, analyzeJobKind).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		j := f.runJobs(t, id)
+		// The one file that failed is named, so the admin knows which to fix.
+		if j.Status != jobs.Failed || !errors.Is(j.Error, ErrAnalysisFailedOne) ||
+			fmt.Sprint(j.Error.Params["episode"]) != "1" || fmt.Sprint(j.Error.Params["title"]) == "" {
+			t.Fatalf("analysis: %+v", j)
+		}
+		var failedJobs int
+		_ = f.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE kind = ? AND status = ?`, analyzeJobKind, jobs.Failed).Scan(&failedJobs)
+		if failedJobs != 1 {
+			t.Fatalf("%d failed analysis jobs, want 1", failedJobs)
+		}
+		return j
+	}
+	failedAt := func() int64 {
+		t.Helper()
+		var at int64
+		if err := f.db.QueryRow(`SELECT failed_at FROM analysis_failures`).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+
+	analyze()
+	if failedAt() == 0 {
+		t.Fatal("failure not recorded")
+	}
+	_, _ = f.db.Exec(`UPDATE analysis_failures SET failed_at = 0`)
+	analyze()
+	if failedAt() != 0 {
+		t.Fatal("an unchanged broken file was read again")
+	}
+	later := time.Now().Add(time.Minute)
+	if err := os.Chtimes(video, later, later); err != nil {
+		t.Fatal(err)
+	}
+	analyze()
+	if failedAt() == 0 {
+		t.Fatal("a changed file was not read again")
+	}
+
+	// The player is told the file cannot be read, not that the server failed.
+	var episode int64
+	if err := f.db.QueryRow(`SELECT id FROM episodes`).Scan(&episode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Playback(ctx, episode); !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("playback of a broken file: %v", err)
+	}
+}
