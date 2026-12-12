@@ -8,7 +8,6 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatWhen } from '@/lib/format';
-import { AppearanceSection } from './AppearanceSection';
 import { BackupStatus } from './BackupStatus';
 import { NetworkSection } from './NetworkSection';
 import { SecuritySection } from './SecuritySection';
@@ -25,7 +24,6 @@ const sections = [
   { id: 'network', label: m.network_title },
   { id: 'security', label: m.security_title },
   { id: 'shares', label: m.settings_shares_title },
-  { id: 'appearance', label: m.appearance_title },
   { id: 'system', label: m.settings_system },
 ];
 
@@ -59,9 +57,6 @@ export function SettingsPage() {
       </Card>
       <Card id="shares" className={panel}>
         <SharesSection />
-      </Card>
-      <Card id="appearance" className={panel}>
-        <AppearanceSection />
       </Card>
       <Card render={<section />} id="system" className={cn(panel, 'flex flex-col gap-2')}>
         <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
@@ -138,8 +133,8 @@ function FFmpegStatus() {
           value={(ffmpeg.done / ffmpeg.total) * 100}
         />
       )}
-      {ffmpeg.error && ffmpeg.state === 'failed' && <p className="text-primary">{failureMessage(ffmpeg.error)}</p>}
-      {update.isError && <p className="text-primary">{errorMessage(update.error)}</p>}
+      {ffmpeg.error && ffmpeg.state === 'failed' && <p className="text-destructive">{failureMessage(ffmpeg.error)}</p>}
+      {update.isError && <p className="text-destructive">{errorMessage(update.error)}</p>}
       {canInstall && (
         <Button size="sm" disabled={update.isPending} onClick={() => update.mutate({})}>
           {ffmpeg.update ? m.settings_ffmpeg_update() : m.settings_ffmpeg_retry()}

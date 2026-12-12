@@ -53,7 +53,7 @@ export function BackupStatus() {
           </span>
           {b.sameDisk && <p className="text-primary">{m.settings_backup_same_disk()}</p>}
           {b.lowSpace && <p className="text-primary">{m.settings_backup_low_space({ free: formatBytes(b.free) })}</p>}
-          {b.lastError && <p className="text-primary">{failureMessage(b.lastError)}</p>}
+          {b.lastError && <p className="text-destructive">{failureMessage(b.lastError)}</p>}
         </>
       ) : (
         <p className="text-foreground">
@@ -61,7 +61,7 @@ export function BackupStatus() {
           <InfoTip>{m.settings_backup_more()}</InfoTip>
         </p>
       )}
-      {failed && <p className="text-primary">{errorMessage(failed)}</p>}
+      {failed && <p className="text-destructive">{errorMessage(failed)}</p>}
       {stopping ? (
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[13px] text-subtle-foreground">{m.settings_backup_turn_off_confirm()}</span>
@@ -100,7 +100,9 @@ export function BackupStatus() {
         </p>
       )}
       {b.restoreError && (
-        <p className="text-primary">{m.settings_backup_restore_failed({ reason: failureMessage(b.restoreError) })}</p>
+        <p className="text-destructive">
+          {m.settings_backup_restore_failed({ reason: failureMessage(b.restoreError) })}
+        </p>
       )}
       {b.restorePending && <RestorePending />}
       {b.copies.length > 0 && !b.restorePending && (
@@ -199,7 +201,7 @@ function RestoreDialog({ copy, onClose }: RestoreDialogProps) {
         ) : (
           <>
             <p>{m.settings_backup_restore_explain({ when: formatWhen(copy.at) })}</p>
-            {restore.error && <p className="text-primary">{errorMessage(restore.error)}</p>}
+            {restore.error && <p className="text-destructive">{errorMessage(restore.error)}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={onClose}>
                 {m.common_cancel()}
@@ -241,8 +243,8 @@ function ResourceMirror({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupI
             : m.settings_backup_resources_hint()}
         <InfoTip>{m.settings_backup_resources_more()}</InfoTip>
       </p>
-      {r.on && r.error && <p className="pl-7.5 text-primary">{failureMessage(r.error)}</p>}
-      {toggle.error && <p className="pl-7.5 text-primary">{errorMessage(toggle.error)}</p>}
+      {r.on && r.error && <p className="pl-7.5 text-destructive">{failureMessage(r.error)}</p>}
+      {toggle.error && <p className="pl-7.5 text-destructive">{errorMessage(toggle.error)}</p>}
     </div>
   );
 }

@@ -80,7 +80,7 @@ export function AttentionList({ items }: { items: Attention[] }) {
     <Card render={<ul />} variant="list" className="border-primary/30">
       {items.map((a) => (
         <li key={a.kind} className="flex items-center gap-4 px-4 py-3.5">
-          <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
+          <span className="size-2 shrink-0 rounded-full bg-destructive" aria-hidden />
           <span className="flex-1 text-foreground">{attentionText(a)}</span>
           <AttentionAction item={a} />
         </li>

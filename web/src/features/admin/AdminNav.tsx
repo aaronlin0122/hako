@@ -102,7 +102,7 @@ function Count({ place }: { place: Place }) {
   if (!place.count) return null;
   return (
     <Badge
-      variant={place.urgent ? 'default' : 'secondary'}
+      variant={place.urgent ? 'destructive' : 'secondary'}
       className={cn('min-w-5 px-1.5 font-semibold tabular-nums', !place.urgent && 'bg-accent')}
     >
       {place.count}

@@ -789,7 +789,6 @@
   "error_invalid_host": "請填主機名稱，例如 hako.example.com，不要加 https:// 或路徑",
   "error_invalid_input": "填的內容格式不對，請檢查後再試",
   "error_invalid_lifetime": "登入有效期超出範圍",
-  "error_unknown_accent": "沒有這個顏色",
   "error_invalid_mode": "請選連結、複製或移動",
   "error_invalid_note": "備註最多 40 個字",
   "error_invalid_passkey_name": "名稱需要 1 到 40 個字",
@@ -914,12 +913,6 @@
   "account_theme_system": "跟著系統",
   "account_theme_light": "淺色",
   "account_theme_dark": "深色",
-  "appearance_title": "外觀",
-  "appearance_intro": "按鈕、連結和進度條的顏色，所有人都一樣。",
-  "appearance_accent": "重點色",
-  "appearance_red": "紅",
-  "appearance_blue": "藍",
-  "appearance_pink": "粉紅",
   "passkey_more": "每把金鑰只能在加入它的網址使用。",
   "twofactor_more": "例如 Google Authenticator 或 Microsoft Authenticator。就算密碼外流，別人也登不進來。",
   "works_analyze_more": "放在影片旁、檔名以影片檔名開頭的字幕（例如「… - S01E01.sc.ass」）也會一起加入。",
@@ -933,6 +926,5 @@
   "settings_update_install_more": "直接執行 hako.exe 的話，新版本會在新視窗開啟。",
   "tmdb_more": "沒有繁中的部分用 Bangumi 的資料。海報用 TMDB 評分最高的日文版，作品頁加上背景圖。金鑰會加密保存。",
   "security_lifetime_more": "每天有用到就重新計算。",
-  "appearance_more": "淺色或深色由每個人在「我的」自己選。",
   "common_more_info": "說明"
 }

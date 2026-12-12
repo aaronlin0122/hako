@@ -103,8 +103,8 @@ export function UpdateStatus() {
           {slow ? m.settings_update_restart_slow() : m.settings_update_restarting()}
         </p>
       )}
-      {u.error && u.state === 'failed' && <p className="text-primary">{failureMessage(u.error)}</p>}
-      {failed && <p className="text-primary">{errorMessage(failed)}</p>}
+      {u.error && u.state === 'failed' && <p className="text-destructive">{failureMessage(u.error)}</p>}
+      {failed && <p className="text-destructive">{errorMessage(failed)}</p>}
       {u.update && !busy && (
         <>
           <Button size="sm" disabled={install.isPending} onClick={() => install.mutate({})}>

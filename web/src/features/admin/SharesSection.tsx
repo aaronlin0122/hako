@@ -50,7 +50,7 @@ export function SharesSection() {
             ))}
           </ul>
         ))}
-      {revoke.isError && <p className="text-primary">{errorMessage(revoke.error)}</p>}
+      {revoke.isError && <p className="text-destructive">{errorMessage(revoke.error)}</p>}
     </section>
   );
 }

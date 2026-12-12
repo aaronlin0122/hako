@@ -16,7 +16,6 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
-	"github.com/aaronlin0122/hako/internal/appearance"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/ffmpeg"
@@ -34,19 +33,17 @@ import (
 
 // Deps are the services the API calls into.
 type Deps struct {
-	Auth     *auth.Service
-	Activity *activity.Service
-	// Appearance is the accent colour the admin chose.
-	Appearance *appearance.Service
-	Library    *library.Service
-	Anime      *anime.Service
-	Jobs       *jobs.Runner
-	Resources  *resources.Service
-	Inbox      *inbox.Service
-	Shares     *share.Service
-	Public     *publicnet.Service
-	TMDB       *tmdb.Client
-	Backup     *backup.Service
+	Auth      *auth.Service
+	Activity  *activity.Service
+	Library   *library.Service
+	Anime     *anime.Service
+	Jobs      *jobs.Runner
+	Resources *resources.Service
+	Inbox     *inbox.Service
+	Shares    *share.Service
+	Public    *publicnet.Service
+	TMDB      *tmdb.Client
+	Backup    *backup.Service
 	// Presence learns who is watching or transferring, so updates can wait.
 	Presence *presence.Tracker
 	// Restart restarts hako as it is; nil where it cannot restart itself.
@@ -110,7 +107,6 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerBrowse()
 	s.registerTMDB()
 	s.registerWorkImages()
-	s.registerAppearance()
 	s.registerInbox()
 	return s.api
 }

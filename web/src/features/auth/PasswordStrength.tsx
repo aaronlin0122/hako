@@ -9,7 +9,7 @@ export function PasswordStrength({ password }: { password: string }) {
   if (n === 0)
     return <span className="text-[12.5px] text-subtle-foreground">{m.password_min({ min: MIN_PASSWORD })}</span>;
   const level = n < MIN_PASSWORD ? 1 : n < 16 ? 3 : 4;
-  const color = level === 1 ? 'bg-primary' : 'bg-success';
+  const color = level === 1 ? 'bg-destructive' : 'bg-success';
   return (
     <span className="flex flex-col gap-1.5">
       <span className="flex gap-1" aria-hidden>

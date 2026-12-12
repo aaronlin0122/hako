@@ -5,39 +5,42 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /*
- * Design tokens. Soft paper in light, neutral grey in dark, one accent the
- * admin chooses (red unless changed). Light or dark is each device's
- * choice, the system's by default: public/theme.js sets data-theme and
- * data-accent on <html> before the page draws. Components use these names
- * only, never raw colours, so a restyle changes this file and nothing else.
+ * Design tokens. Neutral greys in light and dark, one accent: indigo, and
+ * red only for what failed or needs doing. Light or dark is each device's
+ * choice, the system's by default: public/theme.js sets data-theme on
+ * <html> before the page draws. Components use these names only, never raw
+ * colours, so a restyle changes this file and nothing else. Every text
+ * colour reads at 4.5:1 or more on every surface of its theme.
  */
 :root {
-  --background: #faf9f7;
-  --muted: #f1efeb;
+  --background: #fafafa;
+  --muted: #f3f3f4;
   --card: #ffffff;
-  --accent: #ebe8e3;
-  --foreground: #1c1b19;
-  --muted-foreground: #4f4b45;
-  --subtle-foreground: #706b63;
-  --faint-foreground: #a9a399;
-  --border: #e3dfd8;
-  --border-soft: #eeebe6;
-  --primary: #cc0f1d;
+  --accent: #ebebed;
+  --foreground: #1a1a1c;
+  --muted-foreground: #4b4b50;
+  --subtle-foreground: #66666b;
+  --faint-foreground: #a3a3a8;
+  --border: #e2e2e5;
+  --border-soft: #ededef;
+  --primary: #4a47d1;
   --primary-foreground: #ffffff;
+  --destructive: #c42b2b;
   --success: #3a7a4c;
+  /* A faint wash of a colour, under text in that colour. */
+  --primary-muted: color-mix(in srgb, var(--primary) 10%, var(--card));
+  --destructive-muted: color-mix(in srgb, var(--destructive) 10%, var(--card));
   /* The avatar takes the accent's hue: a tint behind, a deep shade in front. */
   --avatar: color-mix(in srgb, var(--primary) 16%, var(--card));
   --on-avatar: color-mix(in srgb, var(--primary) 80%, var(--foreground));
-  /* A faint wash of the accent, under text in the accent. */
-  --primary-muted: color-mix(in srgb, var(--primary) 10%, var(--card));
-  --shadow-rgb: 28 20 12;
-  /* The player is dark in both themes. */
+  --shadow-rgb: 20 20 30;
+  /* The player's controls sit on video, dark in both themes. */
   --player-bg: #0b0b0b;
   --player-panel: #181818;
-  --player-fg: #ededec;
-  --player-muted: #a3a3a0;
+  --player-fg: #ededed;
+  --player-muted: #a3a3a3;
   --player-line: #333333;
-  --player-accent: #ff3333;
+  --player-accent: #9b9cff;
   /* QR codes stay dark on light in both themes, so every phone can scan them. */
   --qr-bg: #ffffff;
   --qr-fg: #000000;
@@ -51,14 +54,13 @@
   --secondary: var(--muted);
   --secondary-foreground: var(--foreground);
   --accent-foreground: var(--foreground);
-  --destructive: var(--primary);
   --input: var(--border);
   --ring: var(--primary);
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  /* Neutral greys, leaning neither blue nor warm, so any accent sits clean. */
+  /* Neutral greys, leaning neither blue nor warm. */
   --background: #121212;
   --muted: #1a1a1a;
   --card: #1f1f1f;
@@ -69,39 +71,17 @@
   --faint-foreground: #5c5c5c;
   --border: #2e2e2e;
   --border-soft: #242424;
-  --primary: #ff3333;
-  --primary-foreground: #121212;
-  --success: #7cc192;
-  --avatar: color-mix(in srgb, var(--primary) 20%, var(--background));
-  --on-avatar: var(--primary);
-  /* Darker than a card, so text in the accent still reads on it. */
-  --primary-muted: color-mix(in srgb, var(--primary) 6%, var(--background));
-  --shadow-rgb: 0 0 0;
-  color-scheme: dark;
-}
-
-/*
- * Accents: each has a light value, and a dark one that the dark theme and
- * the player (dark in both) use. All read at 4.5:1 or more on every
- * surface of their theme. On an element as well as on <html>, so a swatch
- * can show one that is not in force.
- */
-[data-accent='red'] {
-  --primary: #cc0f1d;
-  --player-accent: #ff3333;
-}
-[data-accent='blue'] {
-  --primary: #2456c2;
-  --player-accent: #6ea8ff;
-}
-[data-accent='pink'] {
-  --primary: #b82c69;
-  --player-accent: #ff80b3;
-}
-[data-theme='dark'][data-accent],
-[data-theme='dark'] [data-accent] {
   --primary: var(--player-accent);
   --primary-foreground: #121212;
+  --destructive: #ff6b6b;
+  --success: #7cc192;
+  /* Darker than a card, so text in the colour still reads on it. */
+  --primary-muted: color-mix(in srgb, var(--primary) 8%, var(--background));
+  --destructive-muted: color-mix(in srgb, var(--destructive) 8%, var(--background));
+  --avatar: color-mix(in srgb, var(--primary) 20%, var(--background));
+  --on-avatar: var(--primary);
+  --shadow-rgb: 0 0 0;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -126,6 +106,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-primary-muted: var(--primary-muted);
+  --color-destructive-muted: var(--destructive-muted);
   --color-border: var(--border);
   --color-border-soft: var(--border-soft);
   --color-input: var(--input);
@@ -152,7 +133,7 @@
   /*
    * The scrollbar's room is kept on every page, so a page that does not
    * scroll sits where one that does would. Scrollbars, here and in every
-   * inner scroll area, take the chosen accent on a clear track.
+   * inner scroll area, take the accent on a clear track.
    */
   html {
     @apply bg-background font-sans text-[14px] text-foreground antialiased;

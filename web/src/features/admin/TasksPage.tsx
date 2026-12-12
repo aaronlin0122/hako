@@ -91,7 +91,7 @@ export function JobRow({ job: j }: { job: Job }) {
       )}
       {j.status === 'failed' && (
         <div className="flex flex-wrap items-center gap-2">
-          {j.error && <span className="flex-1 text-[13px] text-primary">{failureMessage(j.error)}</span>}
+          {j.error && <span className="flex-1 text-[13px] text-destructive">{failureMessage(j.error)}</span>}
           <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(params)}>
             {m.tasks_retry()}
           </Button>
@@ -100,7 +100,7 @@ export function JobRow({ job: j }: { job: Job }) {
           </Button>
         </div>
       )}
-      {failed && <p className="text-[13px] text-primary">{errorMessage(failed)}</p>}
+      {failed && <p className="text-[13px] text-destructive">{errorMessage(failed)}</p>}
     </li>
   );
 }

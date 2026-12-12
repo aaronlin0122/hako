@@ -193,23 +193,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/admin/appearance': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /** Change the accent colour everyone sees */
-    put: operations['setAppearance'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/admin/attention': {
     parameters: {
       query?: never;
@@ -2030,13 +2013,6 @@ export interface components {
        */
       unreadable: number;
     };
-    Appearance: {
-      /**
-       * @description Colour of buttons, links and the player's progress
-       * @enum {string}
-       */
-      accent: 'red' | 'blue' | 'pink';
-    };
     Attention: {
       /** Format: int64 */
       count?: number;
@@ -2435,7 +2411,6 @@ export interface components {
         | 'two_factor_not_set_up'
         | 'two_factor_off'
         | 'two_factor_on'
-        | 'unknown_accent'
         | 'update_busy'
         | 'update_checksum_mismatch'
         | 'update_download_failed'
@@ -2912,7 +2887,6 @@ export interface components {
         | 'two_factor_not_set_up'
         | 'two_factor_off'
         | 'two_factor_on'
-        | 'unknown_accent'
         | 'update_busy'
         | 'update_checksum_mismatch'
         | 'update_download_failed'
@@ -3231,11 +3205,6 @@ export interface components {
       size: number;
     };
     StatusOutputBody: {
-      /**
-       * @description The accent colour the admin chose
-       * @enum {string}
-       */
-      accent: 'red' | 'blue' | 'pink';
       /**
        * @description Where this request comes from
        * @enum {string}
@@ -3876,39 +3845,6 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
-      };
-      /** @description Error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
-    };
-  };
-  setAppearance: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['Appearance'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Appearance'];
-        };
       };
       /** @description Error */
       default: {

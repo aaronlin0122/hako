@@ -70,7 +70,7 @@ export function NetworkSection() {
 
       <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-muted-foreground">
         <dt>{m.network_port()}</dt>
-        <dd className={cn(network.listenError ? 'text-primary' : 'text-foreground')}>
+        <dd className={cn(network.listenError ? 'text-destructive' : 'text-foreground')}>
           {network.listenError ? failureMessage(network.listenError) : m.network_port_open()}
         </dd>
         <dt>{m.network_cert()}</dt>

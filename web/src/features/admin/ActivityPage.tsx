@@ -104,7 +104,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
                     {formatWhen(e.at)}
                   </TableCell>
                   <TableCell className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</TableCell>
-                  <TableCell className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-primary')}>
+                  <TableCell className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-destructive')}>
                     {actionLabel[e.action]}
                     {subjectLabel(e) && <span className="text-muted-foreground">　{subjectLabel(e)}</span>}
                   </TableCell>

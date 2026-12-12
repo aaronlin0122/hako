@@ -126,7 +126,7 @@ function Actions({ work: w, onImages }: { work: AdminWork; onImages: () => void 
           onClick={() => forget.mutate(params)}
         />
       )}
-      {failed && <p className="text-[13px] text-primary">{errorMessage(failed)}</p>}
+      {failed && <p className="text-[13px] text-destructive">{errorMessage(failed)}</p>}
     </div>
   );
 }
@@ -162,8 +162,8 @@ function Remove({ work: w, onBack, onDone }: RemoveProps) {
         <Checkbox checked={deleteFiles} onCheckedChange={setDeleteFiles} />
         {m.works_remove_files({ folder: w.folder })}
       </Label>
-      {deleteFiles && <p className="text-[13px] text-primary">{m.works_remove_files_warning()}</p>}
-      {remove.error && <p className="text-[13px] text-primary">{errorMessage(remove.error)}</p>}
+      {deleteFiles && <p className="text-[13px] text-destructive">{m.works_remove_files_warning()}</p>}
+      {remove.error && <p className="text-[13px] text-destructive">{errorMessage(remove.error)}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onBack}>
           {m.common_back()}

@@ -28,7 +28,6 @@ export type BackupCopy = components['schemas']['BackupCopy'];
 export type Attention = components['schemas']['Attention'];
 export type Job = components['schemas']['Job'];
 export type AdminWork = components['schemas']['AdminWork'];
-export type Accent = components['schemas']['Appearance']['accent'];
 export type Category = ResourceCard['category'];
 
 /** Typed fetch client for the Go API; types come from `vp run gen:api`. */

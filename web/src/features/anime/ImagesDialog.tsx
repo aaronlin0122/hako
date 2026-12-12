@@ -50,7 +50,7 @@ function Choices({ workId, onDone }: { workId: number; onDone: () => void }) {
   const reset = $api.useMutation('delete', '/admin/anime/works/{id}/images', done);
 
   if (isPending) return <p className="text-subtle-foreground">{m.common_loading()}</p>;
-  if (error) return <p className="text-primary">{errorMessage(error)}</p>;
+  if (error) return <p className="text-destructive">{errorMessage(error)}</p>;
   if (data.posters.length === 0 && data.backdrops.length === 0) {
     return <p className="text-subtle-foreground">{m.work_images_none()}</p>;
   }
@@ -114,7 +114,7 @@ function Choices({ workId, onDone }: { workId: number; onDone: () => void }) {
           </div>
         </section>
       </div>
-      {failed && <p className="text-primary">{errorMessage(failed)}</p>}
+      {failed && <p className="text-destructive">{errorMessage(failed)}</p>}
       <div className="flex items-center gap-2">
         {data.custom && (
           <Button variant="ghost" disabled={busy} onClick={() => reset.mutate(params)}>

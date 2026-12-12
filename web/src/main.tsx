@@ -1,10 +1,10 @@
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { errorStatus } from './api/client';
-import { meQuery, statusQuery } from './api/queries';
-import { followTheme, showAccent } from './lib/theme';
+import { meQuery } from './api/queries';
+import { followTheme } from './lib/theme';
 import { RouteError } from './features/shell/RouteError';
 import { routeTree } from './routeTree.gen';
 import './styles.css';
@@ -33,10 +33,6 @@ const queryClient = new QueryClient({
 });
 
 followTheme();
-// The admin's accent, from the status every page reads, again whenever it changes.
-new QueryObserver(queryClient, statusQuery).subscribe(({ data }) => {
-  if (data) showAccent(data.accent);
-});
 
 const router = createRouter({
   routeTree,
