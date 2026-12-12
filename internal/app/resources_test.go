@@ -204,6 +204,12 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	if !revocable(friend) || !revocable(admin) || revocable(&away) {
 		t.Fatal("links said revocable to the wrong people")
 	}
+	// The uploader stops a link the admin made to their resource.
+	w = admin.do("POST", base+"/shares", map[string]any{"expires": "7d"})
+	expect(t, w, http.StatusCreated)
+	adminLink := decode[struct{ Link struct{ ID int64 } }](t, w).Link.ID
+	expect(t, viewer.do("DELETE", fmt.Sprintf("/api/shares/%d", adminLink), nil), http.StatusNotFound)
+	expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", adminLink), nil), http.StatusNoContent)
 	expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNoContent)
 	w = stranger.do("GET", "/api/s/"+share.Token, nil)
 	expect(t, w, http.StatusNotFound)
