@@ -110,7 +110,7 @@ function Devices() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-1 flex-col gap-1">
+        <div className="flex grow basis-64 flex-col gap-1">
           <h2 className="text-xl font-semibold">{m.account_devices()}</h2>
           <p className="text-subtle-foreground">{m.account_devices_intro()}</p>
         </div>
