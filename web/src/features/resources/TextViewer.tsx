@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useCallback, useRef } from 'react';
 import { Download } from 'lucide-react';
 import type { ResourceFile } from '@/api/client';
 import { buttonVariants } from '@/components/ui/button';
@@ -8,6 +9,7 @@ import { formatBytes } from '@/lib/format';
 import { useLast } from '@/lib/use-last';
 import { m } from '@/paraglide/messages';
 import { decodeText } from './decodeText';
+import { keepReadingPlace, readingPlace } from './reading';
 
 /** How much of a text file is shown: a long novel, without loading a log of gigabytes. */
 const SHOWN_BYTES = 1 << 20;
@@ -34,6 +36,23 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     },
   });
 
+  // A novel opens where it was left, in this browser: the text is in place
+  // by the time it is shown, each time the dialog opens.
+  const restore = useCallback(
+    (pre: HTMLPreElement | null) => {
+      if (pre && url) pre.scrollTop = readingPlace(url) * (pre.scrollHeight - pre.clientHeight);
+    },
+    [url],
+  );
+  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const onScroll = (pre: HTMLPreElement) => {
+    clearTimeout(saving.current);
+    saving.current = setTimeout(() => {
+      const max = pre.scrollHeight - pre.clientHeight;
+      if (url && max > 0) keepReadingPlace(url, pre.scrollTop / max);
+    }, 300);
+  };
+
   return (
     <Dialog open={open !== undefined} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="gap-3 sm:max-w-[820px]">
@@ -49,7 +68,11 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
                 {m.resource_text_unreadable()}
               </p>
             ) : (
-              <pre className="max-h-[calc(100dvh-12rem)] overflow-auto rounded-md bg-muted p-4 font-sans text-[14px] leading-relaxed break-words whitespace-pre-wrap">
+              <pre
+                ref={restore}
+                onScroll={(e) => onScroll(e.currentTarget)}
+                className="max-h-[calc(100dvh-12rem)] overflow-auto rounded-md bg-muted p-4 font-sans text-[14px] leading-relaxed break-words whitespace-pre-wrap"
+              >
                 {text.data}
               </pre>
             )}
