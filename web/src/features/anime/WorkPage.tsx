@@ -213,7 +213,8 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
             {m.anime_watched()}
           </Badge>
         )}
-        {!e.finished && e.position > 0 && (
+        {/* Without its file the length is unknown, and a place in it means nothing to play. */}
+        {e.available && !e.finished && e.position > 0 && (
           <Progress
             aria-label={m.common_watch_progress()}
             value={watchedFraction(e.position, e.durationSeconds) * 100}
