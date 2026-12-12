@@ -110,10 +110,14 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Tried once: a copy that cannot be restored is not tried at every start.
-	if err := os.Remove(path); err != nil {
-		return nil, err
-	}
+	// Tried once, whatever happens: a copy that cannot be restored is not
+	// tried at every start. Only a crash or a power cut before the copy is
+	// in place leaves the record, and the next start does it all again.
+	defer func() {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			slog.Error("restore: could not forget the recorded restore", "err", err)
+		}
+	}()
 	var p pending
 	if err := json.Unmarshal(data, &p); err != nil {
 		return nil, errors.Join(ErrRestoreFailed, err)

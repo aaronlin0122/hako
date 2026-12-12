@@ -3,6 +3,7 @@ package backup
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -130,6 +131,42 @@ func TestRestorePutsBackOnFailure(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(f.data, "certs", "example.com")); string(b) != "cert" {
 		t.Errorf("certificate not put back: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(f.data, pendingFile)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a failed restore is still recorded: %v", err)
+	}
+}
+
+// TestRestoreAfterACrash starts again from a restore cut off after the live
+// database was moved aside: the record is still there, and the copy goes in.
+func TestRestoreAfterACrash(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	from := t.TempDir()
+	if err := copyFile(ctx, filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := SchedulePending(ctx, f.data, from, "x"); err != nil {
+		t.Fatal(err)
+	}
+	f.conn.Close()
+	// What the cut-off start left: the database moved aside, half a stage.
+	if err := os.Rename(filepath.Join(f.data, dbFile), filepath.Join(f.data, "moved.db")); err != nil {
+		t.Fatal(err)
+	}
+	os.MkdirAll(filepath.Join(f.data, stagingDir), 0o700)
+	os.WriteFile(filepath.Join(f.data, stagingDir, dbFile), []byte("half"), 0o600)
+
+	if r, err := ApplyPending(f.data, filepath.Join(f.data, "certs")); err != nil || r == nil {
+		t.Fatalf("restore after a crash = %v, %v", r, err)
+	}
+	if err := check(ctx, filepath.Join(f.data, dbFile)); err != nil {
+		t.Errorf("restored database: %v", err)
+	}
+	for _, name := range []string{pendingFile, stagingDir} {
+		if _, err := os.Stat(filepath.Join(f.data, name)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s left: %v", name, err)
+		}
 	}
 }
 

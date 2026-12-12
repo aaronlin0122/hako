@@ -27,6 +27,9 @@ const (
 	MaxChunk = 64 << 20
 	// uploadTTL is how long an upload nobody sends to is kept.
 	uploadTTL = 24 * time.Hour
+	// abandonedUpload is how long another person's upload of a name holds it
+	// with nothing sent before a new start of that name takes it over.
+	abandonedUpload = 15 * time.Minute
 )
 
 // Errors of piecewise uploads.
@@ -110,12 +113,22 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 		return nil, err
 	}
 	up := &Upload{Name: name, Size: size}
-	var ownerID int64
-	err = s.db.QueryRowContext(ctx, `SELECT id, user_id, size_bytes, received_bytes FROM uploads
-		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&up.ID, &ownerID, &up.Size, &up.Received)
+	var ownerID, touched int64
+	err = s.db.QueryRowContext(ctx, `SELECT id, user_id, size_bytes, received_bytes, updated_at FROM uploads
+		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&up.ID, &ownerID, &up.Size, &up.Received, &touched)
 	switch {
 	case err == nil && ownerID != u.ID:
-		return nil, ErrUploadTaken
+		// Another person's upload of that name: it keeps the name while it
+		// goes on, and gives it up once left alone a while.
+		if s.now().Sub(time.Unix(touched, 0)) < abandonedUpload || !s.claimUpload(up.ID) {
+			return nil, ErrUploadTaken
+		}
+		err := s.dropUpload(ctx, root, up.ID)
+		s.releaseUpload(up.ID)
+		if err != nil {
+			return nil, err
+		}
+		up = &Upload{Name: name, Size: size}
 	case err == nil:
 		if !s.claimUpload(up.ID) {
 			return nil, ErrUploadBusy

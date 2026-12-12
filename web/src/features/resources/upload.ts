@@ -64,7 +64,7 @@ const backoff = [1, 2, 5, 10, 30];
 /** Dropped pieces in a row before giving up. */
 const maxTries = 10;
 
-type Upload = { id: number; received: number; file?: ResourceFile | null };
+type Upload = { id: number; name: string; received: number; file?: ResourceFile | null };
 
 /** A piece that failed in a way sending it again might fix. */
 class Dropped extends Error {}
@@ -108,8 +108,9 @@ export async function uploadFile(
         });
       if (status?.data) up = status.data;
       else if (status?.response.status === 404) {
-        // The last piece may have arrived with its answer lost: the file is then in place.
-        const arrived = await placed(resourceId, name, file.size, signal);
+        // The last piece may have arrived with its answer lost: the file is then
+        // in place, under the name the server gave it (up.name, not the one sent).
+        const arrived = await placed(resourceId, up.name, file.size, signal);
         if (arrived) return arrived;
         throw new Error(errorMessage(status.error));
       }

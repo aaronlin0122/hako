@@ -184,6 +184,10 @@ func TestUploadEdgeCases(t *testing.T) {
 	if _, err := f.s.StartUpload(ctx, f.admin, r.ID, "MINE.bin", 2); !errors.Is(err, ErrUploadTaken) {
 		t.Fatalf("another person's upload: %v", err)
 	}
+	*f.now = f.now.Add(abandonedUpload)
+	if up, err := f.s.StartUpload(ctx, f.admin, r.ID, "MINE.bin", 2); err != nil || up.Received != 0 {
+		t.Fatalf("taking over an abandoned upload: %+v %v", up, err)
+	}
 	if _, err := f.s.db.Exec(`INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
 		VALUES (?, 1, 'Mine.BIN', 2, 0, 0)`, r.ID); err == nil {
 		t.Fatal("two uploads of one name in different case")
