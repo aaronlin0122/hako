@@ -307,7 +307,17 @@ function ContinueLink({ item, image }: { item: ContinueItem; image: string | und
             className="size-full object-cover transition group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="grid size-full place-items-center">
+          // The poster, over a blur of itself that fills the frame as the hero's does.
+          <div className="relative isolate grid size-full place-items-center">
+            <div aria-hidden className="absolute inset-0 -z-10 scale-125 opacity-60 blur-2xl saturate-150">
+              <Poster
+                workId={item.work.id}
+                title=""
+                hasPoster={item.work.hasPoster}
+                version={item.work.imageVersion}
+                className="size-full rounded-none"
+              />
+            </div>
             <Poster
               workId={item.work.id}
               title={item.work.title}
