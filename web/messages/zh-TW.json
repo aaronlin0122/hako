@@ -296,6 +296,8 @@
   "resource_pictures_read": "看圖",
   "resource_pictures_resume": "從第 {number} 張繼續",
   "resource_play_all": "全部播放",
+  "resource_read": "閱讀",
+  "resource_read_on": "繼續閱讀",
   "resource_image_previous": "上一張",
   "resource_image_next": "下一張",
   "resource_image_actual_size": "放大到原尺寸",

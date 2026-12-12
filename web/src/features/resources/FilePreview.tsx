@@ -5,13 +5,15 @@ import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { AudioBar } from './AudioBar';
 import { ImageViewer } from './ImageViewer';
-import { keepPicturePlace, picturePlace } from './reading';
+import { keepPicturePlace, picturePlace, readingPlace } from './reading';
 import { TextViewer } from './TextViewer';
 
 /** Opens a resource's pictures, text and music in the page; render `viewers` once after the list. */
 export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) => string) {
   const images = files.filter((f) => f.preview === 'image');
   const tracks = files.filter((f) => f.preview === 'audio');
+  const texts = files.filter((f) => f.preview === 'text');
+  const novel = texts.length === 1 ? texts[0] : undefined;
   const [image, setImage] = useState<number>();
   const [text, setText] = useState<ResourceFile>();
   const [track, setTrack] = useState<number>();
@@ -73,6 +75,8 @@ export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) =>
     playing: track,
     pictures: { place, read: () => show(book[Math.max(place, 0)]) },
     playAll: () => play(tracks[0]),
+    // A resource with one text to read, as a novel: where it was left, if anywhere.
+    novel: novel && { left: readingPlace(href(novel)) !== undefined, read: () => setText(novel) },
   };
 }
 

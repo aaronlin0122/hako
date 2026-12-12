@@ -2,7 +2,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Pills } from '@/components/ui/pills';
-import { AudioLines, BookOpen, Play } from 'lucide-react';
+import { AudioLines, BookOpen, BookOpenText, Play } from 'lucide-react';
 import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
@@ -67,6 +67,12 @@ export function FileList({ files, href, actions }: FileListProps) {
           )}
         </h2>
         <span className="flex-1" />
+        {preview.novel && (
+          <Button variant="outline" size="sm" onClick={preview.novel.read}>
+            <BookOpenText aria-hidden />
+            {preview.novel.left ? m.resource_read_on() : m.resource_read()}
+          </Button>
+        )}
         {tracks >= albumFrom && preview.playing === undefined && (
           <Button variant="outline" size="sm" onClick={preview.playAll}>
             <Play aria-hidden />
