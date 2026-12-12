@@ -158,7 +158,8 @@ func TestMirrorEdges(t *testing.T) {
 
 // A mirror asked for in the background is done by Run.
 func TestMirrorLater(t *testing.T) {
-	ctx, stop := context.WithCancel(context.Background())
+	ctx, stop := context.WithCancel(t.Context())
+	t.Cleanup(stop)
 	f := newFixture(t)
 	lib := t.TempDir()
 	f.svc.opts.Library = func(context.Context) string { return lib }
@@ -181,8 +182,10 @@ func TestMirrorLater(t *testing.T) {
 	if !f.svc.Status(ctx).Resources.Running {
 		t.Fatal("not running once asked")
 	}
-	for f.svc.Status(ctx).Resources.Running {
-		time.Sleep(10 * time.Millisecond)
+	for deadline := time.Now().Add(10 * time.Second); f.svc.Status(ctx).Resources.Running; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("mirror still running after 10 s")
+		}
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, ResourcesDir, "書", "1.txt")); string(b) != "one" {
 		t.Fatal("not mirrored")

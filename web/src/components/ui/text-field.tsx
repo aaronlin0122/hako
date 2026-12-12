@@ -21,13 +21,32 @@ type TextFieldProps = Omit<ComponentProps<'input'>, 'onChange'> & {
  * and Input. A password field has a button that shows what was typed, and
  * says when Caps Lock is on.
  */
-export function TextField({ label, hideLabel, hint, error, mono, className, onValueChange, ...input }: TextFieldProps) {
+export function TextField({
+  label,
+  hideLabel,
+  hint,
+  error,
+  mono,
+  className,
+  onValueChange,
+  onKeyDown,
+  onKeyUp,
+  ...input
+}: TextFieldProps) {
   const id = useId();
   const describedBy = `${id}-desc`;
   const [shown, setShown] = useState(false);
   const [caps, setCaps] = useState(false);
   const secret = input.type === 'password';
-  const watchCaps = secret ? (e: KeyboardEvent) => setCaps(e.getModifierState('CapsLock')) : undefined;
+  // A password cleared (as after it was saved) is hidden again.
+  const [wasEmpty, setWasEmpty] = useState(!input.value);
+  if (!input.value !== wasEmpty) {
+    setWasEmpty(!input.value);
+    if (!input.value) setShown(false);
+  }
+  const watchCaps = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (secret) setCaps(e.getModifierState('CapsLock'));
+  };
   return (
     <Field data-invalid={error ? true : undefined} className={className}>
       <FieldLabel htmlFor={id} className={cn(hideLabel && 'sr-only')}>
@@ -40,9 +59,15 @@ export function TextField({ label, hideLabel, hint, error, mono, className, onVa
           aria-describedby={error || hint ? describedBy : undefined}
           className={cn(mono && 'font-mono md:text-[13px]', secret && 'pr-12 pointer-coarse:pr-14')}
           onChange={(e) => onValueChange(e.target.value)}
-          onKeyDown={watchCaps}
-          onKeyUp={watchCaps}
           {...input}
+          onKeyDown={(e) => {
+            watchCaps(e);
+            onKeyDown?.(e);
+          }}
+          onKeyUp={(e) => {
+            watchCaps(e);
+            onKeyUp?.(e);
+          }}
           type={secret && shown ? 'text' : input.type}
         />
         {secret && (

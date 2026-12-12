@@ -94,9 +94,10 @@ func (s *Service) MirrorLater(ctx context.Context) {
 	s.mirrorAsked <- struct{}{}
 }
 
-// logMirror logs a mirror that failed for any reason but ctx ending.
+// logMirror logs a mirror that failed for any reason but ctx ending or
+// another mirror being under way.
 func logMirror(ctx context.Context, err error) {
-	if err != nil && ctx.Err() == nil {
+	if err != nil && ctx.Err() == nil && !errors.Is(err, ErrBusy) {
 		slog.Warn("resource mirror failed", "err", err)
 	}
 }

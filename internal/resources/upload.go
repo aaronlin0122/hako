@@ -139,7 +139,13 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 			return nil, ErrUploadBusy
 		}
 		defer s.releaseUpload(up.ID)
-		if err := s.reread(ctx, up, &touched); err != nil {
+		err := s.reread(ctx, up, &touched)
+		if errors.Is(err, ErrUploadBusy) {
+			// It finished meanwhile: this is a new start of the name.
+			up = &Upload{Name: name, Size: size}
+			break
+		}
+		if err != nil {
 			return nil, err
 		}
 		if _, err := os.Stat(partialPath(root, up.ID)); err == nil && up.Size == size {
@@ -365,10 +371,12 @@ func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, u
 	if err := os.Rename(src, dst); err != nil {
 		return nil, place.InUse(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM uploads WHERE id = ?`, up.ID); err != nil {
+	// The file is recorded before the upload goes, so its bytes count
+	// against the quota all the while.
+	if up.File, err = s.recordFile(ctx, id, up.Name, up.Size, "upload", ""); err != nil {
 		return nil, err
 	}
-	if up.File, err = s.recordFile(ctx, id, up.Name, up.Size, "upload", ""); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM uploads WHERE id = ?`, up.ID); err != nil {
 		return nil, err
 	}
 	return up, nil
