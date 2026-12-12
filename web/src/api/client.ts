@@ -11,6 +11,7 @@ export type WorkCard = components['schemas']['WorkCard'];
 export type Shelf = components['schemas']['Shelf'];
 export type ShelfWork = components['schemas']['ShelfWork'];
 export type ContinueItem = components['schemas']['ContinueItem'];
+export type HistoryItem = components['schemas']['HistoryItem'];
 export type Episode = components['schemas']['Episode'];
 export type BangumiSubject = components['schemas']['BangumiSubject'];
 export type PreviewFile = components['schemas']['PreviewFile'];

@@ -21,8 +21,10 @@ import { TwoFactorSection } from './TwoFactorSection';
 import { m } from '@/paraglide/messages';
 import { devicesQuery } from './queries';
 import { forgetRecentHits } from '@/features/search/recent';
+import { canWatchAnime } from '@/features/auth/guard';
+import { WatchHistory } from '@/features/anime/WatchHistory';
 
-/** The viewer's own account: name, devices, password, passkeys and two-step verification. */
+/** The viewer's own account: what they watched lately, name, devices, password, passkeys and two-step verification. */
 export function AccountPage({ user }: { user: User }) {
   useTitle(m.nav_account());
   return (
@@ -36,6 +38,7 @@ export function AccountPage({ user }: { user: User }) {
         </div>
         <LogoutButton />
       </div>
+      {canWatchAnime(user) && <WatchHistory />}
       <DisplayName current={user.displayName} />
       <Theme />
       <Devices />

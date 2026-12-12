@@ -58,6 +58,22 @@ type ContinueItem struct {
 	Duration float64    `json:"duration"`
 }
 
+// HistoryItem is an episode the user watched some of.
+type HistoryItem struct {
+	Work     WorkCard   `json:"work"`
+	Episode  EpisodeRef `json:"episode"`
+	Position float64    `json:"position" doc:"Seconds watched"`
+	Duration float64    `json:"duration"`
+	Finished bool       `json:"finished"`
+	At       int64      `json:"at" doc:"When the user last watched it, in Unix milliseconds"`
+}
+
+type historyOutput struct {
+	Body struct {
+		Items []HistoryItem `json:"items" doc:"The latest first, at most 30"`
+	}
+}
+
 // Shelf is one broadcast season.
 type Shelf struct {
 	Key   string      `json:"key"`
@@ -279,6 +295,29 @@ func (s *server) registerAnime() {
 				works = append(works, ShelfWork{WorkCard: toWorkCard(w.WorkCard), Watched: w.Watched, Started: w.Started})
 			}
 			out.Body.Shelves = append(out.Body.Shelves, Shelf{Key: sh.Key, Works: works})
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "animeHistory",
+		Method:      http.MethodGet,
+		Path:        "/anime/history",
+		Summary:     "The episodes the user watched lately",
+		Tags:        tags,
+		Middlewares: watcher,
+	}, func(ctx context.Context, _ *struct{}) (*historyOutput, error) {
+		items, err := s.deps.Anime.History(ctx, currentUser(ctx).ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &historyOutput{}
+		out.Body.Items = make([]HistoryItem, 0, len(items))
+		for _, h := range items {
+			out.Body.Items = append(out.Body.Items, HistoryItem{
+				Work: toWorkCard(h.Work), Episode: toEpisodeRef(h.Episode), Position: h.Position,
+				Duration: h.Duration, Finished: h.Finished, At: h.At,
+			})
 		}
 		return out, nil
 	})

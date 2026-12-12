@@ -1074,6 +1074,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/anime/history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The episodes the user watched lately */
+    get: operations['animeHistory'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/anime/home': {
     parameters: {
       query?: never;
@@ -2493,6 +2510,27 @@ export interface components {
        * @description How many episodes lost their file
        */
       episodes: number;
+    };
+    HistoryItem: {
+      /**
+       * Format: int64
+       * @description When the user last watched it, in Unix milliseconds
+       */
+      at: number;
+      /** Format: double */
+      duration: number;
+      episode: components['schemas']['EpisodeRef'];
+      finished: boolean;
+      /**
+       * Format: double
+       * @description Seconds watched
+       */
+      position: number;
+      work: components['schemas']['WorkCard'];
+    };
+    HistoryOutputBody: {
+      /** @description The latest first, at most 30 */
+      items: components['schemas']['HistoryItem'][];
     };
     HomeOutputBody: {
       continue: components['schemas']['ContinueItem'][];
@@ -5766,6 +5804,35 @@ export interface operations {
         };
         content: {
           'font/ttf': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  animeHistory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HistoryOutputBody'];
         };
       };
       /** @description Error */

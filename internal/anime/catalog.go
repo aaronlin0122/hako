@@ -398,6 +398,46 @@ func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[
 	return items, nil
 }
 
+// HistoryItem is an episode the user watched some of.
+type HistoryItem struct {
+	Work     WorkCard
+	Episode  EpisodeRef
+	Position float64
+	Duration float64
+	Finished bool
+	// At is when they last watched it, in Unix milliseconds.
+	At int64
+}
+
+// historyMax is how many episodes History lists.
+const historyMax = 30
+
+// History lists the episodes userID watched lately, the latest first.
+// Episodes marked watched by hand count too, as of when they were marked.
+func (s *Service) History(ctx context.Context, userID int64) ([]HistoryItem, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+`, e.id, e.number, e.title, `+hasThumbnail+`,
+		p.position_seconds, p.duration_seconds, p.finished, p.updated_at FROM watch_progress p
+		JOIN episodes e ON e.id = p.episode_id JOIN works w ON w.id = e.work_id
+		WHERE p.user_id = ? ORDER BY p.updated_at DESC, e.number DESC LIMIT ?`, userID, historyMax)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HistoryItem{}
+	for rows.Next() {
+		var h HistoryItem
+		c := &h.Work
+		if err := rows.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.HasBackdrop, &c.ImagesAt, &c.Total,
+			&c.Available, &h.Episode.ID, &h.Episode.Number, &h.Episode.Title, &h.Episode.Thumbnail,
+			&h.Position, &h.Duration, &h.Finished, &h.At); err != nil {
+			return nil, err
+		}
+		c.Season = season(c.AirDate)
+		items = append(items, h)
+	}
+	return items, rows.Err()
+}
+
 // nextAvailable is the first episode after number that has a file and that
 // the user has not finished.
 func (s *Service) nextAvailable(ctx context.Context, userID, workID int64, after float64) (*EpisodeRef, error) {

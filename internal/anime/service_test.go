@@ -457,6 +457,14 @@ func TestImportThenWatch(t *testing.T) {
 	if sw := home.Shelves[0].Works[0]; sw.Watched != sw.Available {
 		t.Fatalf("shelf after every episode with a file: %+v", sw)
 	}
+	if h, err := f.svc.History(ctx, f.user); err != nil || len(h) != 2 || h[0].Episode.ID != ep2ID ||
+		!h[0].Finished || h[0].Work.ID != workID || h[0].Work.Title == "" || h[1].Episode.ID != ep1ID ||
+		h[0].At < h[1].At {
+		t.Fatalf("history: %+v %v", h, err)
+	}
+	if h, err := f.svc.History(ctx, f.user+1); err != nil || len(h) != 0 {
+		t.Fatalf("someone else's history: %+v %v", h, err)
+	}
 
 	// Marked by hand: unwatched clears an episode; watched with earlier
 	// fills in the ones before, and the one asked for is the latest.
