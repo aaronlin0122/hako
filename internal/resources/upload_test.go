@@ -2,10 +2,14 @@ package resources
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -202,5 +206,41 @@ func TestUploadEdgeCases(t *testing.T) {
 		if _, err := f.s.StartUpload(ctx, f.friend, r.ID, bad, 1); !errors.Is(err, ErrInvalidFileName) {
 			t.Fatalf("%q: %v", bad, err)
 		}
+	}
+}
+
+// Uploads started at once cannot each take the same room in the quota.
+func TestUploadsStartedTogether(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "一起", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Connections ready for every start, so they run side by side.
+	f.s.db.SetMaxIdleConns(50)
+	conns := make([]*sql.Conn, 50)
+	for i := range conns {
+		if conns[i], err = f.s.db.Conn(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range conns {
+		c.Close()
+	}
+	var wg sync.WaitGroup
+	var started atomic.Int32
+	for i := range 50 {
+		wg.Go(func() {
+			if _, err := f.s.StartUpload(ctx, f.friend, r.ID, fmt.Sprintf("%d.bin", i), 6); err == nil {
+				started.Add(1)
+			} else if !errors.Is(err, ErrQuotaExceeded) {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if n := started.Load(); n != 1 {
+		t.Fatalf("%d uploads of 6 bytes started within a quota of 10", n)
 	}
 }

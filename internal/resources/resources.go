@@ -149,6 +149,9 @@ type Service struct {
 
 	// moveMu keeps folder renames from racing each other.
 	moveMu sync.Mutex
+	// roomMu makes the quota check and the start it lets through one step,
+	// so uploads started together cannot each fit in the same room.
+	roomMu sync.Mutex
 	// writing holds the uploads a request is writing to, under uploadMu.
 	uploadMu sync.Mutex
 	writing  map[int64]bool

@@ -150,12 +150,7 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 		return nil, err
 	}
 
-	if err := s.checkRoom(ctx, u, root, id, name, size-existing); err != nil {
-		return nil, err
-	}
-	now := s.now().Unix()
-	res, err := s.db.ExecContext(ctx, `INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, id, u.ID, name, size, now, now)
+	res, err := s.startUpload(ctx, u, root, id, name, size, existing)
 	if err != nil {
 		return nil, err
 	}
@@ -180,6 +175,18 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 		return s.finishUpload(ctx, u, root, up)
 	}
 	return up, nil
+}
+
+// startUpload adds the upload's row once checkRoom lets it.
+func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id int64, name string, size, existing int64) (sql.Result, error) {
+	s.roomMu.Lock()
+	defer s.roomMu.Unlock()
+	if err := s.checkRoom(ctx, u, root, id, name, size-existing); err != nil {
+		return nil, err
+	}
+	now := s.now().Unix()
+	return s.db.ExecContext(ctx, `INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, id, u.ID, name, size, now, now)
 }
 
 // checkRoom refuses an upload that would go over the user's quota, counting
