@@ -22,10 +22,6 @@ type SettingsMenuProps = {
   onAutoSkip: (on: boolean) => void;
 };
 
-/**
- * Quality, speed, subtitles, their timing, audio track and skipping the
- * opening, each a submenu of one gear button.
- */
 const delays = [-2, -1, -0.5, 0, 0.5, 1, 2];
 
 function delayLabel(seconds: number): string {
@@ -35,6 +31,10 @@ function delayLabel(seconds: number): string {
     : m.player_subtitle_delay_later({ seconds });
 }
 
+/**
+ * Quality, speed, subtitles, their timing, audio track and skipping the
+ * opening, each a submenu of one gear button.
+ */
 export function SettingsMenu({
   subtitles,
   subtitle,

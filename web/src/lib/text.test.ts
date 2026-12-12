@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test';
-import { charCount, initial } from './text';
+import { charCount, initial, tidyLines } from './text';
 
 describe('charCount', () => {
   test('counts code points like Go runes', () => {
@@ -14,5 +14,12 @@ describe('initial', () => {
     expect(initial('阿倫')).toBe('阿');
     expect(initial('👨‍👩‍👧 家')).toBe('👨‍👩‍👧');
     expect(initial('')).toBe('?');
+  });
+});
+
+describe('tidyLines', () => {
+  test('keeps one blank line between paragraphs', () => {
+    expect(tidyLines('一。\r\n\r\n\r\n\r\n[简介原文]\r\nここ。 \r\n')).toBe('一。\n\n[简介原文]\nここ。');
+    expect(tidyLines('a\n \n　\nb')).toBe('a\n\nb');
   });
 });

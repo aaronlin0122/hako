@@ -7,6 +7,7 @@ import { $api, type Episode } from '@/api/client';
 import { Check, Play } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { cn } from 'cn';
+import { tidyLines } from '@/lib/text';
 import { formatBytes, formatClock, formatEpisode, upcomingDay } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { EpisodeMenu } from './EpisodeMenu';
@@ -143,8 +144,9 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
 }
 
 /** The summary, folded to a few lines until asked for. */
-function Summary({ text }: { text: string }) {
+function Summary({ text: raw }: { text: string }) {
   const [open, setOpen] = useState(false);
+  const text = tidyLines(raw);
   const long = text.length > 180;
   return (
     <div className="flex max-w-[760px] flex-col items-start gap-1.5">
