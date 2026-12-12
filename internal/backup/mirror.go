@@ -157,13 +157,40 @@ func same(src, dst fs.FileInfo) bool {
 // mirror copies what is new or changed in src to dst, then moves files that
 // are only in dst to aside. It checks the space first.
 func mirror(src, dst, aside string) (copied int, bytes int64, removed int, err error) {
-	type file struct {
-		rel string
-		fi  fs.FileInfo
+	todo, want, need, err := plan(src, dst)
+	if err != nil {
+		return 0, 0, 0, errors.Join(ErrMirrorFailed, err)
 	}
-	var todo []file
-	want := map[string]bool{}
-	var need int64
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return 0, 0, 0, errors.Join(ErrDirUnwritable, err)
+	}
+	if free, err := disk.Free(dst); err == nil && uint64(need)+mirrorSpare > free {
+		return 0, 0, 0, ErrMirrorNoSpace
+	}
+	for _, f := range todo {
+		if err := copyInto(src, dst, f); err != nil {
+			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
+		}
+		copied++
+		bytes += f.fi.Size()
+	}
+	removed, err = moveAside(dst, aside, want)
+	if err != nil {
+		return copied, bytes, removed, errors.Join(ErrMirrorFailed, err)
+	}
+	return copied, bytes, removed, nil
+}
+
+// mirrorFile is a file of src, by its path inside it.
+type mirrorFile struct {
+	rel string
+	fi  fs.FileInfo
+}
+
+// plan lists the files of src that dst lacks or holds another version of,
+// with the bytes they take, and every file src has.
+func plan(src, dst string) (todo []mirrorFile, want map[string]bool, need int64, err error) {
+	want = map[string]bool{}
 	err = filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) && p == src {
@@ -186,43 +213,37 @@ func mirror(src, dst, aside string) (copied int, bytes int64, removed int, err e
 		if have, err := os.Stat(filepath.Join(dst, rel)); err == nil && same(fi, have) {
 			return nil
 		}
-		todo = append(todo, file{rel, fi})
+		todo = append(todo, mirrorFile{rel, fi})
 		need += fi.Size()
 		return nil
 	})
+	return todo, want, need, err
+}
+
+// copyInto copies f from src to dst through a temporary name, with its
+// modified time, so an interrupted copy never looks finished.
+func copyInto(src, dst string, f mirrorFile) error {
+	to := filepath.Join(dst, f.rel)
+	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		return err
+	}
+	tmp := filepath.Join(filepath.Dir(to), ".hako-copy-"+filepath.Base(to))
+	err := copyFile(filepath.Join(src, f.rel), tmp)
+	if err == nil {
+		err = os.Chtimes(tmp, f.fi.ModTime(), f.fi.ModTime())
+	}
+	if err == nil {
+		err = os.Rename(tmp, to)
+	}
 	if err != nil {
-		return 0, 0, 0, errors.Join(ErrMirrorFailed, err)
+		os.Remove(tmp)
 	}
-	if err := os.MkdirAll(dst, 0o755); err != nil {
-		return 0, 0, 0, errors.Join(ErrDirUnwritable, err)
-	}
-	if free, err := disk.Free(dst); err == nil && uint64(need)+mirrorSpare > free {
-		return 0, 0, 0, ErrMirrorNoSpace
-	}
+	return err
+}
 
-	for _, f := range todo {
-		to := filepath.Join(dst, f.rel)
-		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
-			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
-		}
-		tmp := filepath.Join(filepath.Dir(to), ".hako-copy-"+filepath.Base(to))
-		if err := copyFile(filepath.Join(src, f.rel), tmp); err != nil {
-			os.Remove(tmp)
-			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
-		}
-		if err := os.Chtimes(tmp, f.fi.ModTime(), f.fi.ModTime()); err != nil {
-			os.Remove(tmp)
-			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
-		}
-		if err := os.Rename(tmp, to); err != nil {
-			os.Remove(tmp)
-			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
-		}
-		copied++
-		bytes += f.fi.Size()
-	}
-
-	// What hako no longer has moves aside, and the folders it leaves empty go.
+// moveAside moves what hako no longer has from dst to aside, and removes
+// the folders that leaves empty and the leftovers of interrupted copies.
+func moveAside(dst, aside string, want map[string]bool) (removed int, err error) {
 	var dirs []string
 	err = filepath.WalkDir(dst, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -251,13 +272,10 @@ func mirror(src, dst, aside string) (copied int, bytes int64, removed int, err e
 		removed++
 		return os.Rename(p, to)
 	})
-	if err != nil {
-		return copied, bytes, removed, errors.Join(ErrMirrorFailed, err)
-	}
 	for i := len(dirs) - 1; i >= 0; i-- {
 		os.Remove(dirs[i]) // only empty ones go
 	}
-	return copied, bytes, removed, nil
+	return removed, err
 }
 
 // pruneRemoved deletes the days set aside more than keepRemoved ago.
