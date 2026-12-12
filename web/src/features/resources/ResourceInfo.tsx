@@ -7,6 +7,7 @@ import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { FilePath } from '@/components/ui/file-path';
 import { fileIcon } from './fileKind';
+import { ImageViewer } from './ImageViewer';
 
 /** The facts next to the cover: 大小, 檔案, 分享者, 新增. */
 export function FactTable({ rows }: { rows: [string, ReactNode][] }) {
@@ -36,6 +37,8 @@ const filterFrom = 12;
 /** Each file with its own download, which browsers can resume. */
 export function FileList({ files, href, actions }: FileListProps) {
   const [filter, setFilter] = useState('');
+  const images = files.filter((f) => f.image);
+  const [viewing, setViewing] = useState<number>();
   const q = filter.trim().toLowerCase();
   const shown = q ? files.filter((f) => f.name.toLowerCase().includes(q)) : files;
   return (
@@ -70,9 +73,20 @@ export function FileList({ files, href, actions }: FileListProps) {
             return (
               <li key={f.id} className="flex items-center gap-4 px-4 py-3">
                 <Icon size={18} aria-hidden className="-mr-1 shrink-0 text-subtle-foreground" />
-                <span className="min-w-0 flex-1 break-all">
-                  <FilePath name={f.name} />
-                </span>
+                {f.image ? (
+                  <button
+                    type="button"
+                    onClick={() => setViewing(images.indexOf(f))}
+                    aria-label={m.resource_view_image({ name: f.name })}
+                    className="min-w-0 flex-1 cursor-pointer text-left break-all hover:underline hover:underline-offset-4"
+                  >
+                    <FilePath name={f.name} />
+                  </button>
+                ) : (
+                  <span className="min-w-0 flex-1 break-all">
+                    <FilePath name={f.name} />
+                  </span>
+                )}
                 <span className="text-[13px] text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
                 <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                   {m.resource_download()}
@@ -83,6 +97,7 @@ export function FileList({ files, href, actions }: FileListProps) {
           })}
         </Card>
       )}
+      <ImageViewer images={images} index={viewing} onIndex={setViewing} href={href} />
     </section>
   );
 }

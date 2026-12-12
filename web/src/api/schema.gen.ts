@@ -3060,6 +3060,8 @@ export interface components {
       addedAt: string;
       /** Format: int64 */
       id: number;
+      /** @description A picture the page can show, fetched with view=true */
+      image: boolean;
       /** @description Path inside the resource, '/'-separated */
       name: string;
       /** Format: int64 */
@@ -6931,7 +6933,10 @@ export interface operations {
   };
   downloadResourceFile: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Show an image in the page instead of saving it; other files are still saved */
+        view?: boolean;
+      };
       header?: never;
       path: {
         id: number;
@@ -7323,7 +7328,10 @@ export interface operations {
   };
   shareFile: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Show an image in the page instead of saving it; other files are still saved */
+        view?: boolean;
+      };
       header?: {
         Cookie?: string;
       };

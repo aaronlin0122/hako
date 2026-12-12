@@ -45,6 +45,11 @@ type ResourceFile struct {
 	Name    string    `json:"name" doc:"Path inside the resource, '/'-separated"`
 	Size    int64     `json:"size"`
 	AddedAt time.Time `json:"addedAt"`
+	Image   bool      `json:"image" doc:"A picture the page can show, fetched with view=true"`
+}
+
+func toResourceFile(f *resources.File) *ResourceFile {
+	return &ResourceFile{ID: f.ID, Name: f.Name, Size: f.Size, AddedAt: f.AddedAt, Image: resources.ImageType(f.Name) != ""}
 }
 
 // ResourceDetail is a resource with its files and what the viewer may do.
@@ -69,7 +74,7 @@ func toResourceCard(r *resources.Resource) ResourceCard {
 func toResourceFiles(files []resources.File) []ResourceFile {
 	out := make([]ResourceFile, 0, len(files))
 	for _, f := range files {
-		out = append(out, ResourceFile{ID: f.ID, Name: f.Name, Size: f.Size, AddedAt: f.AddedAt})
+		out = append(out, *toResourceFile(&f))
 	}
 	return out
 }
@@ -162,6 +167,12 @@ type resourceFileInput struct {
 	FileID int64 `path:"fileId"`
 }
 
+type fileDownloadInput struct {
+	ID     int64 `path:"id"`
+	FileID int64 `path:"fileId"`
+	View   bool  `query:"view" doc:"Show an image in the page instead of saving it; other files are still saved"`
+}
+
 // streamInput takes a request body that may be far larger than memory: it
 // is read by the handler, not by huma.
 type streamInput struct {
@@ -190,8 +201,8 @@ type ResourceUpload struct {
 
 func toResourceUpload(up *resources.Upload) ResourceUpload {
 	out := ResourceUpload{ID: up.ID, Name: up.Name, Size: up.Size, Received: up.Received}
-	if f := up.File; f != nil {
-		out.File = &ResourceFile{ID: f.ID, Name: f.Name, Size: f.Size, AddedAt: f.AddedAt}
+	if up.File != nil {
+		out.File = toResourceFile(up.File)
 	}
 	return out
 }
@@ -451,12 +462,12 @@ func (s *server) registerResources() {
 		Tags:        tags,
 		Middlewares: user,
 		Responses:   binaryResponse("application/octet-stream"),
-	}, func(ctx context.Context, in *resourceFileInput) (*huma.StreamResponse, error) {
+	}, func(ctx context.Context, in *fileDownloadInput) (*huma.StreamResponse, error) {
 		r, err := s.deps.Resources.Get(ctx, currentUser(ctx), in.ID)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.downloadFile(ctx, r, in.FileID)
+		return s.downloadFile(ctx, r, in.FileID, in.View)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -508,12 +519,17 @@ func (s *server) registerResources() {
 	})
 }
 
-func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64) (*huma.StreamResponse, error) {
+// downloadFile saves one file of r, or with view shows it in the page when
+// it is an image a browser draws: never SVG or HTML, which could run script.
+func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view bool) (*huma.StreamResponse, error) {
 	path, f, err := s.deps.Resources.FilePath(ctx, r, fileID)
 	if err != nil {
 		return nil, toHTTP(err)
 	}
 	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
+	if t := resources.ImageType(name); view && t != "" {
+		return serveFile(path, t, "private, max-age=3600"), nil
+	}
 	inner := serveFile(path, "application/octet-stream", "private, no-cache")
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		// A resumed download asks for a later range: count only the start.

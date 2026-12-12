@@ -67,6 +67,8 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	}
 	up = start("b.txt", 6)
 	expect(t, piece(0, "second"), http.StatusOK)
+	up = start("畫/01.png", 8)
+	expect(t, piece(0, "\x89PNG\r\n\x1a\n"), http.StatusOK)
 	expect(t, friend.do("POST", base+"/uploads", map[string]any{"name": "../x", "size": 1}), http.StatusUnprocessableEntity)
 	up = start("gone.txt", 3)
 	expect(t, friend.do("DELETE", fmt.Sprintf("%s/uploads/%d", base, up.ID), nil), http.StatusNoContent)
@@ -85,14 +87,15 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		Status   string
 		CanShare bool
 		Files    []struct {
-			ID   int64
-			Name string
+			ID    int64
+			Name  string
+			Image bool
 		}
 	}](t, viewer.do("GET", base, nil))
-	if detail.Status != "published" || detail.CanShare || len(detail.Files) != 2 {
+	if detail.Status != "published" || detail.CanShare || len(detail.Files) != 3 || detail.Files[1].Image || !detail.Files[2].Image {
 		t.Fatalf("viewer detail: %+v", detail)
 	}
-	fileURL := fmt.Sprintf("%s/files/%d", base, detail.Files[1].ID) // 卷一/第1章.txt sorts last
+	fileURL := fmt.Sprintf("%s/files/%d", base, detail.Files[1].ID) // b.txt, 卷一/第1章.txt, 畫/01.png
 	viewer.headers = map[string]string{"Range": "bytes=6-"}
 	w = viewer.do("GET", fileURL, nil)
 	viewer.headers = nil
@@ -104,12 +107,22 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	w = viewer.do("GET", base+"/zip", nil)
 	expect(t, w, http.StatusOK)
 	zr, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
-	if err != nil || len(zr.File) != 2 || zr.File[1].Name != "卷一/第1章.txt" {
+	if err != nil || len(zr.File) != 3 || zr.File[1].Name != "卷一/第1章.txt" {
 		t.Fatalf("zip: %v %+v", err, zr)
 	}
-	// The resumed range did not count; the ZIP did.
-	if got := decode[struct{ Downloads int }](t, viewer.do("GET", base, nil)).Downloads; got != 1 {
-		t.Fatalf("downloads = %d, want 1", got)
+	// A picture shows in the page; anything else is still saved.
+	w = viewer.do("GET", fmt.Sprintf("%s/files/%d?view=true", base, detail.Files[2].ID), nil)
+	expect(t, w, http.StatusOK)
+	if w.Header().Get("Content-Type") != "image/png" || w.Header().Get("Content-Disposition") != "" {
+		t.Fatalf("view picture: %q %q", w.Header().Get("Content-Type"), w.Header().Get("Content-Disposition"))
+	}
+	w = viewer.do("GET", fileURL+"?view=true", nil)
+	if w.Header().Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") {
+		t.Fatalf("view text: %q %q", w.Header().Get("Content-Type"), w.Header().Get("Content-Disposition"))
+	}
+	// The resumed range and the picture shown did not count; the ZIP and the text saved did.
+	if got := decode[struct{ Downloads int }](t, viewer.do("GET", base, nil)).Downloads; got != 2 {
+		t.Fatalf("downloads = %d, want 2", got)
 	}
 
 	// Share with a password; the link needs no account.

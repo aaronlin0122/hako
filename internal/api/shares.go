@@ -83,6 +83,7 @@ type shareFileInput struct {
 	Token  string `path:"token" maxLength:"64"`
 	Cookie string `header:"Cookie"`
 	FileID int64  `path:"fileId"`
+	View   bool   `query:"view" doc:"Show an image in the page instead of saving it; other files are still saved"`
 }
 
 type openShareOutput struct {
@@ -297,7 +298,7 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.downloadFile(ctx, r, in.FileID)
+		return s.downloadFile(ctx, r, in.FileID, in.View)
 	})
 
 	huma.Register(s.api, huma.Operation{

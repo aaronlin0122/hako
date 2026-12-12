@@ -1,0 +1,89 @@
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import type { ResourceFile } from '@/api/client';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { FilePath } from '@/components/ui/file-path';
+import { m } from '@/paraglide/messages';
+
+type ImageViewerProps = {
+  /** The pictures of the resource, in list order. */
+  images: ResourceFile[];
+  /** The one shown, or undefined while closed. */
+  index: number | undefined;
+  onIndex: (index: number | undefined) => void;
+  href: (f: ResourceFile) => string;
+};
+
+/** A resource's pictures one at a time, ← and → to turn the page, as in an art book. */
+export function ImageViewer({ images, index, onIndex, href }: ImageViewerProps) {
+  const image = index === undefined ? undefined : images[index];
+  const go = (step: number) => index !== undefined && onIndex((index + step + images.length) % images.length);
+  // A swipe across the picture turns the page on a phone.
+  const swipeFrom = useRef<number>(undefined);
+
+  // The next picture loads while this one is looked at.
+  const next = index === undefined || images.length < 2 ? undefined : images[(index + 1) % images.length];
+  useEffect(() => {
+    if (next) new Image().src = `${href(next)}?view=true`;
+  }, [next, href]);
+
+  return (
+    <Dialog open={image !== undefined} onOpenChange={(open) => !open && onIndex(undefined)}>
+      <DialogContent
+        className="gap-3 p-3 sm:max-w-[min(1200px,calc(100%-2rem))] sm:p-4"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') go(-1);
+          else if (e.key === 'ArrowRight') go(1);
+        }}
+      >
+        {image && (
+          <>
+            <DialogTitle className="min-w-0 pr-10 text-[15px] font-medium break-all">
+              <FilePath name={image.name} />
+            </DialogTitle>
+            <img
+              key={image.id}
+              src={`${href(image)}?view=true`}
+              alt={image.name}
+              onPointerDown={(e) => {
+                if (e.pointerType === 'touch') swipeFrom.current = e.clientX;
+              }}
+              onPointerUp={(e) => {
+                const from = swipeFrom.current;
+                swipeFrom.current = undefined;
+                if (from !== undefined && Math.abs(e.clientX - from) > 50) go(e.clientX < from ? 1 : -1);
+              }}
+              className="mx-auto max-h-[calc(100dvh-10rem)] w-auto max-w-full touch-pan-y rounded-md object-contain select-none"
+            />
+            <div className="flex items-center gap-2">
+              {images.length > 1 && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    onClick={() => go(-1)}
+                    aria-label={m.resource_image_previous()}
+                  >
+                    <ChevronLeft />
+                  </Button>
+                  <Button variant="outline" size="icon-sm" onClick={() => go(1)} aria-label={m.resource_image_next()}>
+                    <ChevronRight />
+                  </Button>
+                  <span className="text-[13px] text-subtle-foreground tabular-nums">
+                    {m.resource_image_position({ index: index! + 1, count: images.length })}
+                  </span>
+                </>
+              )}
+              <span className="flex-1" />
+              <a href={href(image)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                <Download />
+                {m.resource_download()}
+              </a>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
