@@ -55,7 +55,7 @@ export function HomePage({ user, show, onShow }: HomePageProps) {
       {more.length > 0 && (
         <section className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">{m.anime_continue()}</h2>
-          <div className="-mx-5 flex snap-x gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] md:mx-0 md:px-0">
+          <div className="-mx-5 flex snap-x gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] md:mx-0 md:scroll-px-0 md:px-0">
             {more.map((item) => (
               <ContinueCard key={item.episode.id} item={item} />
             ))}
@@ -65,7 +65,7 @@ export function HomePage({ user, show, onShow }: HomePageProps) {
       {data.recent.length > 0 && (
         <section className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">{m.anime_recent()}</h2>
-          <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:gap-5 md:mx-0 md:px-0">
+          <div className="-mx-5 flex snap-x gap-3 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] sm:gap-5 md:mx-0 md:scroll-px-0 md:px-0">
             {data.recent.map((r) => (
               <WorkTile
                 key={r.work.id}
