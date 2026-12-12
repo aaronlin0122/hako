@@ -1,5 +1,5 @@
 import { Eye, EyeOff } from 'lucide-react';
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -18,13 +18,16 @@ type TextFieldProps = Omit<ComponentProps<'input'>, 'onChange'> & {
 
 /**
  * A labelled text input with an optional hint and error, from shadcn's Field
- * and Input. A password field has a button that shows what was typed.
+ * and Input. A password field has a button that shows what was typed, and
+ * says when Caps Lock is on.
  */
 export function TextField({ label, hideLabel, hint, error, mono, className, onValueChange, ...input }: TextFieldProps) {
   const id = useId();
   const describedBy = `${id}-desc`;
   const [shown, setShown] = useState(false);
+  const [caps, setCaps] = useState(false);
   const secret = input.type === 'password';
+  const watchCaps = secret ? (e: KeyboardEvent) => setCaps(e.getModifierState('CapsLock')) : undefined;
   return (
     <Field data-invalid={error ? true : undefined} className={className}>
       <FieldLabel htmlFor={id} className={cn(hideLabel && 'sr-only')}>
@@ -37,6 +40,8 @@ export function TextField({ label, hideLabel, hint, error, mono, className, onVa
           aria-describedby={error || hint ? describedBy : undefined}
           className={cn(mono && 'font-mono md:text-[13px]', secret && 'pr-12 pointer-coarse:pr-14')}
           onChange={(e) => onValueChange(e.target.value)}
+          onKeyDown={watchCaps}
+          onKeyUp={watchCaps}
           {...input}
           type={secret && shown ? 'text' : input.type}
         />
@@ -55,6 +60,11 @@ export function TextField({ label, hideLabel, hint, error, mono, className, onVa
           </Button>
         )}
       </div>
+      {caps && (
+        <FieldDescription role="status" className="text-foreground">
+          {m.common_caps_lock()}
+        </FieldDescription>
+      )}
       {error ? (
         <FieldError id={describedBy}>{error}</FieldError>
       ) : (
