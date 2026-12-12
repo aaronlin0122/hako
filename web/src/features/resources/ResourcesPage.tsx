@@ -75,7 +75,8 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
         </Link>
       )}
 
-      <div className="flex items-center gap-3">
+      {/* The chips wrap rather than run off a phone's edge; the sort goes under them there. */}
+      <div className="flex flex-col items-start gap-3 sm:flex-row">
         <Pills
           label={m.resource_category()}
           options={[
@@ -84,7 +85,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           ]}
           value={category}
           onChange={(c) => onSearch({ category: c })}
-          className="min-w-0 flex-1 flex-nowrap overflow-x-auto [scrollbar-width:none] md:flex-wrap"
+          className="min-w-0 flex-1 flex-wrap"
         />
         <Select
           items={sorts.map((s) => ({ value: s.value, label: s.label() }))}
@@ -113,7 +114,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}
         </p>
       ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
           {list.data?.resources.map((r) => (
             <li key={r.id}>
               <ResourceTile resource={r} />
@@ -140,10 +141,15 @@ function ResourceTile({ resource: r }: { resource: ResourceCard }) {
   return (
     <Card
       render={<Link to="/resources/$id" params={{ id: r.id }} />}
-      className="group flex h-full flex-col overflow-hidden shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
+      className="group flex h-full items-center overflow-hidden shadow-card transition hover:-translate-y-0.5 hover:shadow-lift sm:flex-col sm:items-stretch"
     >
-      <Cover src={coverURL(r)} category={r.category} className="rounded-none" />
-      <div className="flex flex-col gap-1 p-4">
+      {/* A phone lists resources as rows, a small cover beside the name; wider screens as tiles. */}
+      <Cover
+        src={coverURL(r)}
+        category={r.category}
+        className="m-3 mr-0 w-24 shrink-0 rounded-md sm:m-0 sm:w-auto sm:rounded-none"
+      />
+      <div className="flex min-w-0 flex-col gap-1 p-3 sm:p-4">
         <span className="line-clamp-2 font-semibold">{r.title}</span>
         <span className="text-[13px] text-subtle-foreground">{metaLine(r)}</span>
       </div>

@@ -1,18 +1,26 @@
 import type { Category } from '@/api/client';
 import { cn } from 'cn';
+import { AppWindow, BookOpen, Music, Package, type LucideIcon } from 'lucide-react';
 import { categoryLabel } from './categories';
+
+const icons: Record<Category, LucideIcon> = { software: AppWindow, book: BookOpen, music: Music, other: Package };
 
 type CoverProps = { src: string | undefined; category: Category; className?: string };
 
-/** A 16:10 cover image, or the category's name where there is none. */
+/**
+ * A 16:10 cover image, or where there is none the category's icon and name;
+ * a cover too narrow for the name shows the icon alone.
+ */
 export function Cover({ src, category, className }: CoverProps) {
+  const Icon = icons[category];
   return (
-    <div className={cn('aspect-[16/10] overflow-hidden rounded-lg bg-muted', className)}>
+    <div className={cn('@container aspect-[16/10] overflow-hidden rounded-lg bg-muted', className)}>
       {src ? (
         <img src={src} alt="" loading="lazy" className="size-full object-cover" />
       ) : (
-        <div className="grid size-full place-items-center text-lg font-semibold text-subtle-foreground">
-          {categoryLabel(category)}
+        <div className="flex size-full flex-col items-center justify-center gap-2 text-lg font-semibold text-subtle-foreground">
+          <Icon aria-hidden className="size-7 @max-[10rem]:size-6" strokeWidth={1.6} />
+          <span className="@max-[10rem]:sr-only">{categoryLabel(category)}</span>
         </div>
       )}
     </div>

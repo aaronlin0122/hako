@@ -59,14 +59,19 @@ export function JobRow({ job: j }: { job: Job }) {
 
   return (
     <li className="flex flex-col gap-1.5 px-4 py-3">
-      <div className="flex items-center gap-4">
-        <span className="min-w-0 flex-1 truncate">
+      {/* A phone gives the name its own line, with when and how it went under it. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="min-w-0 max-sm:basis-full sm:flex-1 sm:truncate">
           <span className="font-medium">{kindLabel[j.kind]()}</span>
           {j.subject && <span className="text-muted-foreground">　{j.subject}</span>}
         </span>
         <Badge
           variant={j.status === 'failed' ? 'destructive' : j.status === 'done' ? 'ghost' : 'secondary'}
-          className={cn('px-2.5 text-[12px]', j.status !== 'failed' && j.status !== 'done' && 'text-foreground')}
+          className={cn(
+            'px-2.5 text-[12px] max-sm:order-1',
+            j.status !== 'failed' && j.status !== 'done' && 'text-foreground',
+            j.status === 'done' && 'max-sm:px-0',
+          )}
         >
           {statusLabel[j.status]()}
         </Badge>
