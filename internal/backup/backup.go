@@ -56,6 +56,9 @@ var (
 	ErrBusy           = apperr.New(apperr.Conflict, "backup_busy")
 	ErrFailed         = apperr.New(apperr.Internal, "backup_failed")
 	ErrCheckFailed    = apperr.New(apperr.Internal, "backup_check_failed")
+	// The live database fails the same check, so every copy will: trying
+	// again cannot help, an older copy can.
+	ErrDatabaseDamaged = apperr.New(apperr.Internal, "backup_database_damaged")
 )
 
 const dirSetting = "backup_dir"
@@ -317,6 +320,9 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 		return Copy{}, errors.Join(ErrFailed, err)
 	}
 	if err := check(ctx, filepath.Join(tmp, dbFile)); err != nil {
+		if live := integrity(ctx, s.opts.DB); live != nil {
+			return Copy{}, errors.Join(ErrDatabaseDamaged, err)
+		}
 		return Copy{}, errors.Join(ErrCheckFailed, err)
 	}
 	if err := copyFile(filepath.Join(s.opts.DataDir, secretFile), filepath.Join(tmp, secretFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -341,6 +347,11 @@ func check(ctx context.Context, path string) error {
 		return err
 	}
 	defer conn.Close()
+	return integrity(ctx, conn)
+}
+
+// integrity runs SQLite's integrity check on a database.
+func integrity(ctx context.Context, conn *sql.DB) error {
 	var result string
 	if err := conn.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&result); err != nil {
 		return err

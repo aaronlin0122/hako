@@ -166,3 +166,30 @@ func TestUntilNext(t *testing.T) {
 		t.Errorf("at 4:00: %v", got)
 	}
 }
+
+func TestSnapshotDamagedDatabase(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	// An index that no longer matches its table, as a crash can leave one.
+	for _, q := range []string{
+		`CREATE TABLE damaged (a TEXT, b TEXT)`,
+		`CREATE INDEX damaged_a ON damaged (a)`,
+		`INSERT INTO damaged VALUES ('1', 'x'), ('2', 'y')`,
+		`PRAGMA writable_schema = ON`,
+		`UPDATE sqlite_schema SET sql = 'CREATE INDEX damaged_a ON damaged (b)' WHERE name = 'damaged_a'`,
+		`PRAGMA writable_schema = RESET`,
+	} {
+		if _, err := f.conn.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if integrity(ctx, f.conn) == nil {
+		t.Fatal("the database is not damaged")
+	}
+	if _, err := f.svc.Snapshot(ctx, Manual); !errors.Is(err, ErrDatabaseDamaged) {
+		t.Fatalf("snapshot of a damaged database: %v", err)
+	}
+}
