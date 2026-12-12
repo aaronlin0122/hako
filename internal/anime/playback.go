@@ -36,8 +36,10 @@ var (
 	// ErrUnreadable is an episode file ffprobe cannot read: cut short,
 	// broken, or not a video.
 	ErrUnreadable = apperr.New(apperr.Conflict, "episode_unreadable")
-	// ErrAnalysisFailed ends an analysis job in which some files could not be read.
-	ErrAnalysisFailed = apperr.New(apperr.Internal, "analysis_failed")
+	// ErrAnalysisFailed ends an analysis job in which some files could not be
+	// read, naming the first; ErrAnalysisFailedOne, one in which one could not.
+	ErrAnalysisFailed    = apperr.New(apperr.Internal, "analysis_failed")
+	ErrAnalysisFailedOne = apperr.New(apperr.Internal, "analysis_failed_one")
 )
 
 const analyzeJobKind = "media.analyze"
@@ -781,21 +783,39 @@ func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.P
 	}
 
 	progress(0, len(ids))
-	var failed int
+	var (
+		failed      int
+		firstFailed int64
+	)
 	for i, id := range ids {
 		ok, err := s.analyzeUnlessBroken(ctx, id)
 		if err != nil {
 			return err
 		}
 		if !ok {
+			if failed == 0 {
+				firstFailed = id
+			}
 			failed++
 		}
 		progress(i+1, len(ids))
 	}
-	if failed > 0 {
-		return ErrAnalysisFailed.With("count", failed)
+	if failed == 0 {
+		return nil
 	}
-	return nil
+	var (
+		title  string
+		number float64
+	)
+	if err := s.db.QueryRowContext(ctx, `SELECT w.title, e.number FROM episodes e JOIN works w ON w.id = e.work_id
+		WHERE e.id = ?`, firstFailed).Scan(&title, &number); err != nil {
+		return err
+	}
+	episode := strconv.FormatFloat(number, 'f', -1, 64)
+	if failed == 1 {
+		return ErrAnalysisFailedOne.With("title", title, "episode", episode)
+	}
+	return ErrAnalysisFailed.With("count", failed, "title", title, "episode", episode)
 }
 
 // analyzeUnlessBroken analyzes one episode, unless its file failed before

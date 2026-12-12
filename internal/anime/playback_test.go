@@ -52,7 +52,9 @@ func TestAnalysisSkipsBrokenFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 		j := f.runJobs(t, id)
-		if j.Status != jobs.Failed || !errors.Is(j.Error, ErrAnalysisFailed) || fmt.Sprint(j.Error.Params["count"]) != "1" {
+		// The one file that failed is named, so the admin knows which to fix.
+		if j.Status != jobs.Failed || !errors.Is(j.Error, ErrAnalysisFailedOne) ||
+			fmt.Sprint(j.Error.Params["episode"]) != "1" || fmt.Sprint(j.Error.Params["title"]) == "" {
 			t.Fatalf("analysis: %+v", j)
 		}
 		var failedJobs int
