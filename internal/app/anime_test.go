@@ -181,10 +181,24 @@ func TestImportAndWatch(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `"continue":[]`) {
 		t.Fatalf("admin continue watching: %s", w.Body.String())
 	}
+	type history struct {
+		Items []struct {
+			Episode  struct{ ID int64 }
+			Position float64
+		}
+	}
+	if h := decode[history](t, friend.do("GET", "/api/anime/history", nil)); len(h.Items) != 1 ||
+		h.Items[0].Episode.ID != ep || h.Items[0].Position != 5 {
+		t.Fatalf("history: %+v", h)
+	}
+	if h := decode[history](t, admin.do("GET", "/api/anime/history", nil)); len(h.Items) != 0 {
+		t.Fatalf("admin history: %+v", h)
+	}
 
 	// A friend without anime access sees none of it.
 	other := inviteFriend(t, h, admin, "hua", false)
 	expect(t, other.do("GET", "/api/anime/home", nil), http.StatusForbidden)
+	expect(t, other.do("GET", "/api/anime/history", nil), http.StatusForbidden)
 	expect(t, other.do("GET", fmt.Sprintf("/api/anime/episodes/%d/video", ep), nil), http.StatusForbidden)
 	expect(t, (&client{t: t, h: h, remote: public}).do("GET", "/api/anime/home", nil), http.StatusUnauthorized)
 }

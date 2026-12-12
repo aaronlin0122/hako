@@ -1,4 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { cn } from 'cn';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useState } from 'react';
@@ -81,9 +83,17 @@ function UserTable() {
                     {initial(u.displayName)}
                   </span>
                   <div className="flex flex-col">
-                    <span className={u.disabled ? 'text-subtle-foreground line-through' : 'font-medium'}>
+                    <Link
+                      to="/admin/activity"
+                      search={{ user: u.id }}
+                      title={m.users_activity({ name: u.displayName })}
+                      className={cn(
+                        'w-fit hover:underline hover:underline-offset-4',
+                        u.disabled ? 'text-subtle-foreground line-through' : 'font-medium',
+                      )}
+                    >
                       {u.displayName}
-                    </span>
+                    </Link>
                     <span className="font-mono text-[12.5px] text-subtle-foreground">{u.username}</span>
                   </div>
                 </div>
