@@ -40,7 +40,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
           <img
             src={`/api/anime/works/${work.id}/backdrop?v=${work.imageVersion}`}
             alt=""
-            className="size-full object-cover object-top"
+            className="size-full object-cover"
           />
         ) : (
           <div className="size-full scale-125 opacity-60 blur-3xl saturate-150">
