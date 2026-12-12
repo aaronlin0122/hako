@@ -188,9 +188,15 @@ function Hero({ item }: { item: ContinueItem }) {
 }
 
 /** Takes a work out of continue watching until it is watched again. */
-type HideButtonProps = { workId: number; className: string; label?: string; children: ReactNode };
+type HideButtonProps = {
+  workId: number;
+  className: string;
+  label?: string;
+  size?: 'icon-sm';
+  children: ReactNode;
+};
 
-function HideButton({ workId, className, label, children }: HideButtonProps) {
+function HideButton({ workId, className, label, size, children }: HideButtonProps) {
   const queryClient = useQueryClient();
   const hide = $api.useMutation('post', '/anime/works/{id}/hide-from-continue', {
     onSuccess: () => invalidatePaths(queryClient, '/anime'),
@@ -198,6 +204,7 @@ function HideButton({ workId, className, label, children }: HideButtonProps) {
   return (
     <Button
       variant="ghost"
+      size={size}
       aria-label={label}
       title={m.anime_continue_hide_hint()}
       disabled={hide.isPending}
@@ -219,7 +226,8 @@ function ContinueCard({ item }: { item: ContinueItem }) {
       <HideButton
         workId={item.work.id}
         label={m.anime_continue_hide()}
-        className="absolute top-2 right-2 size-7 bg-scrim/60 p-0 text-on-scrim opacity-0 backdrop-blur group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-scrim/80 hover:text-on-scrim [@media(hover:none)]:opacity-100"
+        size="icon-sm"
+        className="absolute top-2 right-2 bg-scrim/60 p-0 text-on-scrim opacity-0 backdrop-blur group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-scrim/80 hover:text-on-scrim [@media(hover:none)]:opacity-100"
       >
         <X size={14} />
       </HideButton>

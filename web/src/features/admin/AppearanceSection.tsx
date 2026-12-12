@@ -5,7 +5,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Check } from 'lucide-react';
 import { $api, errorMessage, type Accent } from '@/api/client';
 import { invalidatePaths, statusQuery } from '@/api/queries';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 
 const accents: { value: Accent; label: () => string }[] = [

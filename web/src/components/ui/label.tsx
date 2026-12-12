@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 /* shadcn/ui's Label (base-nova). Wrapping a checkbox, it dims with it. */
 function Label({ className, ...props }: ComponentProps<'label'>) {

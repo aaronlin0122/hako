@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 /*
  * shadcn/ui's Table (base-nova), as hako draws it: header in small subtle

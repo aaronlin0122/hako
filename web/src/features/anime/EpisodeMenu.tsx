@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 
 /** A small menu on an episode card to mark it watched or not without playing it. */
@@ -30,7 +30,7 @@ export function EpisodeMenu({ episode, first, className }: { episode: Episode; f
       <DropdownMenuTrigger
         aria-label={m.anime_episode_menu()}
         className={cn(
-          'grid size-8 cursor-pointer place-items-center rounded-full bg-scrim/60 text-on-scrim backdrop-blur hover:bg-scrim/80',
+          'grid size-8 cursor-pointer pointer-coarse:size-10 place-items-center rounded-full bg-scrim/60 text-on-scrim backdrop-blur hover:bg-scrim/80',
           className,
         )}
       >

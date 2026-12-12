@@ -1,5 +1,5 @@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 type PillsProps<T extends string | number | undefined> = {
   label: string;

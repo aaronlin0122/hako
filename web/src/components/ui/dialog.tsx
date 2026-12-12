@@ -2,7 +2,7 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { XIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 
 /* shadcn/ui's Dialog (Base UI, base-nova), with hako's spacing. */

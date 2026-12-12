@@ -4,7 +4,7 @@ import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 

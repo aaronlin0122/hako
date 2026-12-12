@@ -1,6 +1,6 @@
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 /* shadcn/ui's Select (Base UI, base-nova), as a rounded chip like hako's filters. */
 
@@ -17,7 +17,7 @@ function SelectTrigger({ className, children, ...props }: SelectPrimitive.Trigge
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-9 w-fit cursor-pointer items-center justify-between gap-1.5 rounded-full border border-input bg-card py-2 pr-2.5 pl-3.5 whitespace-nowrap text-foreground transition-colors outline-none select-none hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "flex h-9 w-fit pointer-coarse:min-h-10 cursor-pointer items-center justify-between gap-1.5 rounded-full border border-input bg-card py-2 pr-2.5 pl-3.5 whitespace-nowrap text-foreground transition-colors outline-none select-none hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

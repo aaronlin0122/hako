@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { BangumiSubject } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { PathPicker } from '../PathPicker';
 import { ChooseFiles } from './ChooseFiles';
 import { ChooseWork } from './ChooseWork';

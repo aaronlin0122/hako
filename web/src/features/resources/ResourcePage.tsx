@@ -1,7 +1,8 @@
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
+import { BackLink } from '@/components/ui/back-link';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useTitle } from '@/components/ui/use-title';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { $api, errorMessage, type ResourceDetail, type User } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -28,9 +29,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
 
   return (
     <main className="mx-auto flex max-w-[1320px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
-      <Link to="/resources" className="self-start text-[14px] text-subtle-foreground hover:text-foreground">
-        {m.back_to_resources()}
-      </Link>
+      <BackLink to="/resources">{m.back_to_resources()}</BackLink>
       <StatusNote r={r} admin={user.role === 'admin'} />
       <div className="grid gap-8 md:grid-cols-[minmax(0,440px)_1fr]">
         <div className="flex flex-col gap-2">

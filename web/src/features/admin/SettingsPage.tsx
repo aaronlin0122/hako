@@ -1,5 +1,5 @@
 import { Card } from '@/components/ui/card';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';

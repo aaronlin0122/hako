@@ -36,7 +36,8 @@ function attentionText(a: Attention): ReactNode {
 }
 
 function AttentionAction({ item }: { item: Attention }) {
-  const cls = 'shrink-0 text-[13px] text-foreground underline underline-offset-4';
+  const cls =
+    'shrink-0 text-[13px] text-foreground underline underline-offset-4 pointer-coarse:-my-2.5 pointer-coarse:py-2.5';
   switch (item.kind) {
     case 'reviews_waiting':
       return (

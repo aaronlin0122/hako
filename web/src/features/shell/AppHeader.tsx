@@ -119,7 +119,7 @@ function SearchButton() {
         variant="ghost"
         aria-keyshortcuts="Control+K"
         onClick={() => setOpen(true)}
-        className="h-9 gap-2 px-0 font-normal text-subtle-foreground max-md:w-9 md:w-56 md:justify-start md:border-border md:bg-card md:px-3 md:hover:bg-card"
+        className="h-9 gap-2 px-0 font-normal text-subtle-foreground pointer-coarse:min-h-10 max-md:w-9 max-md:pointer-coarse:w-10 md:w-56 md:justify-start md:border-border md:bg-card md:px-3 md:hover:bg-card"
       >
         <Search size={18} />
         <span className="flex-1 text-left text-[14px] max-md:sr-only">{m.search_title()}</span>
@@ -146,7 +146,7 @@ function AccountMenu({ user }: { user: User }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={m.nav_account_menu({ name: user.displayName })}
-        className="grid size-9 cursor-pointer place-items-center rounded-full bg-avatar font-semibold text-on-avatar ring-primary/40 transition hover:ring-2 data-popup-open:ring-2"
+        className="grid size-9 cursor-pointer place-items-center rounded-full bg-avatar pointer-coarse:size-10 font-semibold text-on-avatar ring-primary/40 transition hover:ring-2 data-popup-open:ring-2"
       >
         {initial(user.displayName)}
       </DropdownMenuTrigger>

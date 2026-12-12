@@ -1,5 +1,5 @@
 import type { Category } from '@/api/client';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { categoryLabel } from './categories';
 
 type CoverProps = { src: string | undefined; category: Category; className?: string };

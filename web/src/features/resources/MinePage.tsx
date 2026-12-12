@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { BackLink } from '@/components/ui/back-link';
 import { useTitle } from '@/components/ui/use-title';
 import { Card } from '@/components/ui/card';
 import { $api, type ResourceCard } from '@/api/client';
@@ -21,9 +22,7 @@ export function MinePage() {
   const { data } = $api.useSuspenseQuery('get', '/resources/mine');
   return (
     <main className="mx-auto flex max-w-[880px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
-      <Link to="/resources" className="self-start text-[14px] text-subtle-foreground hover:text-foreground">
-        {m.back_to_resources()}
-      </Link>
+      <BackLink to="/resources">{m.back_to_resources()}</BackLink>
       <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
       {data.quotaBytes > 0 && (
         <Card className="flex flex-col gap-2 p-4 shadow-card">

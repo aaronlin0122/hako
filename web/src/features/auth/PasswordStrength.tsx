@@ -1,4 +1,4 @@
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { charCount } from '@/lib/text';
 import { MIN_PASSWORD } from './schemas';
 import { m } from '@/paraglide/messages';

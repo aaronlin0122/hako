@@ -1,5 +1,5 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 /* shadcn/ui's DropdownMenu (Base UI, base-nova), with hako's roomier rows. */
 

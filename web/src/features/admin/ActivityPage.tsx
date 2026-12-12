@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Pills } from '@/components/ui/pills';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { formatWhen } from '@/lib/format';
 import {
   actionLabel,

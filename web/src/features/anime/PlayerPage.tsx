@@ -6,7 +6,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { $api, api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { formatEpisode } from '@/lib/format';
 import { Progress } from '@/components/ui/progress';
 import { watchedFraction } from './progress';
@@ -233,7 +233,7 @@ function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, childr
             to="/works/$workId"
             params={{ workId }}
             aria-label={m.player_back()}
-            className="grid size-9 place-items-center rounded-md hover:bg-on-scrim/10"
+            className="grid size-9 place-items-center rounded-md hover:bg-on-scrim/10 pointer-coarse:size-10"
           >
             <ChevronLeft size={20} aria-hidden />
           </Link>

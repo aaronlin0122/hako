@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 /* shadcn/ui's Textarea (base-nova), matching hako's Input. */
 function Textarea({ className, ...props }: ComponentProps<'textarea'>) {

@@ -1,5 +1,5 @@
 import { Progress as ProgressPrimitive } from '@base-ui/react/progress';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 /* shadcn/ui's Progress (Base UI, base-nova), hako's thin line. Value is 0–100. */
 function Progress({ className, value, ...props }: ProgressPrimitive.Root.Props) {

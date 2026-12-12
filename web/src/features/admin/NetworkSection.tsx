@@ -6,7 +6,7 @@ import { invalidatePaths } from '@/api/queries';
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { daysUntil, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { networkQuery } from './settingsQueries';

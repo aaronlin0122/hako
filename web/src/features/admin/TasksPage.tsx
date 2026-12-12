@@ -5,7 +5,7 @@ import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 

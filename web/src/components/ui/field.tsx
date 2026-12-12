@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 /* shadcn/ui's Field parts (base-nova), the ones hako uses. */
 

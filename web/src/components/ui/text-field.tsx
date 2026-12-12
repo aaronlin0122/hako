@@ -1,7 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 type TextFieldProps = Omit<ComponentProps<'input'>, 'onChange'> & {
   label: string;

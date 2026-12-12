@@ -16,7 +16,7 @@ import {
 import { $api } from '@/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 
 type Place = {

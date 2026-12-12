@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { formatBytes } from '@/lib/format';
 import { dropped, picked, uploadFile, type Picked } from './upload';
 import { m } from '@/paraglide/messages';

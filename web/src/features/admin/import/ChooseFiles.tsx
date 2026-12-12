@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TextField } from '@/components/ui/text-field';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { formatBytes, formatMonth } from '@/lib/format';
 import { ModePicker, type Mode } from '../ModePicker';
 import { m } from '@/paraglide/messages';

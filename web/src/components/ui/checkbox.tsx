@@ -1,6 +1,6 @@
 import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox';
 import { CheckIcon } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 /* shadcn/ui's Checkbox (Base UI, base-nova), a size up for touch. */
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {

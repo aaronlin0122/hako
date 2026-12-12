@@ -15,7 +15,7 @@ export function InfoTip({ children }: { children: ReactNode }) {
         openOnHover
         delay={100}
         aria-label={m.common_more_info()}
-        className="ml-1 inline-grid size-5 cursor-pointer place-items-center rounded-full align-[-0.25em] text-subtle-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:text-foreground"
+        className="ml-1 inline-grid size-5 cursor-pointer pointer-coarse:-m-2 pointer-coarse:ml-0 pointer-coarse:size-9 place-items-center rounded-full align-[-0.25em] text-subtle-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:text-foreground"
       >
         <Info size={15} strokeWidth={2} />
       </PopoverTrigger>

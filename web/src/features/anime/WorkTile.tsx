@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { WorkCard } from '@/api/client';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { Poster } from './Poster';
 import { episodeSummary } from './progress';
 

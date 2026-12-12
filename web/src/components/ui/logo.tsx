@@ -1,4 +1,4 @@
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 
 /** The hako mark and name. */
 export function Logo({ className }: { className?: string }) {

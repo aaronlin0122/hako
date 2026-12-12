@@ -1,12 +1,12 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { useTitle } from '@/components/ui/use-title';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { $api, type Episode } from '@/api/client';
 import { Check, Play } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/cn';
+import { cn } from 'cn';
 import { formatBytes, formatClock, formatEpisode, upcomingDay } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { EpisodeMenu } from './EpisodeMenu';
@@ -21,6 +21,11 @@ type WorkPageProps = { workId: number; canEdit: boolean };
 export function WorkPage({ workId, canEdit }: WorkPageProps) {
   const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
   useTitle(work.title);
+  // The player is the heaviest code; fetch it while the page is read, so play starts at once.
+  const router = useRouter();
+  useEffect(() => {
+    void router.loadRouteChunk(router.routesById['/watch/$workId/$episodeId']);
+  }, [router]);
   const total = Math.max(work.total, work.episodes.length);
   const finished = work.episodes.filter((e) => e.finished).length;
   const first = work.episodes.find((e) => e.available);
@@ -186,7 +191,9 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
     <>
       <div
         className={cn(
-          'relative aspect-video overflow-hidden rounded-xl bg-muted',
+          'relative aspect-video overflow-hidden rounded-xl',
+          // An episode with no file yet is an outline, not a faded copy, so its number stays legible.
+          e.available ? 'bg-muted' : 'border border-dashed border-border',
           e.available && 'shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-lift',
           current && 'ring-2 ring-primary',
         )}
@@ -233,7 +240,7 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
       </div>
     </>
   );
-  if (!e.available) return <div className="flex flex-col gap-2.5 opacity-60">{body}</div>;
+  if (!e.available) return <div className="flex flex-col gap-2.5">{body}</div>;
   // The menu sits beside the link, not in it: a button inside a link is
   // not allowed. It shows on hover, on focus, and always on touch screens.
   return (
