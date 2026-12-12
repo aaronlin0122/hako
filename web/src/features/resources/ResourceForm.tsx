@@ -14,6 +14,8 @@ export type ResourceFields = { title: string; category: Category; description: s
 
 type ResourceFormProps = {
   initial: ResourceFields;
+  /** A manga upload: only its title, R18 and the note; the admin finds the rest on Bangumi. */
+  manga?: boolean;
   /** Friends write a note to the admin; the admin does not. */
   withNote: boolean;
   submitLabel: string;
@@ -23,7 +25,15 @@ type ResourceFormProps = {
 };
 
 /** Name, category, description, whether it is R18, and the note to the admin. */
-export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onSubmit, onCancel }: ResourceFormProps) {
+export function ResourceForm({
+  initial,
+  manga = false,
+  withNote,
+  submitLabel,
+  pendingLabel,
+  onSubmit,
+  onCancel,
+}: ResourceFormProps) {
   const [fields, setFields] = useState(initial);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -48,32 +58,36 @@ export function ResourceForm({ initial, withNote, submitLabel, pendingLabel, onS
       }}
     >
       <TextField
-        label={m.resource_title()}
+        label={manga ? m.manga_upload_title() : m.resource_title()}
         maxLength={100}
         value={fields.title}
         onValueChange={(title) => set({ title })}
         autoFocus
       />
-      <div className="flex flex-col gap-2">
-        <span className="font-medium">{m.resource_category()}</span>
-        <Pills
-          label={m.resource_category()}
-          options={categories}
-          value={fields.category}
-          onChange={(category) => set({ category })}
-        />
-      </div>
-      <Field>
-        <FieldLabel htmlFor={descId}>{m.resource_description()}</FieldLabel>
-        <Textarea
-          id={descId}
-          rows={5}
-          maxLength={5000}
-          value={fields.description}
-          onChange={(e) => set({ description: e.target.value })}
-          className="field-sizing-fixed"
-        />
-      </Field>
+      {!manga && (
+        <div className="flex flex-col gap-2">
+          <span className="font-medium">{m.resource_category()}</span>
+          <Pills
+            label={m.resource_category()}
+            options={categories}
+            value={fields.category}
+            onChange={(category) => set({ category })}
+          />
+        </div>
+      )}
+      {!manga && (
+        <Field>
+          <FieldLabel htmlFor={descId}>{m.resource_description()}</FieldLabel>
+          <Textarea
+            id={descId}
+            rows={5}
+            maxLength={5000}
+            value={fields.description}
+            onChange={(e) => set({ description: e.target.value })}
+            className="field-sizing-fixed"
+          />
+        </Field>
+      )}
       <div className="flex flex-col gap-1">
         <Label className="cursor-pointer gap-2.5 font-normal">
           <Checkbox checked={fields.r18} onCheckedChange={(r18) => set({ r18 })} />

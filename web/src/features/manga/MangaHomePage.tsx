@@ -1,4 +1,7 @@
 import { Link } from '@tanstack/react-router';
+import { Upload } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
+import { canUpload } from '@/features/auth/guard';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import { $api, type ReadingItem, type User } from '@/api/client';
 import { Progress } from '@/components/ui/progress';
@@ -36,6 +39,12 @@ export function MangaHomePage({ user }: { user: User }) {
         ) : (
           <p className="text-muted-foreground">{m.manga_empty_friend()}</p>
         )}
+        {user.role !== 'admin' && canUpload(user) && (
+          <Link to="/resources/new" search={{ manga: '1' }} className={buttonVariants({ className: 'mt-3' })}>
+            <Upload size={16} />
+            {m.manga_upload()}
+          </Link>
+        )}
       </main>
     );
   }
@@ -43,6 +52,16 @@ export function MangaHomePage({ user }: { user: User }) {
   return (
     <main id="main" className={`${page} gap-12 pt-5 pb-24 md:pt-8`}>
       <h1 className="sr-only">{m.nav_manga()}</h1>
+      {canUpload(user) && (
+        <Link
+          to="/resources/new"
+          search={{ manga: '1' }}
+          className={buttonVariants({ variant: 'outline', className: 'self-end max-md:-mb-6' })}
+        >
+          <Upload size={16} />
+          {m.manga_upload()}
+        </Link>
+      )}
       {data.continue.length > 0 && (
         <Row title={m.manga_continue()} className="gap-4">
           {data.continue.map((item) => (

@@ -3,9 +3,10 @@ import { searchOf, text } from '@/lib/route-params';
 import { MangaImportPage } from '@/features/admin/manga/MangaImportPage';
 
 export const Route = createFileRoute('/_app/admin/manga/import')({
-  validateSearch: searchOf({ source: text }),
+  // A friend's manga upload comes with its title, to search for.
+  validateSearch: searchOf({ source: text, title: text }),
   component: function Import() {
-    const { source } = Route.useSearch();
-    return <MangaImportPage key={source} source={source} />;
+    const { source, title } = Route.useSearch();
+    return <MangaImportPage key={source} source={source} title={title} />;
   },
 });

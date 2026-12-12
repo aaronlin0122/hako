@@ -259,3 +259,92 @@ func waitIdle(t *testing.T, c *client) {
 	}
 	t.Fatal("jobs still running")
 }
+
+// A friend sends manga as an upload; the admin imports it from there into
+// the manga library, which takes the upload away.
+func TestMangaUpload(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+	friend := inviteFriend(t, h, admin, "rin", false)
+	fields := map[string]any{"title": "测试漫画", "category": "software", "description": "", "note": "第 3 卷",
+		"r18": false, "manga": true}
+	expect(t, friend.do("POST", "/api/resources", fields), http.StatusForbidden)
+	setPermissions(t, admin, "rin", map[string]any{"anime": "none", "resources": "none", "manga": "view",
+		"r18": false, "canUpload": true, "uploadQuotaBytes": 10 << 20})
+
+	w := friend.do("POST", "/api/resources", fields)
+	expect(t, w, http.StatusCreated)
+	created := decode[struct {
+		ID       int64
+		Manga    bool
+		Category string
+	}](t, w)
+	if !created.Manga || created.Category != "book" {
+		t.Fatalf("created: %+v", created)
+	}
+	base := fmt.Sprintf("/api/resources/%d", created.ID)
+	vol := filepath.Join(t.TempDir(), "v.cbz")
+	writeVolume(t, vol, 2, 200)
+	data, _ := os.ReadFile(vol)
+	w = friend.do("POST", base+"/uploads", map[string]any{"name": "测试漫画 第03卷.cbz", "size": len(data)})
+	expect(t, w, http.StatusOK)
+	up := decode[struct{ ID int64 }](t, w).ID
+	expect(t, friend.do("PUT", fmt.Sprintf("%s/uploads/%d?offset=0", base, up), rawBody(data)), http.StatusOK)
+	expect(t, friend.do("POST", base+"/submit", nil), http.StatusOK)
+
+	// It is not published: the admin imports it.
+	w = admin.do("POST", fmt.Sprintf("/api/admin/reviews/%d/approve", created.ID), nil)
+	expect(t, w, http.StatusConflict)
+	if !strings.Contains(w.Body.String(), `"code":"manga_upload"`) {
+		t.Fatalf("approve: %s", w.Body.String())
+	}
+	reviews := decode[struct {
+		Pending []struct {
+			ID          int64
+			Manga       bool
+			MangaSource string
+		}
+	}](t, admin.do("GET", "/api/admin/reviews", nil))
+	if len(reviews.Pending) != 1 || !reviews.Pending[0].Manga || reviews.Pending[0].MangaSource == "" {
+		t.Fatalf("reviews: %+v", reviews)
+	}
+	source := reviews.Pending[0].MangaSource
+	w = admin.do("POST", "/api/admin/manga/preview", map[string]any{"source": source, "subjectId": 2})
+	expect(t, w, http.StatusOK)
+	preview := decode[struct {
+		InLibrary bool
+		Volumes   []struct {
+			Source string
+			Number float64
+		}
+	}](t, w)
+	if !preview.InLibrary || len(preview.Volumes) != 1 || preview.Volumes[0].Number != 3 {
+		t.Fatalf("preview: %s", w.Body.String())
+	}
+	body := map[string]any{"subjectId": 2, "title": "", "source": source, "mode": "copy",
+		"items": []map[string]any{{"source": preview.Volumes[0].Source, "number": 3}}}
+	expect(t, admin.do("POST", "/api/admin/manga/import", body), http.StatusUnprocessableEntity)
+	body["mode"] = "move"
+	w = admin.do("POST", "/api/admin/manga/import", body)
+	expect(t, w, http.StatusAccepted)
+	started := decode[struct{ MangaID, JobID int64 }](t, w)
+	waitJob(t, admin, started.JobID)
+	waitIdle(t, admin)
+
+	d := decode[struct {
+		Volumes []struct {
+			Number float64
+			View   string
+		}
+	}](t, admin.do("GET", fmt.Sprintf("/api/manga/series/%d", started.MangaID), nil))
+	if len(d.Volumes) != 1 || d.Volumes[0].Number != 3 || d.Volumes[0].View != "ready" {
+		t.Fatalf("series: %+v", d)
+	}
+	expect(t, friend.do("GET", base, nil), http.StatusNotFound)
+	if _, err := os.Stat(source); !os.IsNotExist(err) {
+		t.Fatalf("the upload's folder is still there: %v", err)
+	}
+	if r := decode[struct{ Pending []any }](t, admin.do("GET", "/api/admin/reviews", nil)); len(r.Pending) != 0 {
+		t.Fatalf("still waiting: %+v", r)
+	}
+}

@@ -29,7 +29,11 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
 
   return (
     <main id="main" className="mx-auto flex max-w-[1320px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
-      <BackLink to="/resources">{m.back_to_resources()}</BackLink>
+      {r.manga ? (
+        <BackLink to="/manga">{m.nav_manga()}</BackLink>
+      ) : (
+        <BackLink to="/resources">{m.back_to_resources()}</BackLink>
+      )}
       <StatusNote r={r} admin={user.role === 'admin'} />
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-2">
@@ -106,7 +110,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
 function StatusNote({ r, admin }: { r: ResourceDetail; admin: boolean }) {
   const text = {
     draft: m.resource_note_draft({ button: admin ? m.resource_publish() : m.resource_submit() }),
-    pending: m.resource_note_pending(),
+    pending: r.manga ? m.resource_note_pending_manga() : m.resource_note_pending(),
     rejected: r.rejectReason
       ? m.resource_note_rejected_because({ reason: r.rejectReason })
       : m.resource_note_rejected(),
@@ -156,6 +160,7 @@ function EditForm({ r, user, onDone }: { r: ResourceDetail; user: User; onDone: 
   return (
     <ResourceForm
       initial={{ title: r.title, category: r.category, description: r.description, note: r.note, r18: r.r18 }}
+      manga={r.manga}
       withNote={user.role !== 'admin'}
       submitLabel={m.common_save()}
       pendingLabel={m.common_saving()}

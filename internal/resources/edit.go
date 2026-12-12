@@ -52,6 +52,12 @@ func (s *Service) Create(ctx context.Context, u *auth.User, d Details) (*Resourc
 	if !u.IsAdmin() && !u.CanUpload {
 		return nil, ErrCannotUpload
 	}
+	if d.Manga {
+		if !u.Can(auth.KindManga, auth.AccessView) {
+			return nil, ErrCannotUpload
+		}
+		d.Category = Book
+	}
 	if err := d.clean(); err != nil {
 		return nil, err
 	}
@@ -83,9 +89,9 @@ func (s *Service) insert(ctx context.Context, userID int64, d Details, status St
 		published = sql.NullInt64{Int64: now, Valid: true}
 	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO resources
-		(title, category, description, status, folder, created_by, note, created_at, updated_at, published_at, r18)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		d.Title, d.Category, d.Description, status, placeholder, userID, d.Note, now, now, published, d.R18)
+		(title, category, description, status, folder, created_by, note, created_at, updated_at, published_at, r18, manga)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		d.Title, d.Category, d.Description, status, placeholder, userID, d.Note, now, now, published, d.R18, d.Manga)
 	if err != nil {
 		return 0, err
 	}
@@ -108,6 +114,9 @@ func (s *Service) Update(ctx context.Context, u *auth.User, id int64, d Details)
 	r, err := s.editable(ctx, u, id)
 	if err != nil {
 		return nil, err
+	}
+	if r.Manga {
+		d.Category = Book
 	}
 	if err := d.clean(); err != nil {
 		return nil, err
@@ -381,7 +390,8 @@ func (s *Service) coverFromPictures(ctx context.Context, id int64) {
 }
 
 // Submit finishes a draft. The admin's own resources are published at once;
-// a friend's wait for review.
+// a friend's wait for review, as manga uploads always do: the admin imports
+// them.
 func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource, error) {
 	r, err := s.editable(ctx, u, id)
 	if err != nil {
@@ -394,7 +404,7 @@ func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource
 		return nil, ErrNoFiles
 	}
 	s.coverFromPictures(ctx, id)
-	if u.IsAdmin() {
+	if u.IsAdmin() && !r.Manga {
 		err = s.publish(ctx, r, nil)
 	} else {
 		_, err = s.db.ExecContext(ctx, `UPDATE resources SET status = 'pending', updated_at = ? WHERE id = ?`,

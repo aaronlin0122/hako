@@ -24,7 +24,9 @@ export function ImportProgress({ jobId, title, area, open, onAgain }: ImportProg
   const status = job.data?.status;
 
   useEffect(() => {
-    if (status === 'done' || status === 'failed') void invalidatePaths(queryClient, area);
+    // A manga import may also take a friend's upload out of review.
+    if (status === 'done' || status === 'failed')
+      void invalidatePaths(queryClient, area, '/admin/reviews', '/admin/attention', '/resources');
   }, [status, queryClient, area]);
 
   const done = job.data?.doneUnits ?? 0;

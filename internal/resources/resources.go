@@ -47,6 +47,7 @@ var (
 	ErrNotDraft           = apperr.New(apperr.Conflict, "not_draft")
 	ErrNoFiles            = apperr.New(apperr.Conflict, "no_files")
 	ErrNotPending         = apperr.New(apperr.Conflict, "not_pending")
+	ErrMangaUpload        = apperr.New(apperr.Conflict, "manga_upload")
 	ErrCannotUndo         = apperr.New(apperr.Conflict, "cannot_undo")
 	ErrBadCover           = apperr.New(apperr.Invalid, "bad_cover")
 	ErrSourceNotAbsolute  = apperr.New(apperr.Invalid, "resource_source_not_absolute")
@@ -115,6 +116,10 @@ type Resource struct {
 	FileCount    int
 	Downloads    int64
 	R18          bool
+	// Manga marks a friend's manga upload: the admin imports it into the
+	// manga library instead of publishing it, and its category means
+	// nothing.
+	Manga bool
 	// Files is filled in by Get only.
 	Files []File
 	// MatchedFile is set by a search that found the resource by the name
@@ -188,7 +193,7 @@ func abs(root, rel string) string { return filepath.Join(root, filepath.FromSlas
 const resourceSelect = `SELECT r.id, r.title, r.category, r.description, r.status, r.folder, r.has_cover,
 	r.created_by, u.display_name, r.note, r.reject_reason, r.created_at, r.updated_at, r.published_at, r.reviewed_at,
 	r.downloads, COALESCE((SELECT SUM(f.size_bytes) FROM resource_files f WHERE f.resource_id = r.id), 0),
-	(SELECT COUNT(*) FROM resource_files f WHERE f.resource_id = r.id), r.r18
+	(SELECT COUNT(*) FROM resource_files f WHERE f.resource_id = r.id), r.r18, r.manga
 	FROM resources r JOIN users u ON u.id = r.created_by`
 
 func scanResource(r interface{ Scan(...any) error }) (*Resource, error) {
@@ -199,7 +204,7 @@ func scanResource(r interface{ Scan(...any) error }) (*Resource, error) {
 	)
 	if err := r.Scan(&res.ID, &res.Title, &res.Category, &res.Description, &res.Status, &res.folder, &res.HasCover,
 		&res.CreatedBy, &res.CreatorName, &res.Note, &res.RejectReason, &created, &updated, &published, &reviewed,
-		&res.Downloads, &res.SizeBytes, &res.FileCount, &res.R18); err != nil {
+		&res.Downloads, &res.SizeBytes, &res.FileCount, &res.R18, &res.Manga); err != nil {
 		return nil, err
 	}
 	res.CreatedAt = time.Unix(created, 0)
@@ -440,6 +445,9 @@ type Details struct {
 	Description string
 	Note        string
 	R18         bool
+	// Manga makes it a manga upload; it is read only when the upload
+	// starts.
+	Manga bool
 }
 
 func (d *Details) clean() error {

@@ -2974,6 +2974,7 @@ export interface components {
         | 'manga_not_found'
         | 'manga_source_not_absolute'
         | 'manga_title_required'
+        | 'manga_upload'
         | 'move_only'
         | 'no_ffmpeg'
         | 'no_files'
@@ -3744,6 +3745,7 @@ export interface components {
         | 'manga_not_found'
         | 'manga_source_not_absolute'
         | 'manga_title_required'
+        | 'manga_upload'
         | 'move_only'
         | 'no_ffmpeg'
         | 'no_files'
@@ -3891,6 +3893,8 @@ export interface components {
       hasCover: boolean;
       /** Format: int64 */
       id: number;
+      /** @description A friend's manga upload: the admin imports it into the manga library rather than publishing it */
+      manga: boolean;
       /** @description The file whose name a search matched, when its title and description did not */
       matchedFile?: string;
       /** @description The uploader's note to the admin */
@@ -3932,6 +3936,8 @@ export interface components {
       hasCover: boolean;
       /** Format: int64 */
       id: number;
+      /** @description A friend's manga upload: the admin imports it into the manga library rather than publishing it */
+      manga: boolean;
       /** @description The file whose name a search matched, when its title and description did not */
       matchedFile?: string;
       /** @description The uploader's note to the admin */
@@ -3954,6 +3960,8 @@ export interface components {
       /** @enum {string} */
       category: 'software' | 'book' | 'music' | 'other';
       description: string;
+      /** @description Start a manga upload, for the admin to import into the manga library; its category is ignored. Read only when it is made */
+      manga?: boolean;
       /** @description Shown to the admin when reviewing */
       note: string;
       /** @description Hidden from those who may not see R18 */
@@ -3979,6 +3987,8 @@ export interface components {
       /** @enum {string} */
       category: 'software' | 'book' | 'music' | 'other';
       description: string;
+      /** @description Start a manga upload, for the admin to import into the manga library; its category is ignored. Read only when it is made */
+      manga?: boolean;
       /** @enum {string} */
       mode: 'link' | 'copy' | 'move';
       /** @description Shown to the admin when reviewing */
@@ -4052,6 +4062,10 @@ export interface components {
       hasCover: boolean;
       /** Format: int64 */
       id: number;
+      /** @description A friend's manga upload: the admin imports it into the manga library rather than publishing it */
+      manga: boolean;
+      /** @description For a manga upload: its folder, to import from */
+      mangaSource?: string;
       /** @description The file whose name a search matched, when its title and description did not */
       matchedFile?: string;
       /** @description The uploader's note to the admin */

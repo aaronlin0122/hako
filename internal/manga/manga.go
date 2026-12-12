@@ -36,10 +36,21 @@ type Service struct {
 	lib  *library.Service
 	bgm  *bangumi.Client
 	jobs *jobs.Runner
+	// uploads are friends' manga uploads, which the admin imports.
+	uploads Uploads
 	// coverDir holds each series' cover, viewDir each volume's view. Both
 	// lie outside the library: they are made from it.
 	coverDir string
 	viewDir  string
+}
+
+// Uploads are friends' manga uploads waiting for the admin, each a folder
+// in the library to import from.
+type Uploads interface {
+	// MangaUploads returns their folders by id.
+	MangaUploads(ctx context.Context) (map[int64]string, error)
+	// FinishMangaUpload takes away one whose volumes were imported.
+	FinishMangaUpload(ctx context.Context, id int64) error
 }
 
 // Options are what a Service needs besides the database.
@@ -47,13 +58,15 @@ type Options struct {
 	Library  *library.Service
 	Bangumi  *bangumi.Client
 	Jobs     *jobs.Runner
+	Uploads  Uploads
 	CoverDir string
 	ViewDir  string
 }
 
 // NewService returns a Service and registers its jobs with opts.Jobs.
 func NewService(db *sql.DB, opts Options) *Service {
-	s := &Service{db: db, lib: opts.Library, bgm: opts.Bangumi, jobs: opts.Jobs, coverDir: opts.CoverDir, viewDir: opts.ViewDir}
+	s := &Service{db: db, lib: opts.Library, bgm: opts.Bangumi, jobs: opts.Jobs, uploads: opts.Uploads,
+		coverDir: opts.CoverDir, viewDir: opts.ViewDir}
 	s.jobs.Handle(importJobKind, s.runImport)
 	s.jobs.Handle(viewJobKind, s.runView)
 	return s

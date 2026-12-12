@@ -70,7 +70,49 @@ func (s *Service) Approve(ctx context.Context, admin *auth.User, id int64) error
 	if err != nil {
 		return err
 	}
+	if r.Manga {
+		return ErrMangaUpload
+	}
 	return s.publish(ctx, r, admin)
+}
+
+// MangaUploads returns the folders of the manga uploads waiting for the
+// admin, by id: the import of manga reads them from there.
+func (s *Service) MangaUploads(ctx context.Context) (map[int64]string, error) {
+	root, err := s.root(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, folder FROM resources WHERE manga = 1 AND status = 'pending'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var (
+			id     int64
+			folder string
+		)
+		if err := rows.Scan(&id, &folder); err != nil {
+			return nil, err
+		}
+		out[id] = abs(root, folder)
+	}
+	return out, rows.Err()
+}
+
+// FinishMangaUpload takes away a manga upload whose volumes the admin
+// imported. What the import left in its folder goes to the trash.
+func (s *Service) FinishMangaUpload(ctx context.Context, id int64) error {
+	r, err := s.pending(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !r.Manga {
+		return ErrNotFound
+	}
+	return s.remove(ctx, r, true)
 }
 
 // Reject turns a friend's upload down with a reason they will see. Its

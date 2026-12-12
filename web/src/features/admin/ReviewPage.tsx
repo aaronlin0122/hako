@@ -6,10 +6,10 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, errorMessage, type ResourceCard, type ResourceFile, type ReviewItem } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatWhen } from '@/lib/format';
-import { categoryLabel } from '@/features/resources/categories';
+import { kindLabel } from '@/features/resources/categories';
 import { m } from '@/paraglide/messages';
 import { FilePath } from '@/components/ui/file-path';
 import { FileName, useFilePreview } from '@/features/resources/FilePreview';
@@ -86,7 +86,7 @@ function Pending({ r }: { r: ReviewItem }) {
             items={[
               r.creatorName,
               formatWhen(r.updatedAt),
-              categoryLabel(r.category),
+              kindLabel(r),
               m.resource_file_count({ count: r.fileCount }),
               formatBytes(r.sizeBytes),
             ]}
@@ -147,9 +147,20 @@ function Pending({ r }: { r: ReviewItem }) {
           <Button variant="destructive" onClick={() => setRejecting(true)}>
             {m.review_reject()}
           </Button>
-          <Button disabled={approve.isPending} onClick={() => approve.mutate({ params: { path: { id: r.id } } })}>
-            {approve.isPending ? m.review_approving() : m.review_approve()}
-          </Button>
+          {r.mangaSource ? (
+            // A manga upload is not published: the admin imports it, choosing the book and the volumes.
+            <Link
+              to="/admin/manga/import"
+              search={{ source: r.mangaSource, title: r.title }}
+              className={buttonVariants()}
+            >
+              {m.review_import_manga()}
+            </Link>
+          ) : (
+            <Button disabled={approve.isPending} onClick={() => approve.mutate({ params: { path: { id: r.id } } })}>
+              {approve.isPending ? m.review_approving() : m.review_approve()}
+            </Button>
+          )}
         </div>
       )}
       {error && (

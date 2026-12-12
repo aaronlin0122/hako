@@ -95,11 +95,6 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		opts.Tools = tools
 	}
 	animeSvc := anime.NewService(conn, opts)
-	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
-		CoverDir: cfg.MangaCoverDir(), ViewDir: cfg.MangaPageDir()})
-	if err := mangaSvc.Recheck(ctx); err != nil {
-		slog.Warn("manga pages not checked", "err", err)
-	}
 
 	backups := backup.New(backup.Options{DB: conn, DataDir: cfg.DataDir, CertDir: cfg.CertDir(),
 		Library: func(ctx context.Context) string {
@@ -190,6 +185,12 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	shares := share.NewService(conn)
 	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 		CoverDir: cfg.CoverDir()})
+	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
+		Uploads:  resourceSvc,
+		CoverDir: cfg.MangaCoverDir(), ViewDir: cfg.MangaPageDir()})
+	if err := mangaSvc.Recheck(ctx); err != nil {
+		slog.Warn("manga pages not checked", "err", err)
+	}
 	public, err := publicnet.New(ctx, conn, publicnet.Options{CertDir: cfg.CertDir()})
 	if err != nil {
 		return err

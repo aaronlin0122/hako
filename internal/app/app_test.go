@@ -137,23 +137,24 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
+	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
+		CoverDir: filepath.Join(cache, "covers")})
 	return Handler(api.Deps{
 		Auth:     auth.NewService(conn, box),
 		Activity: activity.NewService(conn),
 		Library:  lib,
 		Anime:    anime.NewService(conn, opts),
 		Manga: manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
-			CoverDir: filepath.Join(cache, "manga-covers"), ViewDir: filepath.Join(cache, "manga-pages")}),
-		TMDB: tm,
-		Jobs: runner,
-		Resources: resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
-			CoverDir: filepath.Join(cache, "covers")}),
-		Inbox:    inbox.NewService(conn, lib),
-		Shares:   shares,
-		Public:   public,
-		Backup:   backup.New(backup.Options{DB: conn, DataDir: cache, CertDir: filepath.Join(cache, "certs")}),
-		Presence: presence.New(),
-		Version:  "test",
+			Uploads: resourceSvc, CoverDir: filepath.Join(cache, "manga-covers"), ViewDir: filepath.Join(cache, "manga-pages")}),
+		TMDB:      tm,
+		Jobs:      runner,
+		Resources: resourceSvc,
+		Inbox:     inbox.NewService(conn, lib),
+		Shares:    shares,
+		Public:    public,
+		Backup:    backup.New(backup.Options{DB: conn, DataDir: cache, CertDir: filepath.Join(cache, "certs")}),
+		Presence:  presence.New(),
+		Version:   "test",
 	})
 }
 

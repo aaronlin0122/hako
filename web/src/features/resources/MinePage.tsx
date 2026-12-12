@@ -7,7 +7,7 @@ import { $api, type ResourceCard } from '@/api/client';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { formatBytes, formatWhen } from '@/lib/format';
-import { categoryLabel } from './categories';
+import { kindLabel } from './categories';
 import { CoverThumb, coverURL } from './Cover';
 import { m } from '@/paraglide/messages';
 
@@ -107,7 +107,7 @@ function Row({ r }: { r: ResourceCard }) {
           <span className="text-[13px] text-subtle-foreground">
             <Facts
               items={[
-                categoryLabel(r.category),
+                kindLabel(r),
                 formatBytes(r.sizeBytes),
                 m.resource_file_count({ count: r.fileCount }),
                 formatWhen(r.updatedAt),

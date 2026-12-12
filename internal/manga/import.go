@@ -320,7 +320,8 @@ func (s *Service) lastMode(ctx context.Context) place.Mode {
 }
 
 // checkSource reports whether source is already inside the library, which
-// only the manga folder may be, outside the series hako keeps there.
+// only the manga folder may be, outside the series hako keeps there, and a
+// friend's manga upload.
 func (s *Service) checkSource(ctx context.Context, source string) (bool, error) {
 	st, err := s.lib.Status(ctx)
 	if err != nil {
@@ -328,6 +329,9 @@ func (s *Service) checkSource(ctx context.Context, source string) (bool, error) 
 	}
 	if !st.Configured || !library.Within(st.Root, source) {
 		return false, nil
+	}
+	if id, err := s.uploadAt(ctx, source); err != nil || id != 0 {
+		return true, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT folder FROM manga`)
 	if err != nil {
@@ -489,13 +493,42 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if _, err := s.db.ExecContext(ctx, `UPDATE manga SET updated_at = ? WHERE id = ?`, time.Now().Unix(), series.id); err != nil {
 		return err
 	}
-	if p.Mode == place.ModeMove && library.Within(root, p.Source) {
-		place.RemoveEmptyDirs(p.Source) // what was dropped into 漫畫 and is now sorted
-	}
 	if len(failed) > 0 {
 		return ErrVolumesFailed.With("count", len(failed), "volumes", strings.Join(failed, ", "))
 	}
+	if p.Mode == place.ModeMove {
+		// A friend's upload is done with; what was dropped into 漫畫 is now sorted.
+		upload, err := s.uploadAt(ctx, p.Source)
+		switch {
+		case err != nil:
+			slog.Warn("manga upload not looked up", "source", p.Source, "err", err)
+		case upload != 0:
+			if err := s.uploads.FinishMangaUpload(ctx, upload); err != nil {
+				slog.Warn("manga upload not finished", "upload", upload, "err", err)
+			}
+		case library.Within(root, p.Source):
+			place.RemoveEmptyDirs(p.Source)
+		}
+	}
 	return nil
+}
+
+// uploadAt returns the friend's manga upload that source is, or is in; 0
+// for none.
+func (s *Service) uploadAt(ctx context.Context, source string) (int64, error) {
+	if s.uploads == nil {
+		return 0, nil
+	}
+	uploads, err := s.uploads.MangaUploads(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for id, dir := range uploads {
+		if library.Within(dir, source) {
+			return id, nil
+		}
+	}
+	return 0, nil
 }
 
 // importOne places one volume, a file or a folder of pictures, and records
