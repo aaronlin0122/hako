@@ -412,13 +412,20 @@ type HistoryItem struct {
 // historyMax is how many episodes History lists.
 const historyMax = 30
 
-// History lists the episodes userID watched lately, the latest first.
-// Episodes marked watched by hand count too, as of when they were marked.
+// History lists the episodes userID watched lately that can still be
+// played, the latest first. An episode marked watched by hand counts as of
+// when it was marked; marked together with the ones before it, it stands
+// for them all, as they were seen elsewhere.
 func (s *Service) History(ctx context.Context, userID int64) ([]HistoryItem, error) {
+	// MarkWatched stamps the episodes before the one marked a millisecond
+	// earlier than it, all at the same time.
 	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+`, e.id, e.number, e.title, `+hasThumbnail+`,
 		p.position_seconds, p.duration_seconds, p.finished, p.updated_at FROM watch_progress p
 		JOIN episodes e ON e.id = p.episode_id JOIN works w ON w.id = e.work_id
-		WHERE p.user_id = ? ORDER BY p.updated_at DESC, e.number DESC LIMIT ?`, userID, historyMax)
+		WHERE p.user_id = ? AND e.path IS NOT NULL AND NOT EXISTS (SELECT 1 FROM watch_progress q
+			JOIN episodes later ON later.id = q.episode_id WHERE q.user_id = p.user_id
+			AND later.work_id = e.work_id AND later.number > e.number AND q.updated_at IN (p.updated_at, p.updated_at + 1))
+		ORDER BY p.updated_at DESC, e.number DESC LIMIT ?`, userID, historyMax)
 	if err != nil {
 		return nil, err
 	}

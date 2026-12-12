@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { $api, errorMessage, type ShareLink } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
+import { Facts } from '@/components/ui/facts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
 import { Pills } from '@/components/ui/pills';
@@ -137,10 +138,14 @@ function LiveLink({ link }: { link: ShareLink }) {
   return (
     <li className="flex items-center gap-3 border-b border-border-soft py-2 text-muted-foreground last:border-b-0">
       <span className="flex-1">
-        {m.share_link_created({ date: formatDate(link.createdAt) })} ·{' '}
-        {link.expiresAt ? m.share_link_expires({ date: formatDate(link.expiresAt) }) : m.share_expiry_never()}
-        {link.hasPassword ? m.share_link_has_password() : ''}
-        {shareUse(link)}
+        <Facts
+          items={[
+            m.share_link_created({ date: formatDate(link.createdAt) }),
+            link.expiresAt ? m.share_link_expires({ date: formatDate(link.expiresAt) }) : m.share_expiry_never(),
+            link.hasPassword && m.share_link_has_password(),
+            shareUse(link),
+          ]}
+        />
       </span>
       <Button
         size="sm"

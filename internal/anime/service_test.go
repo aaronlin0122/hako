@@ -485,6 +485,23 @@ func TestImportThenWatch(t *testing.T) {
 	if home, _ = f.svc.Home(ctx, f.user); len(home.Continue) != 0 {
 		t.Fatalf("continue after marking through the last episode: %+v", home.Continue)
 	}
+	if h, _ := f.svc.History(ctx, f.user); len(h) != 1 || h[0].Episode.ID != ep2ID {
+		t.Fatalf("history after marking through episode 2: %+v", h)
+	}
+	// An episode whose file was taken out is not offered again.
+	var ep2Path string
+	if err := f.db.QueryRow(`SELECT path FROM episodes WHERE id = ?`, ep2ID).Scan(&ep2Path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec(`UPDATE episodes SET path = NULL WHERE id = ?`, ep2ID); err != nil {
+		t.Fatal(err)
+	}
+	if h, _ := f.svc.History(ctx, f.user); len(h) != 0 {
+		t.Fatalf("history without the file: %+v", h)
+	}
+	if _, err := f.db.Exec(`UPDATE episodes SET path = ? WHERE id = ?`, ep2Path, ep2ID); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.svc.MarkWatched(ctx, f.user, w.Episodes[2].ID, true, false); !errors.Is(err, ErrEpisodeNotFound) {
 		t.Errorf("marking an episode without a file: %v", err)
 	}

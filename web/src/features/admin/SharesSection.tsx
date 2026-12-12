@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
+import { Facts } from '@/components/ui/facts';
 import { shareUse } from '@/features/resources/ShareDialog';
 import { formatDate } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -34,10 +35,14 @@ export function SharesSection() {
                     {l.title || m.settings_shares_no_title()}
                   </Link>
                   <span className="text-sm text-muted-foreground">
-                    {m.settings_shares_by({ name: l.createdBy || m.settings_shares_gone() })} ·{' '}
-                    {l.expiresAt ? m.share_link_expires({ date: formatDate(l.expiresAt) }) : m.share_expiry_never()}
-                    {l.hasPassword ? m.share_link_has_password() : ''}
-                    {shareUse(l)}
+                    <Facts
+                      items={[
+                        m.settings_shares_by({ name: l.createdBy || m.settings_shares_gone() }),
+                        l.expiresAt ? m.share_link_expires({ date: formatDate(l.expiresAt) }) : m.share_expiry_never(),
+                        l.hasPassword && m.share_link_has_password(),
+                        shareUse(l),
+                      ]}
+                    />
                   </span>
                 </div>
                 <Button
