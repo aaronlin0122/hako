@@ -22,6 +22,7 @@ type ShareLink struct {
 	Downloads   *int       `json:"downloads,omitempty" doc:"Downloads made through the link (files from their start and ZIPs); absent for links made before they were counted"`
 	// When the last download through the link was; absent before the first.
 	LastDownloadAt *time.Time `json:"lastDownloadAt,omitempty"`
+	Revocable      bool       `json:"revocable" doc:"Whether the viewer may stop the link"`
 }
 
 // AdminShareLink is a live link with what it opens and who made it.
@@ -37,11 +38,19 @@ type adminSharesOutput struct {
 	Body []AdminShareLink
 }
 
-func toShareLink(l *share.Link) ShareLink {
+func toShareLink(l *share.Link, revocable bool) ShareLink {
 	return ShareLink{
 		ID: l.ID, HasPassword: l.HasPassword, CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt,
-		Downloads: l.Downloads, LastDownloadAt: l.LastDownloadAt,
+		Downloads: l.Downloads, LastDownloadAt: l.LastDownloadAt, Revocable: revocable,
 	}
+}
+
+// mayRevoke says whether the viewer may stop l, a link to r (nil when they
+// cannot share r): its maker and r's uploader may, and the admin from where
+// admin pages open.
+func mayRevoke(ctx context.Context, l *share.Link, r *resources.Resource) bool {
+	u := currentUser(ctx)
+	return l.CreatedBy == u.ID || (r != nil && r.CreatedBy == u.ID) || (u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin())
 }
 
 // SharedResource is what someone with a share link sees.
@@ -165,7 +174,8 @@ func (s *server) registerShares() {
 		Tags:        tags,
 		Middlewares: user,
 	}, func(ctx context.Context, in *resourceIDInput) (*sharesOutput, error) {
-		if _, err := s.sharedResource(ctx, in.ID); err != nil {
+		r, err := s.sharedResource(ctx, in.ID)
+		if err != nil {
 			return nil, toHTTP(err)
 		}
 		links, err := s.deps.Shares.List(ctx, &share.Target{Kind: share.KindResource, ID: in.ID})
@@ -174,7 +184,7 @@ func (s *server) registerShares() {
 		}
 		out := &sharesOutput{Body: make([]ShareLink, 0, len(links))}
 		for i := range links {
-			out.Body = append(out.Body, toShareLink(&links[i]))
+			out.Body = append(out.Body, toShareLink(&links[i], mayRevoke(ctx, &links[i], r)))
 		}
 		return out, nil
 	})
@@ -194,7 +204,7 @@ func (s *server) registerShares() {
 		out := &adminSharesOutput{Body: make([]AdminShareLink, 0, len(links))}
 		for i := range links {
 			l := &links[i]
-			a := AdminShareLink{ShareLink: toShareLink(l), ResourceID: l.Target.ID, Title: s.resourceTitle(ctx, l.Target.ID)}
+			a := AdminShareLink{ShareLink: toShareLink(l, true), ResourceID: l.Target.ID, Title: s.resourceTitle(ctx, l.Target.ID)}
 			if u, err := s.deps.Auth.User(ctx, l.CreatedBy); err == nil {
 				a.CreatedBy, a.Paused = u.DisplayName, u.Disabled
 			}
@@ -222,7 +232,7 @@ func (s *server) registerShares() {
 		}
 		s.record(ctx, activity.ShareCreated, s.resourceTitle(ctx, in.ID))
 		out := &createShareOutput{}
-		out.Body.Token, out.Body.Link = token, toShareLink(l)
+		out.Body.Token, out.Body.Link = token, toShareLink(l, true)
 		return out, nil
 	})
 
@@ -239,13 +249,9 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		// A link is its maker's and its resource's uploader's to stop, and
-		// any link the admin's from where admin pages open.
-		u := currentUser(ctx)
-		if l.CreatedBy != u.ID && !(u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()) {
-			if r, err := s.sharedResource(ctx, l.Target.ID); err != nil || r.CreatedBy != u.ID {
-				return nil, toHTTP(share.ErrLinkNotFound)
-			}
+		r, _ := s.sharedResource(ctx, l.Target.ID)
+		if !mayRevoke(ctx, l, r) {
+			return nil, toHTTP(share.ErrLinkNotFound)
 		}
 		if err := s.deps.Shares.Revoke(ctx, in.ID); err != nil {
 			return nil, toHTTP(err)

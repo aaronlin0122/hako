@@ -197,6 +197,13 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	away := *admin
 	away.remote = public
 	expect(t, away.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNotFound)
+	revocable := func(c *client) bool {
+		l := decode[[]struct{ Revocable bool }](t, c.do("GET", base+"/shares", nil))
+		return len(l) == 1 && l[0].Revocable
+	}
+	if !revocable(friend) || !revocable(admin) || revocable(&away) {
+		t.Fatal("links said revocable to the wrong people")
+	}
 	expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNoContent)
 	w = stranger.do("GET", "/api/s/"+share.Token, nil)
 	expect(t, w, http.StatusNotFound)

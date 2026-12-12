@@ -1988,6 +1988,8 @@ export interface components {
       paused: boolean;
       /** Format: int64 */
       resourceId: number;
+      /** @description Whether the viewer may stop the link */
+      revocable: boolean;
       title: string;
     };
     AdminUser: {
@@ -3288,6 +3290,8 @@ export interface components {
       id: number;
       /** Format: date-time */
       lastDownloadAt?: string;
+      /** @description Whether the viewer may stop the link */
+      revocable: boolean;
     };
     SharedResource: {
       /** @enum {string} */

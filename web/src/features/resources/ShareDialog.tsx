@@ -147,14 +147,16 @@ function LiveLink({ link }: { link: ShareLink }) {
           ]}
         />
       </span>
-      <Button
-        size="sm"
-        variant="destructive"
-        disabled={revoke.isPending}
-        onClick={() => revoke.mutate({ params: { path: { id: link.id } } })}
-      >
-        {m.common_disable()}
-      </Button>
+      {link.revocable && (
+        <Button
+          size="sm"
+          variant="destructive"
+          disabled={revoke.isPending}
+          onClick={() => revoke.mutate({ params: { path: { id: link.id } } })}
+        >
+          {m.common_disable()}
+        </Button>
+      )}
     </li>
   );
 }
