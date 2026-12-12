@@ -150,9 +150,10 @@ function inTrouble(w: AdminWork): boolean {
 }
 
 function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void }) {
+  const total = w.total || w.episodes;
   const facts = [
-    m.works_episodes({ have: w.episodes, total: w.total || w.episodes }),
-    formatBytes(w.sizeBytes),
+    total > 0 ? m.works_episodes({ have: w.episodes, total }) : m.works_no_episodes(),
+    w.sizeBytes > 0 ? formatBytes(w.sizeBytes) : '',
     m.works_added({ date: formatDate(w.createdAt) }),
     w.lastWatchedAt ? m.works_last_watched({ when: formatWhen(w.lastWatchedAt) }) : m.works_never_watched(),
   ];
@@ -167,7 +168,7 @@ function WorkRow({ work: w, onManage }: { work: AdminWork; onManage: () => void 
         >
           {w.title}
         </Link>
-        <span className="truncate text-[13px] text-subtle-foreground">{facts.join(' · ')}</span>
+        <span className="truncate text-[13px] text-subtle-foreground">{facts.filter(Boolean).join(' · ')}</span>
         {inTrouble(w) && (
           <span className="text-[13px] text-destructive">
             {[
