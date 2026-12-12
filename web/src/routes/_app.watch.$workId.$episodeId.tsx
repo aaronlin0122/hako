@@ -4,6 +4,8 @@ import { $api } from '@/api/client';
 import { PlayerPage } from '@/features/anime/PlayerPage';
 import { canWatchAnime } from '@/features/auth/guard';
 
+const episodeMissing = { status: 404, code: 'episode_not_found' };
+
 export const Route = createFileRoute('/_app/watch/$workId/$episodeId')({
   params: {
     parse: (p) => ({ workId: Number(p.workId), episodeId: Number(p.episodeId) }),
@@ -14,10 +16,14 @@ export const Route = createFileRoute('/_app/watch/$workId/$episodeId')({
   beforeLoad: ({ context }) => {
     if (!canWatchAnime(context.user)) throw redirect({ to: '/' });
   },
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(
+  loader: async ({ context, params }) => {
+    const work = await context.queryClient.ensureQueryData(
       $api.queryOptions('get', '/anime/works/{id}', { params: { path: { id: params.workId } } }),
-    ),
+    );
+    // An episode of another work, or of none, is missing as the server would say it.
+    if (!work.episodes.some((e) => e.id === params.episodeId)) throw episodeMissing;
+    return work;
+  },
   component: function Watch() {
     const { workId, episodeId } = Route.useParams();
     const { t } = Route.useSearch();

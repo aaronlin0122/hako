@@ -1,5 +1,5 @@
 import { useQueryErrorResetBoundary } from '@tanstack/react-query';
-import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
+import { SearchParamError, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { errorMessage, errorStatus } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -20,9 +20,15 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     reset();
     void router.invalidate();
   }, [queries, reset, router]);
+  // An address with a query the page cannot read, typed or cut short:
+  // open the page without it.
+  const badQuery = error instanceof SearchParamError;
+  useEffect(() => {
+    if (badQuery) window.location.replace(window.location.pathname);
+  }, [badQuery]);
   // Look for hako every few seconds, and load the page again once it answers.
   useEffect(() => {
-    if (!away) return;
+    if (!away || badQuery) return;
     const timer = setInterval(() => {
       fetch('/api/system/status', { cache: 'no-store' }).then(
         (r) => r.ok && retry(),
@@ -30,7 +36,8 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       );
     }, 3000);
     return () => clearInterval(timer);
-  }, [away, retry]);
+  }, [away, badQuery, retry]);
+  if (badQuery) return null;
   return (
     <main className="mx-auto flex max-w-[560px] flex-col items-start gap-3 px-6 pt-24 pb-24">
       <h1 className="text-[28px] font-bold">{missing ? m.not_found_title() : m.route_error_title()}</h1>
