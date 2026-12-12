@@ -1,0 +1,84 @@
+package resources
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+	"time"
+)
+
+// TestThumbnail checks that a picture is scaled once for the grid, again
+// after it changes, served as it is when Go cannot read it, and that the
+// thumbnails go with their file and their resource.
+func TestThumbnail(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.admin, Details{Title: "畫冊", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.upload(t, f.admin, r.ID, "01.jpg", string(jpegOf(t, 1600, 1200)))
+	f.upload(t, f.admin, r.ID, "02.webp", "RIFF....WEBP")
+	f.upload(t, f.admin, r.ID, "說明.txt", "hi")
+	if r, err = f.s.Get(ctx, f.admin, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	jpg, webp, txt := r.Files[0], r.Files[1], r.Files[2]
+
+	thumb, typ, err := f.s.Thumbnail(ctx, r, jpg.ID)
+	if err != nil || typ != "image/jpeg" || widthOf(t, thumb) != thumbWidth {
+		t.Fatalf("thumbnail %q %q %v", thumb, typ, err)
+	}
+	made, _ := os.Stat(thumb)
+	if again, _, _ := f.s.Thumbnail(ctx, r, jpg.ID); again != thumb {
+		t.Errorf("second ask %q", again)
+	}
+	if fi, _ := os.Stat(thumb); !fi.ModTime().Equal(made.ModTime()) {
+		t.Error("thumbnail made again for an unchanged picture")
+	}
+	// The picture uploaded again, wider: its thumbnail follows.
+	src, _, _ := f.s.FilePath(ctx, r, jpg.ID)
+	if err := os.WriteFile(src, jpegOf(t, 300, 200), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	later := made.ModTime().Add(time.Second)
+	if err := os.Chtimes(src, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if thumb, _, err = f.s.Thumbnail(ctx, r, jpg.ID); err != nil || widthOf(t, thumb) != 300 {
+		t.Errorf("thumbnail not made again: %v", err)
+	}
+
+	if path, typ, err := f.s.Thumbnail(ctx, r, webp.ID); err != nil || path != mustPath(t, f, r, webp.ID) || typ != "image/webp" {
+		t.Errorf("webp thumbnail %q %q %v", path, typ, err)
+	}
+	if _, _, err := f.s.Thumbnail(ctx, r, txt.ID); !errors.Is(err, ErrFileNotFound) {
+		t.Errorf("text thumbnail: %v", err)
+	}
+
+	if err := f.s.RemoveFile(ctx, f.admin, r.ID, jpg.ID); err != nil {
+		t.Fatal(err)
+	}
+	if exists(thumb) {
+		t.Error("thumbnail kept after its file was removed")
+	}
+	if _, _, err := f.s.Thumbnail(ctx, r, webp.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Delete(ctx, f.admin, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if exists(f.s.thumbDir(r.ID)) {
+		t.Error("thumbnails kept after the resource was deleted")
+	}
+}
+
+func mustPath(t *testing.T, f *fixture, r *Resource, fileID int64) string {
+	t.Helper()
+	p, _, err := f.s.FilePath(context.Background(), r, fileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}

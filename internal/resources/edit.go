@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"path"
@@ -172,7 +173,7 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 			return err
 		}
 	}
-	return nil
+	return os.RemoveAll(s.thumbDir(r.ID))
 }
 
 // filesEditable: the uploader adds files to a draft; the admin also to a
@@ -251,6 +252,9 @@ func (s *Service) RemoveFile(ctx context.Context, u *auth.User, id, fileID int64
 	}
 	if err := os.Rename(p, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return place.InUse(err)
+	}
+	if err := os.Remove(s.thumbPath(id, fileID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("thumbnail not removed", "resource", id, "file", fileID, "err", err)
 	}
 	_, err = s.db.ExecContext(ctx, `DELETE FROM resource_files WHERE id = ? AND resource_id = ?`, fileID, id)
 	return err

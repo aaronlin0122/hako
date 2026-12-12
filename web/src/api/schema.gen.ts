@@ -6943,8 +6943,8 @@ export interface operations {
   downloadResourceFile: {
     parameters: {
       query?: {
-        /** @description Send a picture or text file for the page to show; other files are still saved */
-        view?: boolean;
+        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid. Neither counts as a download; other files are still saved */
+        view?: 'page' | 'thumb';
       };
       header?: never;
       path: {
@@ -7338,8 +7338,8 @@ export interface operations {
   shareFile: {
     parameters: {
       query?: {
-        /** @description Send a picture or text file for the page to show; other files are still saved */
-        view?: boolean;
+        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid. Neither counts as a download; other files are still saved */
+        view?: 'page' | 'thumb';
       };
       header?: {
         Cookie?: string;

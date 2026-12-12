@@ -153,11 +153,14 @@ type Service struct {
 	// writing holds the uploads a request is writing to, under uploadMu.
 	uploadMu sync.Mutex
 	writing  map[int64]bool
+	// thumbing holds a place for each picture being scaled (Thumbnail).
+	thumbing chan struct{}
 }
 
 // NewService returns a Service and registers its background jobs.
 func NewService(db *sql.DB, opts Options) *Service {
-	s := &Service{db: db, lib: opts.Library, jobs: opts.Jobs, shares: opts.Shares, coverDir: opts.CoverDir, now: time.Now}
+	s := &Service{db: db, lib: opts.Library, jobs: opts.Jobs, shares: opts.Shares, coverDir: opts.CoverDir, now: time.Now,
+		thumbing: make(chan struct{}, thumbsAtOnce)}
 	s.jobs.Handle(importJobKind, s.runImport)
 	return s
 }

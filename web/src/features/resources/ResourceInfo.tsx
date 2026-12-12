@@ -1,11 +1,13 @@
 import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
+import { Pills } from '@/components/ui/pills';
 import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { fileIcon } from './fileKind';
+import { FileGrid } from './FileGrid';
 import { FileName, useFilePreview } from './FilePreview';
 
 /** The facts next to the cover: 大小, 檔案, 分享者, 新增. */
@@ -33,10 +35,20 @@ type FileListProps = {
 /** Past this many files the list can be filtered. */
 const filterFrom = 12;
 
+/** From this many pictures the files can be shown as thumbnails. */
+const gridFrom = 4;
+
 /** Each file with its own download, which browsers can resume. */
 export function FileList({ files, href, actions }: FileListProps) {
   const [filter, setFilter] = useState('');
   const preview = useFilePreview(files, href);
+  const pictures = files.filter((f) => f.preview === 'image').length;
+  const canGrid = pictures >= gridFrom;
+  // Mostly pictures, as an art book: thumbnails first, unless the list is being edited.
+  const [layout, setLayout] = useState<'list' | 'grid'>(() =>
+    canGrid && pictures * 2 >= files.length && !actions ? 'grid' : 'list',
+  );
+  const grid = canGrid && layout === 'grid';
   const q = filter.trim().toLowerCase();
   const shown = q ? files.filter((f) => f.name.toLowerCase().includes(q)) : files;
   return (
@@ -49,6 +61,17 @@ export function FileList({ files, href, actions }: FileListProps) {
           )}
         </h2>
         <span className="flex-1" />
+        {canGrid && (
+          <Pills
+            label={m.resource_files_view()}
+            options={[
+              { value: 'list', label: m.resource_files_list() },
+              { value: 'grid', label: m.resource_files_grid() },
+            ]}
+            value={layout}
+            onChange={setLayout}
+          />
+        )}
         {files.length > filterFrom && (
           <Input
             type="search"
@@ -64,6 +87,8 @@ export function FileList({ files, href, actions }: FileListProps) {
         <p className="text-subtle-foreground">{m.resource_no_files()}</p>
       ) : shown.length === 0 ? (
         <p className="text-subtle-foreground">{m.resource_files_none_match()}</p>
+      ) : grid ? (
+        <FileGrid files={shown} href={href} onOpen={preview.open} />
       ) : (
         <Card render={<ul />} variant="list">
           {shown.map((f) => {

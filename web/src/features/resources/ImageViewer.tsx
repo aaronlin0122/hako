@@ -30,7 +30,7 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
 
   // The next picture loads while this one is looked at.
   const after = images.length > 1 ? at(1) : undefined;
-  const next = after && `${href(after)}?view=true`;
+  const next = after && `${href(after)}?view=page`;
   useEffect(() => {
     if (next) new Image().src = next;
   }, [next]);
@@ -51,7 +51,7 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
             </DialogTitle>
             <img
               key={image.id}
-              src={`${href(image)}?view=true`}
+              src={`${href(image)}?view=page`}
               alt={image.name}
               onPointerDown={(e) => {
                 if (e.pointerType === 'touch') swipeFrom.current = e.clientX;

@@ -24,9 +24,9 @@ type resourceFileInput struct {
 }
 
 type fileDownloadInput struct {
-	ID     int64 `path:"id"`
-	FileID int64 `path:"fileId"`
-	View   bool  `query:"view" doc:"Send a picture or text file for the page to show; other files are still saved"`
+	ID     int64  `path:"id"`
+	FileID int64  `path:"fileId"`
+	View   string `query:"view" enum:"page,thumb" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid. Neither counts as a download; other files are still saved"`
 }
 
 type coverGetInput struct {
@@ -120,16 +120,23 @@ func (s *server) registerResourceFiles() {
 	})
 }
 
-// downloadFile saves one file of r, or with view sends a picture or text
-// file for the page to show (resources.PreviewOf), which is not counted as
-// a download.
-func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view bool) (*huma.StreamResponse, error) {
+// downloadFile saves one file of r. With view "page" it sends a picture or
+// text file for the page to show (resources.PreviewOf), with "thumb" a
+// picture scaled down for the grid; neither is counted as a download.
+func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view string) (*huma.StreamResponse, error) {
+	if view == "thumb" {
+		path, t, err := s.deps.Resources.Thumbnail(ctx, r, fileID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return serveFile(path, t, "private, no-cache"), nil
+	}
 	path, f, err := s.deps.Resources.FilePath(ctx, r, fileID)
 	if err != nil {
 		return nil, toHTTP(err)
 	}
 	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
-	if preview, t := resources.PreviewOf(name); view && preview != resources.PreviewNone {
+	if preview, t := resources.PreviewOf(name); view == "page" && preview != resources.PreviewNone {
 		// no-cache: a file uploaded again under the same name keeps its id,
 		// and Last-Modified makes asking again cheap.
 		return serveFile(path, t, "private, no-cache"), nil

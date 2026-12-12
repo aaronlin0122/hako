@@ -83,7 +83,7 @@ type shareFileInput struct {
 	Token  string `path:"token" maxLength:"64"`
 	Cookie string `header:"Cookie"`
 	FileID int64  `path:"fileId"`
-	View   bool   `query:"view" doc:"Send a picture or text file for the page to show; other files are still saved"`
+	View   string `query:"view" enum:"page,thumb" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid. Neither counts as a download; other files are still saved"`
 }
 
 type openShareOutput struct {

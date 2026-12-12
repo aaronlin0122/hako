@@ -20,7 +20,7 @@ type TextViewerProps = {
 
 /** A text file read in the page: a novel, a readme, subtitles. */
 export function TextViewer({ file, onClose, href }: TextViewerProps) {
-  const url = file && `${href(file)}?view=true`;
+  const url = file && `${href(file)}?view=page`;
   const text = useQuery({
     queryKey: ['file-text', url, file?.addedAt],
     enabled: url !== undefined,

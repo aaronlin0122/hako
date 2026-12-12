@@ -111,15 +111,22 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		t.Fatalf("zip: %v %+v", err, zr)
 	}
 	// A picture or text shows in the page, uncounted; anything else is still saved.
-	w = viewer.do("GET", fmt.Sprintf("%s/files/%d?view=true", base, detail.Files[2].ID), nil)
+	w = viewer.do("GET", fmt.Sprintf("%s/files/%d?view=page", base, detail.Files[2].ID), nil)
 	expect(t, w, http.StatusOK)
 	if w.Header().Get("Content-Type") != "image/png" || w.Header().Get("Content-Disposition") != "" {
 		t.Fatalf("view picture: %q %q", w.Header().Get("Content-Type"), w.Header().Get("Content-Disposition"))
 	}
-	w = viewer.do("GET", fileURL+"?view=true", nil)
+	w = viewer.do("GET", fileURL+"?view=page", nil)
 	if w.Header().Get("Content-Type") != "text/plain" || w.Body.String() != "hello world" {
 		t.Fatalf("view text: %q %q", w.Header().Get("Content-Type"), w.Body.String())
 	}
+	// The grid's thumbnail: a picture Go cannot read comes as it is; text has none.
+	w = viewer.do("GET", fmt.Sprintf("%s/files/%d?view=thumb", base, detail.Files[2].ID), nil)
+	expect(t, w, http.StatusOK)
+	if w.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("thumbnail: %q", w.Header().Get("Content-Type"))
+	}
+	expect(t, viewer.do("GET", fileURL+"?view=thumb", nil), http.StatusNotFound)
 	// The resumed range and what was shown did not count; the ZIP did.
 	if got := decode[struct{ Downloads int }](t, viewer.do("GET", base, nil)).Downloads; got != 1 {
 		t.Fatalf("downloads = %d, want 1", got)
