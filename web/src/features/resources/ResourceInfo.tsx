@@ -1,14 +1,16 @@
 import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { getLocale } from '@/paraglide/runtime';
 import { FilePath } from '@/components/ui/file-path';
+import { fileIcon } from './fileKind';
 
 /** The facts next to the cover: 大小, 檔案, 分享者, 新增. */
-export function Facts({ rows }: { rows: [string, ReactNode][] }) {
+export function FactTable({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
       {rows.map(([k, v]) => (
@@ -32,11 +34,15 @@ type FileListProps = {
 /** Past this many files the list can be filtered. */
 const filterFrom = 12;
 
+// 第2話 before 第10話, as a file manager lists them.
+const byName = new Intl.Collator(getLocale(), { numeric: true });
+
 /** Each file with its own download, which browsers can resume. */
 export function FileList({ files, href, actions }: FileListProps) {
   const [filter, setFilter] = useState('');
   const q = filter.trim().toLowerCase();
-  const shown = q ? files.filter((f) => f.name.toLowerCase().includes(q)) : files;
+  const sorted = useMemo(() => files.toSorted((a, b) => byName.compare(a.name, b.name)), [files]);
+  const shown = q ? sorted.filter((f) => f.name.toLowerCase().includes(q)) : sorted;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -64,18 +70,22 @@ export function FileList({ files, href, actions }: FileListProps) {
         <p className="text-subtle-foreground">{m.resource_files_none_match()}</p>
       ) : (
         <Card render={<ul />} variant="list">
-          {shown.map((f) => (
-            <li key={f.id} className="flex items-center gap-4 px-4 py-3">
-              <span className="min-w-0 flex-1 break-all">
-                <FilePath name={f.name} />
-              </span>
-              <span className="text-[13px] text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
-              <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                {m.resource_download()}
-              </a>
-              {actions?.(f)}
-            </li>
-          ))}
+          {shown.map((f) => {
+            const Icon = fileIcon(f.name);
+            return (
+              <li key={f.id} className="flex items-center gap-4 px-4 py-3">
+                <Icon size={18} aria-hidden className="-mr-1 shrink-0 text-subtle-foreground" />
+                <span className="min-w-0 flex-1 break-all">
+                  <FilePath name={f.name} />
+                </span>
+                <span className="text-[13px] text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
+                <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                  {m.resource_download()}
+                </a>
+                {actions?.(f)}
+              </li>
+            );
+          })}
         </Card>
       )}
     </section>

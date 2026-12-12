@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { Cover } from './Cover';
-import { Description, Facts, FileList, ZipLink } from './ResourceInfo';
+import { Description, FactTable, FileList, ZipLink } from './ResourceInfo';
 import { m } from '@/paraglide/messages';
 
 /** What someone without an account sees through a share link. */
@@ -44,7 +44,7 @@ export function SharePage({ token }: { token: string }) {
         />
         <div className="flex flex-col gap-6">
           <h1 className="text-[28px] leading-tight font-bold tracking-tight break-words md:text-[34px]">{r.title}</h1>
-          <Facts
+          <FactTable
             rows={[
               [m.fact_size(), formatBytes(r.sizeBytes)],
               [m.fact_files(), m.fact_files_count({ count: r.files.length })],

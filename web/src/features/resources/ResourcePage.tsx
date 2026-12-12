@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { formatBytes, formatWhen } from '@/lib/format';
 import { Cover, coverURL } from './Cover';
 import { FileUploader } from './FileUploader';
-import { Description, Facts, FileList, ZipLink } from './ResourceInfo';
+import { Description, FactTable, FileList, ZipLink } from './ResourceInfo';
 import { ResourceForm } from './ResourceForm';
 import { ShareDialog } from './ShareDialog';
 import { m } from '@/paraglide/messages';
@@ -43,7 +43,7 @@ export function ResourcePage({ id, user }: { id: number; user: User }) {
         </div>
         <div className="flex flex-col gap-6">
           <h1 className="text-[28px] leading-tight font-bold tracking-tight break-words md:text-[34px]">{r.title}</h1>
-          <Facts
+          <FactTable
             rows={[
               [m.fact_size(), formatBytes(r.sizeBytes)],
               [m.fact_files(), m.fact_files_count({ count: r.fileCount })],
