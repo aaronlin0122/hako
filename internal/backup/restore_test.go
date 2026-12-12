@@ -110,7 +110,7 @@ func TestRestorePutsBackOnFailure(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	from := t.TempDir()
-	if err := copyFile(filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
+	if err := copyFile(context.Background(), filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
 		t.Fatal(err)
 	}
 	if err := SchedulePending(ctx, f.data, from, "x"); err != nil {
@@ -130,5 +130,48 @@ func TestRestorePutsBackOnFailure(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(f.data, "certs", "example.com")); string(b) != "cert" {
 		t.Errorf("certificate not put back: %q", b)
+	}
+}
+
+// A copy without a secret key or certificates restores the database and
+// leaves the live key and certificates in place; nothing is left staged.
+func TestRestoreKeepsWhatTheCopyLacks(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	certDir := filepath.Join(f.data, "certs")
+	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.svc.Snapshot(ctx, Manual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := filepath.Join(f.svc.Dir(ctx), DatabaseDir, c.Name)
+	if err := os.Remove(filepath.Join(from, secretFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(from, certsDir)); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(f.data, secretFile), []byte("live key"), 0o600)
+	os.WriteFile(filepath.Join(certDir, "example.com"), []byte("live cert"), 0o600)
+	if err := f.svc.ScheduleRestore(ctx, c.Name); err != nil {
+		t.Fatal(err)
+	}
+	f.conn.Close()
+	if _, err := ApplyPending(f.data, certDir); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != "live key" {
+		t.Errorf("secret.key = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(certDir, "example.com")); string(b) != "live cert" {
+		t.Errorf("certificate = %q", b)
+	}
+	if exists(filepath.Join(f.data, stagingDir)) {
+		t.Error("staging folder left behind")
+	}
+	if !exists(filepath.Join(f.data, dbFile)) {
+		t.Error("no database")
 	}
 }

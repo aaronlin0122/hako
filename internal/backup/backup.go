@@ -15,6 +15,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,10 +53,13 @@ var (
 	ErrDirNotAbsolute = apperr.New(apperr.Invalid, "backup_dir_not_absolute")
 	ErrDirUnwritable  = apperr.New(apperr.Invalid, "backup_dir_unwritable")
 	ErrDirInData      = apperr.New(apperr.Invalid, "backup_dir_in_data")
-	ErrNoDir          = apperr.New(apperr.Conflict, "backup_no_dir")
-	ErrBusy           = apperr.New(apperr.Conflict, "backup_busy")
-	ErrFailed         = apperr.New(apperr.Internal, "backup_failed")
-	ErrCheckFailed    = apperr.New(apperr.Internal, "backup_check_failed")
+	// ErrDirInFiles: the resources would be copied into themselves, and the
+	// copies, with the secret key, listed among the files.
+	ErrDirInFiles  = apperr.New(apperr.Invalid, "backup_dir_in_files")
+	ErrNoDir       = apperr.New(apperr.Conflict, "backup_no_dir")
+	ErrBusy        = apperr.New(apperr.Conflict, "backup_busy")
+	ErrFailed      = apperr.New(apperr.Internal, "backup_failed")
+	ErrCheckFailed = apperr.New(apperr.Internal, "backup_check_failed")
 	// The live database fails the same check, so every copy will: trying
 	// again cannot help, an older copy can.
 	ErrDatabaseDamaged = apperr.New(apperr.Internal, "backup_database_damaged")
@@ -170,6 +174,9 @@ func (s *Service) SetDir(ctx context.Context, dir string) (Status, error) {
 	dir = filepath.Clean(dir)
 	if library.Within(s.opts.DataDir, dir) {
 		return Status{}, ErrDirInData
+	}
+	if root := s.library(ctx); root != "" && library.Within(filepath.Join(root, library.FilesDir), dir) {
+		return Status{}, ErrDirInFiles
 	}
 	if err := checkWritable(filepath.Join(dir, DatabaseDir)); err != nil {
 		return Status{}, errors.Join(ErrDirUnwritable, err)
@@ -327,10 +334,10 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 		}
 		return Copy{}, errors.Join(ErrCheckFailed, err)
 	}
-	if err := copyFile(filepath.Join(s.opts.DataDir, secretFile), filepath.Join(tmp, secretFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := copyFile(ctx, filepath.Join(s.opts.DataDir, secretFile), filepath.Join(tmp, secretFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Copy{}, errors.Join(ErrFailed, err)
 	}
-	if err := copyTree(s.opts.CertDir, filepath.Join(tmp, certsDir)); err != nil {
+	if err := copyTree(ctx, s.opts.CertDir, filepath.Join(tmp, certsDir)); err != nil {
 		return Copy{}, errors.Join(ErrFailed, err)
 	}
 	if err := os.Rename(tmp, filepath.Join(root, name)); err != nil {
@@ -344,12 +351,24 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 
 // check opens a copy read-only and runs SQLite's integrity check on it.
 func check(ctx context.Context, path string) error {
-	conn, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro")
+	conn, err := sql.Open("sqlite", readOnlyURI(path))
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
 	return integrity(ctx, conn)
+}
+
+// readOnlyURI names path as an SQLite URI that opens it read-only. Its path
+// is escaped (a folder may hold % or ?) and starts with a slash: C:/x
+// becomes file:///C:/x, and a share \\nas\x file:////nas/x, where a
+// bare file://nas would take the server for the URI's host and refuse it.
+func readOnlyURI(path string) string {
+	p := filepath.ToSlash(path)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return (&url.URL{Scheme: "file", Path: p, RawQuery: "mode=ro"}).String()
 }
 
 // errDamaged is a database that SQLite's integrity check found wrong.
@@ -454,7 +473,7 @@ func size(dir string) int64 {
 	return total
 }
 
-func copyFile(src, dst string) error {
+func copyFile(ctx context.Context, src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
@@ -464,15 +483,32 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
+	_, err = io.Copy(out, ctxReader{ctx, in})
+	// On disk before it is renamed into use: a power cut must not leave it empty.
+	if err == nil {
+		err = out.Sync()
 	}
-	return out.Close()
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// ctxReader stops a long copy once ctx is done, as when hako stops.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
 }
 
 // copyTree copies the files under src to dst; a missing src copies nothing.
-func copyTree(src, dst string) error {
+func copyTree(ctx context.Context, src, dst string) error {
 	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -488,7 +524,7 @@ func copyTree(src, dst string) error {
 		if !d.Type().IsRegular() {
 			return nil
 		}
-		return copyFile(p, target)
+		return copyFile(ctx, p, target)
 	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil

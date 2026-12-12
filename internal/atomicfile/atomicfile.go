@@ -34,6 +34,11 @@ func write(path string, data []byte, mod time.Time) error {
 		tmp.Close()
 		return err
 	}
+	// On disk before the rename, so a power cut cannot leave it empty in place.
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
@@ -35,6 +36,9 @@ const restoredSetting = "backup_restored"
 // asidePrefix names the folder, under the data folder, that keeps the files
 // a restore replaced; when it happened follows.
 const asidePrefix = "before-restore-"
+
+// stagingDir, in the data folder, holds a copy being restored until all of it is there.
+const stagingDir = ".restoring"
 
 type pending struct {
 	// From is the copy's folder.
@@ -115,22 +119,51 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 		return nil, errors.Join(ErrRestoreFailed, err)
 	}
 
+	// The copy is brought in whole, and on disk, before anything live moves:
+	// a crash or a power cut while it copies leaves the database as it was.
+	ctx := context.Background()
+	stage := filepath.Join(dataDir, stagingDir)
+	_ = os.RemoveAll(stage)
+	defer os.RemoveAll(stage)
+	err = os.MkdirAll(stage, 0o700)
+	if err == nil {
+		err = copyFile(ctx, filepath.Join(p.From, dbFile), filepath.Join(stage, dbFile))
+	}
+	if err == nil {
+		err = copyFile(ctx, filepath.Join(p.From, secretFile), filepath.Join(stage, secretFile))
+		if errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
+	}
+	if err == nil {
+		err = copyTree(ctx, filepath.Join(p.From, certsDir), filepath.Join(stage, certsDir))
+	}
+	if err != nil {
+		return nil, errors.Join(ErrRestoreFailed, err)
+	}
+
 	now := time.Now()
 	aside := filepath.Join(dataDir, asidePrefix+now.Format(nameLayout))
 	if err := os.MkdirAll(aside, 0o700); err != nil {
 		return nil, errors.Join(ErrRestoreFailed, err)
 	}
-	// What a restore replaces: the database with its journal, the key and
-	// the certificates.
-	type item struct{ live, kept string }
+	// What a restore replaces: the database with its journal, and the key
+	// and the certificates where the copy has them (a copy without a key
+	// must not cost the secrets sealed with the live one).
+	// The live journal goes whatever the copy holds: it belongs to the old database.
+	type item struct{ live, kept, staged string }
 	var items []item
 	for _, name := range []string{dbFile, dbFile + "-wal", dbFile + "-shm", secretFile} {
-		items = append(items, item{filepath.Join(dataDir, name), filepath.Join(aside, name)})
+		items = append(items, item{filepath.Join(dataDir, name), filepath.Join(aside, name), filepath.Join(stage, name)})
 	}
-	items = append(items, item{certDir, filepath.Join(aside, certsDir)})
+	items = append(items, item{certDir, filepath.Join(aside, certsDir), filepath.Join(stage, certsDir)})
+	journal := func(it item) bool { return strings.HasSuffix(it.live, "-wal") || strings.HasSuffix(it.live, "-shm") }
 
-	var moved []item
+	var moved, placed []item
 	putBack := func() {
+		for _, it := range placed {
+			_ = os.RemoveAll(it.live)
+		}
 		for _, it := range moved {
 			_ = os.RemoveAll(it.live)
 			if err := os.Rename(it.kept, it.live); err != nil {
@@ -139,6 +172,9 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 		}
 	}
 	for _, it := range items {
+		if !journal(it) && !exists(it.staged) {
+			continue
+		}
 		err := os.Rename(it.live, it.kept)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -149,24 +185,15 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 		}
 		moved = append(moved, it)
 	}
-
-	err = copyFile(filepath.Join(p.From, dbFile), filepath.Join(dataDir, dbFile))
-	if err == nil {
-		err = copyFile(filepath.Join(p.From, secretFile), filepath.Join(dataDir, secretFile))
-		if errors.Is(err, fs.ErrNotExist) {
-			err = nil
+	for _, it := range items {
+		if !exists(it.staged) {
+			continue
 		}
-	}
-	if err == nil {
-		err = copyTree(filepath.Join(p.From, certsDir), certDir)
-	}
-	if err != nil {
-		for _, name := range []string{dbFile, secretFile} {
-			_ = os.Remove(filepath.Join(dataDir, name))
+		if err := os.Rename(it.staged, it.live); err != nil {
+			putBack()
+			return nil, errors.Join(ErrRestoreFailed, fmt.Errorf("put in place %s: %w", it.live, err))
 		}
-		_ = os.RemoveAll(certDir)
-		putBack()
-		return nil, errors.Join(ErrRestoreFailed, err)
+		placed = append(placed, it)
 	}
 	slog.Info("backup restored", "copy", p.From, "replaced files kept in", aside)
 	return &Restored{Name: p.Name, At: now, Aside: aside}, nil
@@ -206,4 +233,9 @@ func (s *Service) restored(ctx context.Context) *Restored {
 		return nil
 	}
 	return &r
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

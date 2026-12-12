@@ -111,3 +111,47 @@ func TestMirror(t *testing.T) {
 		t.Fatal("still on after turning off")
 	}
 }
+
+// Files still being written are not mirrored; one file that will not copy
+// does not stop the rest; a stopped hako stops the copying; a resources
+// folder that is gone while the mirror holds files sets nothing aside.
+func TestMirrorEdges(t *testing.T) {
+	src, dst, aside := t.TempDir(), t.TempDir(), t.TempDir()
+	write := func(rel, body string) {
+		t.Helper()
+		p := filepath.Join(src, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a/1.bin", "1")
+	write("a/2.bin.hako-part", "half")
+	write("b/3.bin", "3")
+	write("c/4.bin", "4")
+	// b/3.bin cannot be written: a folder stands where it would go.
+	if err := os.MkdirAll(filepath.Join(dst, "b", "3.bin", "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	copied, _, _, err := mirror(context.Background(), src, dst, aside)
+	if !errors.Is(err, ErrMirrorFailed) || copied != 2 {
+		t.Fatalf("copied %d, err %v", copied, err)
+	}
+	if !exists(filepath.Join(dst, "c", "4.bin")) || exists(filepath.Join(dst, "a", "2.bin.hako-part")) {
+		t.Fatal("the files after the failed one, or an unfinished one, went wrong")
+	}
+
+	write("d/5.bin", "5")
+	stopped, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, _, err := mirror(stopped, src, dst, aside); !errors.Is(err, context.Canceled) || exists(filepath.Join(dst, "d", "5.bin")) {
+		t.Fatalf("stopped mirror: %v", err)
+	}
+
+	if _, _, _, err := mirror(context.Background(), filepath.Join(src, "gone"), dst, aside); !errors.Is(err, ErrLibraryMissing) {
+		t.Fatalf("resources folder gone: %v", err)
+	}
+	if !exists(filepath.Join(dst, "a", "1.bin")) {
+		t.Fatal("files set aside while the resources folder was gone")
+	}
+}

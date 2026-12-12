@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -141,7 +142,7 @@ func (s *Service) mirrorClaimed(ctx context.Context) (err error) {
 		return ErrLibraryMissing
 	}
 	now := s.opts.Now()
-	copied, bytes, removed, err := mirror(filepath.Join(root, library.FilesDir), filepath.Join(dir, ResourcesDir),
+	copied, bytes, removed, err := mirror(ctx, filepath.Join(root, library.FilesDir), filepath.Join(dir, ResourcesDir),
 		filepath.Join(dir, removedDir, now.Format(dayLayout)))
 	if err != nil {
 		return err
@@ -161,8 +162,16 @@ func same(src, dst fs.FileInfo) bool {
 }
 
 // mirror copies what is new or changed in src to dst, then moves files that
-// are only in dst to aside. It checks the space first.
-func mirror(src, dst, aside string) (copied int, bytes int64, removed int, err error) {
+// are only in dst to aside. It checks the space first. A file that will not
+// copy is left for the next time; the rest still go. It stops when ctx is done.
+func mirror(ctx context.Context, src, dst, aside string) (copied int, bytes int64, removed int, err error) {
+	// No resources folder at all, while the mirror holds files, is more
+	// likely a drive not there than every resource gone.
+	if _, err := os.Stat(src); errors.Is(err, fs.ErrNotExist) {
+		if held, _ := os.ReadDir(dst); len(held) > 0 {
+			return 0, 0, 0, ErrLibraryMissing
+		}
+	}
 	todo, want, need, err := plan(src, dst)
 	if err != nil {
 		return 0, 0, 0, errors.Join(ErrMirrorFailed, err)
@@ -173,19 +182,38 @@ func mirror(src, dst, aside string) (copied int, bytes int64, removed int, err e
 	if free, err := disk.Free(dst); err == nil && uint64(need)+mirrorSpare > free {
 		return 0, 0, 0, ErrMirrorNoSpace
 	}
+	var failed error
 	for _, f := range todo {
-		if err := copyInto(src, dst, f); err != nil {
-			return copied, bytes, 0, errors.Join(ErrMirrorFailed, err)
+		if err := ctx.Err(); err != nil {
+			return copied, bytes, 0, err
+		}
+		if err := copyInto(ctx, src, dst, f); err != nil {
+			if ctx.Err() != nil {
+				return copied, bytes, 0, ctx.Err()
+			}
+			slog.Warn("could not mirror a resource file", "file", f.rel, "err", err)
+			failed = cmp.Or(failed, err)
+			continue
 		}
 		copied++
 		bytes += f.fi.Size()
 	}
 	removed, err = moveAside(dst, aside, want)
-	if err != nil {
+	if err = errors.Join(failed, err); err != nil {
 		return copied, bytes, removed, errors.Join(ErrMirrorFailed, err)
 	}
 	return copied, bytes, removed, nil
 }
+
+// unfinished is a file still being written into the library or the mirror,
+// under the name it gets until it is whole.
+func unfinished(name string) bool {
+	return strings.HasSuffix(name, ".hako-part") || strings.HasPrefix(name, ".hako-copy-")
+}
+
+// key is how a file of the mirror is known: Windows names ignore case, so a
+// file renamed only in case is the same file, not one to set aside.
+func key(rel string) string { return strings.ToLower(rel) }
 
 // mirrorFile is a file of src, by its path inside it.
 type mirrorFile struct {
@@ -204,14 +232,14 @@ func plan(src, dst string) (todo []mirrorFile, want map[string]bool, need int64,
 			}
 			return err
 		}
-		if d.IsDir() || !d.Type().IsRegular() {
+		if d.IsDir() || !d.Type().IsRegular() || unfinished(d.Name()) {
 			return nil
 		}
 		rel, err := filepath.Rel(src, p)
 		if err != nil {
 			return err
 		}
-		want[rel] = true
+		want[key(rel)] = true
 		fi, err := d.Info()
 		if err != nil {
 			return err
@@ -228,13 +256,13 @@ func plan(src, dst string) (todo []mirrorFile, want map[string]bool, need int64,
 
 // copyInto copies f from src to dst through a temporary name, with its
 // modified time, so an interrupted copy never looks finished.
-func copyInto(src, dst string, f mirrorFile) error {
+func copyInto(ctx context.Context, src, dst string, f mirrorFile) error {
 	to := filepath.Join(dst, f.rel)
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
 	tmp := filepath.Join(filepath.Dir(to), ".hako-copy-"+filepath.Base(to))
-	err := copyFile(filepath.Join(src, f.rel), tmp)
+	err := copyFile(ctx, filepath.Join(src, f.rel), tmp)
 	if err == nil {
 		err = os.Chtimes(tmp, f.fi.ModTime(), f.fi.ModTime())
 	}
@@ -265,7 +293,7 @@ func moveAside(dst, aside string, want map[string]bool) (removed int, err error)
 			}
 			return nil
 		}
-		if want[rel] {
+		if want[key(rel)] {
 			return nil
 		}
 		if strings.HasPrefix(d.Name(), ".hako-copy-") { // left by an interrupted copy
