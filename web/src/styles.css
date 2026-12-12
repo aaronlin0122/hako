@@ -5,8 +5,8 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /*
- * Design tokens. Neutral greys in light and dark, one accent: indigo, and
- * red only for what failed or needs doing. Light or dark is each device's
+ * Design tokens. Neutral greys, ink for the accent: black in light, white
+ * in dark, and red only for what failed or needs doing. Light or dark is each device's
  * choice, the system's by default: public/theme.js sets data-theme on
  * <html> before the page draws. Components use these names only, never raw
  * colours, so a restyle changes this file and nothing else. Every text
@@ -23,7 +23,7 @@
   --faint-foreground: #a3a3a8;
   --border: #e2e2e5;
   --border-soft: #ededef;
-  --primary: #4a47d1;
+  --primary: #1a1a1c;
   --primary-foreground: #ffffff;
   --destructive: #c42b2b;
   --success: #3a7a4c;
@@ -40,7 +40,7 @@
   --player-fg: #ededed;
   --player-muted: #a3a3a3;
   --player-line: #333333;
-  --player-accent: #9b9cff;
+  --player-accent: #ffffff;
   /* QR codes stay dark on light in both themes, so every phone can scan them. */
   --qr-bg: #ffffff;
   --qr-fg: #000000;
@@ -71,7 +71,7 @@
   --faint-foreground: #5c5c5c;
   --border: #2e2e2e;
   --border-soft: #242424;
-  --primary: var(--player-accent);
+  --primary: #ededed;
   --primary-foreground: #121212;
   --destructive: #ff6b6b;
   --success: #7cc192;
