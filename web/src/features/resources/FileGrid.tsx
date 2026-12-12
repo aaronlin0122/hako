@@ -83,7 +83,12 @@ function Tile({
     );
   }
   return (
-    <button type="button" onClick={() => onOpen(file)} aria-label={openLabel(file)} className={className}>
+    <button
+      type="button"
+      onClick={() => onOpen(file)}
+      aria-label={left ? m.resource_view_file_left({ name: file.name }) : openLabel(file)}
+      className={className}
+    >
       {body}
     </button>
   );

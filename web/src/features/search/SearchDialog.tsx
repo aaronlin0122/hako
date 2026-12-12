@@ -137,7 +137,10 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
                   {h.kind === 'work' ? (
                     <Poster workId={h.id} title="" {...h.poster} className="w-8 shrink-0 rounded-md" />
                   ) : (
-                    <CoverThumb src={h.cover} category={h.category ?? 'other'} />
+                    <>
+                      <CoverThumb src={h.cover} category={h.category ?? 'other'} />
+                      <span className="sr-only">{m.search_kind_resource()}</span>
+                    </>
                   )}
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium">{h.title}</span>

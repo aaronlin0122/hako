@@ -225,7 +225,7 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
       <div className="flex flex-col gap-0.5 px-0.5">
         <span className={cn('text-[12px] font-medium', current ? 'text-primary' : 'text-subtle-foreground')}>
           {formatEpisode(e.number)}
-          {current && e.position >= 1 && ` · ${m.anime_watched_to({ time: formatClock(e.position) })}`}
+          {current && e.available && e.position >= 1 && ` · ${m.anime_watched_to({ time: formatClock(e.position) })}`}
         </span>
         {e.title && (
           <span className={cn('line-clamp-2 leading-snug font-medium', !e.available && 'text-subtle-foreground')}>

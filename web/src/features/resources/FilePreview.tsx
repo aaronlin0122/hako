@@ -9,7 +9,12 @@ import { keepPicturePlace, picturePlace, readingPlace } from './reading';
 import { TextViewer } from './TextViewer';
 
 /** Opens a resource's pictures, text and music in the page; render `viewers` once after the list. */
-export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) => string) {
+export function useFilePreview(
+  files: ResourceFile[],
+  href: (f: ResourceFile) => string,
+  // Off where pictures are only checked, as in review: no place is kept.
+  { keepPlace = true }: { keepPlace?: boolean } = {},
+) {
   const images = files.filter((f) => f.preview === 'image');
   const tracks = files.filter((f) => f.preview === 'audio');
   const texts = files.filter((f) => f.preview === 'text');
@@ -45,7 +50,7 @@ export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) =>
   const book = images.map((f) => f.id);
   const show = (id: number | undefined) => {
     setImage(id);
-    if (id !== undefined) keepPicturePlace(book, id);
+    if (keepPlace && id !== undefined) keepPicturePlace(book, id);
   };
   const open = (f: ResourceFile) => {
     if (f.preview === 'image') show(f.id);

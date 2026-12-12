@@ -98,6 +98,13 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     if (pages && (!ready || !gathered) && hasNextPage && !isFetchingNextPage && !text.isError) void fetchNextPage();
   }, [pages, ready, gathered, hasNextPage, isFetchingNextPage, text.isError, fetchNextPage]);
 
+  // The contents open at the chapter being read. Stable, so a page drawn
+  // again while they are open does not pull focus back to it.
+  const showCurrent = useCallback((b: HTMLButtonElement | null) => {
+    b?.focus({ preventScroll: true });
+    b?.scrollIntoView({ block: 'center' });
+  }, []);
+
   // Where the text goes once it is shown: the chapter picked, or the place reading stopped.
   const box = useRef<HTMLDivElement>(null);
   const goTo = useRef<Chapter>(undefined);
@@ -240,14 +247,7 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
                   <button
                     key={chapter.at}
                     type="button"
-                    ref={
-                      i === current
-                        ? (b) => {
-                            b?.focus({ preventScroll: true });
-                            b?.scrollIntoView({ block: 'center' });
-                          }
-                        : undefined
-                    }
+                    ref={i === current ? showCurrent : undefined}
                     aria-current={i === current ? 'location' : undefined}
                     onClick={() => pick(chapter)}
                     className={cn(

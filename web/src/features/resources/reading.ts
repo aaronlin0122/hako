@@ -82,10 +82,13 @@ export function picturePlace(book: number[]): number | undefined {
   return seenPictures().findLast((id) => book.includes(id));
 }
 
-/** Keeps the picture looked at in a book of pictures; its last one, the book read through, forgets it. */
+/**
+ * Keeps the picture looked at in a book of pictures. Its first one, where
+ * the book opens anyway, and its last one, the book read through, forget it.
+ */
 export function keepPicturePlace(book: number[], id: number) {
   const rest = seenPictures().filter((p) => !book.includes(p));
-  const next = id === book.at(-1) ? rest : [...rest, id];
+  const next = id === book[0] || id === book.at(-1) ? rest : [...rest, id];
   try {
     localStorage.setItem(PICTURES_KEY, JSON.stringify(next.slice(-KEPT)));
   } catch {

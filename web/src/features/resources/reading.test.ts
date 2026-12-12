@@ -63,16 +63,17 @@ describe('picture places', () => {
   test('keeps the picture looked at in each book', () => {
     expect(picturePlace([1, 2, 3])).toBeUndefined();
     keepPicturePlace([1, 2, 3], 2);
-    keepPicturePlace([7, 8, 9], 7);
+    keepPicturePlace([7, 8, 9], 8);
     expect(picturePlace([1, 2, 3])).toBe(2);
-    expect(picturePlace([7, 8, 9])).toBe(7);
-    keepPicturePlace([1, 2, 3], 1);
-    expect(picturePlace([1, 2, 3])).toBe(1);
+    expect(picturePlace([7, 8, 9])).toBe(8);
   });
 
-  test('forgets a book read to its last picture', () => {
+  test('forgets a book read to its last picture, or back at its first', () => {
     keepPicturePlace([1, 2, 3], 2);
     keepPicturePlace([1, 2, 3], 3);
+    expect(picturePlace([1, 2, 3])).toBeUndefined();
+    keepPicturePlace([1, 2, 3], 2);
+    keepPicturePlace([1, 2, 3], 1);
     expect(picturePlace([1, 2, 3])).toBeUndefined();
   });
 

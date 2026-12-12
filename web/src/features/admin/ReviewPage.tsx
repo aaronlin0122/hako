@@ -69,7 +69,7 @@ function Pending({ r }: { r: ReviewItem }) {
   const reject = $api.useMutation('post', '/admin/reviews/{id}/reject', after);
   const error = approve.error ?? reject.error;
   const fileURL = (f: ResourceFile) => `/api/resources/${r.id}/files/${f.id}`;
-  const preview = useFilePreview(r.files, fileURL);
+  const preview = useFilePreview(r.files, fileURL, { keepPlace: false });
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border p-5">
