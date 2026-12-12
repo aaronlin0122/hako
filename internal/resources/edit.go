@@ -415,7 +415,7 @@ func (s *Service) publishedFolder(ctx context.Context, root string, c Category, 
 			folder = base + " (" + strconv.Itoa(i) + ")"
 		}
 		var other int64
-		err := s.db.QueryRowContext(ctx, `SELECT id FROM resources WHERE lower(folder) = lower(?)`, folder).Scan(&other)
+		err := s.db.QueryRowContext(ctx, `SELECT id FROM resources WHERE fold(folder) = fold(?)`, folder).Scan(&other)
 		if errors.Is(err, sql.ErrNoRows) {
 			if _, err := os.Lstat(abs(root, folder)); errors.Is(err, fs.ErrNotExist) {
 				return folder, nil

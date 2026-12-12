@@ -91,7 +91,7 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	// in case, so it is replaced rather than listed twice.
 	var existing int64
 	err = s.db.QueryRowContext(ctx, `SELECT name, size_bytes FROM resource_files
-		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&name, &existing)
+		WHERE resource_id = ? AND fold(name) = fold(?)`, id, name).Scan(&name, &existing)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	// not be put in place once it had all come.
 	var clash bool
 	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM resource_files WHERE resource_id = ?
-		AND (lower(substr(name, 1, length(?) + 1)) = lower(?) || '/' OR lower(substr(?, 1, length(name) + 1)) = lower(name) || '/'))`,
+		AND (fold(substr(name, 1, length(?) + 1)) = fold(?) || '/' OR fold(substr(?, 1, length(name) + 1)) = fold(name) || '/'))`,
 		id, name, name, name).Scan(&clash); err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	var ownerID, touched int64
 	// Who has the name; the rest is read once the upload is claimed.
 	err = s.db.QueryRowContext(ctx, `SELECT id, user_id FROM uploads
-		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&up.ID, &ownerID)
+		WHERE resource_id = ? AND fold(name) = fold(?)`, id, name).Scan(&up.ID, &ownerID)
 	switch {
 	case err == nil && ownerID != u.ID:
 		// Another person's upload of that name: it keeps the name while it
@@ -158,15 +158,7 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 		return nil, err
 	}
 
-	res, err := s.startUpload(ctx, u, root, id, name, size, existing)
-	if err != nil {
-		return nil, err
-	}
-	// Another start of that name, in any case, came in between.
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return nil, cmp.Or[error](err, ErrUploadBusy)
-	}
-	if up.ID, err = res.LastInsertId(); err != nil {
+	if up.ID, err = s.startUpload(ctx, u, root, id, name, size, existing); err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(abs(root, partialFolder), 0o755); err != nil {
@@ -196,16 +188,28 @@ func (s *Service) reread(ctx context.Context, up *Upload, touched *int64) error 
 	return err
 }
 
-// startUpload adds the upload's row once checkRoom lets it.
-func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id int64, name string, size, existing int64) (sql.Result, error) {
+// startUpload adds the upload's row once checkRoom lets it, unless another
+// start of the name came first.
+func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id int64, name string, size, existing int64) (int64, error) {
 	s.roomMu.Lock()
 	defer s.roomMu.Unlock()
 	if err := s.checkRoom(ctx, u, root, id, name, size-existing); err != nil {
-		return nil, err
+		return 0, err
+	}
+	// Under this lock fold() sees every other start of the name, in any
+	// script's case (the unique index folds ASCII only).
+	var started bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM uploads WHERE resource_id = ? AND fold(name) = fold(?))`,
+		id, name).Scan(&started); err != nil || started {
+		return 0, cmp.Or[error](err, ErrUploadBusy)
 	}
 	now := s.now().Unix()
-	return s.db.ExecContext(ctx, `INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, id, u.ID, name, size, now, now)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, id, u.ID, name, size, now, now)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
 }
 
 // checkRoom refuses an upload that would go over the user's quota, counting
@@ -219,7 +223,7 @@ func (s *Service) checkRoom(ctx context.Context, u *auth.User, root string, id i
 		}
 		var coming int64
 		if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size_bytes), 0) FROM uploads
-			WHERE user_id = ? AND NOT (resource_id = ? AND lower(name) = lower(?))`, u.ID, id, name).
+			WHERE user_id = ? AND NOT (resource_id = ? AND fold(name) = fold(?))`, u.ID, id, name).
 			Scan(&coming); err != nil {
 			return err
 		}

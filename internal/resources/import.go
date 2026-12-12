@@ -274,7 +274,7 @@ func (s *Service) importFolder(ctx context.Context, root, source string, c Categ
 	want := path.Join(library.FilesDir, c.Label(), place.SafeName(title))
 	if fi, err := os.Stat(source); err == nil && fi.IsDir() && library.Within(abs(root, want), source) && library.Within(source, abs(root, want)) {
 		var n int
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM resources WHERE lower(folder) = lower(?)`, want).Scan(&n); err != nil {
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM resources WHERE fold(folder) = fold(?)`, want).Scan(&n); err != nil {
 			return "", err
 		}
 		if n == 0 {

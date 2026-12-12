@@ -244,3 +244,29 @@ func TestUploadsStartedTogether(t *testing.T) {
 		t.Fatalf("%d uploads of 6 bytes started within a quota of 10", n)
 	}
 }
+
+// Names that differ only in case are one name in every script, as on Windows.
+func TestUploadNamesFoldCase(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "大小寫", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "Äpfel.bin", 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := f.s.StartUpload(ctx, f.friend, r.ID, "äPFEL.bin", 4)
+	if err != nil || again.ID != up.ID {
+		t.Fatalf("same name in another case: %+v %v", again, err)
+	}
+	if up, err = f.s.WriteChunk(ctx, f.friend, r.ID, up.ID, 0, 4, strings.NewReader("abcd")); err != nil || up.File == nil {
+		t.Fatalf("write: %+v %v", up, err)
+	}
+	// Sent again in another case, the file keeps its name and is replaced.
+	up, err = f.s.StartUpload(ctx, f.friend, r.ID, "ÄPFEL.BIN", 2)
+	if err != nil || up.Name != "Äpfel.bin" {
+		t.Fatalf("replacing: %+v %v", up, err)
+	}
+}
