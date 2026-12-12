@@ -17,6 +17,13 @@ const statusLabel = {
   rejected: m.status_rejected(),
 } as const;
 
+/** Uploads by what they wait for: the uploader, the admin, nobody. */
+const groups: { statuses: ResourceCard['status'][]; label: () => string }[] = [
+  { statuses: ['draft', 'rejected'], label: m.mine_group_unfinished },
+  { statuses: ['pending'], label: m.mine_group_pending },
+  { statuses: ['published'], label: m.mine_group_published },
+];
+
 /** The viewer's own uploads with their review status and the quota they use. */
 export function MinePage() {
   useTitle(m.mine_title());
@@ -39,11 +46,24 @@ export function MinePage() {
       {data.resources.length === 0 ? (
         <p className="py-12 text-center text-subtle-foreground">{m.mine_empty()}</p>
       ) : (
-        <Card render={<ul />} variant="list">
-          {data.resources.map((r) => (
-            <Row key={r.id} r={r} />
-          ))}
-        </Card>
+        groups.map((g) => {
+          const rows = data.resources.filter((r) => g.statuses.includes(r.status));
+          return (
+            rows.length > 0 && (
+              <section key={g.statuses[0]} className="flex flex-col gap-3">
+                <h2 className="font-semibold">
+                  {g.label()}
+                  <span className="ml-2 font-normal text-subtle-foreground tabular-nums">{rows.length}</span>
+                </h2>
+                <Card render={<ul />} variant="list">
+                  {rows.map((r) => (
+                    <Row key={r.id} r={r} />
+                  ))}
+                </Card>
+              </section>
+            )
+          );
+        })
       )}
     </main>
   );
