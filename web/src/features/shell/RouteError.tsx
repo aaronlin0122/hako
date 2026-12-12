@@ -1,5 +1,5 @@
 import { useQueryErrorResetBoundary } from '@tanstack/react-query';
-import { SearchParamError, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
+import { SearchParamError, useLocation, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { errorMessage, errorStatus } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -12,6 +12,8 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   const queries = useQueryErrorResetBoundary();
   const status = errorStatus(error);
   const missing = status === 404;
+  // A resource page goes back to the resources, where the next one is.
+  const inResources = useLocation({ select: (l) => l.pathname.startsWith('/resources') });
   // Not reached at all, or a proxy saying hako is away: it is likely
   // restarting, after an update or a reboot. A failed fetch is a TypeError;
   // any other Error is a fault in the page, which waiting will not mend.
@@ -47,8 +49,11 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       {away && <p className="text-[13px] text-subtle-foreground">{m.route_error_waiting()}</p>}
       <div className="mt-3 flex gap-2.5">
         {!missing && <Button onClick={retry}>{m.common_retry()}</Button>}
-        <a href="/" className={buttonVariants({ variant: missing ? 'default' : 'outline' })}>
-          {m.not_found_home()}
+        <a
+          href={inResources ? '/resources' : '/'}
+          className={buttonVariants({ variant: missing ? 'default' : 'outline' })}
+        >
+          {inResources ? m.not_found_resources() : m.not_found_home()}
         </a>
       </div>
     </main>

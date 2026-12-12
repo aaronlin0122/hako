@@ -30,6 +30,7 @@
   "links_qr": "連結的 QR 碼，用手機相機掃描就能打開",
   "not_found_title": "找不到這一頁",
   "not_found_home": "回首頁",
+  "not_found_resources": "回資源",
   "not_found_body": "網址可能打錯了，或這一頁已經不在了。",
   "route_error_title": "這一頁載入失敗",
   "new_version_ready": "hako 已更新到 {version}，重新載入就會用新版。",
