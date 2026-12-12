@@ -13,8 +13,10 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   const status = errorStatus(error);
   const missing = status === 404;
   // Not reached at all, or a proxy saying hako is away: it is likely
-  // restarting, after an update or a reboot.
-  const away = status === undefined || status === 502 || status === 503 || status === 504;
+  // restarting, after an update or a reboot. A failed fetch is a TypeError;
+  // any other Error is a fault in the page, which waiting will not mend.
+  const unreached = status === undefined && !(error instanceof Error && !(error instanceof TypeError));
+  const away = unreached || status === 502 || status === 503 || status === 504;
   const retry = useCallback(() => {
     queries.reset();
     reset();
