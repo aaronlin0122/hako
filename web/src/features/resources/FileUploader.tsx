@@ -214,14 +214,19 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
                       : `${formatBytes(it.sent)} / ${formatBytes(it.file.size)}`}
                 </span>
                 {it.state === 'failed' && (
-                  <Button size="sm" variant="ghost" onClick={() => retry((x) => x.key === it.key)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={m.upload_retry_one({ name: it.name })}
+                    onClick={() => retry((x) => x.key === it.key)}
+                  >
                     {m.upload_retry()}
                   </Button>
                 )}
               </div>
               {it.state === 'sending' && (
                 <Progress
-                  aria-label={m.upload_progress()}
+                  aria-label={m.upload_progress({ name: it.name })}
                   value={(it.file.size > 0 ? it.sent / it.file.size : 0) * 100}
                 />
               )}
