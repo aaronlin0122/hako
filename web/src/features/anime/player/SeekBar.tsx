@@ -51,9 +51,9 @@ export function SeekBar({ duration, opening, ending, storyboard }: SeekBarProps)
           type="pointer"
           format={(t) =>
             within(opening, t)
-              ? `${formatClock(t)} · ${m.player_opening()}`
+              ? [formatClock(t), m.player_opening()].join(m.common_title_separator())
               : within(ending, t)
-                ? `${formatClock(t)} · ${m.player_ending()}`
+                ? [formatClock(t), m.player_ending()].join(m.common_title_separator())
                 : formatClock(t)
           }
           className="rounded bg-scrim/80 px-1.5 py-0.5 text-[12px] text-player-fg tabular-nums"

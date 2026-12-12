@@ -72,7 +72,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               // Found by a file in it: that file says why.
               sub: r.matchedFile
                 ? m.resources_matched_file({ name: r.matchedFile })
-                : `${categoryLabel(r.category)} · ${formatBytes(r.sizeBytes)}`,
+                : [categoryLabel(r.category), formatBytes(r.sizeBytes)].join(m.common_title_separator()),
             })),
           ];
 

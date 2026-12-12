@@ -125,7 +125,12 @@ function CertStatus({ network }: { network: Network }) {
     return (
       <span>
         {m.network_cert_valid({ date: formatDate(network.certExpires), days: daysUntil(network.certExpires) })}
-        {network.certIssuer && <span className="text-subtle-foreground"> · {network.certIssuer}</span>}
+        {network.certIssuer && (
+          <span className="text-subtle-foreground">
+            {m.common_title_separator()}
+            {network.certIssuer}
+          </span>
+        )}
       </span>
     );
   }

@@ -167,7 +167,10 @@ function Decided({ r }: { r: ResourceCard }) {
     <li className="flex items-center gap-4 px-4 py-3">
       <span className="min-w-0 flex-1 truncate">
         {r.title}
-        <span className="text-subtle-foreground"> · {r.creatorName}</span>
+        <span className="text-subtle-foreground">
+          {m.common_title_separator()}
+          {r.creatorName}
+        </span>
       </span>
       <span className={r.status === 'rejected' ? 'text-destructive' : 'text-success'}>
         {r.status === 'rejected'

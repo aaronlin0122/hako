@@ -15,7 +15,7 @@ const ratingFmt = new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 1,
 /** What an image's text is in, and how TMDB's users rated it. */
 function imageLabel(image: TMDBImage) {
   const language = image.language ? (languageNames.of(image.language) ?? image.language) : m.work_images_no_text();
-  return image.votes > 0 ? `${language} · ★ ${ratingFmt.format(image.rating)}` : language;
+  return image.votes > 0 ? `${language}${m.common_title_separator()}★ ${ratingFmt.format(image.rating)}` : language;
 }
 
 type ImagesDialogProps = { workId: number; open: boolean; onClose: () => void };

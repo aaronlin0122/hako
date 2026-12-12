@@ -53,7 +53,7 @@ export function WorkTile({ work: w, season, badge, className }: WorkTileProps) {
       <span className="flex flex-col gap-0.5 px-0.5">
         <span className="line-clamp-2 text-[14px] leading-snug font-semibold">{w.title}</span>
         <span className="text-[12px] text-subtle-foreground">
-          {season ? `${season} · ${episodeSummary(w)}` : episodeSummary(w)}
+          {[season, episodeSummary(w)].filter(Boolean).join(m.common_title_separator())}
         </span>
       </span>
     </Link>

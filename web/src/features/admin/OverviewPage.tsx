@@ -86,7 +86,9 @@ function WatchingNow() {
               params={{ workId: w.workId }}
               className="min-w-0 flex-1 truncate text-muted-foreground hover:text-foreground hover:underline"
             >
-              {w.title} · {formatEpisode(w.number)}
+              {w.title}
+              {m.common_title_separator()}
+              {formatEpisode(w.number)}
             </Link>
             <span className="shrink-0 text-[13px] text-subtle-foreground tabular-nums">
               {formatClock(w.position)} / {formatClock(w.duration)}

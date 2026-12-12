@@ -155,7 +155,7 @@ function LiveLink({ link }: { link: ShareLink }) {
 }
 
 /**
- * How much a link was used: " · 下載 3 次，最後 昨天 08:58", or that nobody
+ * How much a link was used: "下載 3 次，最後 昨天 08:58", or that nobody
  * has yet; nothing for a link made before downloads were counted.
  */
 export function shareUse({ downloads, lastDownloadAt }: Pick<ShareLink, 'downloads' | 'lastDownloadAt'>): string {
