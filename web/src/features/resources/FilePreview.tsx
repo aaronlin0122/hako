@@ -13,7 +13,9 @@ export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) =>
   const images = files.filter((f) => f.preview === 'image');
   const tracks = files.filter((f) => f.preview === 'audio');
   const texts = files.filter((f) => f.preview === 'text');
-  const novel = texts.length === 1 ? texts[0] : undefined;
+  // One text that is the resource itself, as a novel, not a readme beside a program.
+  const only = texts.length === 1 ? texts[0] : undefined;
+  const novel = only && files.every((f) => f.size <= only.size) ? only : undefined;
   const [image, setImage] = useState<number>();
   const [text, setText] = useState<ResourceFile>();
   const [track, setTrack] = useState<number>();
@@ -75,7 +77,7 @@ export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) =>
     playing: track,
     pictures: { place, read: () => show(book[Math.max(place, 0)]) },
     playAll: () => play(tracks[0]),
-    // A resource with one text to read, as a novel: where it was left, if anywhere.
+    // Whether reading the novel was left part way.
     novel: novel && { left: readingPlace(href(novel)) !== undefined, read: () => setText(novel) },
   };
 }
