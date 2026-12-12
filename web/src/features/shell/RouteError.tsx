@@ -13,7 +13,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   const status = errorStatus(error);
   const missing = status === 404;
   // A resource page goes back to the resources, where the next one is.
-  const inResources = useLocation({ select: (l) => l.pathname.startsWith('/resources') });
+  const inResources = useLocation({ select: (l) => l.pathname.startsWith('/resources/') });
   // Not reached at all, or a proxy saying hako is away: it is likely
   // restarting, after an update or a reboot. A failed fetch is a TypeError;
   // any other Error is a fault in the page, which waiting will not mend.

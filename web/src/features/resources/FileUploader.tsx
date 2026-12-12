@@ -33,8 +33,6 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
   const [items, setItems] = useState<Item[]>([]);
   const [dragging, setDragging] = useState(false);
   const [skipped, setSkipped] = useState(0);
-  // The room left when the files waiting to go need more than that.
-  const [overQuota, setOverQuota] = useState<string>();
   const { data: mine } = $api.useQuery('get', '/resources/mine');
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -79,6 +77,8 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
     uploadFile(resourceId, next, (sent) => update({ sent }), signal)
       .then(() => {
         update({ state: 'done' });
+        // The quota below counts this file once the server has it as used.
+        void invalidatePaths(queryClient, '/resources/mine');
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -88,24 +88,25 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
         busy.current = false;
         setItems((list) => [...list]); // look for the next one
       });
-  }, [items, resourceId]);
+  }, [items, resourceId, queryClient]);
 
   const add = (files: Picked[]) => {
     // Picking a folder again resumes it: what already arrived whole is left out.
     const have = new Set(existing.map((f) => `${f.name.toLowerCase()}\0${f.size}`));
     const fresh = files.filter((f) => !have.has(`${f.name.toLowerCase()}\0${f.file.size}`));
     setSkipped(files.length - fresh.length);
-    const room = mine && mine.quotaBytes > 0 ? mine.quotaBytes - mine.usedBytes : Infinity;
-    const queued = items
-      .filter((it) => it.state === 'waiting' || it.state === 'sending')
-      .reduce((n, it) => n + it.file.size - it.sent, 0);
-    const wanted = fresh.reduce((n, f) => n + f.file.size, queued);
-    setOverQuota(wanted > room ? formatBytes(Math.max(0, room)) : undefined);
     const added = fresh.map((f): Item => ({ ...f, key: nextKey.current++, sent: 0, state: 'waiting' }));
     setItems((list) => [...list.filter((it) => it.state !== 'done'), ...added]);
   };
 
   const pending = items.filter((it) => it.state === 'waiting' || it.state === 'sending');
+  // The room left, when the files still to go need more than that. Each one
+  // whole, as the server holds room for it; one that replaces a file of the
+  // same name needs only what it adds.
+  const room = mine && mine.quotaBytes > 0 ? mine.quotaBytes - mine.usedBytes : Infinity;
+  const replaced = new Map(existing.map((f) => [f.name.toLowerCase(), f.size]));
+  const wanted = pending.reduce((n, it) => n + it.file.size - (replaced.get(it.name.toLowerCase()) ?? 0), 0);
+  const overQuota = wanted > room ? formatBytes(Math.max(0, room)) : undefined;
   const sending = pending.length > 0;
   useEffect(() => onBusy(sending), [sending, onBusy]);
   useEffect(() => () => onBusy(false), [onBusy]); // gone, so no longer sending
