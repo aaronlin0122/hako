@@ -18,21 +18,22 @@ export function Pills<T extends string | number | undefined>({
   onChange,
   className,
 }: PillsProps<T>) {
-  const key = (v: T) => String(v ?? '');
+  // Chips are keyed by position: Base UI ignores an empty value, which an
+  // undefined option ("all") would otherwise become.
   return (
     <ToggleGroup
       aria-label={label}
-      value={[key(value)]}
+      value={[String(options.findIndex((o) => o.value === value))]}
       onValueChange={(next) => {
-        const picked = options.find((o) => next.includes(key(o.value)) && o.value !== value);
+        const picked = options.find((o, i) => next.includes(String(i)) && o.value !== value);
         if (picked) onChange(picked.value);
       }}
       className={className}
     >
-      {options.map((o) => {
+      {options.map((o, i) => {
         const on = o.value === value;
         return (
-          <ToggleGroupItem key={key(o.value)} value={key(o.value)}>
+          <ToggleGroupItem key={String(i)} value={String(i)}>
             {o.label}
             {o.count !== undefined && (
               <span className={cn('text-[12px] tabular-nums', on ? 'opacity-70' : 'text-subtle-foreground')}>
