@@ -104,6 +104,7 @@ function Row({ e }: { e: Entry }) {
           size="sm"
           variant="ghost"
           disabled={skip.isPending}
+          aria-label={m.common_action_for({ action: m.inbox_unskip(), name: e.path })}
           onClick={() => skip.mutate({ body: { path: e.path, skipped: false } })}
         >
           {m.inbox_unskip()}
@@ -114,6 +115,7 @@ function Row({ e }: { e: Entry }) {
             size="sm"
             variant="ghost"
             disabled={skip.isPending}
+            aria-label={m.common_action_for({ action: m.inbox_skip(), name: e.path })}
             onClick={() => skip.mutate({ body: { path: e.path, skipped: true } })}
           >
             {m.inbox_skip()}

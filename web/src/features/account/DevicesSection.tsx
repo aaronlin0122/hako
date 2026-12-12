@@ -63,6 +63,7 @@ export function DevicesSection() {
                 size="sm"
                 variant="outline"
                 disabled={end.isPending && end.variables.params.path.id === d.id}
+                aria-label={m.common_action_for({ action: m.nav_logout(), name: deviceName(d.userAgent) })}
                 onClick={() => end.mutate({ params: { path: { id: d.id } } })}
               >
                 {m.nav_logout()}

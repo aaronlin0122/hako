@@ -188,6 +188,7 @@ function PendingInvite({ invite }: { invite: Invite }) {
         size="sm"
         variant="destructive"
         disabled={revoke.isPending}
+        aria-label={invite.note ? m.common_action_for({ action: m.users_revoke(), name: invite.note }) : undefined}
         onClick={() => revoke.mutate({ params: { path: { id: invite.id } } })}
       >
         {m.users_revoke()}
