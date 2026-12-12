@@ -7,6 +7,7 @@ import { Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Poster } from '@/features/anime/Poster';
 import { categoryLabel } from '@/features/resources/categories';
+import { CoverThumb, coverURL } from '@/features/resources/Cover';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { recentHits, rememberHit, type Hit } from './recent';
@@ -66,6 +67,8 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               kind: 'resource' as const,
               id: r.id,
               title: r.title,
+              cover: coverURL(r),
+              category: r.category,
               // Found by a file in it: that file says why.
               sub: r.matchedFile
                 ? m.resources_matched_file({ name: r.matchedFile })
@@ -134,9 +137,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
                   {h.kind === 'work' ? (
                     <Poster workId={h.id} title="" {...h.poster} className="w-8 shrink-0 rounded-md" />
                   ) : (
-                    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-[11px] text-subtle-foreground">
-                      {m.search_kind_resource()}
-                    </span>
+                    <CoverThumb src={h.cover} category={h.category ?? 'other'} />
                   )}
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium">{h.title}</span>

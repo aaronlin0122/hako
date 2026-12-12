@@ -1,9 +1,13 @@
+import type { Category } from '@/api/client';
+
 /** A search result: a work or a resource, as the list shows it. */
 export type Hit =
   | { kind: 'work'; id: number; title: string; sub: string; poster: { hasPoster: boolean; version: number } }
-  | { kind: 'resource'; id: number; title: string; sub: string };
+  // Results kept before the cover was shown have neither cover nor category.
+  | { kind: 'resource'; id: number; title: string; sub: string; cover?: string | undefined; category?: Category };
 
 const KEY = 'hako.search.recent';
+const CATEGORIES: Category[] = ['software', 'book', 'music', 'other'];
 const KEPT = 5;
 
 /** The results last opened from search, newest first, kept in this browser. */
@@ -35,7 +39,10 @@ function isHit(v: unknown): v is Hit {
     typeof h.id === 'number' &&
     typeof h.title === 'string' &&
     typeof h.sub === 'string' &&
-    (h.kind === 'resource' || (typeof h.poster === 'object' && h.poster !== null))
+    (h.kind === 'resource'
+      ? (h.cover === undefined || typeof h.cover === 'string') &&
+        (h.category === undefined || (CATEGORIES as unknown[]).includes(h.category))
+      : typeof h.poster === 'object' && h.poster !== null)
   );
 }
 

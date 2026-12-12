@@ -969,7 +969,6 @@
   "search_none": "找不到「{query}」。",
   "search_failed": "現在搜尋不了，請稍後再試。",
   "search_work_episodes": "動漫 · {count} 集可看",
-  "search_kind_resource": "資源",
   "settings_backup_resources": "也備份資源檔案",
   "settings_backup_resources_hint": "只複製新的或改過的；動漫影片不備份。",
   "settings_backup_resources_running": "正在複製資源檔案…",

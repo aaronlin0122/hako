@@ -43,5 +43,14 @@ describe('recent search results', () => {
     expect(recentHits()).toEqual([]);
     store.set('hako.search.recent', JSON.stringify([{ kind: 'work', id: 'x' }, work(2)]));
     expect(recentHits().map((h) => h.id)).toEqual([2]);
+    store.set(
+      'hako.search.recent',
+      JSON.stringify([
+        { kind: 'resource', id: 3, title: 'r', sub: '', category: 'games' },
+        { kind: 'resource', id: 4, title: 'r', sub: '', category: 'book', cover: '/c' },
+        { kind: 'resource', id: 5, title: 'r', sub: '' },
+      ]),
+    );
+    expect(recentHits().map((h) => h.id)).toEqual([4, 5]);
   });
 });

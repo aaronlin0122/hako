@@ -27,6 +27,20 @@ export function Cover({ src, category, className }: CoverProps) {
   );
 }
 
+/** A resource's cover as a small square in a list row, or where there is none its category's icon. */
+export function CoverThumb({ src, category }: { src: string | undefined; category: Category }) {
+  const Icon = icons[category];
+  return (
+    <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-subtle-foreground">
+      {src ? (
+        <img src={src} alt="" loading="lazy" className="size-full object-cover" />
+      ) : (
+        <Icon aria-hidden size={16} />
+      )}
+    </span>
+  );
+}
+
 /**
  * The cover URL of a resource, changing whenever the resource does: scaled
  * down for a card, unless full.
