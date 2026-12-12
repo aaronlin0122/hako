@@ -317,13 +317,13 @@ func (s *Service) Mine(ctx context.Context, u *auth.User) ([]Resource, int64, er
 	if err != nil {
 		return nil, 0, err
 	}
-	used, err := s.usedBytes(ctx, u.ID)
+	used, err := s.UsedBytes(ctx, u.ID)
 	return list, used, err
 }
 
-// usedBytes counts what a user uploaded that is not rejected: rejected
+// UsedBytes counts what a user uploaded that is not rejected: rejected
 // uploads are deleted soon and do not hold up new ones.
-func (s *Service) usedBytes(ctx context.Context, userID int64) (int64, error) {
+func (s *Service) UsedBytes(ctx context.Context, userID int64) (int64, error) {
 	var used int64
 	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(f.size_bytes), 0) FROM resource_files f
 		JOIN resources r ON r.id = f.resource_id

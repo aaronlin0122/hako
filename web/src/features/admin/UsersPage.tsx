@@ -41,7 +41,12 @@ function permissionSummary(u: AdminUser): string {
     u.canUpload ? m.new_resource_friend() : null,
   ].filter(Boolean);
   let text: string = parts.join(m.list_separator());
-  if (u.canUpload && u.uploadQuotaBytes > 0) text += m.users_quota({ size: formatBytes(u.uploadQuotaBytes) });
+  if (u.canUpload) {
+    text += m.users_quota({
+      used: formatBytes(u.uploadedBytes),
+      size: u.uploadQuotaBytes > 0 ? formatBytes(u.uploadQuotaBytes) : m.quota_unlimited(),
+    });
+  }
   return text;
 }
 

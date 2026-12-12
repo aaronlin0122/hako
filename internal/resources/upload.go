@@ -223,7 +223,7 @@ func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id
 // grows by.
 func (s *Service) checkRoom(ctx context.Context, u *auth.User, root string, id int64, name string, grow int64) error {
 	if !u.IsAdmin() && u.UploadQuotaBytes > 0 {
-		used, err := s.usedBytes(ctx, u.ID)
+		used, err := s.UsedBytes(ctx, u.ID)
 		if err != nil {
 			return err
 		}

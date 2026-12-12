@@ -204,6 +204,15 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	if !revocable(friend) || !revocable(admin) || revocable(&away) {
 		t.Fatal("links said revocable to the wrong people")
 	}
+	// The admin sees what each friend's uploads take of their quota.
+	for _, u := range decode[[]struct {
+		Username      string
+		UploadedBytes int64
+	}](t, admin.do("GET", "/api/admin/users", nil)) {
+		if u.Username == "mei" && u.UploadedBytes == 0 {
+			t.Fatal("mei's uploads not counted")
+		}
+	}
 	// The uploader stops a link the admin made to their resource.
 	w = admin.do("POST", base+"/shares", map[string]any{"expires": "7d"})
 	expect(t, w, http.StatusCreated)

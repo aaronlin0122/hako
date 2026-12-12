@@ -2015,6 +2015,11 @@ export interface components {
        * @description 0 means no limit
        */
       uploadQuotaBytes: number;
+      /**
+       * Format: int64
+       * @description What the account uploaded that counts against its quota
+       */
+      uploadedBytes: number;
       username: string;
     };
     AdminWork: {

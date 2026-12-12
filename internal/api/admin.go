@@ -14,7 +14,8 @@ import (
 // AdminUser adds what only the admin sees to User.
 type AdminUser struct {
 	User
-	ActiveSessions int `json:"activeSessions" doc:"Devices currently logged in"`
+	ActiveSessions int   `json:"activeSessions" doc:"Devices currently logged in"`
+	UploadedBytes  int64 `json:"uploadedBytes" doc:"What the account uploaded that counts against its quota"`
 }
 
 type usersOutput struct {
@@ -96,7 +97,11 @@ func (s *server) registerAdmin() {
 		}
 		out := &usersOutput{Body: make([]AdminUser, 0, len(users))}
 		for i := range users {
-			out.Body = append(out.Body, AdminUser{User: toUser(&users[i]), ActiveSessions: users[i].ActiveSessions})
+			used, err := s.deps.Resources.UsedBytes(ctx, users[i].ID)
+			if err != nil {
+				return nil, toHTTP(err)
+			}
+			out.Body = append(out.Body, AdminUser{User: toUser(&users[i]), ActiveSessions: users[i].ActiveSessions, UploadedBytes: used})
 		}
 		return out, nil
 	})
