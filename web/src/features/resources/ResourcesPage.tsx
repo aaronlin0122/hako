@@ -10,6 +10,7 @@ import { useDeferredValue, useState } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
 import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatPercent, formatWhen } from '@/lib/format';
+import { canUpload } from '@/features/auth/guard';
 import { categories, categoryLabel } from './categories';
 import { Cover, CoverThumb, coverURL } from './Cover';
 import { readingResources } from './reading';
@@ -46,7 +47,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   );
   const counts = list.data?.counts;
   const total = counts ? counts.software + counts.book + counts.music + counts.other : undefined;
-  const canUpload = user.role === 'admin' || user.canUpload;
+  const uploads = canUpload(user);
   // What arrived since the last visit is marked; once per mount, as storage is written.
   const [since] = useState(() => newSince());
   // Books left part way in this browser, on the unfiltered list.
@@ -73,12 +74,12 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           onChange={(e) => onSearch({ q: e.target.value })}
           className="h-10 rounded-full px-4 max-sm:order-last sm:w-64 sm:max-w-full"
         />
-        {canUpload && (
+        {uploads && (
           <Link to="/resources/mine" className={buttonVariants({ variant: 'outline' })}>
             {m.mine_title()}
           </Link>
         )}
-        {canUpload && (
+        {uploads && (
           <Link to="/resources/new" className={buttonVariants()}>
             {user.role === 'admin' ? m.new_resource_admin() : m.new_resource_friend()}
           </Link>

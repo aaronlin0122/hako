@@ -34,16 +34,14 @@ const (
 
 // User is an account as the rest of hako sees it.
 type User struct {
-	ID               int64
-	Username         string
-	DisplayName      string
-	Role             string
-	CanWatchAnime    bool
-	CanUpload        bool
-	UploadQuotaBytes int64
-	Disabled         bool
-	CreatedAt        time.Time
-	LastLoginAt      *time.Time
+	ID          int64
+	Username    string
+	DisplayName string
+	Role        string
+	Permissions
+	Disabled    bool
+	CreatedAt   time.Time
+	LastLoginAt *time.Time
 	// ActiveSessions is filled in by ListUsers only.
 	ActiveSessions int
 }
@@ -51,9 +49,66 @@ type User struct {
 // IsAdmin reports whether the user has the admin role.
 func (u *User) IsAdmin() bool { return u.Role == RoleAdmin }
 
-// Permissions are what an invite grants to the account created from it.
+// Kind is a kind of content a friend is let into on its own.
+type Kind string
+
+// The kinds of content.
+const (
+	KindAnime     Kind = "anime"
+	KindResources Kind = "resources"
+)
+
+// Access is how far a friend may go with one kind of content.
+type Access int
+
+// Levels of access, each including the one before.
+const (
+	AccessNone Access = iota
+	// AccessView lets them use it on the site: watch, read, listen.
+	AccessView
+	// AccessDownload also lets them have the files.
+	AccessDownload
+)
+
+// Valid reports whether a is one of the levels.
+func (a Access) Valid() bool { return a >= AccessNone && a <= AccessDownload }
+
+// Can reports whether the user may go as far as a with kind k. The admin
+// may do everything.
+func (u *User) Can(k Kind, a Access) bool {
+	if u.IsAdmin() {
+		return true
+	}
+	switch k {
+	case KindAnime:
+		return u.Anime >= a
+	case KindResources:
+		return u.Resources >= a
+	}
+	return false
+}
+
+// clean keeps p within bounds: levels that exist, no negative quota.
+func (p Permissions) clean() Permissions {
+	if !p.Anime.Valid() {
+		p.Anime = AccessNone
+	}
+	if !p.Resources.Valid() {
+		p.Resources = AccessNone
+	}
+	p.UploadQuotaBytes = max(p.UploadQuotaBytes, 0)
+	return p
+}
+
+// SeesR18 reports whether what is marked R18 is shown to the user.
+func (u *User) SeesR18() bool { return u.IsAdmin() || u.R18 }
+
+// Permissions are what a friend may do, and what an invite grants to the
+// account made from it.
 type Permissions struct {
-	CanWatchAnime    bool
+	Anime            Access
+	Resources        Access
+	R18              bool
 	CanUpload        bool
 	UploadQuotaBytes int64
 }
@@ -134,7 +189,7 @@ func (s *Service) Setup(ctx context.Context, username, displayName, password str
 		return nil, ErrAlreadySetUp
 	}
 	id, err := insertUser(ctx, tx, username, displayName, hash, RoleAdmin,
-		Permissions{CanWatchAnime: true, CanUpload: true}, s.now())
+		Permissions{Anime: AccessDownload, Resources: AccessDownload, R18: true, CanUpload: true}, s.now())
 	if err != nil {
 		return nil, err
 	}
@@ -374,9 +429,10 @@ func (s *Service) SetDisabled(ctx context.Context, userID int64, disabled bool) 
 
 func insertUser(ctx context.Context, tx *sql.Tx, username, displayName, hash, role string, p Permissions, now time.Time) (int64, error) {
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO users (username, display_name, password_hash, role, can_watch_anime, can_upload, upload_quota_bytes, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		username, displayName, hash, role, p.CanWatchAnime, p.CanUpload, p.UploadQuotaBytes, now.Unix())
+		`INSERT INTO users (username, display_name, password_hash, role, anime_access, resources_access, can_r18,
+			can_upload, upload_quota_bytes, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		username, displayName, hash, role, p.Anime, p.Resources, p.R18, p.CanUpload, p.UploadQuotaBytes, now.Unix())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed: users.username") {
 			return 0, ErrUsernameTaken
@@ -386,8 +442,8 @@ func insertUser(ctx context.Context, tx *sql.Tx, username, displayName, hash, ro
 	return res.LastInsertId()
 }
 
-const userSelect = `SELECT u.id, u.username, u.display_name, u.role, u.can_watch_anime, u.can_upload,
-	u.upload_quota_bytes, u.disabled_at, u.created_at, u.last_login_at`
+const userSelect = `SELECT u.id, u.username, u.display_name, u.role, u.anime_access, u.resources_access, u.can_r18,
+	u.can_upload, u.upload_quota_bytes, u.disabled_at, u.created_at, u.last_login_at`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -397,7 +453,7 @@ func scanUser(r scanner, withSessions bool) (*User, error) {
 		disabled, lastSeen sql.NullInt64
 		created            int64
 	)
-	dest := []any{&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.CanWatchAnime, &u.CanUpload,
+	dest := []any{&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Anime, &u.Resources, &u.R18, &u.CanUpload,
 		&u.UploadQuotaBytes, &disabled, &created, &lastSeen}
 	if withSessions {
 		dest = append(dest, &u.ActiveSessions)
@@ -435,11 +491,10 @@ func (s *Service) SetPermissions(ctx context.Context, userID int64, p Permission
 	if u.IsAdmin() {
 		return nil, ErrCannotChangeAdmin
 	}
-	if p.UploadQuotaBytes < 0 {
-		p.UploadQuotaBytes = 0
-	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE users SET can_watch_anime = ?, can_upload = ?, upload_quota_bytes = ?
-		WHERE id = ?`, p.CanWatchAnime, p.CanUpload, p.UploadQuotaBytes, userID); err != nil {
+	p = p.clean()
+	if _, err := s.db.ExecContext(ctx, `UPDATE users SET anime_access = ?, resources_access = ?, can_r18 = ?,
+		can_upload = ?, upload_quota_bytes = ? WHERE id = ?`,
+		p.Anime, p.Resources, p.R18, p.CanUpload, p.UploadQuotaBytes, userID); err != nil {
 		return nil, err
 	}
 	return s.userByID(ctx, userID)

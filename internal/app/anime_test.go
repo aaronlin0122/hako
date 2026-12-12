@@ -67,9 +67,13 @@ func decode[T any](t *testing.T, w *httptest.ResponseRecorder) T {
 
 func inviteFriend(t *testing.T, h http.Handler, admin *client, username string, canWatch bool) *client {
 	t.Helper()
+	anime := "none"
+	if canWatch {
+		anime = "view"
+	}
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
 		"note":        "",
-		"permissions": map[string]any{"canWatchAnime": canWatch, "canUpload": false, "uploadQuotaBytes": 0},
+		"permissions": map[string]any{"anime": anime, "resources": "download", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
 	})
 	expect(t, w, http.StatusCreated)
 	token := decode[struct{ Token string }](t, w).Token

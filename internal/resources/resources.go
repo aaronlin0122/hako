@@ -34,6 +34,7 @@ var (
 	ErrNotFound           = apperr.New(apperr.NotFound, "resource_not_found")
 	ErrFileNotFound       = apperr.New(apperr.NotFound, "resource_file_not_found")
 	ErrForbidden          = apperr.New(apperr.Forbidden, "resource_forbidden")
+	ErrCannotUse          = apperr.New(apperr.Forbidden, "cannot_use_resources")
 	ErrCannotUpload       = apperr.New(apperr.Forbidden, "cannot_upload")
 	ErrInvalidTitle       = apperr.New(apperr.Invalid, "invalid_resource_title")
 	ErrInvalidCategory    = apperr.New(apperr.Invalid, "invalid_category")
@@ -273,8 +274,16 @@ func (s *Service) files(ctx context.Context, id int64) ([]File, error) {
 
 // canView: everyone signed in sees published resources; the rest only the
 // admin and the uploader.
+// canView: the admin and the uploader see it in any state, everyone let
+// into the resource area once it is published.
 func canView(u *auth.User, r *Resource) bool {
-	return r.Status == Published || u.IsAdmin() || u.ID == r.CreatedBy
+	return u.IsAdmin() || u.ID == r.CreatedBy || (r.Status == Published && u.Can(auth.KindResources, auth.AccessView))
+}
+
+// CanDownload reports whether u may have r's files, not just see them on
+// the page: the admin, the uploader, and friends let download resources.
+func CanDownload(u *auth.User, r *Resource) bool {
+	return u.IsAdmin() || u.ID == r.CreatedBy || u.Can(auth.KindResources, auth.AccessDownload)
 }
 
 // canEdit: the admin edits anything; the uploader until it is published.
@@ -294,6 +303,9 @@ func (s *Service) viewable(ctx context.Context, u *auth.User, id int64) (*Resour
 		return nil, err
 	}
 	if !canView(u, r) {
+		if r.Status == Published {
+			return nil, ErrCannotUse
+		}
 		return nil, ErrNotFound
 	}
 	return r, nil

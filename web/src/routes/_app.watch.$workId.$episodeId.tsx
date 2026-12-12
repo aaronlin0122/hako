@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { $api } from '@/api/client';
 import { idParam, searchOf, wholeNumber } from '@/lib/route-params';
 import { PlayerPage } from '@/features/anime/PlayerPage';
-import { canWatchAnime } from '@/features/auth/guard';
+import { canUse } from '@/features/auth/guard';
 
 const episodeMissing = { status: 404, code: 'episode_not_found' };
 
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/_app/watch/$workId/$episodeId')({
   },
   validateSearch,
   beforeLoad: ({ context }) => {
-    if (!canWatchAnime(context.user)) throw redirect({ to: '/' });
+    if (!canUse(context.user, 'anime')) throw redirect({ to: '/' });
   },
   loader: async ({ context, params }) => {
     const work = await context.queryClient.ensureQueryData(

@@ -9,42 +9,65 @@ import (
 
 // User is an account as the web client sees it.
 type User struct {
-	ID               int64      `json:"id"`
-	Username         string     `json:"username"`
-	DisplayName      string     `json:"displayName"`
-	Role             string     `json:"role" enum:"admin,friend"`
-	CanWatchAnime    bool       `json:"canWatchAnime"`
-	CanUpload        bool       `json:"canUpload"`
-	UploadQuotaBytes int64      `json:"uploadQuotaBytes" doc:"0 means no limit"`
-	Disabled         bool       `json:"disabled"`
-	CreatedAt        time.Time  `json:"createdAt"`
-	LastLoginAt      *time.Time `json:"lastLoginAt,omitempty"`
+	ID          int64       `json:"id"`
+	Username    string      `json:"username"`
+	DisplayName string      `json:"displayName"`
+	Role        string      `json:"role" enum:"admin,friend"`
+	Permissions Permissions `json:"permissions" doc:"What a friend may do; the admin may do everything whatever these say"`
+	Disabled    bool        `json:"disabled"`
+	CreatedAt   time.Time   `json:"createdAt"`
+	LastLoginAt *time.Time  `json:"lastLoginAt,omitempty"`
 }
 
 func toUser(u *auth.User) User {
 	return User{
-		ID:               u.ID,
-		Username:         u.Username,
-		DisplayName:      u.DisplayName,
-		Role:             u.Role,
-		CanWatchAnime:    u.CanWatchAnime,
-		CanUpload:        u.CanUpload,
-		UploadQuotaBytes: u.UploadQuotaBytes,
-		Disabled:         u.Disabled,
-		CreatedAt:        u.CreatedAt,
-		LastLoginAt:      u.LastLoginAt,
+		ID:          u.ID,
+		Username:    u.Username,
+		DisplayName: u.DisplayName,
+		Role:        u.Role,
+		Permissions: toPermissions(u.Permissions),
+		Disabled:    u.Disabled,
+		CreatedAt:   u.CreatedAt,
+		LastLoginAt: u.LastLoginAt,
 	}
 }
 
-// Permissions are what an invite grants.
+// Permissions are what a friend may do, and what an invite grants.
 type Permissions struct {
-	CanWatchAnime    bool  `json:"canWatchAnime"`
-	CanUpload        bool  `json:"canUpload"`
-	UploadQuotaBytes int64 `json:"uploadQuotaBytes" minimum:"0" doc:"0 means no limit"`
+	Anime            string `json:"anime" enum:"none,view,download" doc:"Watch on the site; download the files too"`
+	Resources        string `json:"resources" enum:"none,view,download" doc:"Browse on the site; download the files too"`
+	R18              bool   `json:"r18" doc:"Sees what is marked R18"`
+	CanUpload        bool   `json:"canUpload"`
+	UploadQuotaBytes int64  `json:"uploadQuotaBytes" minimum:"0" doc:"0 means no limit"`
+}
+
+// accessNames are auth.Access's levels as the API names them.
+var accessNames = [...]string{auth.AccessNone: "none", auth.AccessView: "view", auth.AccessDownload: "download"}
+
+func accessName(a auth.Access) string {
+	if !a.Valid() {
+		return accessNames[auth.AccessNone]
+	}
+	return accessNames[a]
+}
+
+func parseAccess(name string) auth.Access {
+	for a, n := range accessNames {
+		if n == name {
+			return auth.Access(a)
+		}
+	}
+	return auth.AccessNone
 }
 
 func toPermissions(p auth.Permissions) Permissions {
-	return Permissions{CanWatchAnime: p.CanWatchAnime, CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes}
+	return Permissions{Anime: accessName(p.Anime), Resources: accessName(p.Resources), R18: p.R18,
+		CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes}
+}
+
+func (p Permissions) toAuth() auth.Permissions {
+	return auth.Permissions{Anime: parseAccess(p.Anime), Resources: parseAccess(p.Resources), R18: p.R18,
+		CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes}
 }
 
 // Invite is a pending invite link.

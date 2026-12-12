@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/danielgtaylor/huma/v2"
 )
 
@@ -34,7 +35,8 @@ func (s *server) registerSearch() {
 		q := strings.TrimSpace(in.Q)
 		out := &findOutput{}
 		out.Body.Works = []WorkCard{}
-		if u := currentUser(ctx); q != "" && (u.IsAdmin() || u.CanWatchAnime) {
+		u := currentUser(ctx)
+		if q != "" && u.Can(auth.KindAnime, auth.AccessView) {
 			works, err := s.deps.Anime.Find(ctx, q, searchLimit)
 			if err != nil {
 				return nil, toHTTP(err)
@@ -44,7 +46,7 @@ func (s *server) registerSearch() {
 			}
 		}
 		out.Body.Resources = []ResourceCard{}
-		if q != "" {
+		if q != "" && u.Can(auth.KindResources, auth.AccessView) {
 			list, err := s.deps.Resources.Search(ctx, q, searchLimit)
 			if err != nil {
 				return nil, toHTTP(err)

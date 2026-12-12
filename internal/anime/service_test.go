@@ -122,7 +122,7 @@ func newFixture(t *testing.T) *fixture {
 	if _, err := lib.SetRoot(context.Background(), root); err != nil {
 		t.Fatal(err)
 	}
-	res, err := conn.Exec(`INSERT INTO users (username, display_name, password_hash, role, can_watch_anime, created_at)
+	res, err := conn.Exec(`INSERT INTO users (username, display_name, password_hash, role, anime_access, created_at)
 		VALUES ('ming', '小明', 'x', 'friend', 1, 0)`)
 	if err != nil {
 		t.Fatal(err)

@@ -18,4 +18,7 @@ var (
 	ErrCannotDisableAdmin = apperr.New(apperr.Conflict, "cannot_disable_admin")
 	ErrCannotChangeAdmin  = apperr.New(apperr.Conflict, "cannot_change_admin")
 	ErrResetInvalid       = apperr.New(apperr.Gone, "reset_invalid")
+	// ErrCannotDownload: the friend may use this kind of content on the
+	// site but not have its files.
+	ErrCannotDownload = apperr.New(apperr.Forbidden, "cannot_download")
 )

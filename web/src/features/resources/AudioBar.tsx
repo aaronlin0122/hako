@@ -35,6 +35,8 @@ type AudioBarProps = {
   album?: Album | undefined;
   /** Whether to keep where a long track was left. */
   keepPlace: boolean;
+  /** Whether the listener may save a track the browser cannot play. */
+  canDownload: boolean;
 };
 
 export type Album = { title: string; cover?: string | undefined };
@@ -44,7 +46,18 @@ export type Album = { title: string; cover?: string | undefined };
  * view while the list scrolls; above the tab bar on a phone, whose lock
  * screen shows the track and skips with its own buttons.
  */
-export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, href, album, keepPlace }: AudioBarProps) {
+export function AudioBar({
+  audioRef,
+  tracks,
+  playing,
+  failed,
+  onPlay,
+  onFail,
+  href,
+  album,
+  keepPlace,
+  canDownload,
+}: AudioBarProps) {
   const index = tracks.findIndex((f) => f.id === playing);
   const track = index < 0 ? undefined : tracks[index];
   const previous = index > 0 ? tracks[index - 1] : undefined;
@@ -139,10 +152,12 @@ export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, hr
         {failed && track && (
           <p role="alert" className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
             <span className="min-w-0 flex-1">{m.resource_audio_unplayable()}</span>
-            <a href={href(track)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              <Download />
-              {m.resource_download()}
-            </a>
+            {canDownload && (
+              <a href={href(track)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                <Download />
+                {m.resource_download()}
+              </a>
+            )}
           </p>
         )}
         <Button

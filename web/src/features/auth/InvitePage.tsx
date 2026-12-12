@@ -9,6 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatDate } from '@/lib/format';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
+import { permissionParts } from './permissions';
 import { PasswordStrength } from './PasswordStrength';
 import { displayNameSchema, firstError, passwordSchema, usernameSchema } from './schemas';
 import { m } from '@/paraglide/messages';
@@ -20,7 +21,7 @@ const acceptSchema = z.object({
 });
 
 function describePermissions(p: Permissions): string {
-  const what = p.canWatchAnime ? m.invite_what_watch() : m.perm_download();
+  const what = permissionParts(p).join(m.list_separator()) || m.invite_what_nothing();
   let upload = '';
   if (p.canUpload) {
     upload =

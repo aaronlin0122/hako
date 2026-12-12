@@ -53,7 +53,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
             ]}
           />
           <div className="flex flex-wrap gap-2">
-            <ZipLink href={`${base}/zip`} disabled={r.fileCount === 0} />
+            <ZipLink href={`${base}/zip`} disabled={!r.canDownload || r.fileCount === 0} />
             {r.canShare && (
               <Button variant="outline" onClick={() => setSharing(true)}>
                 {m.share_create_title()}
@@ -76,6 +76,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
         album={{ title: r.title, cover: coverURL(r, 'full') }}
         reading={reading}
         isBook={r.category === 'book'}
+        canDownload={r.canDownload}
         actions={r.canEditFiles ? (f) => <RemoveFile resourceId={r.id} fileId={f.id} /> : undefined}
       />
       {r.canEditFiles && <FileUploader resourceId={r.id} existing={r.files} onBusy={setUploading} />}

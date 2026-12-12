@@ -1,14 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { copyText } from '@/lib/clipboard';
 import { useState } from 'react';
-import { $api, errorMessage, type AdminUser } from '@/api/client';
+import { $api, errorMessage, type AdminUser, type Permissions } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatWhen } from '@/lib/format';
+import { PermissionFields } from './PermissionFields';
 import { GB, quotaOptions } from './quota';
 import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
@@ -17,10 +15,11 @@ type UserDialogProps = { user: AdminUser; onClose: () => void };
 
 /** Change a friend's permissions and quota, or make a password reset link. */
 export function UserDialog({ user, onClose }: UserDialogProps) {
-  const [canWatchAnime, setCanWatchAnime] = useState(user.canWatchAnime);
-  const [canUpload, setCanUpload] = useState(user.canUpload);
-  const known = quotaOptions.some((o) => o.value === user.uploadQuotaBytes);
-  const [quota, setQuota] = useState<number>(known ? user.uploadQuotaBytes : 20 * GB);
+  const [permissions, setPermissions] = useState<Permissions>(() => {
+    const p = user.permissions;
+    const known = p.canUpload && quotaOptions.some((o) => o.value === p.uploadQuotaBytes);
+    return { ...p, uploadQuotaBytes: known ? p.uploadQuotaBytes : 20 * GB };
+  });
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
 
@@ -46,34 +45,15 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
             e.preventDefault();
             save.mutate({
               params: { path: { id: user.id } },
-              body: { canWatchAnime, canUpload, uploadQuotaBytes: canUpload ? quota : 0 },
+              body: { ...permissions, uploadQuotaBytes: permissions.canUpload ? permissions.uploadQuotaBytes : 0 },
             });
           }}
         >
-          <fieldset className="flex flex-col gap-3">
-            <legend className="pb-3 font-medium">{m.perm_title()}</legend>
-            <Label className="cursor-pointer gap-2.5 font-normal">
-              <Checkbox checked disabled />
-              {m.perm_download()}
-            </Label>
-            <Label className="cursor-pointer gap-2.5 font-normal">
-              <Checkbox checked={canWatchAnime} onCheckedChange={setCanWatchAnime} />
-              {m.perm_watch()}
-            </Label>
-            <Label className="cursor-pointer gap-2.5 font-normal">
-              <Checkbox checked={canUpload} onCheckedChange={setCanUpload} />
-              {m.perm_upload()}
-            </Label>
-          </fieldset>
-          {canUpload && (
-            <div className="flex flex-col gap-2">
-              <span className="font-medium">{m.perm_quota()}</span>
-              <Pills label={m.perm_quota()} options={quotaOptions} value={quota} onChange={setQuota} />
-              <p className="text-[13px] text-subtle-foreground">
-                {m.perm_quota_used({ size: formatBytes(user.uploadedBytes) })}
-              </p>
-            </div>
-          )}
+          <PermissionFields
+            value={permissions}
+            onChange={setPermissions}
+            quotaNote={m.perm_quota_used({ size: formatBytes(user.uploadedBytes) })}
+          />
           {save.isError && (
             <p role="alert" className="text-destructive">
               {errorMessage(save.error)}

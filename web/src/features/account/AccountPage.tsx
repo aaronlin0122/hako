@@ -16,7 +16,7 @@ import { PasskeySection } from './PasskeySection';
 import { TwoFactorSection } from './TwoFactorSection';
 import { m } from '@/paraglide/messages';
 import { forgetRecentHits } from '@/features/search/recent';
-import { canWatchAnime } from '@/features/auth/guard';
+import { canUse } from '@/features/auth/guard';
 import { WatchHistory } from '@/features/anime/WatchHistory';
 
 /** The viewer's own account: what they watched lately, name, devices, password, passkeys and two-step verification. */
@@ -33,7 +33,7 @@ export function AccountPage({ user }: { user: User }) {
         </div>
         <LogoutButton />
       </div>
-      {canWatchAnime(user) && <WatchHistory />}
+      {canUse(user, 'anime') && <WatchHistory />}
       <DisplayName current={user.displayName} />
       <Theme />
       <DevicesSection />

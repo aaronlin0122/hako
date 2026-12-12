@@ -83,6 +83,10 @@ func TestArrange(t *testing.T) {
 		t.Fatalf("skipped paths: %d of 2 as expected", skipped)
 	}
 
+	if !s.Pending(ctx) {
+		t.Fatal("not pending with a clash left")
+	}
+
 	// The owner clears the way; the next start finishes.
 	if err := os.RemoveAll(filepath.Join(root, "音樂", "OST")); err != nil {
 		t.Fatal(err)
@@ -97,6 +101,9 @@ func TestArrange(t *testing.T) {
 	// Once arranged, a folder the owner names anime is theirs; a database
 	// restored from before is still pointed at the new places.
 	write("anime/mine.txt")
+	if s.Pending(ctx) {
+		t.Fatal("pending once arranged")
+	}
 	if _, err := conn.Exec(`UPDATE resources SET folder = 'files/軟體/7-Zip' WHERE title = '7-Zip'`); err != nil {
 		t.Fatal(err)
 	}

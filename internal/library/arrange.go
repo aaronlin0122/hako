@@ -39,6 +39,25 @@ func (s *Service) Arrange(ctx context.Context) error {
 	return s.arrange(ctx, st.Root)
 }
 
+// Pending reports whether Arrange has folders to move.
+func (s *Service) Pending(ctx context.Context) bool {
+	st, err := s.Status(ctx)
+	if err != nil || !st.Configured || st.Missing {
+		return false
+	}
+	var done string
+	_ = s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, arrangedKey).Scan(&done)
+	if done == st.Root {
+		return false
+	}
+	for _, old := range []string{oldAnimeDir, oldFilesDir} {
+		if _, err := os.Lstat(filepath.Join(st.Root, old)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) arrange(ctx context.Context, root string) error {
 	var done string
 	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, arrangedKey).Scan(&done)

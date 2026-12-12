@@ -23,12 +23,14 @@ type TextViewerProps = {
   file: ResourceFile | undefined;
   onClose: () => void;
   href: (f: ResourceFile) => string;
+  /** Whether the reader may save the file. */
+  canDownload: boolean;
   /** Whether where reading stopped is kept; not where texts are only checked, as in review. */
   keepPlace: boolean;
 };
 
 /** A text file read in the page: a novel, a readme, subtitles. A long one comes a megabyte at a time as it is read. */
-export function TextViewer({ file: open, onClose, href, keepPlace }: TextViewerProps) {
+export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }: TextViewerProps) {
   const file = useLast(open);
   const url = file && href(file);
   const size = file?.size ?? 0;
@@ -285,14 +287,16 @@ export function TextViewer({ file: open, onClose, href, keepPlace }: TextViewerP
                   <Facts items={[formatPercent(where.through), where.chapter]} />
                 )}
               </span>
-              <a
-                href={url}
-                download
-                className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ml-auto' })}
-              >
-                <Download />
-                {m.resource_download()}
-              </a>
+              {canDownload && (
+                <a
+                  href={url}
+                  download
+                  className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ml-auto' })}
+                >
+                  <Download />
+                  {m.resource_download()}
+                </a>
+              )}
             </div>
           </>
         )}

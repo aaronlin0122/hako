@@ -15,10 +15,12 @@ type ImageViewerProps = {
   shown: number | undefined;
   onShow: (id: number | undefined) => void;
   href: (f: ResourceFile) => string;
+  /** Whether the viewer may save the original. */
+  canDownload: boolean;
 };
 
 /** A resource's pictures one at a time, ← and → to turn the page, as in an art book. */
-export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
+export function ImageViewer({ images, shown, onShow, href, canDownload }: ImageViewerProps) {
   // By id, not place: a picture uploaded or removed meanwhile does not swap the one shown.
   const current = images.find((f) => f.id === shown);
   const image = useLast(current);
@@ -206,10 +208,12 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
                   {zoomed ? <ZoomOut /> : <ZoomIn />}
                 </Button>
               )}
-              <a href={href(image)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                <Download />
-                {m.resource_download()}
-              </a>
+              {canDownload && (
+                <a href={href(image)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                  <Download />
+                  {m.resource_download()}
+                </a>
+              )}
             </div>
           </>
         )}

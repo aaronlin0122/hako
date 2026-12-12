@@ -33,7 +33,7 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	}
 	admin.remote = local
 	expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", meiID), map[string]any{
-		"canWatchAnime": false, "canUpload": true, "uploadQuotaBytes": 1 << 20,
+		"anime": "none", "resources": "download", "r18": false, "canUpload": true, "uploadQuotaBytes": 1 << 20,
 	}), http.StatusOK)
 
 	w := friend.do("POST", "/api/resources", fields)
@@ -226,6 +226,48 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		t.Fatalf("revoked share: %s", w.Body.String())
 	}
 	expect(t, stranger.do("GET", "/api/s/nonsense", nil), http.StatusNotFound)
+
+	// Let only browse, ken sees the files on the page but cannot have them.
+	var kenID int64
+	for _, u := range users {
+		if u.Username == "ken" {
+			kenID = u.ID
+		}
+	}
+	setResources := func(level string) {
+		t.Helper()
+		expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", kenID), map[string]any{
+			"anime": "none", "resources": level, "r18": false, "canUpload": false, "uploadQuotaBytes": 0,
+		}), http.StatusOK)
+	}
+	setResources("view")
+	viewer.headers = nil
+	if decode[struct{ CanDownload bool }](t, viewer.do("GET", base, nil)).CanDownload {
+		t.Fatal("ken told he may download")
+	}
+	expect(t, viewer.do("GET", fmt.Sprintf("%s/files/%d?view=page", base, detail.Files[0].ID), nil), http.StatusOK)
+	for _, url := range []string{fmt.Sprintf("%s/files/%d", base, detail.Files[0].ID), base + "/zip"} {
+		w = viewer.do("GET", url, nil)
+		expect(t, w, http.StatusForbidden)
+		if !strings.Contains(w.Body.String(), `"code":"cannot_download"`) {
+			t.Fatalf("%s: %s", url, w.Body.String())
+		}
+	}
+	if !decode[struct{ CanDownload bool }](t, friend.do("GET", base, nil)).CanDownload {
+		t.Fatal("the uploader told they may not download their own files")
+	}
+	// Let into nothing, ken does not see the resource area at all.
+	setResources("none")
+	for _, url := range []string{"/api/resources", base} {
+		w = viewer.do("GET", url, nil)
+		expect(t, w, http.StatusForbidden)
+		if !strings.Contains(w.Body.String(), `"code":"cannot_use_resources"`) {
+			t.Fatalf("%s: %s", url, w.Body.String())
+		}
+	}
+	if found := decode[struct{ Resources []any }](t, viewer.do("GET", "/api/search?q=好書", nil)); len(found.Resources) != 0 {
+		t.Fatalf("search shows resources: %+v", found)
+	}
 }
 
 func TestPasswordResetLink(t *testing.T) {

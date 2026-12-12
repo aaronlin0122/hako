@@ -80,11 +80,6 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		return err
 	}
 	lib := library.NewService(conn)
-	// Before anything reads the library: a library from before each kind
-	// had its own folder moves to the new layout.
-	if err := lib.Arrange(ctx); err != nil {
-		slog.Error("library not fully arranged", "err", err)
-	}
 	runner := jobs.New(conn)
 	tmdbClient := tmdb.New(conn, box)
 	opts := anime.Options{Library: lib, Bangumi: bangumi.New(version), Jobs: runner, TMDB: tmdbClient,
@@ -112,6 +107,17 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	if restoreErr != nil {
 		backups.NoteRestoreFailed(restoreErr)
+	}
+	// Before anything reads the library: a library from before each kind
+	// had its own folder moves to the new layout, the database copied first
+	// when there is a backup folder.
+	if lib.Pending(ctx) && backups.Dir(ctx) != "" {
+		if _, err := backups.Snapshot(ctx, backup.Update); err != nil {
+			slog.Warn("database not copied before arranging the library", "err", err)
+		}
+	}
+	if err := lib.Arrange(ctx); err != nil {
+		slog.Error("library not fully arranged", "err", err)
 	}
 
 	// Background work stops before the database closes.

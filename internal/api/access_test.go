@@ -67,7 +67,7 @@ func TestAccessRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	friend := session("friend", auth.Permissions{CanWatchAnime: true, CanUpload: true})
+	friend := session("friend", auth.Permissions{Anime: auth.AccessView, Resources: auth.AccessDownload, CanUpload: true})
 	reader := session("reader", auth.Permissions{})
 
 	mux := http.NewServeMux()

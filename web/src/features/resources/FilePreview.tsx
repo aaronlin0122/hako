@@ -18,6 +18,7 @@ export function useFilePreview(
     album,
     reading,
     isBook = false,
+    canDownload = true,
   }: {
     // Off where files are only checked, as in review: no picture or reading place is kept.
     keepPlace?: boolean;
@@ -26,6 +27,8 @@ export function useFilePreview(
     reading?: number | undefined;
     /** Whether the texts are the resource itself, a book: one left part way is offered to go on with. */
     isBook?: boolean | undefined;
+    /** Whether the viewer may save the files; without, they are only shown. */
+    canDownload?: boolean | undefined;
   } = {},
 ) {
   const images = files.filter((f) => f.preview === 'image');
@@ -110,9 +113,16 @@ export function useFilePreview(
         href={href}
         album={album}
         keepPlace={keepPlace}
+        canDownload={canDownload}
       />
-      <ImageViewer images={images} shown={image} onShow={show} href={href} />
-      <TextViewer file={text} onClose={() => setText(undefined)} href={href} keepPlace={keepPlace} />
+      <ImageViewer images={images} shown={image} onShow={show} href={href} canDownload={canDownload} />
+      <TextViewer
+        file={text}
+        onClose={() => setText(undefined)}
+        href={href}
+        keepPlace={keepPlace}
+        canDownload={canDownload}
+      />
     </>
   );
   // Where the pictures were left, read when the page draws (the viewer

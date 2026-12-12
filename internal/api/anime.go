@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/anime"
+	"github.com/aaronlin0122/hako/internal/auth"
 )
 
 // WorkCard is a work on the shelf.
@@ -164,7 +165,7 @@ type watchedInput struct {
 // requireWatcher lets through users who may watch anime.
 func (s *server) requireWatcher(ctx huma.Context, next func(huma.Context)) {
 	s.requireUser(ctx, func(ctx huma.Context) {
-		if u := currentUser(ctx.Context()); u == nil || !(u.IsAdmin() || u.CanWatchAnime) {
+		if u := currentUser(ctx.Context()); u == nil || !u.Can(auth.KindAnime, auth.AccessView) {
 			s.writeErr(ctx, errCannotWatch)
 			return
 		}

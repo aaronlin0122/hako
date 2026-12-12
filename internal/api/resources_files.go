@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/activity"
+	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
 )
@@ -83,9 +84,13 @@ func (s *server) registerResourceFiles() {
 		Middlewares: user,
 		Responses:   binaryResponse("application/zip"),
 	}, func(ctx context.Context, in *resourceIDInput) (*huma.StreamResponse, error) {
-		r, err := s.deps.Resources.Get(ctx, currentUser(ctx), in.ID)
+		u := currentUser(ctx)
+		r, err := s.deps.Resources.Get(ctx, u, in.ID)
 		if err != nil {
 			return nil, toHTTP(err)
+		}
+		if !resources.CanDownload(u, r) {
+			return nil, toHTTP(auth.ErrCannotDownload)
 		}
 		return s.zipResource(ctx, r, nil)
 	})
@@ -128,7 +133,7 @@ func (s *server) registerResourceFiles() {
 // picture scaled down for the grid, with "text" part of a text file read in
 // charset and with "traditional" the same in Traditional characters; none
 // is counted as a download. A download through a share link counts for the
-// link too (via).
+// link too (via); without one the viewer must be let download.
 func (s *server) downloadFile(ctx context.Context, r *resources.Resource, via *share.Link, fileID int64, view, charset string, part int) (*huma.StreamResponse, error) {
 	if view == "thumb" {
 		path, t, err := s.deps.Resources.Thumbnail(ctx, r, fileID)
@@ -158,6 +163,9 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, via *s
 		// no-cache: a file uploaded again under the same name keeps its id,
 		// and Last-Modified makes asking again cheap.
 		return serveFile(path, t, "private, no-cache"), nil
+	}
+	if via == nil && !resources.CanDownload(currentUser(ctx), r) {
+		return nil, toHTTP(auth.ErrCannotDownload)
 	}
 	inner := serveFile(path, "application/octet-stream", "private, no-cache")
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {

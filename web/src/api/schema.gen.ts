@@ -1998,8 +1998,6 @@ export interface components {
        * @description Devices currently logged in
        */
       activeSessions: number;
-      canUpload: boolean;
-      canWatchAnime: boolean;
       /** Format: date-time */
       createdAt: string;
       disabled: boolean;
@@ -2008,13 +2006,10 @@ export interface components {
       id: number;
       /** Format: date-time */
       lastLoginAt?: string;
+      /** @description What a friend may do; the admin may do everything whatever these say */
+      permissions: components['schemas']['Permissions'];
       /** @enum {string} */
       role: 'admin' | 'friend';
-      /**
-       * Format: int64
-       * @description 0 means no limit
-       */
-      uploadQuotaBytes: number;
       /**
        * Format: int64
        * @description What the account uploaded that counts against its quota
@@ -2389,8 +2384,10 @@ export interface components {
         | 'bangumi_unavailable'
         | 'cannot_change_admin'
         | 'cannot_disable_admin'
+        | 'cannot_download'
         | 'cannot_undo'
         | 'cannot_upload'
+        | 'cannot_use_resources'
         | 'cannot_watch_anime'
         | 'challenge_invalid'
         | 'chunk_too_big'
@@ -2773,8 +2770,19 @@ export interface components {
       token: string;
     };
     Permissions: {
+      /**
+       * @description Watch on the site; download the files too
+       * @enum {string}
+       */
+      anime: 'none' | 'view' | 'download';
       canUpload: boolean;
-      canWatchAnime: boolean;
+      /** @description Sees what is marked R18 */
+      r18: boolean;
+      /**
+       * @description Browse on the site; download the files too
+       * @enum {string}
+       */
+      resources: 'none' | 'view' | 'download';
       /**
        * Format: int64
        * @description 0 means no limit
@@ -2898,8 +2906,10 @@ export interface components {
         | 'bangumi_unavailable'
         | 'cannot_change_admin'
         | 'cannot_disable_admin'
+        | 'cannot_download'
         | 'cannot_undo'
         | 'cannot_upload'
+        | 'cannot_use_resources'
         | 'cannot_watch_anime'
         | 'challenge_invalid'
         | 'chunk_too_big'
@@ -3082,6 +3092,8 @@ export interface components {
       updatedAt: string;
     };
     ResourceDetail: {
+      /** @description The viewer may download the files, not only see them on the page */
+      canDownload: boolean;
       canEdit: boolean;
       canEditFiles: boolean;
       canShare: boolean;
@@ -3480,8 +3492,6 @@ export interface components {
       url: string;
     };
     User: {
-      canUpload: boolean;
-      canWatchAnime: boolean;
       /** Format: date-time */
       createdAt: string;
       disabled: boolean;
@@ -3490,13 +3500,10 @@ export interface components {
       id: number;
       /** Format: date-time */
       lastLoginAt?: string;
+      /** @description What a friend may do; the admin may do everything whatever these say */
+      permissions: components['schemas']['Permissions'];
       /** @enum {string} */
       role: 'admin' | 'friend';
-      /**
-       * Format: int64
-       * @description 0 means no limit
-       */
-      uploadQuotaBytes: number;
       username: string;
     };
     WatchedInputBody: {

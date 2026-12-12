@@ -131,7 +131,7 @@ func TestInvites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	perms := Permissions{CanWatchAnime: true, CanUpload: true, UploadQuotaBytes: 20 << 30}
+	perms := Permissions{Anime: AccessView, Resources: AccessDownload, R18: true, CanUpload: true, UploadQuotaBytes: 20 << 30}
 	token, inv, err := s.CreateInvite(ctx, admin.ID, "表妹", perms)
 	if err != nil {
 		t.Fatal(err)
@@ -228,7 +228,7 @@ func TestPermissionsAndPasswordReset(t *testing.T) {
 		t.Fatalf("change admin: %v", err)
 	}
 	u, err := s.SetPermissions(ctx, friend.ID, Permissions{CanUpload: true, UploadQuotaBytes: 5 << 30})
-	if err != nil || !u.CanUpload || u.CanWatchAnime || u.UploadQuotaBytes != 5<<30 {
+	if err != nil || !u.CanUpload || u.Anime != AccessNone || u.Resources != AccessNone || u.R18 || u.UploadQuotaBytes != 5<<30 {
 		t.Fatalf("SetPermissions = %+v, %v", u, err)
 	}
 

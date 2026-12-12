@@ -13,15 +13,17 @@ type FileGridProps = {
   onOpen: (f: ResourceFile) => void;
   /** The picture looking through them stopped at, if it did. */
   left?: number | undefined;
+  /** Whether a file that cannot be shown may be saved instead. */
+  canDownload: boolean;
 };
 
 /** Pictures as thumbnails, to leaf through an art book; any other file as its icon. */
-export function FileGrid({ files, href, onOpen, left }: FileGridProps) {
+export function FileGrid({ files, href, onOpen, left, canDownload }: FileGridProps) {
   return (
     <ul className="grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))]">
       {files.map((f) => (
         <li key={f.id}>
-          <Tile file={f} href={href} onOpen={onOpen} left={f.id === left} />
+          <Tile file={f} href={href} onOpen={onOpen} left={f.id === left} canDownload={canDownload} />
         </li>
       ))}
     </ul>
@@ -33,11 +35,13 @@ function Tile({
   href,
   onOpen,
   left,
+  canDownload,
 }: {
   file: ResourceFile;
   href: (f: ResourceFile) => string;
   onOpen: (f: ResourceFile) => void;
   left: boolean;
+  canDownload: boolean;
 }) {
   // A picture too large for the grid, or unreadable, falls back to its icon.
   const [broken, setBroken] = useState(false);
@@ -76,6 +80,7 @@ function Tile({
   const className =
     'group flex w-full cursor-pointer flex-col gap-1.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
   if (file.preview === 'none') {
+    if (!canDownload) return <div className={className}>{body}</div>;
     return (
       <a href={href(file)} download aria-label={m.resource_download_file({ name: file.name })} className={className}>
         {body}

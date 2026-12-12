@@ -54,6 +54,7 @@ type ResourceDetail struct {
 	CanEdit      bool           `json:"canEdit"`
 	CanEditFiles bool           `json:"canEditFiles"`
 	CanShare     bool           `json:"canShare"`
+	CanDownload  bool           `json:"canDownload" doc:"The viewer may download the files, not only see them on the page"`
 }
 
 func toResourceCard(r *resources.Resource) ResourceCard {
@@ -80,6 +81,7 @@ func toResourceDetail(u *auth.User, r *resources.Resource) ResourceDetail {
 		CanEdit:      edit,
 		CanEditFiles: edit && (r.Status == resources.Draft || (u.IsAdmin() && r.Status == resources.Published)),
 		CanShare:     resources.CanShare(u, r),
+		CanDownload:  resources.CanDownload(u, r),
 	}
 }
 

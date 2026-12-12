@@ -41,6 +41,8 @@ type FileListProps = {
   reading?: number | undefined;
   /** Whether the resource is a book, its texts what it is. */
   isBook?: boolean;
+  /** Whether the viewer may save the files; without, they are only shown. */
+  canDownload: boolean;
 };
 
 /** A text's name in a button: 「卷2/第7話.txt」 reads 「第7話」. */
@@ -57,10 +59,10 @@ const gridFrom = 4;
 /** From this many tracks the files can be played one after another. */
 const albumFrom = 2;
 
-/** Each file with its own download, which browsers can resume. */
-export function FileList({ files, href, actions, album, reading, isBook }: FileListProps) {
+/** Each file with its own download, which browsers can resume, for those who may save them. */
+export function FileList({ files, href, actions, album, reading, isBook, canDownload }: FileListProps) {
   const [filter, setFilter] = useState('');
-  const preview = useFilePreview(files, href, { album, reading, isBook });
+  const preview = useFilePreview(files, href, { album, reading, isBook, canDownload });
   const pictures = files.filter((f) => f.preview === 'image').length;
   const canGrid = pictures >= gridFrom;
   const tracks = files.filter((f) => f.preview === 'audio').length;
@@ -134,7 +136,13 @@ export function FileList({ files, href, actions, album, reading, isBook }: FileL
       ) : shown.length === 0 ? (
         <p className="text-subtle-foreground">{m.resource_files_none_match()}</p>
       ) : grid ? (
-        <FileGrid files={shown} href={href} onOpen={preview.open} left={preview.pictures.left} />
+        <FileGrid
+          files={shown}
+          href={href}
+          onOpen={preview.open}
+          left={preview.pictures.left}
+          canDownload={canDownload}
+        />
       ) : (
         <Card render={<ul />} variant="list">
           {shown.map((f) => {
@@ -159,9 +167,11 @@ export function FileList({ files, href, actions, album, reading, isBook }: FileL
                   </span>
                 )}
                 <span className="text-[13px] text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
-                <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                  {m.resource_download()}
-                </a>
+                {canDownload && (
+                  <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                    {m.resource_download()}
+                  </a>
+                )}
                 {actions?.(f)}
               </li>
             );

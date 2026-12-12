@@ -1,4 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import type { User } from '@/api/client';
+import { canUse, startPage } from '@/features/auth/guard';
 import { oneOf, searchOf, text } from '@/lib/route-params';
 import { ResourcesPage } from '@/features/resources/ResourcesPage';
 
@@ -8,6 +10,10 @@ export const Route = createFileRoute('/_app/resources/')({
     q: text,
     sort: oneOf('newest', 'popular', 'title'),
   }),
+  // Typed by hand: inferred, the context leaves useSearch below untyped.
+  beforeLoad: ({ context }: { context: { user: User } }) => {
+    if (!canUse(context.user, 'resources')) throw redirect({ to: startPage(context.user) });
+  },
   component: function Resources() {
     const { user } = Route.useRouteContext();
     const { category, q, sort } = Route.useSearch();

@@ -53,9 +53,10 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f := &fixture{shares: share.NewService(conn), jobs: jobs.New(conn), root: root,
-		admin:  &auth.User{ID: 1, Role: auth.RoleAdmin},
-		friend: &auth.User{ID: 2, Role: auth.RoleFriend, CanUpload: true, UploadQuotaBytes: 10},
-		viewer: &auth.User{ID: 3, Role: auth.RoleFriend}}
+		admin: &auth.User{ID: 1, Role: auth.RoleAdmin},
+		friend: &auth.User{ID: 2, Role: auth.RoleFriend, Permissions: auth.Permissions{
+			Resources: auth.AccessDownload, CanUpload: true, UploadQuotaBytes: 10}},
+		viewer: &auth.User{ID: 3, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessView}}}
 	f.s = NewService(conn, Options{Library: lib, Jobs: f.jobs, Shares: f.shares, CoverDir: filepath.Join(dir, "covers")})
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	f.now = &now

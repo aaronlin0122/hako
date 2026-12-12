@@ -7,7 +7,7 @@ import { Logo } from '@/components/ui/logo';
 import { Button } from '@/components/ui/button';
 import { Box, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
 import { SearchDialog, useSearchHotkey } from '@/features/search/SearchDialog';
-import { canWatchAnime } from '@/features/auth/guard';
+import { canUpload, canUse, startPage } from '@/features/auth/guard';
 import { initial } from '@/lib/text';
 import { m } from '@/paraglide/messages';
 
@@ -17,16 +17,18 @@ const navLink =
 function useShell(user: User) {
   const status = useQuery(statusQuery);
   const origin = status.data?.origin ?? 'public';
-  return { anime: canWatchAnime(user), admin: user.role === 'admin' && origin !== 'public' };
+  // A friend kept out of the resources but allowed to upload still has their uploads there.
+  const resources = canUse(user, 'resources') ? '/resources' : canUpload(user) ? '/resources/mine' : undefined;
+  return { anime: canUse(user, 'anime'), resources, admin: user.role === 'admin' && origin !== 'public' };
 }
 
 /** The top bar: the name, where to go, and the account. */
 export function AppHeader({ user }: { user: User }) {
-  const { anime, admin } = useShell(user);
+  const { anime, resources, admin } = useShell(user);
   return (
     <header className="sticky top-0 z-30 border-b border-border-soft bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-6 px-5 md:px-10">
-        <Link to={anime ? '/' : '/resources'}>
+        <Link to={startPage(user)}>
           <Logo />
         </Link>
         <nav aria-label={m.nav_main()} className="hidden flex-1 gap-1 md:flex">
@@ -35,9 +37,11 @@ export function AppHeader({ user }: { user: User }) {
               {m.nav_anime()}
             </Link>
           )}
-          <Link to="/resources" className={navLink}>
-            {m.nav_resources()}
-          </Link>
+          {resources && (
+            <Link to={resources} className={navLink}>
+              {m.nav_resources()}
+            </Link>
+          )}
           {admin && (
             <Link to="/admin" className={navLink}>
               {m.nav_admin()}
@@ -57,7 +61,7 @@ const tab =
 
 /** On a phone, the main places sit under the thumb. */
 export function MobileNav({ user }: { user: User }) {
-  const { anime, admin } = useShell(user);
+  const { anime, resources, admin } = useShell(user);
   return (
     <nav
       aria-label={m.nav_main()}
@@ -70,10 +74,12 @@ export function MobileNav({ user }: { user: User }) {
           {m.nav_anime()}
         </Link>
       )}
-      <Link to="/resources" className={tab}>
-        <Box size={22} />
-        {m.nav_resources()}
-      </Link>
+      {resources && (
+        <Link to={resources} className={tab}>
+          <Box size={22} />
+          {m.nav_resources()}
+        </Link>
+      )}
       {admin && (
         <Link to="/admin" className={tab}>
           <SlidersHorizontal size={22} />

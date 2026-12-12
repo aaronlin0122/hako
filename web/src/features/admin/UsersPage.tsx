@@ -9,6 +9,7 @@ import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { daysUntil, formatBytes, formatWhen } from '@/lib/format';
 import { initial } from '@/lib/text';
+import { permissionParts } from '@/features/auth/permissions';
 import { InviteDialog } from './InviteDialog';
 import { UserDialog } from './UserDialog';
 import { m } from '@/paraglide/messages';
@@ -35,19 +36,17 @@ export function UsersPage() {
 
 function permissionSummary(u: AdminUser): string {
   if (u.role === 'admin') return m.common_all();
-  const parts = [
-    u.canWatchAnime ? m.perm_watch() : null,
-    m.resource_download(),
-    u.canUpload ? m.new_resource_friend() : null,
-  ].filter(Boolean);
-  let text: string = parts.join(m.list_separator());
-  if (u.canUpload) {
+  const p = u.permissions;
+  const parts = permissionParts(p);
+  if (p.canUpload) parts.push(m.new_resource_friend());
+  let text = parts.length > 0 ? parts.join(m.list_separator()) : m.users_nothing();
+  if (p.canUpload) {
     const quota = {
       used: formatBytes(u.uploadedBytes),
-      size: u.uploadQuotaBytes > 0 ? formatBytes(u.uploadQuotaBytes) : m.quota_unlimited(),
+      size: p.uploadQuotaBytes > 0 ? formatBytes(p.uploadQuotaBytes) : m.quota_unlimited(),
     };
     text +=
-      u.uploadQuotaBytes > 0 && u.uploadedBytes >= u.uploadQuotaBytes
+      p.uploadQuotaBytes > 0 && u.uploadedBytes >= p.uploadQuotaBytes
         ? m.users_quota_full(quota)
         : m.users_quota(quota);
   }

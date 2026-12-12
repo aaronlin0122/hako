@@ -1,26 +1,31 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { copyText } from '@/lib/clipboard';
 import { useState } from 'react';
-import { $api, errorMessage } from '@/api/client';
+import { $api, errorMessage, type Permissions } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
-import { Pills } from '@/components/ui/pills';
-import { GB, quotaOptions } from './quota';
+import { PermissionFields } from './PermissionFields';
+import { GB } from './quota';
 import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 
 type InviteDialogProps = { open: boolean; onClose: () => void };
 
+/** A new friend may use everything on the site and download nothing. */
+const newFriend: Permissions = {
+  anime: 'view',
+  resources: 'view',
+  r18: false,
+  canUpload: false,
+  uploadQuotaBytes: 20 * GB,
+};
+
 /** Choose permissions, then show the one-time invite link. */
 export function InviteDialog({ open, onClose }: InviteDialogProps) {
   const [note, setNote] = useState('');
-  const [canWatchAnime, setCanWatchAnime] = useState(true);
-  const [canUpload, setCanUpload] = useState(false);
-  const [quota, setQuota] = useState<number>(20 * GB);
+  const [permissions, setPermissions] = useState(newFriend);
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
 
@@ -32,9 +37,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
     onClose();
     create.reset();
     setNote('');
-    setCanWatchAnime(true);
-    setCanUpload(false);
-    setQuota(20 * GB);
+    setPermissions(newFriend);
     setCopied(false);
   };
 
@@ -71,7 +74,10 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
               create.mutate({
                 body: {
                   note: note.trim(),
-                  permissions: { canWatchAnime, canUpload, uploadQuotaBytes: canUpload ? quota : 0 },
+                  permissions: {
+                    ...permissions,
+                    uploadQuotaBytes: permissions.canUpload ? permissions.uploadQuotaBytes : 0,
+                  },
                 },
               });
             }}
@@ -83,27 +89,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
               value={note}
               onValueChange={setNote}
             />
-            <fieldset className="flex flex-col gap-3">
-              <legend className="pb-3 font-medium">{m.perm_title()}</legend>
-              <Label className="cursor-pointer gap-2.5 font-normal">
-                <Checkbox checked disabled />
-                {m.perm_download()}
-              </Label>
-              <Label className="cursor-pointer gap-2.5 font-normal">
-                <Checkbox checked={canWatchAnime} onCheckedChange={setCanWatchAnime} />
-                {m.perm_watch()}
-              </Label>
-              <Label className="cursor-pointer gap-2.5 font-normal">
-                <Checkbox checked={canUpload} onCheckedChange={setCanUpload} />
-                {m.perm_upload()}
-              </Label>
-            </fieldset>
-            {canUpload && (
-              <div className="flex flex-col gap-2">
-                <span className="font-medium">{m.perm_quota()}</span>
-                <Pills label={m.perm_quota()} options={quotaOptions} value={quota} onChange={setQuota} />
-              </div>
-            )}
+            <PermissionFields value={permissions} onChange={setPermissions} />
             {create.isError && (
               <p role="alert" className="text-destructive">
                 {errorMessage(create.error)}

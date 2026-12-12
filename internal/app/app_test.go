@@ -205,7 +205,7 @@ func TestInviteFlowAndRoles(t *testing.T) {
 
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
 		"note":        "表妹",
-		"permissions": map[string]any{"canWatchAnime": true, "canUpload": false, "uploadQuotaBytes": 0},
+		"permissions": map[string]any{"anime": "view", "resources": "download", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
 	})
 	expect(t, w, http.StatusCreated)
 	var created struct {
@@ -243,7 +243,7 @@ func TestInviteFlowAndRoles(t *testing.T) {
 
 var newInvite = map[string]any{
 	"note":        "",
-	"permissions": map[string]any{"canWatchAnime": true, "canUpload": false, "uploadQuotaBytes": 0},
+	"permissions": map[string]any{"anime": "view", "resources": "download", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
 }
 
 func TestCrossSiteRequestsRefused(t *testing.T) {
@@ -284,7 +284,7 @@ func TestEveryAdminRouteChecksRoleAndOrigin(t *testing.T) {
 
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
 		"note":        "朋友",
-		"permissions": map[string]any{"canWatchAnime": true, "canUpload": true, "uploadQuotaBytes": 0},
+		"permissions": map[string]any{"anime": "view", "resources": "download", "r18": false, "canUpload": true, "uploadQuotaBytes": 0},
 	})
 	expect(t, w, http.StatusCreated)
 	var invite struct {

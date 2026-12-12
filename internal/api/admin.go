@@ -8,7 +8,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/activity"
-	"github.com/aaronlin0122/hako/internal/auth"
 )
 
 // AdminUser adds what only the admin sees to User.
@@ -142,10 +141,7 @@ func (s *server) registerAdmin() {
 		Tags:        tags,
 		Middlewares: admin,
 	}, func(ctx context.Context, in *setPermissionsInput) (*userOutput, error) {
-		p := in.Body
-		u, err := s.deps.Auth.SetPermissions(ctx, in.ID, auth.Permissions{
-			CanWatchAnime: p.CanWatchAnime, CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes,
-		})
+		u, err := s.deps.Auth.SetPermissions(ctx, in.ID, in.Body.toAuth())
 		if err != nil {
 			return nil, toHTTP(err)
 		}
@@ -200,12 +196,7 @@ func (s *server) registerAdmin() {
 		Middlewares:   admin,
 		DefaultStatus: http.StatusCreated,
 	}, func(ctx context.Context, in *createInviteInput) (*createInviteOutput, error) {
-		p := in.Body.Permissions
-		token, inv, err := s.deps.Auth.CreateInvite(ctx, currentUser(ctx).ID, in.Body.Note, auth.Permissions{
-			CanWatchAnime:    p.CanWatchAnime,
-			CanUpload:        p.CanUpload,
-			UploadQuotaBytes: p.UploadQuotaBytes,
-		})
+		token, inv, err := s.deps.Auth.CreateInvite(ctx, currentUser(ctx).ID, in.Body.Note, in.Body.Permissions.toAuth())
 		if err != nil {
 			return nil, toHTTP(err)
 		}

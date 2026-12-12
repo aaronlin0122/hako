@@ -23,6 +23,9 @@ type Wall struct {
 // sort's order, and with q those whose title, description or a file's name
 // contains it, as textfold compares them: by title or description first.
 func (s *Service) List(ctx context.Context, u *auth.User, category Category, q string, sort Sort) (*Wall, error) {
+	if !u.Can(auth.KindResources, auth.AccessView) {
+		return nil, ErrCannotUse
+	}
 	where := `WHERE r.status = 'published'`
 	var args []any
 	if category != "" {
