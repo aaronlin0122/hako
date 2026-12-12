@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import * as z from 'zod/mini';
 import { $api } from '@/api/client';
+import { idParam } from '@/lib/route-params';
 import { PlayerPage } from '@/features/anime/PlayerPage';
 import { canWatchAnime } from '@/features/auth/guard';
 
@@ -8,7 +9,7 @@ const episodeMissing = { status: 404, code: 'episode_not_found' };
 
 export const Route = createFileRoute('/_app/watch/$workId/$episodeId')({
   params: {
-    parse: (p) => ({ workId: Number(p.workId), episodeId: Number(p.episodeId) }),
+    parse: (p) => ({ workId: idParam(p.workId), episodeId: idParam(p.episodeId) }),
     stringify: (p) => ({ workId: String(p.workId), episodeId: String(p.episodeId) }),
   },
   // t: the second to start at, for a link to a moment; 0 plays from the start.

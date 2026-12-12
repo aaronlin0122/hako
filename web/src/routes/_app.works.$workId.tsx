@@ -1,10 +1,11 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { $api } from '@/api/client';
+import { idParam } from '@/lib/route-params';
 import { WorkPage } from '@/features/anime/WorkPage';
 import { canWatchAnime } from '@/features/auth/guard';
 
 export const Route = createFileRoute('/_app/works/$workId')({
-  params: { parse: (p) => ({ workId: Number(p.workId) }), stringify: (p) => ({ workId: String(p.workId) }) },
+  params: { parse: (p) => ({ workId: idParam(p.workId) }), stringify: (p) => ({ workId: String(p.workId) }) },
   beforeLoad: ({ context }) => {
     if (!canWatchAnime(context.user)) throw redirect({ to: '/' });
   },
