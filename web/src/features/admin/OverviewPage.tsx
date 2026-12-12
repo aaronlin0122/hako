@@ -129,8 +129,24 @@ function Stats() {
         to="/resources"
         label={m.overview_stat_resources()}
         value={count(c && c.software + c.book + c.music + c.other)}
+        hint={
+          resources.data &&
+          m.overview_stat_resources_hint({
+            used: formatBytes(resources.data.resources.reduce((sum, r) => sum + r.sizeBytes, 0)),
+          })
+        }
       />
-      <Stat to="/admin/users" label={m.overview_stat_users()} value={count(users.data?.length)} />
+      <Stat
+        to="/admin/users"
+        label={m.overview_stat_users()}
+        value={count(users.data?.length)}
+        hint={
+          users.data &&
+          m.overview_stat_users_hint({
+            count: users.data.filter((u) => u.activeSessions > 0).length.toLocaleString(getLocale()),
+          })
+        }
+      />
       <Stat
         to="/admin/settings"
         hash="system"
