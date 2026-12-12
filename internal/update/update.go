@@ -291,7 +291,7 @@ func (m *Manager) found(r release) {
 	m.release = r
 	m.status.TokenNeeded = false
 	m.status.Latest, m.status.URL, m.status.CheckedAt = r.Tag, r.URL, time.Now()
-	m.status.Update = newer(r.Tag, m.opts.Current) && r.asset(Asset) != "" && r.asset(checksumsAsset) != ""
+	m.status.Update = Newer(r.Tag, m.opts.Current) && r.asset(Asset) != "" && r.asset(checksumsAsset) != ""
 }
 
 // errNotShown is GitHub's answer to a request for a private repository
@@ -425,7 +425,7 @@ func (m *Manager) install(ctx context.Context, r release, token string, skip <-c
 	}
 	// Windows lets a running program be renamed, not replaced, so the old
 	// file moves aside; it is removed on the next start.
-	previous := oldName(m.opts.Exe)
+	previous := OldName(m.opts.Exe)
 	if err := os.Rename(m.opts.Exe, previous); err != nil {
 		return err
 	}
@@ -522,8 +522,8 @@ func (p progressWriter) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// oldName is where a replaced hako.exe waits to be removed.
-func oldName(exe string) string {
+// OldName is where a replaced hako.exe waits to be removed.
+func OldName(exe string) string {
 	return strings.TrimSuffix(exe, ".exe") + ".old-" + time.Now().Format("20060102150405") + ".exe"
 }
 
@@ -567,8 +567,8 @@ func parseVersion(v string) ([3]int, bool) {
 	return out, true
 }
 
-// newer reports whether version a is newer than b.
-func newer(a, b string) bool {
+// Newer reports whether version a is newer than b.
+func Newer(a, b string) bool {
 	va, ok := parseVersion(a)
 	vb, ok2 := parseVersion(b)
 	if !ok || !ok2 {

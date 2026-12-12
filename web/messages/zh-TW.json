@@ -87,6 +87,7 @@
   "setup_not_here_intro": "還沒有管理員。第一次設定只能在執行 hako 的電腦上進行。",
   "setup_open_local": "請在那台電腦打開 {url}。",
   "setup_title": "第一次設定",
+  "setup_installed": "已安裝 {version}，hako 正在背景執行",
   "setup_intro": "建立管理員帳號，選好媒體庫位置。",
   "setup_name": "你的名字",
   "setup_name_hint": "朋友看到的名字。",
@@ -923,7 +924,6 @@
   "security_locks_more": "同一個位址或帳號連錯 5 次鎖 1 分鐘，之後每次加倍（位址最多 1 小時、帳號最多 15 分鐘）。這台電腦、家中網路和 Tailscale 不會被鎖。",
   "settings_backup_more": "備份資料庫、HTTPS 憑證和加密金鑰。",
   "settings_backup_resources_more": "複製到備份資料夾的 resources。從 hako 刪掉的檔案會在 resources-removed 留 30 天。",
-  "settings_update_install_more": "直接執行 hako.exe 的話，新版本會在新視窗開啟。",
   "tmdb_more": "沒有繁中的部分用 Bangumi 的資料。海報用 TMDB 評分最高的日文版，作品頁加上背景圖。金鑰會加密保存。",
   "security_lifetime_more": "每天有用到就重新計算。",
   "common_more_info": "說明"

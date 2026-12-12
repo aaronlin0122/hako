@@ -4,8 +4,9 @@ A home media server that runs as a Windows service on one always-on PC: an anime
 
 ## Layout
 
-- `cmd/hako`: the single binary (`run`, `service install|uninstall|start|stop`, `tray`, `two-factor off`, `openapi`, `version`).
-- `internal/`: one package per concern (`auth`, `api`, `apperr`, `app`, `db`, `ffmpeg`, `library`, `netpolicy`, `winsvc`, `tray`, …). `api` is the only package that knows about HTTP shapes.
+- `cmd/hako`: the single binary, a windowed program on Windows. Double-clicked, it installs itself in Program Files as the service, updates that copy, or opens its site (`internal/setup`); `uninstall` is what Settings → Apps runs. Also `run` (the service's command; in the foreground elsewhere), `service start|stop|restart`, `tray`, `two-factor off`, `restore`, `openapi`, `version`.
+- `cmd/winres`: writes hako.exe's icon, version and manifest; the release build runs it first.
+- `internal/`: one package per concern (`auth`, `api`, `apperr`, `app`, `db`, `ffmpeg`, `library`, `netpolicy`, `setup`, `winsvc`, `tray`, …). `api` is the only package that knows about HTTP shapes.
 - `internal/db/migrations`: numbered SQL files, applied in order and never edited after they ship. A change is a new file.
 - `web/`: React front end, embedded into the binary from `web/dist`.
   - `src/routes`: TanStack Router file routes. Thin: load data, check access, render a feature page.
@@ -22,7 +23,8 @@ Backend, from the repo root:
 gofmt -l .               # must print nothing
 go vet ./... && GOOS=windows go vet ./...
 go test ./...
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o hako.exe ./cmd/hako
+go run ./cmd/winres -version v0.0.0   # icon, version, manifest for the build below
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "-H windowsgui" -o hako.exe ./cmd/hako
 ```
 
 Front end, from `web/`:
@@ -48,7 +50,7 @@ CI runs all of these, plus `staticcheck` and `deadcode -test` for both GOOS valu
 - Styles use the design tokens in `web/src/styles.css`, named as shadcn/ui names them (`background`, `foreground`, `card`, `muted`, `muted-foreground`, `border`, `primary`, `accent`, `ring`, …) plus a few of hako's own (`subtle-foreground`, `faint-foreground`, `border-soft`, `success`, `player-*`, …). `primary` is hako's accent: black in light, white in dark; `destructive` is for what failed or needs doing; `accent` is shadcn's hover and selection fill. No raw colours in components.
 - User-facing text is Traditional Chinese. Code, comments, identifiers and commit messages are English.
 - No literal UI strings in front-end code: add the message to `web/messages/zh-TW.json` (snake_case key with a feature prefix, `{name}` parameters, `common_` for text several features share) and use `m.key()` from `@/paraglide/messages`. Text with a link or other markup uses `ParaglideMessage`. Dates and numbers format with `getLocale()`. Delete a message when its last use goes.
-- The server sends no worded text. A failure a person can act on is an `apperr` error (`apperr.New(kind, "snake_code")`, parameters with `With`); the API sends its code and parameters, and the web client words it from `error_<code>` in the messages, a missing one failing the type check. Other values the client shows (seasons, track languages, skip reasons, log details) go out as codes or plain values for the client to word. Only the tray, the command line and the names of folders on disk are still worded in Go.
+- The server sends no worded text. A failure a person can act on is an `apperr` error (`apperr.New(kind, "snake_code")`, parameters with `With`); the API sends its code and parameters, and the web client words it from `error_<code>` in the messages, a missing one failing the type check. Other values the client shows (seasons, track languages, skip reasons, log details) go out as codes or plain values for the client to word. Only the tray, the installer's dialogs (`internal/setup/text_windows.go`), the command line and the names of folders on disk are still worded in Go.
 - Every API input is validated by huma's schema; the server never trusts the client's checks.
 - Admin endpoints require the admin role **and** a non-public origin (loopback, LAN or Tailscale). Keep both checks when adding one.
 - Secrets (passwords, session and invite tokens, recovery codes) are stored only as hashes. A secret the server must read back (a TOTP key) is sealed with `secret.Box`, never stored plain.

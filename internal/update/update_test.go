@@ -289,8 +289,8 @@ func TestNewer(t *testing.T) {
 		{"v1.3.0", "dev", false},
 		{"1.3.0", "v1.2.0", false},
 	} {
-		if got := newer(c.a, c.b); got != c.want {
-			t.Errorf("newer(%q, %q) = %v", c.a, c.b, got)
+		if got := Newer(c.a, c.b); got != c.want {
+			t.Errorf("Newer(%q, %q) = %v", c.a, c.b, got)
 		}
 	}
 }

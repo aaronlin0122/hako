@@ -2,7 +2,18 @@ import type { ReactNode } from 'react';
 import { Logo } from '@/components/ui/logo';
 
 /** The centred single column used by login, setup and invite pages. */
-export function AuthLayout({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
+export function AuthLayout({
+  title,
+  intro,
+  notice,
+  children,
+}: {
+  title: string;
+  intro?: ReactNode;
+  /** A line above the title, such as what just happened. */
+  notice?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <main className="relative isolate flex min-h-svh justify-center overflow-hidden px-5 pt-[10vh] pb-16">
       <div
@@ -11,6 +22,7 @@ export function AuthLayout({ title, intro, children }: { title: string; intro?: 
       />
       <div className="flex w-[400px] max-w-full flex-col gap-7 self-start rounded-3xl border border-border bg-card p-7 shadow-lift sm:p-9">
         <Logo />
+        {notice}
         <div className="flex flex-col gap-2.5">
           <h1 className="text-[26px] leading-tight font-bold tracking-tight">{title}</h1>
           {intro && <p className="text-muted-foreground">{intro}</p>}

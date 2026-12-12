@@ -8,3 +8,4 @@ web/src/routeTree.gen.ts
 *.log
 .env*
 web/src/paraglide/
+cmd/hako/rsrc_windows_amd64.syso

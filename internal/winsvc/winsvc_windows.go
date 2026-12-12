@@ -12,16 +12,11 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 )
-
-// trayRunValue is the per-user Run entry that starts the tray icon at login.
-const trayRunValue = "hako-tray"
 
 // IsService reports whether the process was started by the service manager.
 func IsService() (bool, error) { return svc.IsWindowsService() }
@@ -69,76 +64,84 @@ func (h *handler) Execute(_ []string, reqs <-chan svc.ChangeRequest, status chan
 	}
 }
 
-// Install registers hako as an automatic-start service that restarts itself
-// after a crash, passing args on every start, and adds the tray icon to the
-// installing user's login items with trayArgs.
-func Install(args, trayArgs []string) error {
-	exe, err := os.Executable()
+// Install registers exe as hako's automatic-start service, run with args,
+// that restarts itself after a crash, or points the service there already
+// at exe and args.
+func Install(exe string, args []string) error {
+	m, err := mgr.Connect()
 	if err != nil {
 		return err
 	}
-	m, err := mgr.Connect()
-	if err != nil {
-		return fmt.Errorf("connect to service manager (run as administrator): %w", err)
-	}
 	defer m.Disconnect()
 
-	if s, err := m.OpenService(Name); err == nil {
-		s.Close()
-		return fmt.Errorf("service %q already exists; uninstall it first", Name)
-	}
-	s, err := m.CreateService(Name, exe, mgr.Config{
+	cfg := mgr.Config{
 		DisplayName:      "hako",
 		Description:      "hako 本地資源網站",
 		StartType:        mgr.StartAutomatic,
 		DelayedAutoStart: true,
-	}, args...)
+	}
+	s, err := m.OpenService(Name)
+	if err == nil {
+		cfg.ServiceType = windows.SERVICE_WIN32_OWN_PROCESS
+		cfg.ErrorControl = mgr.ErrorNormal
+		cfg.BinaryPathName = windows.ComposeCommandLine(append([]string{exe}, args...))
+		err = s.UpdateConfig(cfg)
+	} else {
+		s, err = m.CreateService(Name, exe, cfg, args...)
+	}
 	if err != nil {
 		return err
 	}
 	defer s.Close()
 	restart := mgr.RecoveryAction{Type: mgr.ServiceRestart, Delay: 5 * time.Second}
-	if err := s.SetRecoveryActions([]mgr.RecoveryAction{restart, restart, restart}, uint32((24 * time.Hour).Seconds())); err != nil {
-		return err
-	}
-	if err := allowThroughFirewall(exe); err != nil {
-		return err
-	}
-
-	key, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.SET_VALUE)
-	if err != nil {
-		return err
-	}
-	defer key.Close()
-	return key.SetStringValue(trayRunValue, windows.ComposeCommandLine(append([]string{exe}, trayArgs...)))
+	return s.SetRecoveryActions([]mgr.RecoveryAction{restart, restart, restart}, uint32((24 * time.Hour).Seconds()))
 }
 
-// Uninstall stops and removes the service and the tray login item.
-func Uninstall() error {
+// Installed returns the program and arguments the service runs, and false
+// when there is no service. It needs no administrator rights.
+func Installed() (exe string, args []string, ok bool, err error) {
+	scm, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
+	if err != nil {
+		return "", nil, false, err
+	}
+	defer windows.CloseServiceHandle(scm)
+	name, _ := windows.UTF16PtrFromString(Name)
+	h, err := windows.OpenService(scm, name, windows.SERVICE_QUERY_CONFIG)
+	if err != nil {
+		if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+			return "", nil, false, nil
+		}
+		return "", nil, false, err
+	}
+	s := &mgr.Service{Name: Name, Handle: h}
+	defer s.Close()
+	cfg, err := s.Config()
+	if err != nil {
+		return "", nil, false, err
+	}
+	line, err := windows.DecomposeCommandLine(cfg.BinaryPathName)
+	if err != nil || len(line) == 0 {
+		return "", nil, false, fmt.Errorf("service command line %q: %w", cfg.BinaryPathName, err)
+	}
+	return line[0], line[1:], true, nil
+}
+
+// Remove stops and removes the service, if there is one.
+func Remove() error {
 	m, err := mgr.Connect()
 	if err != nil {
-		return fmt.Errorf("connect to service manager (run as administrator): %w", err)
+		return err
 	}
 	defer m.Disconnect()
 	s, err := m.OpenService(Name)
 	if err != nil {
-		return fmt.Errorf("service %q is not installed", Name)
+		return nil // not installed
 	}
 	defer s.Close()
-	s.Control(svc.Stop) // best effort; it may already be stopped
-	if err := s.Delete(); err != nil {
+	if err := stopAndWait(s); err != nil {
 		return err
 	}
-	removeFirewallRule()
-
-	key, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.SET_VALUE)
-	if err == nil {
-		defer key.Close()
-		if err := key.DeleteValue(trayRunValue); err != nil && !errors.Is(err, registry.ErrNotExist) {
-			return err
-		}
-	}
-	return nil
+	return s.Delete()
 }
 
 // Start asks the service manager to start the service.
@@ -209,64 +212,6 @@ func staysRunning(s *mgr.Service, d time.Duration) bool {
 	return true
 }
 
-// Relaunch waits for process pid to end, then starts exe with args in a
-// console window of its own. With rollback, it then watches the new process
-// for a while; if it ends, rollback puts the previous hako.exe back and that
-// is started instead.
-func Relaunch(pid int, exe string, args []string, rollback func() error) error {
-	if p, err := os.FindProcess(pid); err == nil {
-		// Windows can wait for any process, not only a child.
-		done := make(chan struct{})
-		go func() { _, _ = p.Wait(); close(done) }()
-		select {
-		case <-done:
-		case <-time.After(2 * time.Minute):
-			return fmt.Errorf("process %d did not end", pid)
-		}
-	}
-	proc, err := startInConsole(exe, args)
-	if err != nil {
-		return err
-	}
-	defer windows.CloseHandle(proc)
-	if rollback == nil {
-		return nil
-	}
-	if ev, err := windows.WaitForSingleObject(proc, uint32((30 * time.Second).Milliseconds())); err != nil || ev == uint32(windows.WAIT_TIMEOUT) {
-		return err
-	}
-	if err := rollback(); err != nil {
-		return err
-	}
-	proc, err = startInConsole(exe, args)
-	if err == nil {
-		windows.CloseHandle(proc)
-	}
-	return err
-}
-
-// startInConsole starts exe with args in a new console window and returns
-// its process handle. It calls CreateProcess itself because os/exec always
-// hands the child standard handles, NUL where none are given, and a
-// process writing to NUL leaves its new console blank.
-func startInConsole(exe string, args []string) (windows.Handle, error) {
-	name, err := windows.UTF16PtrFromString(exe)
-	if err != nil {
-		return 0, err
-	}
-	line, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{exe}, args...)))
-	if err != nil {
-		return 0, err
-	}
-	si := windows.StartupInfo{Cb: uint32(unsafe.Sizeof(windows.StartupInfo{}))}
-	var pi windows.ProcessInformation
-	if err := windows.CreateProcess(name, line, nil, nil, false, windows.CREATE_NEW_CONSOLE, nil, nil, &si, &pi); err != nil {
-		return 0, err
-	}
-	windows.CloseHandle(pi.Thread)
-	return pi.Process, nil
-}
-
 // Detach starts exe with args as a process of its own, which keeps running
 // when the service that started it stops.
 func Detach(exe string, args ...string) error {
@@ -281,7 +226,7 @@ func Detach(exe string, args ...string) error {
 	return cmd.Process.Release()
 }
 
-// Stop asks the service manager to stop the service.
+// Stop stops the service, if there is one, and waits until it has.
 func Stop() error {
 	m, err := mgr.Connect()
 	if err != nil {
@@ -290,26 +235,25 @@ func Stop() error {
 	defer m.Disconnect()
 	s, err := m.OpenService(Name)
 	if err != nil {
-		return err
+		return nil // not installed
 	}
 	defer s.Close()
-	_, err = s.Control(svc.Stop)
-	return err
+	return stopAndWait(s)
 }
 
 const firewallRule = "hako"
 
-// allowThroughFirewall lets Windows Firewall pass incoming TCP connections
+// AllowThroughFirewall lets Windows Firewall pass incoming TCP connections
 // to hako: the home network and Tailscale on the web port, and the internet
 // on 443 once the router forwards it.
-func allowThroughFirewall(exe string) error {
-	removeFirewallRule()
+func AllowThroughFirewall(exe string) error {
+	RemoveFirewallRule()
 	return netsh(`advfirewall firewall add rule name="` + firewallRule + `" dir=in action=allow protocol=TCP ` +
 		`profile=any enable=yes program="` + exe + `"`)
 }
 
-// removeFirewallRule deletes the rule, if it is there.
-func removeFirewallRule() {
+// RemoveFirewallRule deletes the rule, if it is there.
+func RemoveFirewallRule() {
 	_ = netsh(`advfirewall firewall delete rule name="` + firewallRule + `"`)
 }
 
@@ -318,7 +262,8 @@ func netsh(args string) error {
 	cmd := exec.Command(path)
 	// netsh wants quotes around values only, so the command line is written
 	// out rather than escaped argument by argument.
-	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `"` + path + `" ` + args, HideWindow: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `"` + path + `" ` + args, HideWindow: true,
+		CreationFlags: windows.CREATE_NO_WINDOW}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("netsh %s: %w: %s", args, err, strings.TrimSpace(string(out)))
 	}

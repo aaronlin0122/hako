@@ -6,13 +6,14 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
-	"image"
+
 	"image/color"
 	"image/png"
 	"net/http"
 	"time"
 
 	"fyne.io/systray"
+	"github.com/aaronlin0122/hako/internal/brand"
 	"golang.org/x/sys/windows"
 )
 
@@ -23,7 +24,7 @@ func Run(baseURL string) error {
 }
 
 func onReady(baseURL string) {
-	running, stopped := icon(color.RGBA{0x2F, 0x2E, 0x2B, 0xFF}), icon(color.RGBA{0xB4, 0x53, 0x2A, 0xFF})
+	running, stopped := icon(brand.Ink), icon(brand.Stopped)
 	systray.SetIcon(stopped)
 	systray.SetTooltip("hako")
 
@@ -90,45 +91,11 @@ func openBrowser(url string) {
 	windows.ShellExecute(0, verb, target, nil, nil, windows.SW_SHOWNORMAL)
 }
 
-// icon draws a 32×32 rounded square in c and wraps it as an .ico file (ICO
-// files may hold a PNG since Windows Vista).
+// icon wraps hako's mark, 32×32 in c, as an .ico file (ICO files may hold
+// a PNG since Windows Vista).
 func icon(c color.RGBA) []byte {
-	const size, radius = 32, 7
-	img := image.NewRGBA(image.Rect(0, 0, size, size))
-	inCorner := func(x, y, cx, cy int) bool {
-		dx, dy := x-cx, y-cy
-		return dx*dx+dy*dy > radius*radius
-	}
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			switch {
-			case x < radius && y < radius && inCorner(x, y, radius, radius),
-				x >= size-radius && y < radius && inCorner(x, y, size-radius-1, radius),
-				x < radius && y >= size-radius && inCorner(x, y, radius, size-radius-1),
-				x >= size-radius && y >= size-radius && inCorner(x, y, size-radius-1, size-radius-1):
-				continue
-			}
-			img.Set(x, y, c)
-		}
-	}
-	// A white "h": a stem and an arch.
-	white := color.RGBA{0xFF, 0xFF, 0xFF, 0xFF}
-	for y := 8; y < 25; y++ {
-		for x := 10; x < 13; x++ {
-			img.Set(x, y, white)
-		}
-	}
-	for y := 15; y < 18; y++ {
-		for x := 13; x < 21; x++ {
-			img.Set(x, y, white)
-		}
-	}
-	for y := 17; y < 25; y++ {
-		for x := 19; x < 22; x++ {
-			img.Set(x, y, white)
-		}
-	}
-
+	const size = 32
+	img := brand.Mark(size, c)
 	var pngBuf bytes.Buffer
 	png.Encode(&pngBuf, img)
 	var ico bytes.Buffer

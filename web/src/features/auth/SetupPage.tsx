@@ -1,6 +1,7 @@
 import { useForm } from '@tanstack/react-form';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { z } from 'zod';
 import { $api, errorMessage } from '@/api/client';
@@ -25,6 +26,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
   const navigate = useNavigate();
   const [submitError, setSubmitError] = useState<string>();
   const setup = $api.useMutation('post', '/setup');
+  const { data: status } = useQuery(statusQuery);
 
   const form = useForm({
     defaultValues: { username: '', displayName: '', password: '', libraryRoot: 'D:\\Library' },
@@ -53,7 +55,19 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
   }
 
   return (
-    <AuthLayout title={m.setup_title()} intro={m.setup_intro()}>
+    <AuthLayout
+      title={m.setup_title()}
+      intro={m.setup_intro()}
+      notice={
+        // A release build was just installed: hako.exe opens this page last.
+        status?.version.startsWith('v') && (
+          <p className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-[13px] text-success">
+            <Check size={15} aria-hidden />
+            {m.setup_installed({ version: status.version })}
+          </p>
+        )
+      }
+    >
       <form
         noValidate
         className="flex flex-col gap-4"

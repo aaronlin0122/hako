@@ -48,7 +48,9 @@ jobs:
           test ! -s deadcode.txt
       - name: windows build
         if: matrix.goos == 'windows'
-        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o /dev/null ./cmd/hako
+        run: |
+          go run ./cmd/winres -version v0.0.0
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "-H windowsgui" -o /dev/null ./cmd/hako
 
   # The slowest packages get a job of their own; "rest" is everything else,
   # so a new package is never left out.

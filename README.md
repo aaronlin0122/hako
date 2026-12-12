@@ -4,20 +4,15 @@
 
 ## 安裝（Windows）
 
-1. 從 Releases 下載 `hako.exe`，放到固定的位置，例如 `C:\Program Files\hako\`。
-2. 用系統管理員身分開啟終端機，執行：
+1. 從 Releases 下載 `hako.exe`，雙擊它。
+2. 按「安裝」，Windows 問是否允許變更時按「是」。
 
-   ```
-   hako.exe service install
-   hako.exe service start
-   ```
+   hako 會裝到 `C:\Program Files\hako`，以 Windows 服務執行：開機自動啟動，當掉會自己重開。右下角會出現 hako 圖示，開始選單也搜得到 hako。
+3. 裝好後按「開啟 hako」，在瀏覽器建立管理員帳號並選好媒體庫的位置。下載的 `hako.exe` 可以刪掉。
 
-   hako 會以 Windows 服務執行，開機自動啟動，當掉會自己重開。登入後右下角會出現 hako 圖示。
-3. 在這台電腦打開 <http://localhost:8080>，建立管理員帳號並選好媒體庫的位置。
+之後 hako 會在後台的「設定 → 系統」自己更新。資料（資料庫、紀錄檔）放在 `%ProgramData%\hako`。
 
-資料（資料庫、紀錄檔）放在 `%ProgramData%\hako`。可以用環境變數 `HAKO_DATA` 和 `HAKO_ADDR` 改位置和連接埠。
-
-移除：`hako.exe service stop`，再 `hako.exe service uninstall`。
+移除：「設定 → 應用程式 → 已安裝的應用程式」找到 hako，按「解除安裝」。資料預設保留，要一起刪就勾選；媒體庫裡的檔案不會被刪。
 
 ## 開發
 

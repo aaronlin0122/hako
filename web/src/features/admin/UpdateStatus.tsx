@@ -1,5 +1,4 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { InfoTip } from '@/components/ui/info-tip';
 import { useEffect, useState } from 'react';
 import { pageVersion } from '@/api/queries';
 import { $api, errorMessage, failureMessage, type UpdateInfo } from '@/api/client';
@@ -112,7 +111,6 @@ export function UpdateStatus() {
           </Button>
           <p className="text-[13px] text-subtle-foreground">
             {u.active > 0 ? m.settings_update_install_hint_busy({ count: u.active }) : m.settings_update_install_hint()}
-            <InfoTip>{m.settings_update_install_more()}</InfoTip>
           </p>
         </>
       )}

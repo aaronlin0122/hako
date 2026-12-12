@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"syscall"
 
 	"github.com/aaronlin0122/hako/internal/api"
@@ -20,6 +21,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/config"
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/setup"
 	"github.com/aaronlin0122/hako/internal/tray"
 	"github.com/aaronlin0122/hako/internal/update"
 	"github.com/aaronlin0122/hako/internal/winsvc"
@@ -30,20 +32,20 @@ var version = "dev"
 
 const usage = `hako %s
 
+在 Windows 上，雙擊 hako.exe 就會安裝（或更新、打開）hako；移除請到「設定 → 應用程式」。
+
 用法：
-  hako [run] [--data 資料夾] [--addr 位址] [--https-addr 位址]
-                                              在前景執行網站
-  hako service install [--data …] [--addr …] [--https-addr …]
-                                              安裝成 Windows 服務（需系統管理員）
-  hako service uninstall|start|stop|restart   管理 Windows 服務
-  hako tray [--addr …]                        顯示系統匣圖示
+  hako service start|stop|restart             啟動、停止或重新啟動 hako 服務（需系統管理員）
   hako two-factor off 帳號 [--data …]         關掉這個帳號的兩步驟驗證（手機和復原碼都不見時）
-  hako restore 備份資料夾 [--data …]          把資料庫換回這份備份（先停掉 hako；換下的檔案會留著）
+  hako restore 備份資料夾 [--data …]          把資料庫換回這份備份（先停掉 hako 服務）
   hako openapi                                輸出 API 的 OpenAPI 文件
   hako version                                顯示版本
+  hako run [--data 資料夾] [--addr 位址] [--https-addr 位址]
+                                              執行網站（Windows 上由服務執行；開發時在前景執行）
 `
 
 func main() {
+	attachConsole()
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "hako:", err)
 		os.Exit(1)
@@ -51,11 +53,24 @@ func main() {
 }
 
 func run(args []string) error {
+	if len(args) == 0 && runtime.GOOS == "windows" {
+		return setup.Launch(version, config.Default())
+	}
 	cmd := "run"
 	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
 		cmd, args = args[0], args[1:]
 	}
 	switch cmd {
+	case "install":
+		cfg, err := parseConfig("install", args)
+		if err != nil {
+			return err
+		}
+		return setup.Install(version, cfg)
+	case "uninstall":
+		return setup.Uninstall(config.Default())
+	case "remove":
+		return removeCmd(args)
 	case "run":
 		cfg, err := parseConfig("run", args)
 		if err != nil {
@@ -74,8 +89,6 @@ func run(args []string) error {
 		return twoFactorCmd(args)
 	case "restore":
 		return restoreCmd(args)
-	case "relaunch":
-		return relaunchCmd(args)
 	case "openapi":
 		return printOpenAPI()
 	case "version":
@@ -107,8 +120,8 @@ func parseConfig(name string, args []string) (config.Config, error) {
 	return cfg, nil
 }
 
-// serve runs the site under the service manager when started by it, and in
-// the foreground until Ctrl+C otherwise.
+// serve runs the site: on Windows only as the service, elsewhere in the
+// foreground until Ctrl+C.
 func serve(cfg config.Config) error {
 	isService, err := winsvc.IsService()
 	if err != nil {
@@ -118,6 +131,9 @@ func serve(cfg config.Config) error {
 	if isService {
 		return winsvc.Run(runApp)
 	}
+	if runtime.GOOS == "windows" {
+		return errors.New("hako 在 Windows 上只以服務執行：雙擊 hako.exe 安裝")
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return runApp(ctx)
@@ -125,27 +141,9 @@ func serve(cfg config.Config) error {
 
 func serviceCmd(args []string) error {
 	if len(args) == 0 {
-		return errors.New("service needs one of: install, uninstall, start, stop, restart")
+		return errors.New("service needs one of: start, stop, restart")
 	}
 	switch args[0] {
-	case "install":
-		cfg, err := parseConfig("service install", args[1:])
-		if err != nil {
-			return err
-		}
-		if err := winsvc.Install(
-			[]string{"run", "--data", cfg.DataDir, "--addr", cfg.Addr, "--https-addr", cfg.HTTPSAddr},
-			[]string{"tray", "--addr", cfg.Addr},
-		); err != nil {
-			return err
-		}
-		if err := winsvc.Start(); err != nil {
-			return err
-		}
-		fmt.Printf("已安裝並啟動 hako 服務。請在這台電腦打開 %s 完成第一次設定。\n", tray.LocalURL(cfg.Addr))
-		return nil
-	case "uninstall":
-		return winsvc.Uninstall()
 	case "start":
 		return winsvc.Start()
 	case "stop":
@@ -173,21 +171,16 @@ func restartCmd(args []string) error {
 	return winsvc.Restart(rollbackTo(exe, *previous))
 }
 
-// relaunchCmd is how an update restarts a hako that runs in a console:
-// the old process starts it from the new hako.exe and exits, and it starts
-// hako again with the old process's arguments once that one has ended.
-func relaunchCmd(args []string) error {
-	fs := flag.NewFlagSet("relaunch", flag.ContinueOnError)
-	previous := fs.String("previous", "", "更新前的 hako.exe；新版本啟動不了時換回它")
-	pid := fs.Int("pid", 0, "要等它結束的舊 hako")
+// removeCmd is the administrator part of uninstalling (see setup.Remove).
+func removeCmd(args []string) error {
+	fs := flag.NewFlagSet("remove", flag.ContinueOnError)
+	wait := fs.Int("wait", 0, "要等它結束的解除安裝程式")
+	purge := fs.Bool("purge", false, "連資料一起刪")
+	data := fs.String("data", config.Default().DataDir, "hako 的資料夾")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	return winsvc.Relaunch(*pid, exe, fs.Args(), rollbackTo(exe, *previous))
+	return setup.Remove(*wait, *purge, *data)
 }
 
 // rollbackTo puts previous back in exe's place, moving exe aside where the
@@ -250,7 +243,7 @@ func restoreCmd(args []string) error {
 	}
 	r, err := backup.ApplyPending(cfg.DataDir, cfg.CertDir())
 	if err != nil {
-		return fmt.Errorf("沒有還原（hako 還在執行嗎？請先停掉服務或關掉視窗）：%w", err)
+		return fmt.Errorf("沒有還原（hako 還在執行嗎？請先用 hako service stop 停掉服務）：%w", err)
 	}
 	fmt.Printf("已還原 %s。換下來的檔案留在 %s。\n", r.Name, r.Aside)
 	return nil

@@ -1,0 +1,486 @@
+//go:build windows
+
+package setup
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/windows"
+
+	"github.com/aaronlin0122/hako/internal/config"
+	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/update"
+	"github.com/aaronlin0122/hako/internal/winsvc"
+)
+
+// Button IDs.
+const (
+	idInstall = 100 + iota
+	idCancel
+	idOpen
+	idCloseButton
+	idKillOld
+	idOtherPort
+	idUninstall
+)
+
+// installDir is where hako lives: always here, never anywhere else.
+func installDir() (string, error) {
+	pf, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(pf, "hako"), nil
+}
+
+// Launch is what a double-click on hako.exe does. hako runs only as the
+// service from Program Files, so a hako.exe anywhere else installs itself,
+// updates the installed one, or opens the installed one's site.
+func Launch(version string, cfg config.Config) error {
+	self, err := os.Executable()
+	if err != nil {
+		fail(textLaunchFailed, err)
+		return err
+	}
+	exe, args, installed, err := winsvc.Installed()
+	if err != nil {
+		fail(textLaunchFailed, err)
+		return err
+	}
+	if !installed {
+		return firstInstall(self, version, cfg)
+	}
+	cfg = fromArgs(args, cfg)
+	port := portOf(cfg.Addr)
+	current := installedVersion()
+	switch {
+	case samePath(self, exe), version == current:
+		openBrowser(localURL(port))
+		return nil
+	case update.Newer(current, version):
+		if ask(dialog{instruction: fmt.Sprintf(textNewerInstalled, current), content: fmt.Sprintf(textNewerInstalledBody, version),
+			buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
+			openBrowser(localURL(port))
+		}
+		return nil
+	}
+	if ask(dialog{instruction: fmt.Sprintf(textUpdateAsk, version), content: fmt.Sprintf(textUpdateBody, orUnknown(current)),
+		buttons: []button{{idInstall, textUpdate}, {idCancel, textCancel}}, shield: idInstall, cancel: idCancel}) != idInstall {
+		return nil
+	}
+	if !runInstall(self, cfg) {
+		return nil
+	}
+	finish(exe, cfg)
+	if ask(dialog{instruction: fmt.Sprintf(textUpdated, version), content: textDeleteDownload,
+		buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
+		openBrowser(localURL(port))
+	}
+	return nil
+}
+
+// firstInstall asks, frees the web port if it must, and installs.
+func firstInstall(self, version string, cfg config.Config) error {
+	dir, err := installDir()
+	if err != nil {
+		fail(textLaunchFailed, err)
+		return err
+	}
+	port := portOf(cfg.Addr)
+	if !portFree(port) {
+		var ok bool
+		if port, ok = freePort(port); !ok {
+			return nil
+		}
+		cfg.Addr = ":" + strconv.Itoa(port)
+	}
+	if ask(dialog{
+		instruction: fmt.Sprintf(textInstallAsk, version),
+		content:     fmt.Sprintf(textInstallBody, dir),
+		details:     fmt.Sprintf(textInstallDetails, cfg.DataDir, localURL(port)),
+		buttons:     []button{{idInstall, textInstall}, {idCancel, textCancel}},
+		shield:      idInstall, cancel: idCancel,
+	}) != idInstall {
+		return nil
+	}
+	if !runInstall(self, cfg) {
+		return nil
+	}
+	exe := filepath.Join(dir, "hako.exe")
+	finish(exe, cfg)
+	if ask(dialog{instruction: textInstalled, content: textInstalledBody + "\n\n" + textDeleteDownload,
+		buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
+		openBrowser(localURL(port))
+	}
+	return nil
+}
+
+// freePort deals with another program on the web port: an old hako run by
+// hand is closed, anything else makes hako use the next free port. It
+// returns the port to use, false if the person cancelled.
+func freePort(port int) (int, bool) {
+	pid, found := portOwner(port)
+	if _, isHako := hakoAt(port); isHako && found {
+		if ask(dialog{icon: iconWarning, instruction: textOldRunning,
+			content: fmt.Sprintf(textOldRunningBody, port, processImage(pid)),
+			buttons: []button{{idKillOld, textKillOld}, {idCancel, textCancel}}, cancel: idCancel}) != idKillOld {
+			return 0, false
+		}
+		if err := kill(pid); err != nil || !waitFree(port) {
+			tell(iconError, textOldNotClosed, textOldNotClosedBody)
+			return 0, false
+		}
+		return port, true
+	}
+	name := textAnotherProgram
+	if img := processImage(pid); img != "" {
+		name = filepath.Base(img)
+	}
+	other := port + 1
+	for !portFree(other) {
+		other++
+	}
+	if ask(dialog{icon: iconWarning, instruction: fmt.Sprintf(textPortTaken, port),
+		content: fmt.Sprintf(textPortTakenBody, name, port, other),
+		buttons: []button{{idOtherPort, fmt.Sprintf(textUsePort, other)}, {idCancel, textCancel}}, cancel: idCancel}) != idOtherPort {
+		return 0, false
+	}
+	return other, true
+}
+
+func waitFree(port int) bool {
+	for range 20 {
+		if portFree(port) {
+			return true
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return false
+}
+
+// runInstall runs the administrator part as `hako install` and reports
+// whether it worked; it shows its own progress and errors.
+func runInstall(self string, cfg config.Config) bool {
+	code, err := runElevated(self, "install", "--data", cfg.DataDir, "--addr", cfg.Addr, "--https-addr", cfg.HTTPSAddr)
+	if errors.Is(err, errCancelled) {
+		return false
+	}
+	if err != nil {
+		fail(textInstallFailed, err)
+		return false
+	}
+	return code == 0
+}
+
+// finish adds what belongs to the person installing, which the
+// administrator part cannot reach: the tray icon at login, now too, and
+// the Start menu entry.
+func finish(exe string, cfg config.Config) {
+	trayArgs := []string{"tray", "--addr", cfg.Addr}
+	if err := addUserItems(exe, trayArgs); err != nil {
+		fail(textUserItemsFailed, err)
+	}
+	// An older tray icon goes; it may run a file an update moved aside.
+	for _, pid := range processesIn(filepath.Dir(exe)) {
+		_ = kill(pid)
+	}
+	_ = startDetached(exe, trayArgs...)
+}
+
+// Install is the administrator part of installing or updating: it puts
+// this hako.exe in Program Files, registers the service, opens the
+// firewall and starts hako, showing each step. If an updated hako does not
+// start, the one it replaced is put back.
+func Install(version string, cfg config.Config) error {
+	self, err := os.Executable()
+	if err != nil {
+		fail(textInstallFailed, err)
+		return err
+	}
+	dir, err := installDir()
+	if err != nil {
+		fail(textInstallFailed, err)
+		return err
+	}
+	exe := filepath.Join(dir, "hako.exe")
+	instruction := textInstalling
+	if _, _, ok, _ := winsvc.Installed(); ok {
+		instruction = textUpdating
+	}
+	err = steps(instruction, []string{textStepCopy, textStepService, textStepFirewall, textStepStart}, func(next func()) error {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		if err := winsvc.Stop(); err != nil {
+			return err
+		}
+		// A running file can be renamed, not replaced: the tray icon may
+		// run this one. It goes on the service's next start.
+		previous := ""
+		if !samePath(self, exe) {
+			if _, err := os.Stat(exe); err == nil {
+				previous = update.OldName(exe)
+				if err := os.Rename(exe, previous); err != nil {
+					return err
+				}
+			}
+			if err := copyFile(self, exe); err != nil {
+				if previous != "" {
+					_ = os.Rename(previous, exe)
+				}
+				return err
+			}
+		}
+		next()
+		if err := winsvc.Install(exe, []string{"run", "--data", cfg.DataDir, "--addr", cfg.Addr, "--https-addr", cfg.HTTPSAddr}); err != nil {
+			return err
+		}
+		if err := writeUninstallEntry(exe, version); err != nil {
+			return err
+		}
+		next()
+		if err := winsvc.AllowThroughFirewall(exe); err != nil {
+			return err
+		}
+		next()
+		if err := startAndWait(cfg, version); err != nil {
+			if previous == "" {
+				return err
+			}
+			_ = winsvc.Stop()
+			if rerr := errors.Join(os.Rename(exe, update.FailedName(exe)), os.Rename(previous, exe)); rerr != nil {
+				return errors.Join(err, rerr)
+			}
+			_ = winsvc.Start()
+			return fmt.Errorf("%s：%w", textRolledBack, err)
+		}
+		return nil
+	})
+	if err != nil {
+		fail(textInstallFailed, err)
+	}
+	return err
+}
+
+// startAndWait starts the service and waits for this version to answer.
+func startAndWait(cfg config.Config, version string) error {
+	if err := winsvc.Start(); err != nil {
+		return err
+	}
+	port := portOf(cfg.Addr)
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+		if v, ok := hakoAt(port); ok && v == version {
+			return nil
+		}
+	}
+	return fmt.Errorf(textNoAnswer, cfg.LogDir())
+}
+
+// Uninstall is what Settings → Apps runs: it asks, then hands over to a
+// copy of hako.exe outside Program Files, run as administrator, which
+// removes everything, this file included.
+func Uninstall(cfg config.Config) error {
+	if _, args, ok, err := winsvc.Installed(); err == nil && ok {
+		cfg = fromArgs(args, cfg)
+	}
+	pressed, purge, err := show(dialog{
+		icon:        iconWarning,
+		instruction: textUninstallAsk,
+		content:     textUninstallBody,
+		check:       fmt.Sprintf(textPurgeCheck, cfg.DataDir),
+		buttons:     []button{{idUninstall, textUninstall}, {idCancel, textCancel}},
+		shield:      idUninstall, cancel: idCancel,
+	})
+	if err != nil || pressed != idUninstall {
+		return err
+	}
+	self, err := os.Executable()
+	if err != nil {
+		fail(textUninstallFailed, err)
+		return err
+	}
+	tmp, err := os.MkdirTemp("", "hako-uninstall-")
+	if err != nil {
+		fail(textUninstallFailed, err)
+		return err
+	}
+	tmpExe := filepath.Join(tmp, "hako.exe")
+	if err := copyFile(self, tmpExe); err != nil {
+		fail(textUninstallFailed, err)
+		return err
+	}
+	args := []string{"remove", "--wait", strconv.Itoa(os.Getpid()), "--data", cfg.DataDir}
+	if purge {
+		args = append(args, "--purge")
+	}
+	proc, err := elevated(tmpExe, args...)
+	if err != nil {
+		os.RemoveAll(tmp)
+		if errors.Is(err, errCancelled) {
+			return nil
+		}
+		fail(textUninstallFailed, err)
+		return err
+	}
+	windows.CloseHandle(proc)
+	return nil
+}
+
+// Remove is the administrator part of uninstalling, run from a copy of
+// hako.exe outside Program Files once the uninstaller has ended. With
+// purge it removes hako's data too, never the library.
+func Remove(waitPID int, purge bool, dataDir string) error {
+	waitExit(waitPID, 30*time.Second)
+	self, _ := os.Executable()
+	defer func() {
+		deleteOnReboot(self)
+		deleteOnReboot(filepath.Dir(self))
+	}()
+	dir, err := installDir()
+	if err != nil {
+		fail(textUninstallFailed, err)
+		return err
+	}
+	names := []string{textStepRemoveService, textStepRemoveItems, textStepRemoveFiles}
+	if purge {
+		names = append(names, textStepRemoveData)
+	}
+	var kept string
+	err = steps(textUninstalling, names, func(next func()) error {
+		if err := winsvc.Remove(); err != nil {
+			return err
+		}
+		next()
+		winsvc.RemoveFirewallRule()
+		for _, pid := range processesIn(dir) {
+			_ = kill(pid)
+		}
+		removeUserItems()
+		if err := deleteKey(); err != nil {
+			return err
+		}
+		next()
+		var err error
+		for range 10 { // files a killed process held can take a moment to free
+			if err = os.RemoveAll(dir); err == nil {
+				break
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+		if err != nil {
+			return err
+		}
+		if !purge {
+			return nil
+		}
+		next()
+		if reason := unsafeToPurge(dataDir); reason != "" {
+			kept = reason
+			return nil
+		}
+		return os.RemoveAll(dataDir)
+	})
+	if err != nil {
+		fail(textUninstallFailed, err)
+		return err
+	}
+	switch {
+	case !purge:
+		tell(iconHako, textUninstalled, fmt.Sprintf(textDataKept, dataDir))
+	case kept != "":
+		tell(iconWarning, textUninstalled, kept)
+	default:
+		tell(iconHako, textUninstalled, textDataRemoved)
+	}
+	return nil
+}
+
+// unsafeToPurge says why dataDir is not removed whole, "" when it can be:
+// it must be hako's own data folder, and the library must not be in it.
+func unsafeToPurge(dataDir string) string {
+	if !filepath.IsAbs(dataDir) || filepath.Dir(dataDir) == dataDir {
+		return fmt.Sprintf(textPurgeSkipped, dataDir)
+	}
+	dbPath := filepath.Join(dataDir, "hako.db")
+	if _, err := os.Stat(dbPath); err != nil {
+		if errors.Is(err, os.ErrNotExist) && !strings.EqualFold(filepath.Base(dataDir), "hako") {
+			return fmt.Sprintf(textPurgeSkipped, dataDir)
+		}
+		return ""
+	}
+	conn, err := db.Open(dbPath)
+	if err != nil {
+		return fmt.Sprintf(textPurgeSkipped, dataDir)
+	}
+	defer conn.Close()
+	var root string
+	err = conn.QueryRowContext(context.Background(), `SELECT value FROM settings WHERE key = 'library_root'`).Scan(&root)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Sprintf(textPurgeSkipped, dataDir)
+	}
+	if root != "" {
+		if rel, err := filepath.Rel(dataDir, root); err == nil && !strings.HasPrefix(rel, "..") {
+			return fmt.Sprintf(textPurgeLibrary, dataDir)
+		}
+	}
+	return ""
+}
+
+// NoteVersion keeps the Installed apps entry's version and size current
+// after hako updates itself; the service calls it as it starts.
+func NoteVersion(version string) {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	key, err := openKey()
+	if err != nil {
+		return // installed some other way
+	}
+	defer key.Close()
+	_ = noteVersion(key, filepath.Dir(exe), version)
+}
+
+// fromArgs reads the service's settings out of its command line.
+func fromArgs(args []string, cfg config.Config) config.Config {
+	for i := 0; i+1 < len(args); i++ {
+		switch args[i] {
+		case "--data":
+			cfg.DataDir = args[i+1]
+		case "--addr":
+			cfg.Addr = args[i+1]
+		case "--https-addr":
+			cfg.HTTPSAddr = args[i+1]
+		}
+	}
+	return cfg
+}
+
+// portOf is the port in a listen address such as ":8080".
+func portOf(addr string) int {
+	_, p, err := net.SplitHostPort(addr)
+	if err != nil {
+		return 8080
+	}
+	n, err := strconv.Atoi(p)
+	if err != nil {
+		return 8080
+	}
+	return n
+}
+
+func orUnknown(v string) string {
+	if v == "" {
+		return textUnknownVersion
+	}
+	return v
+}

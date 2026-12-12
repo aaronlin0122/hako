@@ -64,9 +64,12 @@ jobs:
         if: steps.version.outputs.tag
         env:
           TAG: ${{ steps.version.outputs.tag }}
+        # A windowed program (-H windowsgui), with its icon, version and
+        # manifest from cmd/winres.
         run: |
+          go run ./cmd/winres -version "$TAG"
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
-            -ldflags "-s -w -X main.version=${TAG}" -o hako.exe ./cmd/hako
+            -ldflags "-s -w -H windowsgui -X main.version=${TAG}" -o hako.exe ./cmd/hako
       - name: checksums
         if: steps.version.outputs.tag
         run: sha256sum hako.exe > checksums.txt
@@ -86,7 +89,7 @@ jobs:
             echo
           } > notes.md
           cat >> notes.md <<EOF
-          hako downloads ffmpeg.exe and ffprobe.exe next to hako.exe by itself on first start (GPL builds from https://github.com/BtbN/FFmpeg-Builds), and offers newer builds in 設定 → 系統. Running as the Windows service, hako 0.7.0 and later also install their own updates from there, with one click.
+          下載 hako.exe 後雙擊，就會安裝到 C:\Program Files\hako 並以 Windows 服務執行；已經裝好的 hako 會在 設定 → 系統 自己更新。hako 第一次啟動時會自己下載 ffmpeg.exe 和 ffprobe.exe（GPL 版本，來自 https://github.com/BtbN/FFmpeg-Builds）。
           EOF
           gh release create "$TAG" --target "$SHA" hako.exe checksums.txt \
             --notes-file notes.md --generate-notes
