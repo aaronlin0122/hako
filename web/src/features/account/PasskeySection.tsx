@@ -49,6 +49,7 @@ export function PasskeySection() {
                 size="sm"
                 variant="outline"
                 disabled={remove.isPending && remove.variables.params.path.id === p.id}
+                aria-label={m.common_action_for({ action: m.passkey_remove(), name: p.name })}
                 onClick={() => remove.mutate({ params: { path: { id: p.id } } })}
               >
                 {m.passkey_remove()}

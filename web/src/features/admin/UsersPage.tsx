@@ -122,7 +122,12 @@ function UserTable() {
               </TableCell>
               <TableCell className="py-3.5 text-right max-md:col-start-2 max-md:row-start-1">
                 {u.role === 'friend' && (
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={m.common_action_for({ action: m.common_edit(), name: u.displayName })}
+                    onClick={() => setEditing(u)}
+                  >
                     {m.common_edit()}
                   </Button>
                 )}
@@ -131,6 +136,10 @@ function UserTable() {
                     size="sm"
                     variant={u.disabled ? 'outline' : 'destructive'}
                     disabled={busy?.params.path.id === u.id}
+                    aria-label={m.common_action_for({
+                      action: u.disabled ? m.users_enable() : m.common_disable(),
+                      name: u.displayName,
+                    })}
                     onClick={() => (u.disabled ? enable : disable).mutate({ params: { path: { id: u.id } } })}
                   >
                     {u.disabled ? m.users_enable() : m.common_disable()}

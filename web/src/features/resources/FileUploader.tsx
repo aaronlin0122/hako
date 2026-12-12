@@ -217,7 +217,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
                   <Button
                     size="sm"
                     variant="ghost"
-                    aria-label={m.upload_retry_one({ name: it.name })}
+                    aria-label={m.common_action_for({ action: m.upload_retry(), name: it.name })}
                     onClick={() => retry((x) => x.key === it.key)}
                   >
                     {m.upload_retry()}
