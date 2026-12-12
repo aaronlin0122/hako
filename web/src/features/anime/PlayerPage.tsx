@@ -226,7 +226,7 @@ type PlayerShellProps = {
 
 function PlayerShell({ title, subtitle, workId, panelOpen, onTogglePanel, children }: PlayerShellProps) {
   return (
-    <div className="flex min-h-dvh flex-col bg-player-bg text-player-fg">
+    <div data-slot="player-page" className="flex min-h-dvh flex-col bg-player-bg text-player-fg">
       <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-3 bg-player-bg px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link

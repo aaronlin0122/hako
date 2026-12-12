@@ -154,8 +154,17 @@
 }
 
 @layer base {
+  /*
+   * The scrollbar's room is kept on every page, so a page that does not
+   * scroll sits where one that does would. The player's own background
+   * fills that room on its page.
+   */
   html {
     @apply bg-background font-sans text-[14px] text-foreground antialiased;
+    scrollbar-gutter: stable;
+  }
+  html:has([data-slot='player-page']) {
+    @apply bg-player-bg;
   }
   /* Base UI's popups stack above the app, and iOS draws their backdrop. */
   #root {
