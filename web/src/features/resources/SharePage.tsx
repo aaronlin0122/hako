@@ -9,6 +9,7 @@ import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { Cover } from './Cover';
 import { Description, FactTable, FileList, ZipLink } from './ResourceInfo';
+import { AuthLayout } from '@/features/auth/AuthLayout';
 import { m } from '@/paraglide/messages';
 
 /** What someone without an account sees through a share link. */
@@ -20,20 +21,13 @@ export function SharePage({ token }: { token: string }) {
   if (share.isPending) return <Shell>{null}</Shell>;
   if (share.isError) {
     return (
-      <Shell>
-        <h1 className="text-[28px] font-bold">{m.link_unusable()}</h1>
-        <p className="text-muted-foreground">{m.share_unusable_intro()}</p>
-      </Shell>
+      <AuthLayout title={m.link_unusable()} intro={m.share_unusable_intro()}>
+        {null}
+      </AuthLayout>
     );
   }
   const r = share.data.resource;
-  if (share.data.locked || !r) {
-    return (
-      <Shell>
-        <Unlock token={token} />
-      </Shell>
-    );
-  }
+  if (share.data.locked || !r) return <Unlock token={token} />;
   return (
     <Shell>
       <div className="grid gap-8 md:grid-cols-[minmax(0,440px)_1fr]">
@@ -89,29 +83,27 @@ function Unlock({ token }: { token: string }) {
     onSuccess: () => invalidatePaths(queryClient, '/s/'),
   });
   return (
-    <form
-      className="flex w-[380px] max-w-full flex-col gap-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        unlock.mutate({ params: { path: { token } }, body: { password } });
-      }}
-    >
-      <div className="flex flex-col gap-2">
-        <h1 className="text-[28px] font-bold">{m.share_password_title()}</h1>
-        <p className="text-muted-foreground">{m.share_password_intro()}</p>
-      </div>
-      <TextField
-        label={m.field_password()}
-        type="password"
-        autoFocus
-        maxLength={64}
-        value={password}
-        onValueChange={setPassword}
-        error={unlock.isError ? errorMessage(unlock.error) : undefined}
-      />
-      <Button type="submit" className="h-11" disabled={unlock.isPending || !password}>
-        {unlock.isPending ? m.code_checking() : m.share_open()}
-      </Button>
-    </form>
+    <AuthLayout title={m.share_password_title()} intro={m.share_password_intro()}>
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          unlock.mutate({ params: { path: { token } }, body: { password } });
+        }}
+      >
+        <TextField
+          label={m.field_password()}
+          type="password"
+          autoFocus
+          maxLength={64}
+          value={password}
+          onValueChange={setPassword}
+          error={unlock.isError ? errorMessage(unlock.error) : undefined}
+        />
+        <Button type="submit" className="h-11" disabled={unlock.isPending || !password}>
+          {unlock.isPending ? m.code_checking() : m.share_open()}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }
