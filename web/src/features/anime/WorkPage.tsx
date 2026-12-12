@@ -61,7 +61,12 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
             <div className="flex flex-col gap-2">
               <h1 className="hidden text-[44px] leading-tight font-bold tracking-tight md:block">{work.title}</h1>
               <span className="text-[14px] text-muted-foreground">
-                {[work.season && seasonLabel(work.season), episodeSummary(work), work.originalTitle]
+                {[
+                  work.season && seasonLabel(work.season),
+                  episodeSummary(work),
+                  nextAiring(work.episodes),
+                  work.originalTitle,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </span>
@@ -141,6 +146,15 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
       {canEdit && <ImagesDialog workId={work.id} open={choosing} onClose={() => setChoosing(false)} />}
     </div>
   );
+}
+
+/** When the next episode yet to air comes out, for a show still airing: "第 11 集 12月19日 播出". */
+function nextAiring(episodes: Episode[]): string {
+  for (const e of episodes) {
+    const day = !e.available && upcomingDay(e.airDate);
+    if (day) return m.anime_next_airs({ episode: formatEpisode(e.number), date: day });
+  }
+  return '';
 }
 
 /** The summary, folded to a few lines until asked for. */

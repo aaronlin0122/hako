@@ -165,6 +165,7 @@
   "anime_episode_list": "集數",
   "anime_no_file": "還沒有檔案",
   "anime_airs_on": "{date} 播出",
+  "anime_next_airs": "{episode} {date} 播出",
   "anime_resolution": "{lines}p",
   "anime_resolution_4k": "4K",
   "anime_watched": "已看完",
