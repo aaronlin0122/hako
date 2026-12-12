@@ -157,11 +157,13 @@
   /*
    * The scrollbar's room is kept on every page, so a page that does not
    * scroll sits where one that does would. The player's own background
-   * fills that room on its page.
+   * fills that room on its page. Scrollbars, here and in every inner scroll
+   * area, take the chosen accent on a clear track.
    */
   html {
     @apply bg-background font-sans text-[14px] text-foreground antialiased;
     scrollbar-gutter: stable;
+    scrollbar-color: var(--color-primary) transparent;
   }
   html:has([data-slot='player-page']) {
     @apply bg-player-bg;
