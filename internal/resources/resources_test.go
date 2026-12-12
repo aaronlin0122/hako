@@ -285,6 +285,17 @@ func TestImportFolder(t *testing.T) {
 	if !exists(filepath.Join(f.root, "files", "音樂", "相簿", "disc2", "02.flac")) {
 		t.Fatal("file not placed")
 	}
+	// A search finds the album by a file inside it, and says which.
+	w, err := f.s.List(ctx, f.viewer, "", "02.FLAC", SortNewest)
+	if err != nil || len(w.Resources) != 1 || w.Resources[0].MatchedFile != "disc2/02.flac" {
+		t.Fatalf("search by file name: %+v %v", w, err)
+	}
+	if w, _ = f.s.List(ctx, f.viewer, "", "相簿", SortNewest); len(w.Resources) != 1 || w.Resources[0].MatchedFile != "" {
+		t.Fatalf("search by title: %+v", w)
+	}
+	if found, err := f.s.Search(ctx, "01.flac", 5); err != nil || len(found) != 1 {
+		t.Fatalf("quick search by file name: %+v %v", found, err)
+	}
 }
 
 // A folder dropped into the library is moved in; one already where it

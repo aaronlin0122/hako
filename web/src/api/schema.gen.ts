@@ -2996,6 +2996,8 @@ export interface components {
       hasCover: boolean;
       /** Format: int64 */
       id: number;
+      /** @description The file whose name a search matched, when its title and description did not */
+      matchedFile?: string;
       /** @description The uploader's note to the admin */
       note: string;
       /** Format: date-time */
@@ -3032,6 +3034,8 @@ export interface components {
       hasCover: boolean;
       /** Format: int64 */
       id: number;
+      /** @description The file whose name a search matched, when its title and description did not */
+      matchedFile?: string;
       /** @description The uploader's note to the admin */
       note: string;
       /** Format: date-time */
@@ -3145,6 +3149,8 @@ export interface components {
       hasCover: boolean;
       /** Format: int64 */
       id: number;
+      /** @description The file whose name a search matched, when its title and description did not */
+      matchedFile?: string;
       /** @description The uploader's note to the admin */
       note: string;
       /** Format: date-time */

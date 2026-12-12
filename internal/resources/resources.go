@@ -116,6 +116,9 @@ type Resource struct {
 	Downloads    int64
 	// Files is filled in by Get only.
 	Files []File
+	// MatchedFile is set by a search that found the resource by the name
+	// of one of its files, and not by its title or description.
+	MatchedFile string
 
 	folder string
 }
@@ -328,7 +331,9 @@ func (s *Service) List(ctx context.Context, u *auth.User, category Category, q s
 	if err != nil {
 		return nil, err
 	}
-	list = matching(list, q, len(list))
+	if list, err = s.matching(ctx, list, q, len(list)); err != nil {
+		return nil, err
+	}
 	w := &Wall{Resources: list, Counts: map[Category]int{}}
 	rows, err := s.db.QueryContext(ctx, `SELECT category, COUNT(*) FROM resources WHERE status = 'published' GROUP BY category`)
 	if err != nil {
@@ -353,14 +358,14 @@ func (s *Service) List(ctx context.Context, u *auth.User, category Category, q s
 	return w, err
 }
 
-// Search finds up to limit published resources whose title or description
-// contains q, newest first.
+// Search finds up to limit published resources whose title, description
+// or a file name contains q, newest first.
 func (s *Service) Search(ctx context.Context, q string, limit int) ([]Resource, error) {
 	list, err := s.query(ctx, `WHERE r.status = 'published' ORDER BY r.published_at DESC, r.id DESC`)
 	if err != nil {
 		return nil, err
 	}
-	return matching(list, q, limit), nil
+	return s.matching(ctx, list, q, limit)
 }
 
 // Sort is the order of the card wall.
@@ -379,20 +384,62 @@ var sortOrders = map[Sort]string{
 	SortTitle:   `r.title COLLATE NOCASE, r.id`,
 }
 
-// matching keeps up to limit resources whose title or description contains
-// q, as textfold compares them; a blank q keeps them all.
-func matching(list []Resource, q string, limit int) []Resource {
+// matching keeps up to limit published resources whose title, description
+// or a file name contains q, as textfold compares them; a blank q keeps
+// them all. A song is found by its name inside an album.
+func (s *Service) matching(ctx context.Context, list []Resource, q string, limit int) ([]Resource, error) {
 	q = strings.TrimSpace(q)
+	if q == "" {
+		return list[:min(limit, len(list))], nil
+	}
+	names, err := s.publishedFileNames(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := list[:0]
 	for _, r := range list {
 		if len(out) == limit {
 			break
 		}
-		if q == "" || textfold.Contains(r.Title, q) || textfold.Contains(r.Description, q) {
+		if textfold.Contains(r.Title, q) || textfold.Contains(r.Description, q) {
 			out = append(out, r)
+			continue
+		}
+		for _, name := range names[r.ID] {
+			if textfold.Contains(name, q) {
+				r.MatchedFile = name
+				out = append(out, r)
+				break
+			}
 		}
 	}
-	return out
+	return out, nil
+}
+
+// publishedFileNames lists the file names of every published resource, in
+// list order, by resource.
+func (s *Service) publishedFileNames(ctx context.Context) (map[int64][]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT f.resource_id, f.name FROM resource_files f
+		JOIN resources r ON r.id = f.resource_id WHERE r.status = 'published'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := map[int64][]string{}
+	for rows.Next() {
+		var (
+			id   int64
+			name string
+		)
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		names[id] = append(names[id], name)
+	}
+	for _, list := range names {
+		slices.SortFunc(list, library.NaturalCompare)
+	}
+	return names, rows.Err()
 }
 
 // Mine returns the viewer's own resources, newest first, and how much of

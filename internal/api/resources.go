@@ -37,6 +37,7 @@ type ResourceCard struct {
 	UpdatedAt    time.Time  `json:"updatedAt"`
 	PublishedAt  *time.Time `json:"publishedAt,omitempty"`
 	ReviewedAt   *time.Time `json:"reviewedAt,omitempty"`
+	MatchedFile  string     `json:"matchedFile,omitempty" doc:"The file whose name a search matched, when its title and description did not"`
 }
 
 // ResourceFile is one file of a resource.
@@ -68,7 +69,7 @@ func toResourceCard(r *resources.Resource) ResourceCard {
 		ID: r.ID, Title: r.Title, Category: string(r.Category), Status: string(r.Status), HasCover: r.HasCover,
 		SizeBytes: r.SizeBytes, FileCount: r.FileCount, Downloads: r.Downloads, CreatorName: r.CreatorName, Note: r.Note,
 		RejectReason: r.RejectReason, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, PublishedAt: r.PublishedAt,
-		ReviewedAt: r.ReviewedAt,
+		ReviewedAt: r.ReviewedAt, MatchedFile: r.MatchedFile,
 	}
 }
 

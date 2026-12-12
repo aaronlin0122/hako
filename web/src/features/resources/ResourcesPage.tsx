@@ -154,6 +154,11 @@ function ResourceTile({ resource: r }: { resource: ResourceCard }) {
             ]}
           />
         </span>
+        {r.matchedFile && (
+          <span className="line-clamp-1 text-[13px] break-all text-muted-foreground">
+            {m.resources_matched_file({ name: r.matchedFile })}
+          </span>
+        )}
       </div>
     </Card>
   );
