@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { $api, errorMessage, type ResourceCard, type ReviewItem } from '@/api/client';
+import { $api, errorMessage, type ResourceCard, type ResourceFile, type ReviewItem } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
@@ -12,6 +12,7 @@ import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from '@/features/resources/categories';
 import { m } from '@/paraglide/messages';
 import { FilePath } from '@/components/ui/file-path';
+import { ImageViewer } from '@/features/resources/ImageViewer';
 
 /** Friends' uploads waiting for the admin, and the decisions just made. */
 export function ReviewPage() {
@@ -66,6 +67,9 @@ function Pending({ r }: { r: ReviewItem }) {
   const approve = $api.useMutation('post', '/admin/reviews/{id}/approve', after);
   const reject = $api.useMutation('post', '/admin/reviews/{id}/reject', after);
   const error = approve.error ?? reject.error;
+  const images = r.files.filter((f) => f.image);
+  const [viewing, setViewing] = useState<number>();
+  const fileURL = (f: ResourceFile) => `/api/resources/${r.id}/files/${f.id}`;
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border p-5">
@@ -92,17 +96,25 @@ function Pending({ r }: { r: ReviewItem }) {
           <ul className="flex flex-col pt-2">
             {r.files.map((f) => (
               <li key={f.id} className="flex gap-4 py-1 text-[13px]">
-                <a
-                  href={`/api/resources/${r.id}/files/${f.id}`}
-                  download
-                  className="min-w-0 flex-1 break-all hover:underline"
-                >
-                  <FilePath name={f.name} />
-                </a>
+                {f.image ? (
+                  <button
+                    type="button"
+                    onClick={() => setViewing(images.indexOf(f))}
+                    aria-label={m.resource_view_image({ name: f.name })}
+                    className="min-w-0 flex-1 cursor-pointer text-left break-all hover:underline"
+                  >
+                    <FilePath name={f.name} />
+                  </button>
+                ) : (
+                  <a href={fileURL(f)} download className="min-w-0 flex-1 break-all hover:underline">
+                    <FilePath name={f.name} />
+                  </a>
+                )}
                 <span className="text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
               </li>
             ))}
           </ul>
+          <ImageViewer images={images} index={viewing} onIndex={setViewing} href={fileURL} />
         </CollapsibleContent>
       </Collapsible>
       {rejecting ? (
