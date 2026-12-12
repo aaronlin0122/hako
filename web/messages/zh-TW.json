@@ -280,6 +280,7 @@
   "back_to_resources": "資源",
   "mine_title": "我的上傳",
   "mine_quota": "上傳容量",
+  "mine_quota_left": "還可以上傳 {size}。",
   "mine_empty": "還沒有上傳過東西。",
   "mine_group_unfinished": "還沒完成",
   "mine_group_pending": "等待審核",

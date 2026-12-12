@@ -42,7 +42,14 @@ export function MinePage() {
             </span>
           </div>
           {data.quotaBytes > 0 && (
-            <Progress aria-label={m.mine_quota()} value={Math.min(1, data.usedBytes / data.quotaBytes) * 100} />
+            <>
+              <Progress aria-label={m.mine_quota()} value={Math.min(1, data.usedBytes / data.quotaBytes) * 100} />
+              <span className="text-[13px] text-subtle-foreground">
+                {data.usedBytes < data.quotaBytes
+                  ? m.mine_quota_left({ size: formatBytes(data.quotaBytes - data.usedBytes) })
+                  : m.upload_quota_full()}
+              </span>
+            </>
           )}
         </Card>
       )}
