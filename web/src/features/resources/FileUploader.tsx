@@ -173,7 +173,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
           }}
         />
         <span className="text-[13px] text-subtle-foreground">{m.upload_resume_hint()}</span>
-        {(overQuota || room <= 0) && (
+        {(overQuota || (room <= 0 && (pending.length === 0 || wanted > 0))) && (
           <span role="status" className="text-[13px] text-foreground">
             {overQuota ? m.upload_over_quota({ size: overQuota }) : m.upload_quota_full()}
           </span>

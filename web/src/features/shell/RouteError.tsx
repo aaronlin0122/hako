@@ -15,7 +15,9 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   // A resource page goes back to the resources, where the next one is, and
   // an episode to its work; any other page goes home.
   const pathname = useLocation({ select: (l) => l.pathname });
-  const work = /^\/watch\/(\d+)\//.exec(pathname)?.[1];
+  // Not when the work itself is gone: its page would be missing too.
+  const workGone = typeof error === 'object' && error !== null && 'code' in error && error.code === 'work_not_found';
+  const work = workGone ? undefined : /^\/watch\/(\d+)\//.exec(pathname)?.[1];
   const way = pathname.startsWith('/resources/')
     ? { href: '/resources', label: m.not_found_resources() }
     : work
