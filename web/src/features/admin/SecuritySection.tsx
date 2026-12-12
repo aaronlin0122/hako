@@ -32,7 +32,8 @@ export function SecuritySection() {
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-xl font-semibold">{m.security_title()}</h2>
-      <dl className="grid grid-cols-[120px_1fr] gap-y-3 text-muted-foreground">
+      {/* On a phone each label sits above its setting, which needs the width. */}
+      <dl className="grid grid-cols-1 gap-y-1 text-muted-foreground max-md:[&>dd]:mb-3 max-md:[&>dd]:last:mb-0 max-md:[&>dt]:font-medium max-md:[&>dt]:text-foreground md:grid-cols-[120px_1fr] md:gap-y-3">
         <dt>{m.security_password()}</dt>
         <dd>
           <Link to="/account" className="text-foreground underline underline-offset-4">
