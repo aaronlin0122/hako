@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
-import * as z from 'zod/mini';
+import { oneOf, searchOf, text } from '@/lib/route-params';
 import { ResourcesPage } from '@/features/resources/ResourcesPage';
 
 export const Route = createFileRoute('/_app/resources/')({
-  validateSearch: z.object({
-    category: z.optional(z.enum(['software', 'book', 'music', 'other'])),
-    q: z.optional(z.string()),
-    sort: z.optional(z.enum(['newest', 'popular', 'title'])),
+  validateSearch: searchOf({
+    category: oneOf('software', 'book', 'music', 'other'),
+    q: text,
+    sort: oneOf('newest', 'popular', 'title'),
   }),
   component: function Resources() {
     const { user } = Route.useRouteContext();

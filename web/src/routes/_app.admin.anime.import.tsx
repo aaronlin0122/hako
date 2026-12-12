@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
-import * as z from 'zod/mini';
+import { searchOf, text } from '@/lib/route-params';
 import { ImportPage } from '@/features/admin/import/ImportPage';
 
 export const Route = createFileRoute('/_app/admin/anime/import')({
-  validateSearch: z.object({ source: z.optional(z.string()) }),
+  validateSearch: searchOf({ source: text }),
   component: function Import() {
     const { source } = Route.useSearch();
     return <ImportPage key={source} source={source} />;

@@ -1,11 +1,13 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import * as z from 'zod/mini';
+import { oneOf, searchOf } from '@/lib/route-params';
 import { $api } from '@/api/client';
 import { HomePage } from '@/features/anime/HomePage';
 import { canWatchAnime } from '@/features/auth/guard';
 
+const validateSearch = searchOf({ show: oneOf('unwatched', 'watching', 'done') });
+
 export const Route = createFileRoute('/_app/')({
-  validateSearch: z.object({ show: z.optional(z.enum(['unwatched', 'watching', 'done'])) }),
+  validateSearch,
   beforeLoad: ({ context }) => {
     // Friends without the anime area start in the resource area.
     if (!canWatchAnime(context.user)) throw redirect({ to: '/resources' });

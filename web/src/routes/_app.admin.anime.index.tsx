@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
-import * as z from 'zod/mini';
+import { searchOf, wholeNumber } from '@/lib/route-params';
 import { $api } from '@/api/client';
 import { WorksPage } from '@/features/admin/works/WorksPage';
 
 export const Route = createFileRoute('/_app/admin/anime/')({
   // manage opens one work's dialog, as from its page.
-  validateSearch: z.object({ manage: z.optional(z.int()) }),
+  validateSearch: searchOf({ manage: wholeNumber(1) }),
   loader: ({ context }) => context.queryClient.ensureQueryData($api.queryOptions('get', '/admin/anime/works')),
   component: function Works() {
     const { manage } = Route.useSearch();
