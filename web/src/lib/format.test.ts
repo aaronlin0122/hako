@@ -30,9 +30,9 @@ describe('daysUntil', () => {
 });
 
 describe('formatClock', () => {
-  it('pads minutes and seconds, adds hours when needed', () => {
-    expect(formatClock(0)).toBe('00:00');
-    expect(formatClock(552.9)).toBe('09:12');
+  it('pads seconds, and minutes only after hours', () => {
+    expect(formatClock(0)).toBe('0:00');
+    expect(formatClock(552.9)).toBe('9:12');
     expect(formatClock(3723)).toBe('1:02:03');
   });
 });

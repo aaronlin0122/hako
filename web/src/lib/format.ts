@@ -45,15 +45,13 @@ export function daysUntil(iso: string, now = new Date()): number {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - now.getTime()) / (24 * 60 * 60 * 1000)));
 }
 
-/** 552 → "09:12", 3723 → "1:02:03". */
+/** 552 → "9:12", 3723 → "1:02:03": as the player's own clock reads. */
 export function formatClock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   const h = Math.floor(s / 3600);
   const min = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  const mm = String(min).padStart(2, '0');
-  const ss = String(sec).padStart(2, '0');
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  const ss = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(min).padStart(2, '0')}:${ss}` : `${min}:${ss}`;
 }
 
 /** 6 → "第 6 集", 12.5 → "第 12.5 集". */
