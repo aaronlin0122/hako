@@ -239,10 +239,13 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		// Any link is the admin's to stop, from where admin pages open.
-		admin := currentUser(ctx).IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()
-		if _, err := s.sharedResource(ctx, l.Target.ID); err != nil && !admin {
-			return nil, toHTTP(share.ErrLinkNotFound)
+		// A link is its maker's and its resource's uploader's to stop, and
+		// any link the admin's from where admin pages open.
+		u := currentUser(ctx)
+		if l.CreatedBy != u.ID && !(u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()) {
+			if r, err := s.sharedResource(ctx, l.Target.ID); err != nil || r.CreatedBy != u.ID {
+				return nil, toHTTP(share.ErrLinkNotFound)
+			}
 		}
 		if err := s.deps.Shares.Revoke(ctx, in.ID); err != nil {
 			return nil, toHTTP(err)

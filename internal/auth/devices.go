@@ -87,7 +87,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID int64, current, nex
 	if err := checkPasswordStrength(next); err != nil {
 		return err
 	}
-	hash, err := secret.HashPassword(next)
+	hash, err := secret.HashPassword(ctx, next)
 	if err != nil {
 		return err
 	}

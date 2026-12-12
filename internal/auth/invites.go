@@ -116,7 +116,7 @@ func (s *Service) AcceptInvite(ctx context.Context, token, username, displayName
 	if !live {
 		return nil, ErrInviteInvalid
 	}
-	hash, err := secret.HashPassword(password)
+	hash, err := secret.HashPassword(ctx, password)
 	if err != nil {
 		return nil, err
 	}

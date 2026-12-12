@@ -69,7 +69,7 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (*U
 	if !live {
 		return nil, ErrResetInvalid
 	}
-	hash, err := secret.HashPassword(password)
+	hash, err := secret.HashPassword(ctx, password)
 	if err != nil {
 		return nil, err
 	}

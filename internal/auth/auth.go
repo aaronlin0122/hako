@@ -116,7 +116,7 @@ func (s *Service) Setup(ctx context.Context, username, displayName, password str
 	if err := checkPasswordStrength(password); err != nil {
 		return nil, err
 	}
-	hash, err := secret.HashPassword(password)
+	hash, err := secret.HashPassword(ctx, password)
 	if err != nil {
 		return nil, err
 	}
@@ -214,13 +214,13 @@ func (s *Service) checkPassword(ctx context.Context, username, password string) 
 		`SELECT id, password_hash, disabled_at FROM users WHERE username = ?`, username,
 	).Scan(&id, &hash, &disabled)
 	if errors.Is(err, sql.ErrNoRows) {
-		secret.VerifyPassword(password, s.dummy())
+		secret.VerifyPassword(ctx, password, s.dummy())
 		return 0, ErrInvalidCredentials
 	}
 	if err != nil {
 		return 0, err
 	}
-	ok, err := secret.VerifyPassword(password, hash)
+	ok, err := secret.VerifyPassword(ctx, password, hash)
 	if err != nil {
 		return 0, err
 	}
@@ -232,7 +232,7 @@ func (s *Service) checkPassword(ctx context.Context, username, password string) 
 
 func (s *Service) dummy() string {
 	s.dummyOnce.Do(func() {
-		s.dummyHash, _ = secret.HashPassword("hako-dummy-password-for-timing")
+		s.dummyHash, _ = secret.HashPassword(context.Background(), "hako-dummy-password-for-timing")
 	})
 	return s.dummyHash
 }

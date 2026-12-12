@@ -63,5 +63,16 @@ func LocalAddr(ctx context.Context) string {
 	return ""
 }
 
+// AddressKey is what wrong passwords are counted by for a client at ip: the
+// address, or for IPv6 its /64, what one home or server gets.
+func AddressKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil || a.Unmap().Is4() {
+		return ip
+	}
+	p, _ := a.Prefix(64)
+	return p.String()
+}
+
 // AllowsAdmin reports whether the admin area may be opened from this origin.
 func (o Origin) AllowsAdmin() bool { return o != Public }

@@ -4,6 +4,7 @@
 package secret
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -31,20 +32,27 @@ var b64 = base64.RawStdEncoding
 // computer out of memory. The rest wait their turn.
 var argonSlots = make(chan struct{}, 4)
 
-// idKey is argon2.IDKey, waiting for a free slot.
-func idKey(pw, salt []byte, iters, mem uint32, threads uint8, keyLen uint32) []byte {
-	argonSlots <- struct{}{}
+// idKey is argon2.IDKey, waiting for a free slot until ctx ends.
+func idKey(ctx context.Context, pw, salt []byte, iters, mem uint32, threads uint8, keyLen uint32) ([]byte, error) {
+	select {
+	case argonSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	defer func() { <-argonSlots }()
-	return argon2.IDKey(pw, salt, iters, mem, threads, keyLen)
+	return argon2.IDKey(pw, salt, iters, mem, threads, keyLen), nil
 }
 
 // HashPassword returns an encoded Argon2id hash in the PHC string format.
-func HashPassword(pw string) (string, error) {
+func HashPassword(ctx context.Context, pw string) (string, error) {
 	salt := make([]byte, argonSaltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key := idKey([]byte(pw), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+	key, err := idKey(ctx, []byte(pw), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+	if err != nil {
+		return "", err
+	}
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemoryKiB, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
@@ -54,7 +62,7 @@ var errBadHash = errors.New("malformed password hash")
 // VerifyPassword reports whether pw matches an encoded hash produced by
 // HashPassword. The parameters stored in the hash are used, so older hashes
 // keep working if the defaults change.
-func VerifyPassword(pw, encoded string) (bool, error) {
+func VerifyPassword(ctx context.Context, pw, encoded string) (bool, error) {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false, errBadHash
@@ -76,7 +84,10 @@ func VerifyPassword(pw, encoded string) (bool, error) {
 	if err != nil {
 		return false, errBadHash
 	}
-	got := idKey([]byte(pw), salt, iters, mem, threads, uint32(len(want)))
+	got, err := idKey(ctx, []byte(pw), salt, iters, mem, threads, uint32(len(want)))
+	if err != nil {
+		return false, err
+	}
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 

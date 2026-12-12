@@ -50,3 +50,17 @@ func TestAllowsAdmin(t *testing.T) {
 		t.Error("public must not allow admin")
 	}
 }
+
+func TestAddressKey(t *testing.T) {
+	for ip, want := range map[string]string{
+		"203.0.113.9":          "203.0.113.9",
+		"::ffff:203.0.113.9":   "::ffff:203.0.113.9",
+		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
+		"2001:db8:1:2::ff":     "2001:db8:1:2::/64",
+		"not an address":       "not an address",
+	} {
+		if got := AddressKey(ip); got != want {
+			t.Errorf("AddressKey(%q) = %q, want %q", ip, got, want)
+		}
+	}
+}

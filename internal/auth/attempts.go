@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"slices"
 	"sync"
 )
@@ -15,43 +16,53 @@ type attempts struct {
 }
 
 type attempt struct {
-	sync.Mutex
+	turn    chan struct{}
 	waiting int
 }
 
 // lock takes the keys' turn, in one order so two checks never wait on each
-// other, and returns what gives it back.
-func (a *attempts) lock(keys []lockKey) (unlock func()) {
+// other, and returns what gives it back. It gives up when ctx ends.
+func (a *attempts) lock(ctx context.Context, keys []lockKey) (unlock func(), err error) {
 	names := make([]string, len(keys))
 	for i, k := range keys {
 		names[i] = k.key
 	}
 	slices.Sort(names)
 	names = slices.Compact(names)
-	taken := make([]*attempt, len(names))
-	for i, name := range names {
+	taken := make([]*attempt, 0, len(names))
+	leave := func(name string, t *attempt) {
+		a.mu.Lock()
+		if t.waiting--; t.waiting == 0 {
+			delete(a.held, name)
+		}
+		a.mu.Unlock()
+	}
+	unlock = func() {
+		for i := len(taken) - 1; i >= 0; i-- {
+			<-taken[i].turn
+			leave(names[i], taken[i])
+		}
+	}
+	for _, name := range names {
 		a.mu.Lock()
 		if a.held == nil {
 			a.held = map[string]*attempt{}
 		}
 		t := a.held[name]
 		if t == nil {
-			t = &attempt{}
+			t = &attempt{turn: make(chan struct{}, 1)}
 			a.held[name] = t
 		}
 		t.waiting++
 		a.mu.Unlock()
-		t.Lock()
-		taken[i] = t
-	}
-	return func() {
-		for i := len(taken) - 1; i >= 0; i-- {
-			taken[i].Unlock()
-			a.mu.Lock()
-			if taken[i].waiting--; taken[i].waiting == 0 {
-				delete(a.held, names[i])
-			}
-			a.mu.Unlock()
+		select {
+		case t.turn <- struct{}{}:
+			taken = append(taken, t)
+		case <-ctx.Done():
+			leave(name, t)
+			unlock()
+			return nil, ctx.Err()
 		}
 	}
+	return unlock, nil
 }

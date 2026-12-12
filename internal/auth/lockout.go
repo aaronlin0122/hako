@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/netpolicy"
 )
 
 // Login lockout. Only logins from the internet count and are locked: this
@@ -81,7 +82,7 @@ func lockKeys(c Client, username string) []lockKey {
 	if len(username) > 64 {
 		username = username[:64]
 	}
-	return []lockKey{{"ip:" + c.IP, maxAddressLock}, {"user:" + username, maxAccountLock}}
+	return []lockKey{{"ip:" + netpolicy.AddressKey(c.IP), maxAddressLock}, {"user:" + username, maxAccountLock}}
 }
 
 // lockedUntil returns when the latest lock among keys ends, or the zero time
@@ -208,7 +209,10 @@ func (s *Service) checkLock(ctx context.Context, keys []lockKey, c Client) (done
 	if !c.Limited {
 		return func() {}, nil
 	}
-	done = s.attempts.lock(keys)
+	done, err = s.attempts.lock(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
 	until, err := s.lockedUntil(ctx, keys)
 	if err == nil && !until.IsZero() {
 		err = &LockedError{Until: until}

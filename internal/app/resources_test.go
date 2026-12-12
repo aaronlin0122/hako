@@ -193,6 +193,10 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	}
 
 	expect(t, viewer.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNotFound)
+	// The admin stops other people's links only from where admin pages open.
+	away := *admin
+	away.remote = public
+	expect(t, away.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNotFound)
 	expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNoContent)
 	w = stranger.do("GET", "/api/s/"+share.Token, nil)
 	expect(t, w, http.StatusNotFound)

@@ -7,17 +7,17 @@ import (
 
 func TestPasswordHashRoundTrip(t *testing.T) {
 	const pw = "correct horse battery"
-	h, err := HashPassword(pw)
+	h, err := HashPassword(t.Context(), pw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := VerifyPassword(pw, h); !ok || err != nil {
+	if ok, err := VerifyPassword(t.Context(), pw, h); !ok || err != nil {
 		t.Fatalf("verify good = %v, %v", ok, err)
 	}
-	if ok, _ := VerifyPassword("something else", h); ok {
+	if ok, _ := VerifyPassword(t.Context(), "something else", h); ok {
 		t.Fatal("wrong password verified")
 	}
-	if _, err := VerifyPassword(pw, "$bcrypt$nope"); err == nil {
+	if _, err := VerifyPassword(t.Context(), pw, "$bcrypt$nope"); err == nil {
 		t.Fatal("malformed hash accepted")
 	}
 }

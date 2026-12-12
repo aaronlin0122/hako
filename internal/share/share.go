@@ -11,13 +11,13 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
-	"net/netip"
 	"slices"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/netpolicy"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
 
@@ -113,7 +113,7 @@ func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry,
 	}
 	var pwHash sql.NullString
 	if password != "" {
-		h, err := secret.HashPassword(password)
+		h, err := secret.HashPassword(ctx, password)
 		if err != nil {
 			return "", nil, err
 		}
@@ -209,12 +209,12 @@ func (s *Service) Unlock(ctx context.Context, token, password, ip string) (strin
 	if !r.HasPassword {
 		return "", nil
 	}
-	keys := []failureKey{{r.ID, addressKey(ip)}, {r.ID, ""}}
+	keys := []failureKey{{r.ID, netpolicy.AddressKey(ip)}, {r.ID, ""}}
 	at, ok := s.reserve(keys)
 	if !ok {
 		return "", ErrTooManyAttempts
 	}
-	ok, err = secret.VerifyPassword(password, r.passwordHash)
+	ok, err = secret.VerifyPassword(ctx, password, r.passwordHash)
 	if err != nil || ok {
 		s.release(keys, at)
 	}
@@ -225,16 +225,6 @@ func (s *Service) Unlock(ctx context.Context, token, password, ip string) (strin
 		return "", ErrWrongPassword
 	}
 	return grant(token, r.passwordHash), nil
-}
-
-// addressKey is ip, or for IPv6 its /64.
-func addressKey(ip string) string {
-	a, err := netip.ParseAddr(ip)
-	if err != nil || a.Unmap().Is4() {
-		return ip
-	}
-	p, _ := a.Prefix(64)
-	return p.String()
 }
 
 // reserve counts a wrong password for each key before the password is
