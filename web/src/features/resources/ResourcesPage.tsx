@@ -1,6 +1,6 @@
 import { Facts } from '@/components/ui/facts';
 import { BookOpenText, ChevronRight, Clock } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
@@ -129,9 +129,14 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
       {books.length > 0 && <ReadingShelf books={books} />}
 
       {list.isError ? (
-        <p role="alert" className="text-destructive">
-          {m.resources_unreadable()}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-destructive">
+            {m.resources_unreadable()}
+          </p>
+          <Button variant="outline" size="sm" disabled={list.isFetching} onClick={() => void list.refetch()}>
+            {m.common_retry()}
+          </Button>
+        </div>
       ) : list.data && list.data.resources.length === 0 ? (
         <p className="py-16 text-center text-subtle-foreground">
           {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}

@@ -46,7 +46,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       <p className="text-muted-foreground">{errorMessage(error)}</p>
       {away && <p className="text-[13px] text-subtle-foreground">{m.route_error_waiting()}</p>}
       <div className="mt-3 flex gap-2.5">
-        {!missing && <Button onClick={retry}>{m.route_error_retry()}</Button>}
+        {!missing && <Button onClick={retry}>{m.common_retry()}</Button>}
         <a href="/" className={buttonVariants({ variant: missing ? 'default' : 'outline' })}>
           {m.not_found_home()}
         </a>

@@ -79,9 +79,14 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
       {log.isPending ? (
         <p className="text-subtle-foreground">{m.common_loading()}</p>
       ) : log.isError ? (
-        <p role="alert" className="text-destructive">
-          {errorMessage(log.error)}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-destructive">
+            {errorMessage(log.error)}
+          </p>
+          <Button variant="outline" size="sm" disabled={log.isFetching} onClick={() => void log.refetch()}>
+            {m.common_retry()}
+          </Button>
+        </div>
       ) : entries.length === 0 ? (
         <p className="py-12 text-center text-subtle-foreground">{m.activity_empty()}</p>
       ) : (
