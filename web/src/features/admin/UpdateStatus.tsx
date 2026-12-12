@@ -1,6 +1,7 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
 import { useEffect, useState } from 'react';
+import { pageVersion } from '@/api/queries';
 import { $api, errorMessage, failureMessage, type UpdateInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -27,7 +28,7 @@ const restartSlowMs = 120_000;
 export function UpdateStatus() {
   const { data: u } = useSuspenseQuery(updateQuery);
   const queryClient = useQueryClient();
-  const [pageVersion] = useState(u.current);
+  const loaded = pageVersion(u.current);
   const [slow, setSlow] = useState(false);
   const set = { onSuccess: (data: UpdateInfo) => queryClient.setQueryData(updateQuery.queryKey, data) };
   const install = $api.useMutation('post', '/admin/update/install', set);
@@ -35,8 +36,8 @@ export function UpdateStatus() {
 
   // The new version serves new pages: load them once it answers.
   useEffect(() => {
-    if (u.current !== pageVersion) window.location.reload();
-  }, [u.current, pageVersion]);
+    if (u.current !== loaded) window.location.reload();
+  }, [u.current, loaded]);
   useEffect(() => {
     if (u.state !== 'restarting') return;
     const timer = setTimeout(() => setSlow(true), restartSlowMs);

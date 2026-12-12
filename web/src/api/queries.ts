@@ -5,6 +5,18 @@ import { $api, api, type User } from './client';
 
 export const statusQuery = $api.queryOptions('get', '/system/status', undefined, { staleTime: 60_000 });
 
+let loadedVersion: string | undefined;
+
+/**
+ * The version of hako that served this page: the first version a status
+ * answer named. A later answer that differs means hako was updated under
+ * the open page.
+ */
+export function pageVersion(current: string): string {
+  loadedVersion ??= current;
+  return loadedVersion;
+}
+
 /** The logged-in user, or null when not logged in. Same key as $api's would be. */
 export const meQuery = queryOptions({
   queryKey: ['get', '/auth/me'] as const,
