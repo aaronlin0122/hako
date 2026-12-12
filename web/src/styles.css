@@ -146,8 +146,13 @@
   #root {
     isolation: isolate;
   }
+  /*
+   * The page reaches the screen's edges (viewport-fit=cover) for the bottom
+   * bar; on an iPhone on its side the sides keep clear of the notch.
+   */
   body {
     position: relative;
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   ::selection {
     @apply bg-primary/20;
