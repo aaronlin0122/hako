@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -8,9 +9,13 @@ import { shareUse } from '@/features/resources/ShareDialog';
 import { formatDate } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
+/** Links listed before 顯示全部. */
+const shownLinks = 5;
+
 /** Every public share link still working, with a way to stop each. */
 export function SharesSection() {
   const links = $api.useQuery('get', '/admin/shares');
+  const [all, setAll] = useState(false);
   const queryClient = useQueryClient();
   const revoke = $api.useMutation('delete', '/shares/{id}', {
     onSettled: () => invalidatePaths(queryClient, '/admin/shares', '/resources'),
@@ -24,7 +29,7 @@ export function SharesSection() {
           <p className="text-muted-foreground">{m.settings_shares_none()}</p>
         ) : (
           <ul className="flex flex-col">
-            {links.data.map((l) => (
+            {(all ? links.data : links.data.slice(0, shownLinks)).map((l) => (
               <li key={l.id} className="flex items-center gap-3 border-b border-border-soft py-2.5 last:border-b-0">
                 <div className="flex min-w-0 flex-1 flex-col">
                   <Link
@@ -57,6 +62,16 @@ export function SharesSection() {
             ))}
           </ul>
         ))}
+      {links.data && links.data.length > shownLinks && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-3 self-start pointer-coarse:-ml-4"
+          onClick={() => setAll(!all)}
+        >
+          {all ? m.common_show_less() : m.settings_shares_all({ count: links.data.length })}
+        </Button>
+      )}
       {revoke.isError && <p className="text-destructive">{errorMessage(revoke.error)}</p>}
     </section>
   );
