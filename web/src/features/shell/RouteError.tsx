@@ -5,6 +5,7 @@ import { errorMessage, errorStatus } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Logo } from '@/components/ui/logo';
 import { m } from '@/paraglide/messages';
+import { wayBack } from './wayBack';
 
 /** A page that could not load: what went wrong, a retry and the way home. */
 export function RouteError({ error, reset }: ErrorComponentProps) {
@@ -12,17 +13,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   const queries = useQueryErrorResetBoundary();
   const status = errorStatus(error);
   const missing = status === 404;
-  // A resource page goes back to the resources, where the next one is, and
-  // an episode to its work; any other page goes home.
-  const pathname = useLocation({ select: (l) => l.pathname });
-  // Not when the work itself is gone: its page would be missing too.
-  const workGone = typeof error === 'object' && error !== null && 'code' in error && error.code === 'work_not_found';
-  const work = workGone ? undefined : /^\/watch\/(\d+)\//.exec(pathname)?.[1];
-  const way = pathname.startsWith('/resources/')
-    ? { href: '/resources', label: m.not_found_resources() }
-    : work
-      ? { href: `/works/${work}`, label: m.player_back_to_work() }
-      : { href: '/', label: m.not_found_home() };
+  const way = wayBack(useLocation({ select: (l) => l.pathname }), error);
   // Not reached at all, or a proxy saying hako is away: it is likely
   // restarting, after an update or a reboot. A failed fetch is a TypeError;
   // any other Error is a fault in the page, which waiting will not mend.
