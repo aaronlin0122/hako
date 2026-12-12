@@ -1,0 +1,227 @@
+package api
+
+import (
+	"archive/zip"
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/aaronlin0122/hako/internal/activity"
+	"github.com/aaronlin0122/hako/internal/resources"
+)
+
+// A resource's files: downloads, views, the ZIP of them all, and the cover.
+
+type resourceFileInput struct {
+	ID     int64 `path:"id"`
+	FileID int64 `path:"fileId"`
+}
+
+type fileDownloadInput struct {
+	ID     int64 `path:"id"`
+	FileID int64 `path:"fileId"`
+	View   bool  `query:"view" doc:"Send a picture or text file for the page to show; other files are still saved"`
+}
+
+type coverGetInput struct {
+	ID   int64  `path:"id"`
+	Size string `query:"size" enum:"full,small" default:"full" doc:"small is scaled down for cards"`
+}
+
+type coverInput struct {
+	streamInput
+	ID int64 `path:"id"`
+}
+
+func (s *server) registerResourceFiles() {
+	user := huma.Middlewares{s.requireUser}
+	tags := []string{"resources"}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "deleteResourceFile",
+		Method:        http.MethodDelete,
+		Path:          "/resources/{id}/files/{fileId}",
+		Summary:       "Delete one file of a resource",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *resourceFileInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Resources.RemoveFile(ctx, currentUser(ctx), in.ID, in.FileID))
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "downloadResourceFile",
+		Method:      http.MethodGet,
+		Path:        "/resources/{id}/files/{fileId}",
+		Summary:     "Download one file, with Range support for resuming",
+		Tags:        tags,
+		Middlewares: user,
+		Responses:   binaryResponse("application/octet-stream"),
+	}, func(ctx context.Context, in *fileDownloadInput) (*huma.StreamResponse, error) {
+		r, err := s.deps.Resources.Get(ctx, currentUser(ctx), in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return s.downloadFile(ctx, r, in.FileID, in.View)
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "downloadResourceZip",
+		Method:      http.MethodGet,
+		Path:        "/resources/{id}/zip",
+		Summary:     "Every file of a resource in one ZIP",
+		Tags:        tags,
+		Middlewares: user,
+		Responses:   binaryResponse("application/zip"),
+	}, func(ctx context.Context, in *resourceIDInput) (*huma.StreamResponse, error) {
+		r, err := s.deps.Resources.Get(ctx, currentUser(ctx), in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return s.zipResource(ctx, r)
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "resourceCover",
+		Method:      http.MethodGet,
+		Path:        "/resources/{id}/cover",
+		Summary:     "The resource's cover image",
+		Tags:        tags,
+		Middlewares: user,
+		Responses:   binaryResponse("image/jpeg"),
+	}, func(ctx context.Context, in *coverGetInput) (*huma.StreamResponse, error) {
+		r, err := s.deps.Resources.Get(ctx, currentUser(ctx), in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		if in.Size == "small" {
+			return s.coverAt(s.deps.Resources.SmallCoverFile(r))
+		}
+		return s.cover(r)
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "setResourceCover",
+		Method:        http.MethodPut,
+		Path:          "/resources/{id}/cover",
+		Summary:       "Replace the cover with a JPEG, PNG or WebP image up to 10 MB",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+		RequestBody:   binaryBody("image/*"),
+	}, func(ctx context.Context, in *coverInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Resources.SetCover(ctx, currentUser(ctx), in.ID, in.body))
+	})
+}
+
+// downloadFile saves one file of r, or with view sends a picture or text
+// file for the page to show (resources.PreviewOf), which is not counted as
+// a download.
+func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view bool) (*huma.StreamResponse, error) {
+	path, f, err := s.deps.Resources.FilePath(ctx, r, fileID)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
+	if preview, t := resources.PreviewOf(name); view && preview != resources.PreviewNone {
+		// no-cache: a file uploaded again under the same name keeps its id,
+		// and Last-Modified makes asking again cheap.
+		return serveFile(path, t, "private, no-cache"), nil
+	}
+	inner := serveFile(path, "application/octet-stream", "private, no-cache")
+	return &huma.StreamResponse{Body: func(hctx huma.Context) {
+		// A resumed download asks for a later range: count only the start.
+		if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
+			s.record(ctx, activity.Download, r.Title+" / "+f.Name)
+			s.deps.Resources.CountDownload(ctx, r.ID)
+		}
+		hctx.SetHeader("Content-Disposition", attachment(name))
+		inner.Body(hctx)
+	}}, nil
+}
+
+func (s *server) cover(r *resources.Resource) (*huma.StreamResponse, error) {
+	return s.coverAt(s.deps.Resources.CoverFile(r))
+}
+
+func (s *server) coverAt(path string, err error) (*huma.StreamResponse, error) {
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return serveFile(path, resources.CoverType(path), "private, no-cache"), nil
+}
+
+// zipResource streams every file of r as one ZIP, stored without
+// compression: most resources are already compressed, and it keeps the
+// download as fast as the disk.
+func (s *server) zipResource(ctx context.Context, r *resources.Resource) (*huma.StreamResponse, error) {
+	if len(r.Files) == 0 {
+		return nil, toHTTP(resources.ErrNoFiles)
+	}
+	type entry struct{ path, name string }
+	entries := make([]entry, 0, len(r.Files))
+	for _, f := range r.Files {
+		path, _, err := s.deps.Resources.FilePath(ctx, r, f.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		entries = append(entries, entry{path, f.Name})
+	}
+	title := r.Title
+	s.record(ctx, activity.Zip, title)
+	s.deps.Resources.CountDownload(ctx, r.ID)
+	return &huma.StreamResponse{Body: func(hctx huma.Context) {
+		hctx.SetHeader("Content-Type", "application/zip")
+		hctx.SetHeader("Content-Disposition", attachment(title+".zip"))
+		hctx.SetHeader("Cache-Control", "private, no-cache")
+		hctx.SetStatus(http.StatusOK)
+		zw := zip.NewWriter(hctx.BodyWriter())
+		for _, e := range entries {
+			if err := addToZip(zw, e.path, e.name); err != nil {
+				// Headers are sent: all that is left is to stop, so the
+				// browser reports the download as failed.
+				slog.Warn("zip download stopped", "resource", r.ID, "file", e.name, "err", err)
+				return
+			}
+		}
+		if err := zw.Close(); err != nil {
+			slog.Warn("zip download stopped", "resource", r.ID, "err", err)
+		}
+	}}, nil
+}
+
+func addToZip(zw *zip.Writer, path, name string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	w, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: fi.ModTime()})
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(w, f)
+	return err
+}
+
+// attachment is a Content-Disposition that saves the response as name,
+// spelled for old browsers too.
+func attachment(name string) string {
+	ascii := strings.Map(func(r rune) rune {
+		if r < 0x20 || r > 0x7e || r == '"' || r == '\\' {
+			return '_'
+		}
+		return r
+	}, name)
+	return `attachment; filename="` + ascii + `"; filename*=UTF-8''` + url.PathEscape(name)
+}
