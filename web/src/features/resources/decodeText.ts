@@ -20,20 +20,25 @@ function score(text: string): number {
   return hits;
 }
 
+/** Decodes bytes that may stop partway through a character, which is held back, not shown broken. */
+function decode(bytes: Uint8Array, encoding: string): string {
+  return new TextDecoder(encoding).decode(bytes, { stream: true });
+}
+
 /**
  * Reads a text file's bytes, which may stop partway through a character:
- * UTF-8 or UTF-16 when they fit, otherwise Big5 or GBK, whichever reads as
- * more ordinary Chinese.
+ * UTF-16 by its byte order mark, UTF-8 when it fits but for the odd broken
+ * byte, otherwise Big5 or GBK, whichever reads as more ordinary Chinese.
  */
 export function decodeText(bytes: Uint8Array): string {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
-  try {
-    // stream: a character cut off at the end is held back, not an error.
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: true });
-  } catch {
-    const big5 = new TextDecoder('big5').decode(bytes);
-    const gbk = new TextDecoder('gbk').decode(bytes);
-    return score(gbk) > score(big5) ? gbk : big5;
-  }
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return decode(bytes, 'utf-16le');
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return decode(bytes, 'utf-16be');
+  const utf8 = decode(bytes, 'utf-8');
+  // Big5 or GBK read as UTF-8 breaks at nearly every character.
+  let broken = 0;
+  for (const ch of utf8) if (ch === '\uFFFD') broken++;
+  if (broken * 1000 <= utf8.length) return utf8;
+  const big5 = decode(bytes, 'big5');
+  const gbk = decode(bytes, 'gbk');
+  return score(gbk) > score(big5) ? gbk : big5;
 }

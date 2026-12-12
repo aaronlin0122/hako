@@ -3,6 +3,7 @@ package resources
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -80,6 +81,28 @@ func TestCoverFromPictures(t *testing.T) {
 	r = submit(true, map[string]string{"01.jpg": page})
 	if path, err = f.s.CoverFile(r); err != nil || widthOf(t, path) != 300 {
 		t.Errorf("chosen cover replaced: %v", err)
+	}
+	// An import holds the resource it started with; a cover chosen while it
+	// ran still stands when it ends.
+	r = submit(false, map[string]string{"a.txt": "hi"})
+	f.upload(t, f.admin, r.ID, "01.jpg", page)
+	if err := f.s.SetCover(ctx, f.admin, r.ID, bytes.NewReader(jpegOf(t, 300, 200))); err != nil {
+		t.Fatal(err)
+	}
+	f.s.coverFromPictures(ctx, r.ID)
+	if r, err = f.s.byID(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if path, err = f.s.CoverFile(r); err != nil || widthOf(t, path) != 300 {
+		t.Errorf("cover chosen during an import replaced: %v", err)
+	}
+	// Pictures covers cannot read are tried a few at a time, not all.
+	files := map[string]string{"z.jpg": page}
+	for i := range coverTries {
+		files[fmt.Sprintf("%02d.jpg", i)] = "not a picture"
+	}
+	if r := submit(false, files); r.HasCover {
+		t.Errorf("cover taken past %d unreadable pictures", coverTries)
 	}
 }
 

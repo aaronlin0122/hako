@@ -285,11 +285,13 @@ func (s *Service) SetCover(ctx context.Context, u *auth.User, id int64, body io.
 	if _, err := s.editable(ctx, u, id); err != nil {
 		return err
 	}
-	return s.saveCover(ctx, id, body)
+	return s.saveCover(ctx, id, body, false)
 }
 
 // saveCover stores body as resource id's cover, scaled down when large.
-func (s *Service) saveCover(ctx context.Context, id int64, body io.Reader) error {
+// With keep, a cover the resource already has stays: the pictures only stand
+// in until someone chooses one.
+func (s *Service) saveCover(ctx context.Context, id int64, body io.Reader, keep bool) error {
 	data, err := io.ReadAll(io.LimitReader(body, maxCoverBytes+1))
 	if err != nil {
 		return err
@@ -301,6 +303,12 @@ func (s *Service) saveCover(ctx context.Context, id int64, body io.Reader) error
 	if scaled, ok := picture.Shrink(data, coverWidth, coverKeepBytes); ok {
 		data = scaled
 	}
+	if keep {
+		var has bool
+		if err := s.db.QueryRowContext(ctx, `SELECT has_cover FROM resources WHERE id = ?`, id).Scan(&has); err != nil || has {
+			return err
+		}
+	}
 	if err := atomicfile.Write(s.coverPath(id), data); err != nil {
 		return err
 	}
@@ -308,34 +316,48 @@ func (s *Service) saveCover(ctx context.Context, id int64, body io.Reader) error
 	return err
 }
 
+// coverExts are the picture names worth trying as a cover: the types covers
+// take, so a folder of GIFs is not read through for nothing.
+var coverExts = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
+
+// coverTries is how many pictures coverFromPictures reads before it gives up
+// on a folder whose pictures covers do not take.
+const coverTries = 3
+
 // coverFromPictures gives a resource without a cover its first picture as
 // one, so an art book shows a page on its card. A picture too large or of a
 // type covers do not take is passed over; the uploader can still choose
-// another cover.
-func (s *Service) coverFromPictures(ctx context.Context, r *Resource) {
-	if r.HasCover {
+// another cover. It reads the resource afresh: during an import the admin
+// may already have chosen one.
+func (s *Service) coverFromPictures(ctx context.Context, id int64) {
+	r, err := s.byID(ctx, id)
+	if err != nil || r.HasCover {
 		return
 	}
 	root, err := s.root(ctx)
 	if err != nil {
 		return
 	}
-	files, err := s.files(ctx, r.ID)
+	files, err := s.files(ctx, id)
 	if err != nil {
 		return
 	}
+	tries := 0
 	for _, f := range files {
-		if p, _ := PreviewOf(f.Name); p != PreviewImage || f.Size > maxCoverBytes {
+		if !coverExts[strings.ToLower(path.Ext(f.Name))] || f.Size > maxCoverBytes {
 			continue
 		}
+		if tries == coverTries {
+			return
+		}
+		tries++
 		file, err := os.Open(abs(root, r.folder+"/"+f.Name))
 		if err != nil {
 			continue
 		}
-		err = s.saveCover(ctx, r.ID, file)
+		err = s.saveCover(ctx, id, file, true)
 		file.Close()
 		if err == nil {
-			r.HasCover = true
 			return
 		}
 	}
@@ -354,7 +376,7 @@ func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource
 	if r.FileCount == 0 {
 		return nil, ErrNoFiles
 	}
-	s.coverFromPictures(ctx, r)
+	s.coverFromPictures(ctx, id)
 	if u.IsAdmin() {
 		err = s.publish(ctx, r, nil)
 	} else {

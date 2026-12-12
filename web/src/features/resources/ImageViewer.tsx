@@ -9,27 +9,34 @@ import { m } from '@/paraglide/messages';
 type ImageViewerProps = {
   /** The pictures of the resource, in list order. */
   images: ResourceFile[];
-  /** The one shown, or undefined while closed. */
-  index: number | undefined;
-  onIndex: (index: number | undefined) => void;
+  /** The id of the one shown, or undefined while closed. */
+  shown: number | undefined;
+  onShow: (id: number | undefined) => void;
   href: (f: ResourceFile) => string;
 };
 
 /** A resource's pictures one at a time, ← and → to turn the page, as in an art book. */
-export function ImageViewer({ images, index, onIndex, href }: ImageViewerProps) {
-  const image = index === undefined ? undefined : images[index];
-  const go = (step: number) => index !== undefined && onIndex((index + step + images.length) % images.length);
+export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
+  // By id, not place: a picture uploaded or removed meanwhile does not swap the one shown.
+  const index = images.findIndex((f) => f.id === shown);
+  const image = index < 0 ? undefined : images[index];
+  const at = (step: number) => (image ? images[(index + step + images.length) % images.length] : undefined);
+  const go = (step: number) => {
+    const to = at(step);
+    if (to) onShow(to.id);
+  };
   // A swipe across the picture turns the page on a phone.
   const swipeFrom = useRef<number>(undefined);
 
   // The next picture loads while this one is looked at.
-  const next = index === undefined || images.length < 2 ? undefined : images[(index + 1) % images.length];
+  const after = images.length > 1 ? at(1) : undefined;
+  const next = after && `${href(after)}?view=true`;
   useEffect(() => {
-    if (next) new Image().src = `${href(next)}?view=true`;
-  }, [next, href]);
+    if (next) new Image().src = next;
+  }, [next]);
 
   return (
-    <Dialog open={image !== undefined} onOpenChange={(open) => !open && onIndex(undefined)}>
+    <Dialog open={image !== undefined} onOpenChange={(open) => !open && onShow(undefined)}>
       <DialogContent
         className="gap-3 p-3 sm:max-w-[min(1200px,calc(100%-2rem))] sm:p-4"
         onKeyDown={(e) => {
@@ -71,7 +78,7 @@ export function ImageViewer({ images, index, onIndex, href }: ImageViewerProps) 
                     <ChevronRight />
                   </Button>
                   <span className="text-[13px] text-subtle-foreground tabular-nums">
-                    {m.resource_image_position({ index: index! + 1, count: images.length })}
+                    {m.resource_image_position({ index: index + 1, count: images.length })}
                   </span>
                 </>
               )}

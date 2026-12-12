@@ -531,7 +531,9 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID
 	}
 	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
 	if preview, t := resources.PreviewOf(name); view && preview != resources.PreviewNone {
-		return serveFile(path, t, "private, max-age=3600"), nil
+		// no-cache: a file uploaded again under the same name keeps its id,
+		// and Last-Modified makes asking again cheap.
+		return serveFile(path, t, "private, no-cache"), nil
 	}
 	inner := serveFile(path, "application/octet-stream", "private, no-cache")
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {

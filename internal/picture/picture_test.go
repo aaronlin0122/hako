@@ -2,6 +2,8 @@ package picture
 
 import (
 	"bytes"
+	"encoding/binary"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -64,5 +66,16 @@ func TestShrink(t *testing.T) {
 	}
 	if _, ok := Shrink([]byte("RIFF....WEBPVP8 not decodable here"), 400, 0); ok {
 		t.Error("an unreadable image was shrunk")
+	}
+	// A small file claiming a huge size is refused before it is decoded.
+	bomb := encoded(t, 1, 1, red, true)
+	binary.BigEndian.PutUint32(bomb[16:], 60000) // IHDR width
+	binary.BigEndian.PutUint32(bomb[20:], 60000) // IHDR height
+	binary.BigEndian.PutUint32(bomb[29:], crc32.ChecksumIEEE(bomb[12:29]))
+	if cfg, err := png.DecodeConfig(bytes.NewReader(bomb)); err != nil || cfg.Width != 60000 {
+		t.Fatalf("test picture: %v %v", cfg, err)
+	}
+	if _, ok := Shrink(bomb, 400, 0); ok {
+		t.Error("a 60000-pixel-square picture was decoded")
 	}
 }

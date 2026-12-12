@@ -22,7 +22,7 @@ type TextViewerProps = {
 export function TextViewer({ file, onClose, href }: TextViewerProps) {
   const url = file && `${href(file)}?view=true`;
   const text = useQuery({
-    queryKey: ['file-text', url],
+    queryKey: ['file-text', url, file?.addedAt],
     enabled: url !== undefined,
     staleTime: Infinity,
     queryFn: async ({ signal }) => {

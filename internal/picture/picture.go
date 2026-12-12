@@ -10,11 +10,21 @@ import (
 	_ "image/png" // posters and covers come as PNG too
 )
 
+// maxPixels is the largest picture Shrink decodes: a 50-megapixel scan,
+// some 200 MB once decoded.
+const maxPixels = 50_000_000
+
 // Shrink returns data as a JPEG at most width pixels wide, and true, when it
 // is a JPEG or PNG wider than that or larger than maxBytes. Otherwise, as
 // for an image it cannot read or one with transparency, which a JPEG would
-// lose, it returns false.
+// lose, or one too large to decode safely, it returns false.
 func Shrink(data []byte, width, maxBytes int) ([]byte, bool) {
+	// A few kilobytes of PNG can claim to be 60000 pixels square; decoding it
+	// would take gigabytes.
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width*cfg.Height > maxPixels {
+		return nil, false
+	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, false

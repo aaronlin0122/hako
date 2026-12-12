@@ -11,10 +11,10 @@ export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) =>
   const images = files.filter((f) => f.preview === 'image');
   const [image, setImage] = useState<number>();
   const [text, setText] = useState<ResourceFile>();
-  const open = (f: ResourceFile) => (f.preview === 'image' ? setImage(images.indexOf(f)) : setText(f));
+  const open = (f: ResourceFile) => (f.preview === 'image' ? setImage(f.id) : setText(f));
   const viewers = (
     <>
-      <ImageViewer images={images} index={image} onIndex={setImage} href={href} />
+      <ImageViewer images={images} shown={image} onShow={setImage} href={href} />
       <TextViewer file={text} onClose={() => setText(undefined)} href={href} />
     </>
   );

@@ -13,6 +13,13 @@ describe('decodeText', () => {
     expect(decodeText(utf8.slice(0, -1))).toBe('第一章　開');
   });
 
+  test('keeps UTF-8 with one broken byte in a long text', () => {
+    const text = '第一章　開始。'.repeat(400);
+    const utf8 = new TextEncoder().encode(text);
+    const broken = Uint8Array.from([...utf8.slice(0, 30), 0xff, ...utf8.slice(30)]);
+    expect(decodeText(broken)).toBe(`${text.slice(0, 10)}\uFFFD${text.slice(10)}`);
+  });
+
   test('tells Big5 from GBK', () => {
     expect(decodeText(big5)).toBe('這是測試的文字。');
     expect(decodeText(gbk)).toBe('这是测试的文字。');
