@@ -54,20 +54,14 @@ export function HomePage({ user, show, onShow }: HomePageProps) {
     <main className={`${page} gap-12 pt-5 pb-24 md:pt-8`}>
       {first && <Hero item={first} />}
       {more.length > 0 && (
-        <Row
-          title={m.anime_continue()}
-          className="-mx-5 flex snap-x gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] md:mx-0 md:scroll-px-0 md:px-0"
-        >
+        <Row title={m.anime_continue()} className="gap-4">
           {more.map((item) => (
             <ContinueCard key={item.episode.id} item={item} />
           ))}
         </Row>
       )}
       {data.recent.length > 0 && (
-        <Row
-          title={m.anime_recent()}
-          className="-mx-5 flex snap-x gap-3 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] sm:gap-5 md:mx-0 md:scroll-px-0 md:px-0"
-        >
+        <Row title={m.anime_recent()} className="gap-3 sm:gap-5">
           {data.recent.map((r) => (
             <WorkTile
               key={r.work.id}

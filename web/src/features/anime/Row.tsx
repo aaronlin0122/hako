@@ -1,11 +1,12 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
 import { m } from '@/paraglide/messages';
 
 type RowProps = {
   title: string;
-  /** The scroller's own classes: its gap, padding and snapping. */
+  /** The gap between the row's items. */
   className: string;
   children: ReactNode;
 };
@@ -62,7 +63,15 @@ export function Row({ title, className, children }: RowProps) {
           </div>
         )}
       </div>
-      <div ref={ref} onScroll={measure} className={className}>
+      {/* On phones the row runs to the screen's edges, and snaps within the page's margin. */}
+      <div
+        ref={ref}
+        onScroll={measure}
+        className={cn(
+          '-mx-5 flex snap-x overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] md:mx-0 md:scroll-px-0 md:px-0',
+          className,
+        )}
+      >
         {children}
       </div>
     </section>
