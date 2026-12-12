@@ -1,5 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Card } from '@/components/ui/card';
+import { cn } from 'cn';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { $api } from '@/api/client';
@@ -20,14 +21,15 @@ export function OverviewPage() {
   return (
     <div className="flex flex-col gap-10">
       <h1 className="sr-only max-lg:hidden">{m.admin_tab_overview()}</h1>
-      <h1 className="-mb-4 text-2xl font-bold lg:hidden">{m.nav_admin()}</h1>
+      <h1 className="-mb-4 text-2xl font-bold max-lg:-order-2 lg:hidden">{m.nav_admin()}</h1>
       {/* On a phone this page is also the way into every other admin page. */}
       <AdminMenu className="lg:hidden" />
       <Stats />
 
       <WatchingNow />
 
-      <section className="flex flex-col gap-3">
+      {/* On a phone, what needs doing comes before the menu. */}
+      <section className={cn('flex flex-col gap-3', attention.items.length > 0 && 'max-lg:-order-1')}>
         <h2 className="text-lg font-semibold">{m.attention_title()}</h2>
         <AttentionList items={attention.items} />
       </section>
