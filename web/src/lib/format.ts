@@ -40,6 +40,19 @@ export function formatWhen(iso: string, now = new Date()): string {
   return dateTimeFmt.format(d);
 }
 
+const weekdayFmt = new Intl.DateTimeFormat(getLocale(), { weekday: 'short' });
+const yearDateFmt = new Intl.DateTimeFormat(getLocale(), { year: 'numeric', month: 'long', day: 'numeric' });
+
+/** The day alone, as a heading over that day's lines: "今天", "昨天", "12月7日 週一", or with its year when not this one. */
+export function formatDay(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (d.getTime() >= startOfToday) return m.format_day_today();
+  if (d.getTime() >= startOfToday - 24 * 60 * 60 * 1000) return m.format_day_yesterday();
+  const date = (d.getFullYear() === now.getFullYear() ? dateFmt : yearDateFmt).format(d);
+  return `${date} ${weekdayFmt.format(d)}`;
+}
+
 /** The time of day alone: "07:58". */
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', hour12: false });

@@ -8,6 +8,8 @@
   "common_close": "關閉",
   "format_today": "今天 {time}",
   "format_yesterday": "昨天 {time}",
+  "format_day_today": "今天",
+  "format_day_yesterday": "昨天",
   "format_episode": "第 {number} 集",
   "format_under_a_minute": "不到 1 分鐘",
   "format_minutes": "{minutes} 分鐘",

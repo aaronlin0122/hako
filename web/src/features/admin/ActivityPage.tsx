@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -6,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Pills } from '@/components/ui/pills';
 import { cn } from 'cn';
-import { formatTime, formatWhen } from '@/lib/format';
+import { formatDay, formatTime } from '@/lib/format';
 import {
   actionLabel,
   activityGroups,
@@ -97,29 +98,38 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
             </TableHeader>
             {/* On phones each entry stacks: when and who, what, then where. */}
             <TableBody className="max-md:block">
-              {runs.map(({ entry: e, count, since }) => (
-                <TableRow
-                  key={e.id}
-                  className="align-top max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0"
-                >
-                  <TableCell className="py-2.5 pr-4 whitespace-nowrap text-muted-foreground tabular-nums">
-                    {formatWhen(e.at)}
-                  </TableCell>
-                  <TableCell className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</TableCell>
-                  <TableCell className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-destructive')}>
-                    {actionLabel[e.action]}
-                    {subjectLabel(e) && <span className="text-muted-foreground">　{subjectLabel(e)}</span>}
-                    {count > 1 && (
-                      <span className="ml-2 text-[13px] text-subtle-foreground">
-                        {m.activity_repeated({ count, time: formatTime(since) })}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="py-2.5 whitespace-nowrap text-muted-foreground max-md:col-span-2 max-md:text-[13px]">
-                    {originLabel[e.origin]}
-                    <span className="ml-2 font-mono text-[12.5px] text-subtle-foreground">{e.ip}</span>
-                  </TableCell>
-                </TableRow>
+              {runs.map(({ entry: e, count, since }, i) => (
+                <Fragment key={e.id}>
+                  {(i === 0 || formatDay(runs[i - 1]!.entry.at) !== formatDay(e.at)) && (
+                    <TableRow className="bg-muted/60 hover:bg-muted/60 max-md:block">
+                      <TableCell
+                        colSpan={4}
+                        className="py-1.5 text-[13px] font-medium text-muted-foreground max-md:block max-md:px-4"
+                      >
+                        {formatDay(e.at)}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  <TableRow className="align-top max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0">
+                    <TableCell className="py-2.5 pr-4 whitespace-nowrap text-muted-foreground tabular-nums">
+                      {formatTime(e.at)}
+                    </TableCell>
+                    <TableCell className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</TableCell>
+                    <TableCell className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-destructive')}>
+                      {actionLabel[e.action]}
+                      {subjectLabel(e) && <span className="text-muted-foreground">　{subjectLabel(e)}</span>}
+                      {count > 1 && (
+                        <span className="ml-2 text-[13px] text-subtle-foreground">
+                          {m.activity_repeated({ count, time: formatTime(since) })}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="py-2.5 whitespace-nowrap text-muted-foreground max-md:col-span-2 max-md:text-[13px]">
+                      {originLabel[e.origin]}
+                      <span className="ml-2 font-mono text-[12.5px] text-subtle-foreground">{e.ip}</span>
+                    </TableCell>
+                  </TableRow>
+                </Fragment>
               ))}
             </TableBody>
           </Table>

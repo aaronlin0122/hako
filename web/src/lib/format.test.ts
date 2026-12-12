@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { daysUntil, formatBytes, formatClock, formatMinutes, formatMonth, formatWhen, upcomingDay } from './format';
+import {
+  daysUntil,
+  formatBytes,
+  formatClock,
+  formatDay,
+  formatMinutes,
+  formatMonth,
+  formatWhen,
+  upcomingDay,
+} from './format';
 
 describe('formatBytes', () => {
   it('picks a readable unit', () => {
@@ -17,6 +26,16 @@ describe('formatWhen', () => {
     expect(formatWhen(new Date(2026, 11, 8, 14, 20).toISOString(), now)).toBe('今天 14:20');
     expect(formatWhen(new Date(2026, 11, 7, 23, 5).toISOString(), now)).toBe('昨天 23:05');
     expect(formatWhen(new Date(2026, 11, 5, 9, 12).toISOString(), now)).toContain('12月5日');
+  });
+});
+
+describe('formatDay', () => {
+  const now = new Date(2026, 11, 8, 15, 0);
+  it('names the day, with its year only when not this one', () => {
+    expect(formatDay(new Date(2026, 11, 8, 0, 5).toISOString(), now)).toBe('今天');
+    expect(formatDay(new Date(2026, 11, 7, 23, 5).toISOString(), now)).toBe('昨天');
+    expect(formatDay(new Date(2026, 11, 5, 9, 12).toISOString(), now)).toBe('12月5日 週六');
+    expect(formatDay(new Date(2025, 11, 30, 9, 12).toISOString(), now)).toBe('2025年12月30日 週二');
   });
 });
 
