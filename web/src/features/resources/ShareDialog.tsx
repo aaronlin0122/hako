@@ -4,13 +4,11 @@ import { useState } from 'react';
 import { $api, errorMessage, type ShareLink } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
 import { Pills } from '@/components/ui/pills';
-import { QrCode } from '@/components/ui/qr-code';
 import { formatDate, formatWhen } from '@/lib/format';
-import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
+import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 
 type Expiry = '1d' | '7d' | '30d' | 'never';
@@ -63,18 +61,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
             <p className="text-muted-foreground">
               {m.share_created({ title, password: password ? m.share_created_password() : '' })}
             </p>
-            <Input
-              readOnly
-              value={link}
-              aria-label={m.share_link()}
-              onFocus={(e) => e.target.select()}
-              className="bg-muted font-mono md:text-[13px]"
-            />
-            {/* For a phone at hand: its camera opens the link. */}
-            <div className="mx-auto">
-              <QrCode text={link} label={m.share_link_qr()} />
-            </div>
-            <HomeOnlyNote show={homeOnly} />
+            <LinkBox link={link} label={m.share_link()} homeOnly={homeOnly} />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={close}>
                 {m.common_done()}

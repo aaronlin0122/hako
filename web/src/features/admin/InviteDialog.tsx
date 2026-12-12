@@ -4,14 +4,13 @@ import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
 import { Pills } from '@/components/ui/pills';
 import { GB, quotaOptions } from './quota';
-import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
+import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 
 type InviteDialogProps = { open: boolean; onClose: () => void };
@@ -56,14 +55,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
         {create.data ? (
           <>
             <p className="text-muted-foreground">{m.invite_link_intro()}</p>
-            <Input
-              readOnly
-              value={link}
-              aria-label={m.invite_link()}
-              onFocus={(e) => e.target.select()}
-              className="bg-muted font-mono md:text-[13px]"
-            />
-            <HomeOnlyNote show={homeOnly} />
+            <LinkBox link={link} label={m.invite_link()} homeOnly={homeOnly} />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={close}>
                 {m.common_done()}

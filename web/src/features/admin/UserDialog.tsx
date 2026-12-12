@@ -4,14 +4,13 @@ import { useState } from 'react';
 import { $api, errorMessage, type AdminUser } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Pills } from '@/components/ui/pills';
 import { formatWhen } from '@/lib/format';
 import { GB, quotaOptions } from './quota';
-import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
+import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 
 type UserDialogProps = { user: AdminUser; onClose: () => void };
@@ -94,14 +93,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
               <p className="text-muted-foreground">
                 {m.user_reset_intro({ name: user.displayName, when: formatWhen(reset.data.expiresAt) })}
               </p>
-              <Input
-                readOnly
-                value={resetLink}
-                aria-label={m.user_reset_link()}
-                onFocus={(e) => e.target.select()}
-                className="bg-muted font-mono md:text-[13px]"
-              />
-              <HomeOnlyNote show={homeOnly} />
+              <LinkBox link={resetLink} label={m.user_reset_link()} homeOnly={homeOnly} />
               <Button
                 className="self-end"
                 onClick={() => {
