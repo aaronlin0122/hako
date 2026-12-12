@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTitle } from '@/components/ui/use-title';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { InfoTip } from '@/components/ui/info-tip';
+import { KeysTip } from './KeysTip';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { $api, api, errorMessage, type Episode } from '@/api/client';
@@ -181,8 +181,8 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
             </h1>
           </div>
           <div className="flex items-center gap-2">
-            <span className="mr-1 pointer-coarse:hidden">
-              <InfoTip>{m.player_keys()}</InfoTip>
+            <span className="pointer-coarse:hidden">
+              <KeysTip />
             </span>
             <Button variant="outline" size="sm" disabled={!previous} onClick={() => previous && goTo(previous.id)}>
               <ChevronLeft />
