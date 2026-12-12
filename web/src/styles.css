@@ -22,7 +22,7 @@
   --faint-foreground: #a9a399;
   --border: #e3dfd8;
   --border-soft: #eeebe6;
-  --primary: #c2262e;
+  --primary: #cc0f1d;
   --primary-foreground: #ffffff;
   --success: #3a7a4c;
   /* The avatar takes the accent's hue: a tint behind, a deep shade in front. */
@@ -36,7 +36,7 @@
   --player-fg: #ededec;
   --player-muted: #a3a3a0;
   --player-line: #333333;
-  --player-accent: #ff6b6b;
+  --player-accent: #ff5757;
   /* QR codes stay dark on light in both themes, so every phone can scan them. */
   --qr-bg: #ffffff;
   --qr-fg: #000000;
@@ -68,7 +68,7 @@
   --faint-foreground: #5c5c5c;
   --border: #2e2e2e;
   --border-soft: #242424;
-  --primary: #ff6b6b;
+  --primary: #ff5757;
   --primary-foreground: #121212;
   --success: #7cc192;
   --avatar: color-mix(in srgb, var(--primary) 20%, var(--background));
@@ -85,8 +85,8 @@
  * can show one that is not in force.
  */
 [data-accent='red'] {
-  --primary: #c2262e;
-  --player-accent: #ff6b6b;
+  --primary: #cc0f1d;
+  --player-accent: #ff5757;
 }
 [data-accent='blue'] {
   --primary: #2456c2;
