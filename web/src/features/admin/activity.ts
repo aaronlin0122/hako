@@ -5,7 +5,7 @@ type Entry = components['schemas']['ActivityEntry'];
 export type ActivityGroup = 'logins' | 'accounts' | 'media' | 'resources';
 
 export const activityGroups: readonly { value: ActivityGroup | undefined; label: string }[] = [
-  { value: undefined, label: m.activity_group_all() },
+  { value: undefined, label: m.common_all() },
   { value: 'logins', label: m.activity_group_logins() },
   { value: 'accounts', label: m.activity_group_accounts() },
   { value: 'media', label: m.activity_group_media() },

@@ -60,8 +60,15 @@ type ContinueItem struct {
 
 // Shelf is one broadcast season.
 type Shelf struct {
-	Key   string     `json:"key"`
-	Works []WorkCard `json:"works"`
+	Key   string      `json:"key"`
+	Works []ShelfWork `json:"works"`
+}
+
+// ShelfWork is a work on a shelf with the user's way through it.
+type ShelfWork struct {
+	WorkCard
+	Watched int  `json:"watched" doc:"Episodes with a file the user has finished"`
+	Started bool `json:"started" doc:"The user has begun at least one of its episodes"`
 }
 
 // RecentWork is a work that got episodes lately.
@@ -264,9 +271,9 @@ func (s *server) registerAnime() {
 		}
 		out.Body.Shelves = make([]Shelf, 0, len(h.Shelves))
 		for _, sh := range h.Shelves {
-			works := make([]WorkCard, 0, len(sh.Works))
+			works := make([]ShelfWork, 0, len(sh.Works))
 			for _, w := range sh.Works {
-				works = append(works, toWorkCard(w))
+				works = append(works, ShelfWork{WorkCard: toWorkCard(w.WorkCard), Watched: w.Watched, Started: w.Started})
 			}
 			out.Body.Shelves = append(out.Body.Shelves, Shelf{Key: sh.Key, Works: works})
 		}

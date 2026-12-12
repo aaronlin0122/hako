@@ -1,9 +1,11 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
+import * as z from 'zod/mini';
 import { $api } from '@/api/client';
 import { HomePage } from '@/features/anime/HomePage';
 import { canWatchAnime } from '@/features/auth/guard';
 
 export const Route = createFileRoute('/_app/')({
+  validateSearch: z.object({ show: z.optional(z.enum(['unwatched', 'watching', 'done'])) }),
   beforeLoad: ({ context }) => {
     // Friends without the anime area start in the resource area.
     if (!canWatchAnime(context.user)) throw redirect({ to: '/resources' });
@@ -11,6 +13,14 @@ export const Route = createFileRoute('/_app/')({
   loader: ({ context }) => context.queryClient.ensureQueryData($api.queryOptions('get', '/anime/home')),
   component: function Home() {
     const { user } = Route.useRouteContext();
-    return <HomePage user={user} />;
+    const { show } = Route.useSearch();
+    const navigate = Route.useNavigate();
+    return (
+      <HomePage
+        user={user}
+        show={show}
+        onShow={(next) => void navigate({ search: { show: next }, replace: true, resetScroll: false })}
+      />
+    );
   },
 });

@@ -32,7 +32,7 @@ export function UsersPage() {
 }
 
 function permissionSummary(u: AdminUser): string {
-  if (u.role === 'admin') return m.resources_all();
+  if (u.role === 'admin') return m.common_all();
   const parts = [
     u.canWatchAnime ? m.perm_watch() : null,
     m.resource_download(),

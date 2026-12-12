@@ -318,7 +318,7 @@ func TestImportThenWatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(home.Shelves) != 1 || home.Shelves[0].Key != "2023-10" || home.Shelves[0].Works[0].Available != 2 ||
-		home.Shelves[0].Works[0].Total != 4 || len(home.Continue) != 0 {
+		home.Shelves[0].Works[0].Total != 4 || home.Shelves[0].Works[0].Started || len(home.Continue) != 0 {
 		t.Fatalf("home: %+v", home)
 	}
 	if len(home.Recent) != 0 {
@@ -371,6 +371,9 @@ func TestImportThenWatch(t *testing.T) {
 	home, _ = f.svc.Home(ctx, f.user)
 	if len(home.Continue) != 1 || home.Continue[0].Episode.ID != ep1ID || home.Continue[0].Position != 700 {
 		t.Fatalf("continue after half: %+v", home.Continue)
+	}
+	if sw := home.Shelves[0].Works[0]; !sw.Started || sw.Watched != 0 {
+		t.Fatalf("shelf after half: %+v", sw)
 	}
 	w, _ = f.svc.Work(ctx, workID, f.user)
 	if w.Next.ID != ep1ID || !w.Resume {
@@ -429,6 +432,9 @@ func TestImportThenWatch(t *testing.T) {
 	home, _ = f.svc.Home(ctx, f.user)
 	if len(home.Continue) != 0 {
 		t.Fatalf("continue after the last episode: %+v", home.Continue)
+	}
+	if sw := home.Shelves[0].Works[0]; sw.Watched != sw.Available {
+		t.Fatalf("shelf after every episode with a file: %+v", sw)
 	}
 
 	// Marked by hand: unwatched clears an episode; watched with earlier

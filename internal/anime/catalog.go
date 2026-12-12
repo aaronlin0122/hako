@@ -36,7 +36,16 @@ type Shelf struct {
 	// Key is the season ("2023-10"), which sorts shelves newest first; ""
 	// for unknown dates.
 	Key   string
-	Works []WorkCard
+	Works []ShelfWork
+}
+
+// ShelfWork is a work on a shelf with how far the user is through it.
+type ShelfWork struct {
+	WorkCard
+	// Watched counts the episodes with a file the user has finished;
+	// Started is true once they have begun any of them.
+	Watched int
+	Started bool
 }
 
 // EpisodeRef names an episode briefly.
@@ -131,23 +140,33 @@ func (s *Service) Home(ctx context.Context, userID int64) (*Home, error) {
 	}
 	defer rows.Close()
 	cards := map[int64]WorkCard{}
-	shelves := map[string]*Shelf{}
+	var order []int64
 	for rows.Next() {
 		c, err := scanCard(rows)
 		if err != nil {
 			return nil, err
 		}
 		cards[c.ID] = c
-		key := season(c.AirDate)
-		sh := shelves[key]
-		if sh == nil {
-			sh = &Shelf{Key: key}
-			shelves[key] = sh
-		}
-		sh.Works = append(sh.Works, c)
+		order = append(order, c.ID)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	rows.Close()
+	seen, err := s.watchedByWork(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	shelves := map[string]*Shelf{}
+	for _, id := range order {
+		c := cards[id]
+		sh := shelves[c.Season]
+		if sh == nil {
+			sh = &Shelf{Key: c.Season}
+			shelves[c.Season] = sh
+		}
+		p, started := seen[id]
+		sh.Works = append(sh.Works, ShelfWork{WorkCard: c, Watched: p, Started: started})
 	}
 	h := &Home{}
 	for _, sh := range shelves {
@@ -166,6 +185,29 @@ func (s *Service) Home(ctx context.Context, userID int64) (*Home, error) {
 	}
 	h.Continue, err = s.continueWatching(ctx, userID, cards)
 	return h, err
+}
+
+// watchedByWork counts, per work the user has begun, the episodes with a
+// file they have finished.
+func (s *Service) watchedByWork(ctx context.Context, userID int64) (map[int64]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT e.work_id, SUM(p.finished) FROM watch_progress p
+		JOIN episodes e ON e.id = p.episode_id
+		WHERE p.user_id = ? AND e.path IS NOT NULL
+		GROUP BY e.work_id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]int{}
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }
 
 // Find finds up to limit works with a file whose title or original title

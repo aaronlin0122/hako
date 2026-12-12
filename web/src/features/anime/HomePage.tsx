@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { $api, type ContinueItem, type User } from '@/api/client';
+import { $api, type ContinueItem, type Shelf as HomeShelf, type User } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Play, X } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
@@ -9,14 +9,22 @@ import { Button } from '@/components/ui/button';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import { m } from '@/paraglide/messages';
 import { Poster } from './Poster';
-import { continueLabel, watchedFraction } from './progress';
+import { continueLabel, watchedFraction, watchState, type WatchState } from './progress';
 import { seasonLabel } from './season';
 import { WorkTile } from './WorkTile';
+import { Pills } from '@/components/ui/pills';
 
 const page = 'mx-auto flex max-w-[1320px] flex-col px-5 md:px-10';
 
+type HomePageProps = {
+  user: User;
+  /** Which of the earlier works to show by how far the user is through them; all when undefined. */
+  show: WatchState | undefined;
+  onShow: (show: WatchState | undefined) => void;
+};
+
 /** Where you left off, what is new, then one shelf per broadcast season. */
-export function HomePage({ user }: { user: User }) {
+export function HomePage({ user, show, onShow }: HomePageProps) {
   const { data } = $api.useSuspenseQuery('get', '/anime/home');
 
   if (data.shelves.length === 0) {
@@ -81,23 +89,71 @@ export function HomePage({ user }: { user: User }) {
           ))}
         </Shelf>
       )}
-      {older.length > 0 && (
-        <Shelf title={m.anime_earlier()} count={older.reduce((n, s) => n + s.works.length, 0)}>
-          {older.flatMap((shelf) =>
-            shelf.works.map((w) => <WorkTile key={w.id} work={w} season={seasonLabel(shelf.key)} />),
-          )}
-        </Shelf>
-      )}
+      {older.length > 0 && <EarlierShelf shelves={older} show={show} onShow={onShow} />}
     </main>
   );
 }
 
-function Shelf({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+/** Every season but the newest, together, with a filter by how far the user is through each work. */
+function EarlierShelf({
+  shelves,
+  show,
+  onShow,
+}: {
+  shelves: HomeShelf[];
+  show: WatchState | undefined;
+  onShow: (show: WatchState | undefined) => void;
+}) {
+  const works = shelves.flatMap((shelf) => shelf.works.map((w) => ({ w, season: shelf.key, state: watchState(w) })));
+  const count = (state: WatchState) => works.filter((x) => x.state === state).length;
+  const shown = show ? works.filter((x) => x.state === show) : works;
+  return (
+    <Shelf
+      title={m.anime_earlier()}
+      count={works.length}
+      filter={
+        <Pills
+          label={m.anime_filter()}
+          options={[
+            { value: undefined, label: m.common_all(), count: works.length },
+            { value: 'unwatched' as const, label: m.anime_filter_unwatched(), count: count('unwatched') },
+            { value: 'watching' as const, label: m.anime_filter_watching(), count: count('watching') },
+            { value: 'done' as const, label: m.anime_filter_done(), count: count('done') },
+          ]}
+          value={show}
+          onChange={onShow}
+          className="flex-wrap"
+        />
+      }
+    >
+      {shown.length === 0 ? (
+        <p className="col-span-full text-[14px] text-muted-foreground">{m.anime_filter_none()}</p>
+      ) : (
+        shown.map(({ w, season }) => <WorkTile key={w.id} work={w} season={seasonLabel(season)} />)
+      )}
+    </Shelf>
+  );
+}
+
+function Shelf({
+  title,
+  count,
+  filter,
+  children,
+}: {
+  title: string;
+  count: number;
+  filter?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-baseline gap-3">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <span className="text-[13px] text-subtle-foreground">{m.anime_work_count({ count })}</span>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex items-baseline gap-3">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <span className="text-[13px] text-subtle-foreground">{m.anime_work_count({ count })}</span>
+        </div>
+        {filter}
       </div>
       <div className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] sm:gap-x-5">
         {children}

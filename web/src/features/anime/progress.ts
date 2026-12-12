@@ -1,4 +1,4 @@
-import type { WorkCard } from '@/api/client';
+import type { ShelfWork, WorkCard } from '@/api/client';
 import { formatEpisode } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
@@ -20,4 +20,12 @@ export function continueLabel(number: number, position: number, duration: number
     episode: formatEpisode(number),
     minutes: Math.max(1, Math.round((duration - position) / 60)),
   });
+}
+
+/** How far the user is through a work on a shelf. */
+export type WatchState = 'unwatched' | 'watching' | 'done';
+
+export function watchState(w: ShelfWork): WatchState {
+  if (w.available > 0 && w.watched >= w.available) return 'done';
+  return w.started ? 'watching' : 'unwatched';
 }

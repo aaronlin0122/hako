@@ -3190,7 +3190,40 @@ export interface components {
     };
     Shelf: {
       key: string;
-      works: components['schemas']['WorkCard'][];
+      works: components['schemas']['ShelfWork'][];
+    };
+    ShelfWork: {
+      /** @description YYYY-MM-DD, or empty */
+      airDate: string;
+      /**
+       * Format: int64
+       * @description Episodes with a file
+       */
+      available: number;
+      hasBackdrop: boolean;
+      hasPoster: boolean;
+      /** Format: int64 */
+      id: number;
+      /**
+       * Format: int64
+       * @description Changes when the poster or backdrop does; image URLs carry it as v
+       */
+      imageVersion: number;
+      /** @description Broadcast season by its first month, e.g. 2023-10; empty if unknown */
+      season: string;
+      /** @description The user has begun at least one of its episodes */
+      started: boolean;
+      title: string;
+      /**
+       * Format: int64
+       * @description Episodes Bangumi lists
+       */
+      total: number;
+      /**
+       * Format: int64
+       * @description Episodes with a file the user has finished
+       */
+      watched: number;
     };
     Span: {
       /** Format: double */

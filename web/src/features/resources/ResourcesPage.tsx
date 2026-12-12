@@ -80,7 +80,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
         <Pills
           label={m.resource_category()}
           options={[
-            { value: undefined, label: m.resources_all(), count: total },
+            { value: undefined, label: m.common_all(), count: total },
             ...categories.map((c) => ({ ...c, count: counts?.[c.value] })),
           ]}
           value={category}

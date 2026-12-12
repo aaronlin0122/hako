@@ -89,7 +89,7 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
             <Pills
               label={m.works_show()}
               options={[
-                { value: 'all', label: m.works_show_all(), count: works.length },
+                { value: 'all', label: m.common_all(), count: works.length },
                 { value: 'trouble', label: m.works_show_trouble(), count: trouble.length },
               ]}
               value={onlyTrouble && trouble.length > 0 ? 'trouble' : 'all'}
