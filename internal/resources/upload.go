@@ -114,14 +114,19 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	}
 	up := &Upload{Name: name, Size: size}
 	var ownerID, touched int64
-	err = s.db.QueryRowContext(ctx, `SELECT id, user_id, size_bytes, received_bytes, updated_at FROM uploads
-		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&up.ID, &ownerID, &up.Size, &up.Received, &touched)
+	// Who has the name; the rest is read once the upload is claimed.
+	err = s.db.QueryRowContext(ctx, `SELECT id, user_id FROM uploads
+		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&up.ID, &ownerID)
 	switch {
 	case err == nil && ownerID != u.ID:
 		// Another person's upload of that name: it keeps the name while it
 		// goes on, and gives it up once left alone a while.
-		if s.now().Sub(time.Unix(touched, 0)) < abandonedUpload || !s.claimUpload(up.ID) {
+		if !s.claimUpload(up.ID) {
 			return nil, ErrUploadTaken
+		}
+		if err := s.reread(ctx, up, &touched); err != nil || s.now().Sub(time.Unix(touched, 0)) < abandonedUpload {
+			s.releaseUpload(up.ID)
+			return nil, cmp.Or[error](err, ErrUploadTaken)
 		}
 		err := s.dropUpload(ctx, root, up.ID)
 		s.releaseUpload(up.ID)
@@ -134,6 +139,9 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 			return nil, ErrUploadBusy
 		}
 		defer s.releaseUpload(up.ID)
+		if err := s.reread(ctx, up, &touched); err != nil {
+			return nil, err
+		}
 		if _, err := os.Stat(partialPath(root, up.ID)); err == nil && up.Size == size {
 			// All of it came, but putting it in place failed: try again.
 			if up.Received == up.Size {
@@ -175,6 +183,17 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 		return s.finishUpload(ctx, u, root, up)
 	}
 	return up, nil
+}
+
+// reread reads up again once claimed: a piece may have come in since it
+// was first read. ErrUploadBusy when it finished or went meanwhile.
+func (s *Service) reread(ctx context.Context, up *Upload, touched *int64) error {
+	err := s.db.QueryRowContext(ctx, `SELECT size_bytes, received_bytes, updated_at FROM uploads WHERE id = ?`, up.ID).
+		Scan(&up.Size, &up.Received, touched)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrUploadBusy
+	}
+	return err
 }
 
 // startUpload adds the upload's row once checkRoom lets it.
