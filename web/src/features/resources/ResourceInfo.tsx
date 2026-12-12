@@ -7,6 +7,7 @@ import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
+import { linkParts } from '@/lib/text';
 import { m } from '@/paraglide/messages';
 import { fileIcon } from './fileKind';
 import { FileGrid } from './FileGrid';
@@ -148,7 +149,23 @@ export function Description({ text }: { text: string }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-semibold">{m.resource_description()}</h2>
-      <p className="leading-relaxed whitespace-pre-wrap text-muted-foreground">{text}</p>
+      <p className="leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+        {linkParts(text).map((part, i) =>
+          part.href ? (
+            <a
+              key={i}
+              href={part.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-foreground underline underline-offset-4 hover:text-primary"
+            >
+              {part.text}
+            </a>
+          ) : (
+            part.text
+          ),
+        )}
+      </p>
     </section>
   );
 }
