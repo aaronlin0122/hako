@@ -74,3 +74,35 @@ export function subjectLabel(e: Entry): string {
   if (d.friendDays && d.adminDays) return m.activity_lifetimes({ friend: d.friendDays, admin: d.adminDays });
   return e.subject;
 }
+
+/** One line of the log: an entry, and how many like it came just before. */
+export type Run = { entry: Entry; count: number; since: string };
+
+const RUN_WINDOW_MS = 60 * 60 * 1000;
+
+const alike = (a: Entry, b: Entry) =>
+  a.action === b.action &&
+  a.userId === b.userId &&
+  a.actor === b.actor &&
+  a.origin === b.origin &&
+  a.ip === b.ip &&
+  subjectLabel(a) === subjectLabel(b);
+
+/**
+ * Folds entries, newest first, into lines: the same thing done by the same
+ * person from the same address within an hour of the newest is one line,
+ * counted, so ten logins in a row do not fill the page.
+ */
+export function collapse(entries: readonly Entry[]): Run[] {
+  const runs: Run[] = [];
+  for (const e of entries) {
+    const last = runs.at(-1);
+    if (last && alike(last.entry, e) && Date.parse(last.entry.at) - Date.parse(e.at) <= RUN_WINDOW_MS) {
+      last.count++;
+      last.since = e.at;
+    } else {
+      runs.push({ entry: e, count: 1, since: e.at });
+    }
+  }
+  return runs;
+}

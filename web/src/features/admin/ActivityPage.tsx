@@ -6,11 +6,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Pills } from '@/components/ui/pills';
 import { cn } from 'cn';
-import { formatWhen } from '@/lib/format';
+import { formatTime, formatWhen } from '@/lib/format';
 import {
   actionLabel,
   activityGroups,
   actorLabel,
+  collapse,
   isWarning,
   originLabel,
   subjectLabel,
@@ -40,6 +41,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
     },
   );
   const entries = log.data?.pages.flat() ?? [];
+  const runs = collapse(entries);
 
   return (
     <div className="flex flex-col gap-6">
@@ -95,7 +97,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
             </TableHeader>
             {/* On phones each entry stacks: when and who, what, then where. */}
             <TableBody className="max-md:block">
-              {entries.map((e) => (
+              {runs.map(({ entry: e, count, since }) => (
                 <TableRow
                   key={e.id}
                   className="align-top max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0"
@@ -107,6 +109,11 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
                   <TableCell className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-destructive')}>
                     {actionLabel[e.action]}
                     {subjectLabel(e) && <span className="text-muted-foreground">　{subjectLabel(e)}</span>}
+                    {count > 1 && (
+                      <span className="ml-2 text-[13px] text-subtle-foreground">
+                        {m.activity_repeated({ count, time: formatTime(since) })}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="py-2.5 whitespace-nowrap text-muted-foreground max-md:col-span-2 max-md:text-[13px]">
                     {originLabel[e.origin]}

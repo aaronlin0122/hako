@@ -32,12 +32,17 @@ export function formatDate(iso: string): string {
 /** "今天 14:20", "昨天 23:05", or "12月7日 09:12". */
 export function formatWhen(iso: string, now = new Date()): string {
   const d = new Date(iso);
-  const time = d.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', hour12: false });
+  const time = formatTime(iso);
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const day = 24 * 60 * 60 * 1000;
   if (d.getTime() >= startOfToday) return m.format_today({ time });
   if (d.getTime() >= startOfToday - day) return m.format_yesterday({ time });
   return dateTimeFmt.format(d);
+}
+
+/** The time of day alone: "07:58". */
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 /** Days from now until iso, rounded up; 0 if already past. */
