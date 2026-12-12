@@ -74,12 +74,13 @@ type AudioTrack struct {
 
 // SubtitleTrack is a subtitle the player renders with libass.
 type SubtitleTrack struct {
-	ID       string `json:"id" doc:"f<n> for the n-th subtitle file, s<n> for stream n in the video"`
-	Number   int    `json:"number" doc:"Place among the subtitle files, or among the embedded subtitles, from 1"`
-	Title    string `json:"title"`
-	Language string `json:"language" doc:"BCP 47 base language, e.g. zh; empty when unknown"`
-	Script   string `json:"script" enum:"traditional,simplified," doc:"For Chinese, when the name or title says"`
-	Default  bool   `json:"default"`
+	ID        string `json:"id" doc:"f<n> for the n-th subtitle file, s<n> for stream n in the video; a t after it for that track in Traditional characters"`
+	Number    int    `json:"number" doc:"Place among the subtitle files, or among the embedded subtitles, from 1"`
+	Title     string `json:"title"`
+	Language  string `json:"language" doc:"BCP 47 base language, e.g. zh; empty when unknown"`
+	Script    string `json:"script" enum:"traditional,simplified," doc:"For Chinese, when the name or title says"`
+	Converted bool   `json:"converted" doc:"A Simplified track turned into Traditional characters"`
+	Default   bool   `json:"default"`
 }
 
 type playbackOutput struct {
@@ -155,7 +156,7 @@ func (s *server) registerPlayback() {
 		}
 		for _, t := range p.Subtitles {
 			out.Subtitles = append(out.Subtitles, SubtitleTrack{ID: t.ID, Number: t.Number, Title: t.Title,
-				Language: t.Language, Script: t.Script, Default: t.Default})
+				Language: t.Language, Script: t.Script, Converted: t.Converted, Default: t.Default})
 		}
 		return &playbackOutput{Body: out}, nil
 	})

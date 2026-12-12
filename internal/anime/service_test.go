@@ -264,6 +264,14 @@ func TestImportThenWatch(t *testing.T) {
 	if _, err := f.svc.SubtitleFile(ctx, ep1ID, "f2"); !errors.Is(err, ErrNoSuchTrack) {
 		t.Errorf("a file that is not there: %v", err)
 	}
+	// A track in Traditional characters, made from any of them.
+	if path, err := f.svc.SubtitleFile(ctx, ep1ID, "f1t"); err != nil || !strings.HasSuffix(path, "-traditional.ass") ||
+		readFile(t, path) != "simplified" {
+		t.Errorf("subtitle in Traditional characters: %q %v", path, err)
+	}
+	if _, err := f.svc.SubtitleFile(ctx, ep1ID, "f1tt"); !errors.Is(err, ErrNoSuchTrack) {
+		t.Errorf("converted twice: %v", err)
+	}
 
 	// Subtitles put beside the videos later, or taken away, are found when
 	// the work is analysed again (Reanalyze, which needs ffmpeg).

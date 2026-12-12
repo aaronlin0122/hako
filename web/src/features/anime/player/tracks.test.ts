@@ -8,6 +8,7 @@ const sub = (over: Partial<SubtitleTrack>): SubtitleTrack => ({
   title: '',
   language: '',
   script: '',
+  converted: false,
   default: false,
   ...over,
 });
@@ -19,6 +20,10 @@ describe('track labels', () => {
     expect(subtitleLabel(sub({ id: 'f1', script: 'simplified' }))).toBe('簡中（外掛）');
     expect(subtitleLabel(sub({ id: 'f0' }))).toBe('外掛字幕');
     expect(subtitleLabel(sub({ id: 'f2', number: 2 }))).toBe('外掛字幕 2');
+    expect(subtitleLabel(sub({ id: 'f1t', script: 'traditional', converted: true }))).toBe('簡中（外掛） → 繁體');
+    expect(subtitleLabel(sub({ id: 's3t', title: '简体中文', script: 'traditional', converted: true }))).toBe(
+      '简体中文 → 繁體',
+    );
   });
   test('name embedded tracks by title and language', () => {
     expect(subtitleLabel(sub({ title: 'Signs', language: 'en' }))).toBe('Signs（英文）');

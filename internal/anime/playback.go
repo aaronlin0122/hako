@@ -98,8 +98,11 @@ type SubtitleTrack struct {
 	Language string
 	// Script is traditional or simplified for a Chinese subtitle whose name
 	// or title says so.
-	Script  string
-	Default bool
+	Script string
+	// Converted is set on a track made from a Simplified one in Traditional
+	// characters; its ID is the other's with a t after it.
+	Converted bool
+	Default   bool
 }
 
 // episodeFile is an episode's video and subtitles on disk.
@@ -245,6 +248,7 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 		if ext := strings.ToLower(filepath.Ext(f.video)); ext != ".mp4" && ext != ".m4v" && ext != ".webm" {
 			return nil, media.ErrNoFFmpeg
 		}
+		p.Subtitles = withTraditional(p.Subtitles)
 		markDefaultSubtitle(p.Subtitles)
 		return p, nil
 	}
@@ -264,6 +268,7 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 		p.Subtitles = append(p.Subtitles, SubtitleTrack{ID: "s" + strconv.Itoa(t.Index), Number: i + 1,
 			Title: t.Title, Language: languageOf(t.Language), Script: scriptOf(t.Title), Default: t.Default})
 	}
+	p.Subtitles = withTraditional(p.Subtitles)
 	markDefaultSubtitle(p.Subtitles)
 	if p.Fonts, err = s.storedFonts(ctx, f, info); err != nil {
 		// Subtitles still show, in the fallback font.
@@ -328,18 +333,35 @@ func defaultAudio(info *media.Info) int {
 	return info.Audio[0].Index
 }
 
-// markDefaultSubtitle picks the subtitle shown first: the file next to the
-// video, else Traditional Chinese, else the one the file marks, else the
-// first.
+// withTraditional adds, after each Simplified Chinese track, the same in
+// Traditional characters, unless a Traditional track is there already.
+func withTraditional(subs []SubtitleTrack) []SubtitleTrack {
+	if slices.ContainsFunc(subs, func(t SubtitleTrack) bool { return t.Script == "traditional" }) {
+		return subs
+	}
+	var out []SubtitleTrack
+	for _, t := range subs {
+		out = append(out, t)
+		if t.Script == "simplified" {
+			t.ID += "t"
+			t.Script, t.Converted, t.Default = "traditional", true, false
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// markDefaultSubtitle picks the subtitle shown first: a file next to the
+// video, the one in Traditional Chinese if there is one; else Traditional
+// Chinese; else the one the video marks; else the first.
 func markDefaultSubtitle(subs []SubtitleTrack) {
 	if len(subs) == 0 {
 		return
 	}
 	pick := -1
 	for i, t := range subs {
-		if strings.HasPrefix(t.ID, "f") {
+		if strings.HasPrefix(t.ID, "f") && (pick < 0 || t.Script == "traditional" && subs[pick].Script != "traditional") {
 			pick = i
-			break
 		}
 	}
 	for i, t := range subs {
@@ -361,8 +383,20 @@ func markDefaultSubtitle(subs []SubtitleTrack) {
 }
 
 // SubtitleFile returns a subtitle as a UTF-8 ASS file, converting it the
-// first time.
+// first time. A track id with a t after it is that track in Traditional
+// characters.
 func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (string, error) {
+	if from, ok := strings.CutSuffix(track, "t"); ok {
+		if strings.HasSuffix(from, "t") {
+			return "", ErrNoSuchTrack
+		}
+		src, err := s.SubtitleFile(ctx, id, from)
+		if err != nil {
+			return "", err
+		}
+		dst := strings.TrimSuffix(src, ".ass") + "-traditional.ass"
+		return dst, s.ensure(id, dst, func() error { return media.TraditionalASS(src, dst) })
+	}
 	f, err := s.episodeFile(ctx, id)
 	if err != nil {
 		return "", err

@@ -938,6 +938,7 @@
   "track_file_number": "外掛字幕 {number}",
   "track_file_traditional": "繁中（外掛）",
   "track_file_simplified": "簡中（外掛）",
+  "track_converted": "{name} → 繁體",
   "import_reason_extra": "看起來是片頭、片尾或特典",
   "import_reason_unknown_number": "認不出是第幾集",
   "import_reason_duplicate": "同一集有好幾個檔案",

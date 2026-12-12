@@ -3296,8 +3296,10 @@ export interface components {
       version: string;
     };
     SubtitleTrack: {
+      /** @description A Simplified track turned into Traditional characters */
+      converted: boolean;
       default: boolean;
-      /** @description f<n> for the n-th subtitle file, s<n> for stream n in the video */
+      /** @description f<n> for the n-th subtitle file, s<n> for stream n in the video; a t after it for that track in Traditional characters */
       id: string;
       /** @description BCP 47 base language, e.g. zh; empty when unknown */
       language: string;

@@ -25,6 +25,7 @@ export function audioLabel(t: AudioTrack): string {
 }
 
 export function subtitleLabel(t: SubtitleTrack): string {
+  if (t.converted) return m.track_converted({ name: subtitleLabel({ ...t, script: 'simplified', converted: false }) });
   if (t.id.startsWith('f')) {
     if (t.script === 'traditional') return m.track_file_traditional();
     if (t.script === 'simplified') return m.track_file_simplified();

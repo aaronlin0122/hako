@@ -17,6 +17,7 @@ const track = (id: string, script: SubtitleTrack['script'], isDefault = false): 
   title: '',
   language: '',
   script,
+  converted: false,
   default: isDefault,
 });
 
