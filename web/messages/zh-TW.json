@@ -311,6 +311,8 @@
   "resource_text_original": "原文（簡體）",
   "resource_text_cut": "只顯示前 {shown}，完整內容請下載。",
   "resource_text_more": "繼續載入（已讀入 {read}／{size}）",
+  "resource_text_contents": "目錄",
+  "resource_text_back": "回到內文",
   "resource_download_all": "全部下載",
   "fact_size": "大小",
   "fact_files": "檔案",
