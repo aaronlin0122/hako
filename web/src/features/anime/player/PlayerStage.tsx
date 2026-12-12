@@ -1,3 +1,5 @@
+import { SKIP_OPENING, skipOpening, usePlayerKeys } from './keys';
+import { useAutoPictureInPicture, useLandscapeFullscreen } from './device';
 import {
   Maximize,
   Pause,
@@ -49,7 +51,7 @@ import { m } from '@/paraglide/messages';
 import { audioLabel, subtitleLabel } from './tracks';
 import { SeekBar } from './SeekBar';
 import { EndCard, endCardPrimary, endCardSecondary } from './EndCard';
-import { within, type Span } from './span';
+import { within } from './span';
 
 type PlayerStageProps = {
   workId: number;
@@ -73,34 +75,11 @@ type PlayerStageProps = {
   finale?: { title: string; note?: string; action: (className: string) => ReactNode };
 };
 
-// Most TV anime open with a 90-second song; 85 seconds lands just after it
-// on most shows without eating the first line. Used when the file has no
-// chapter for the opening.
-const SKIP_OPENING = 85;
 // Openings start within the first few minutes, after a cold open at most;
 // past this the unmarked skip is not offered.
 const OPENING_WINDOW = 5 * 60;
 // Long enough to read what comes next and stop it, short enough not to wait.
 const UP_NEXT_SECONDS = 5;
-
-/** Jumps past the opening while it plays, otherwise forward by SKIP_OPENING. */
-function skipOpening(video: HTMLVideoElement | null, opening: Span | undefined) {
-  if (!video) return;
-  video.currentTime = within(opening, video.currentTime)
-    ? opening!.end
-    : Math.min(video.currentTime + SKIP_OPENING, video.duration || Infinity);
-}
-
-/** Whether a key press belongs to a field or a shortcut of the browser. */
-function typing(e: KeyboardEvent): boolean {
-  const t = e.target;
-  return (
-    e.ctrlKey ||
-    e.metaKey ||
-    e.altKey ||
-    (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)))
-  );
-}
 
 // hls.js assumes 500 kbps until it has measured; friends watch over the LAN
 // or Tailscale, so start high and let it step down when the link is slow.
@@ -145,58 +124,10 @@ export function PlayerStage({
   // Skipped once per episode, so a viewer who goes back to it can watch it.
   const autoSkipped = useRef(false);
 
-  useEffect(() => {
-    // A phone turns the picture sideways in full screen, as video apps do.
-    // Only some browsers allow it (Android yes, iOS no); others stay as held.
-    const orientation = screen.orientation as ScreenOrientation & {
-      lock?: (o: 'landscape') => Promise<void>;
-    };
-    const onFullscreen = () => {
-      if (!matchMedia('(pointer: coarse)').matches || !orientation?.lock) return;
-      if (document.fullscreenElement) orientation.lock('landscape').catch(() => {});
-      else orientation.unlock();
-    };
-    document.addEventListener('fullscreenchange', onFullscreen);
-    return () => document.removeEventListener('fullscreenchange', onFullscreen);
-  }, []);
+  useLandscapeFullscreen();
+  useAutoPictureInPicture(videoRef);
 
-  useEffect(() => {
-    // Chrome turns a playing video into picture-in-picture by itself when
-    // the viewer switches tab or app, for a page that handles this action.
-    // Other browsers do not know it and throw: they keep their own ways.
-    if (!('mediaSession' in navigator)) return;
-    const action = 'enterpictureinpicture' as MediaSessionAction;
-    try {
-      navigator.mediaSession.setActionHandler(action, () => {
-        videoRef.current?.requestPictureInPicture().catch(() => {
-          // Refused (no video data yet, or turned off): it stays in the tab.
-        });
-      });
-    } catch {
-      return;
-    }
-    return () => navigator.mediaSession.setActionHandler(action, null);
-  }, []);
-
-  useEffect(() => {
-    // S skips the opening, N and P go to the next and previous episode. A
-    // held key repeats, and N would then skip episode after episode.
-    const onKey = (e: KeyboardEvent) => {
-      if (typing(e) || e.repeat) return;
-      if (e.key === 's' || e.key === 'S') {
-        e.preventDefault();
-        skipOpening(videoRef.current, opening);
-      } else if ((e.key === 'n' || e.key === 'N') && onNext) {
-        e.preventDefault();
-        onNext();
-      } else if ((e.key === 'p' || e.key === 'P') && onPrevious) {
-        e.preventDefault();
-        onPrevious();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [opening, onNext, onPrevious]);
+  usePlayerKeys(videoRef, opening, onNext, onPrevious);
 
   // The page hands a new onNext at each render; the countdown must not restart with it.
   const goNext = useRef(onNext);
