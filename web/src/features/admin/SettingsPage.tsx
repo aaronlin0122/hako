@@ -4,7 +4,7 @@ import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage } from '@/api/client';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatWhen } from '@/lib/format';
@@ -36,60 +36,51 @@ export function SettingsPage() {
     if (hash) document.getElementById(hash)?.scrollIntoView();
   }, [hash]);
   return (
-    <div className="flex gap-12">
-      <h1 className="sr-only">{m.admin_tab_settings()}</h1>
-      <nav aria-label={m.settings_sections()} className="sticky top-24 hidden w-36 shrink-0 self-start xl:block">
-        <ul className="flex flex-col gap-1">
-          {sections.map((s) => (
-            <li key={s.id}>
-              <a
-                href={`#${s.id}`}
-                className="block rounded-full px-3 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                {s.label()}
-              </a>
-            </li>
-          ))}
-        </ul>
+    <div className="flex max-w-[760px] min-w-0 flex-col gap-5 [&>[id]]:scroll-mt-24">
+      <h1 className="text-xl font-semibold">{m.admin_tab_settings()}</h1>
+      <nav aria-label={m.settings_sections()} className="flex flex-wrap gap-2">
+        {sections.map((s) => (
+          <a key={s.id} href={`#${s.id}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            {s.label()}
+          </a>
+        ))}
       </nav>
-      <div className="flex max-w-[760px] min-w-0 flex-1 flex-col gap-5 [&>*]:scroll-mt-24">
-        <Card id="library" className={panel}>
-          <LibrarySection />
-        </Card>
-        <Card id="tmdb" className={panel}>
-          <TmdbSection />
-        </Card>
-        <Card id="network" className={panel}>
-          <NetworkSection />
-        </Card>
-        <Card id="security" className={panel}>
-          <SecuritySection />
-        </Card>
-        <Card id="shares" className={panel}>
-          <SharesSection />
-        </Card>
-        <Card id="appearance" className={panel}>
-          <AppearanceSection />
-        </Card>
-        <Card render={<section />} id="system" className={cn(panel, 'flex flex-col gap-2')}>
-          <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-muted-foreground md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
-            <dt>{m.settings_version()}</dt>
-            <dd>
-              <UpdateStatus />
-            </dd>
-            <UpdateToken />
-            <dt>{m.settings_backup()}</dt>
-            <dd>
-              <BackupStatus />
-            </dd>
-            <dt>{m.settings_ffmpeg()}</dt>
-            <dd>
-              <FFmpegStatus />
-            </dd>
-          </dl>
-        </Card>
-      </div>
+      <Card id="library" className={panel}>
+        <LibrarySection />
+      </Card>
+      <Card id="tmdb" className={panel}>
+        <TmdbSection />
+      </Card>
+      <Card id="network" className={panel}>
+        <NetworkSection />
+      </Card>
+      <Card id="security" className={panel}>
+        <SecuritySection />
+      </Card>
+      <Card id="shares" className={panel}>
+        <SharesSection />
+      </Card>
+      <Card id="appearance" className={panel}>
+        <AppearanceSection />
+      </Card>
+      <Card render={<section />} id="system" className={cn(panel, 'flex flex-col gap-2')}>
+        <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-muted-foreground md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
+          <dt>{m.settings_version()}</dt>
+          <dd>
+            <UpdateStatus />
+          </dd>
+          <UpdateToken />
+          <dt>{m.settings_backup()}</dt>
+          <dd>
+            <BackupStatus />
+          </dd>
+          <dt>{m.settings_ffmpeg()}</dt>
+          <dd>
+            <FFmpegStatus />
+          </dd>
+        </dl>
+      </Card>
     </div>
   );
 }

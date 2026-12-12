@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
  * shadcn/ui's Button (Base UI, base-nova), with hako's shape: round ends,
  * 40px tall by default so a thumb finds it.
  */
-const buttonVariants = cva(
+const buttonClasses = cva(
   "group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -34,13 +34,18 @@ const buttonVariants = cva(
   },
 );
 
+/** A button's classes, merged so a variant's border or fill wins over the base's, for links drawn as buttons. */
+function buttonVariants(...args: Parameters<typeof buttonClasses>) {
+  return cn(buttonClasses(...args));
+}
+
 function Button({
   className,
   variant = 'default',
   size = 'default',
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  return <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+}: ButtonPrimitive.Props & VariantProps<typeof buttonClasses>) {
+  return <ButtonPrimitive data-slot="button" className={cn(buttonClasses({ variant, size, className }))} {...props} />;
 }
 
 export { Button, buttonVariants };

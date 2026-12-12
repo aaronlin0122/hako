@@ -7,6 +7,7 @@ import { Box, TvMinimalPlay, User } from 'lucide-react';
 import { formatBytes, formatClock, formatEpisode, formatWhen } from '@/lib/format';
 import { getLocale } from '@/paraglide/runtime';
 import { m } from '@/paraglide/messages';
+import { AdminMenu } from './AdminNav';
 import { AttentionList } from './AttentionList';
 import { JobRow, jobsQuery } from './TasksPage';
 
@@ -18,7 +19,10 @@ export function OverviewPage() {
 
   return (
     <div className="flex max-w-[960px] flex-col gap-10">
-      <h1 className="sr-only">{m.admin_tab_overview()}</h1>
+      <h1 className="sr-only max-lg:hidden">{m.admin_tab_overview()}</h1>
+      <h1 className="-mb-4 text-2xl font-bold lg:hidden">{m.nav_admin()}</h1>
+      {/* On a phone this page is also the way into every other admin page. */}
+      <AdminMenu className="lg:hidden" />
       <Stats />
 
       <WatchingNow />
@@ -28,7 +32,7 @@ export function OverviewPage() {
         <AttentionList items={attention.items} />
       </section>
 
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 max-lg:hidden">
         <h2 className="text-lg font-semibold">{m.overview_actions()}</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Action to="/admin/anime/import" icon={<TvMinimalPlay size={20} />} label={m.admin_import_anime()} />

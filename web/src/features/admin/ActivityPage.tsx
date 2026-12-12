@@ -43,7 +43,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">{m.admin_tab_activity()}</h1>
+      <h1 className="text-xl font-semibold">{m.admin_tab_activity()}</h1>
       <div className="flex flex-wrap items-center gap-3">
         <Pills
           label={m.admin_tab_activity()}
