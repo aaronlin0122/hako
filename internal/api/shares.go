@@ -83,8 +83,9 @@ type shareFileInput struct {
 	Token   string `path:"token" maxLength:"64"`
 	Cookie  string `header:"Cookie"`
 	FileID  int64  `path:"fileId"`
-	View    string `query:"view" enum:"page,thumb,traditional" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; traditional: the start of a text file read in charset, its Simplified Chinese in Traditional characters, as UTF-8. None counts as a download; other files are still saved"`
-	Charset string `query:"charset" enum:"utf-8,utf-16le,utf-16be,big5,gbk" default:"utf-8" doc:"What the text file is written in, for view=traditional"`
+	View    string `query:"view" enum:"page,thumb,text,traditional" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; text: a part of a text file read in charset, as UTF-8; traditional: the same with its Simplified Chinese in Traditional characters. None counts as a download; other files are still saved"`
+	Charset string `query:"charset" enum:"utf-8,utf-16le,utf-16be,big5,gbk" default:"utf-8" doc:"What the text file is written in, for view=text and traditional"`
+	Part    int    `query:"part" minimum:"0" maximum:"63" doc:"Which megabyte of a text file, from 0, for view=text and traditional; a part holds the characters that start in it"`
 }
 
 type openShareOutput struct {
@@ -299,7 +300,7 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.downloadFile(ctx, r, in.FileID, in.View, in.Charset)
+		return s.downloadFile(ctx, r, in.FileID, in.View, in.Charset, in.Part)
 	})
 
 	huma.Register(s.api, huma.Operation{

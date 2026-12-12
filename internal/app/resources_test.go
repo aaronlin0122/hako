@@ -133,6 +133,14 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		t.Fatalf("view traditional: %q %q", w.Header().Get("Content-Type"), w.Body.String())
 	}
 	expect(t, viewer.do("GET", fileURL+"?view=traditional&charset=latin1", nil), http.StatusUnprocessableEntity)
+	// In parts, as UTF-8; past the end, nothing.
+	if w = viewer.do("GET", fileURL+"?view=text&charset=utf-8&part=0", nil); w.Body.String() != "hello world" {
+		t.Fatalf("text part 0: %q", w.Body.String())
+	}
+	if w = viewer.do("GET", fileURL+"?view=text&part=1", nil); w.Code != http.StatusOK || w.Body.Len() != 0 {
+		t.Fatalf("text part 1: %d %q", w.Code, w.Body.String())
+	}
+	expect(t, viewer.do("GET", fileURL+"?view=text&part=64", nil), http.StatusUnprocessableEntity)
 	// The resumed range and what was shown did not count; the ZIP did.
 	if got := decode[struct{ Downloads int }](t, viewer.do("GET", base, nil)).Downloads; got != 1 {
 		t.Fatalf("downloads = %d, want 1", got)

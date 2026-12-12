@@ -26,8 +26,9 @@ type resourceFileInput struct {
 type fileDownloadInput struct {
 	ID      int64  `path:"id"`
 	FileID  int64  `path:"fileId"`
-	View    string `query:"view" enum:"page,thumb,traditional" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; traditional: the start of a text file read in charset, its Simplified Chinese in Traditional characters, as UTF-8. None counts as a download; other files are still saved"`
-	Charset string `query:"charset" enum:"utf-8,utf-16le,utf-16be,big5,gbk" default:"utf-8" doc:"What the text file is written in, for view=traditional"`
+	View    string `query:"view" enum:"page,thumb,text,traditional" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; text: a part of a text file read in charset, as UTF-8; traditional: the same with its Simplified Chinese in Traditional characters. None counts as a download; other files are still saved"`
+	Charset string `query:"charset" enum:"utf-8,utf-16le,utf-16be,big5,gbk" default:"utf-8" doc:"What the text file is written in, for view=text and traditional"`
+	Part    int    `query:"part" minimum:"0" maximum:"63" doc:"Which megabyte of a text file, from 0, for view=text and traditional; a part holds the characters that start in it"`
 }
 
 type coverGetInput struct {
@@ -69,7 +70,7 @@ func (s *server) registerResourceFiles() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.downloadFile(ctx, r, in.FileID, in.View, in.Charset)
+		return s.downloadFile(ctx, r, in.FileID, in.View, in.Charset, in.Part)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -123,10 +124,10 @@ func (s *server) registerResourceFiles() {
 
 // downloadFile saves one file of r. With view "page" it sends a picture or
 // text file for the page to show (resources.PreviewOf), with "thumb" a
-// picture scaled down for the grid, with "traditional" the start of a text
-// file read in charset, in Traditional characters; none is counted as a
-// download.
-func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view, charset string) (*huma.StreamResponse, error) {
+// picture scaled down for the grid, with "text" part of a text file read in
+// charset and with "traditional" the same in Traditional characters; none
+// is counted as a download.
+func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view, charset string, part int) (*huma.StreamResponse, error) {
 	if view == "thumb" {
 		path, t, err := s.deps.Resources.Thumbnail(ctx, r, fileID)
 		if err != nil {
@@ -140,8 +141,8 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID
 	}
 	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
 	preview, t := resources.PreviewOf(name)
-	if view == "traditional" && preview == resources.PreviewText {
-		text, err := resources.Traditional(path, charset)
+	if (view == "text" || view == "traditional") && preview == resources.PreviewText {
+		text, err := resources.ReadText(path, charset, part, view == "traditional")
 		if err != nil {
 			return nil, toHTTP(err)
 		}

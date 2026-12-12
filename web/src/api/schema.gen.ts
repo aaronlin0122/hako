@@ -6945,10 +6945,12 @@ export interface operations {
   downloadResourceFile: {
     parameters: {
       query?: {
-        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; traditional: the start of a text file read in charset, its Simplified Chinese in Traditional characters, as UTF-8. None counts as a download; other files are still saved */
-        view?: 'page' | 'thumb' | 'traditional';
-        /** @description What the text file is written in, for view=traditional */
+        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; text: a part of a text file read in charset, as UTF-8; traditional: the same with its Simplified Chinese in Traditional characters. None counts as a download; other files are still saved */
+        view?: 'page' | 'thumb' | 'text' | 'traditional';
+        /** @description What the text file is written in, for view=text and traditional */
         charset?: 'utf-8' | 'utf-16le' | 'utf-16be' | 'big5' | 'gbk';
+        /** @description Which megabyte of a text file, from 0, for view=text and traditional; a part holds the characters that start in it */
+        part?: number;
       };
       header?: never;
       path: {
@@ -7342,10 +7344,12 @@ export interface operations {
   shareFile: {
     parameters: {
       query?: {
-        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; traditional: the start of a text file read in charset, its Simplified Chinese in Traditional characters, as UTF-8. None counts as a download; other files are still saved */
-        view?: 'page' | 'thumb' | 'traditional';
-        /** @description What the text file is written in, for view=traditional */
+        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; text: a part of a text file read in charset, as UTF-8; traditional: the same with its Simplified Chinese in Traditional characters. None counts as a download; other files are still saved */
+        view?: 'page' | 'thumb' | 'text' | 'traditional';
+        /** @description What the text file is written in, for view=text and traditional */
         charset?: 'utf-8' | 'utf-16le' | 'utf-16be' | 'big5' | 'gbk';
+        /** @description Which megabyte of a text file, from 0, for view=text and traditional; a part holds the characters that start in it */
+        part?: number;
       };
       header?: {
         Cookie?: string;

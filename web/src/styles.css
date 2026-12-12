@@ -88,6 +88,9 @@
 
 @theme inline {
   --font-sans: 'Noto Sans TC Variable', 'Microsoft JhengHei UI', 'PingFang TC', system-ui, sans-serif;
+  /* Long reading text: the device's own CJK font. The web font comes in hundreds of
+     unicode-range parts, and laying out a novel's megabyte in it takes seconds. */
+  --font-reading: 'Microsoft JhengHei UI', 'PingFang TC', system-ui, sans-serif;
   --font-mono: ui-monospace, Consolas, 'Cascadia Mono', monospace;
 
   --color-background: var(--background);
