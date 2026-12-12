@@ -106,7 +106,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
   const room = mine && mine.quotaBytes > 0 ? mine.quotaBytes - mine.usedBytes : Infinity;
   const replaced = new Map(existing.map((f) => [f.name.toLowerCase(), f.size]));
   const wanted = pending.reduce((n, it) => n + it.file.size - (replaced.get(it.name.toLowerCase()) ?? 0), 0);
-  const overQuota = wanted > room ? formatBytes(Math.max(0, room)) : undefined;
+  const overQuota = room > 0 && wanted > room ? formatBytes(room) : undefined;
   const sending = pending.length > 0;
   useEffect(() => onBusy(sending), [sending, onBusy]);
   useEffect(() => () => onBusy(false), [onBusy]); // gone, so no longer sending
@@ -173,9 +173,9 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
           }}
         />
         <span className="text-[13px] text-subtle-foreground">{m.upload_resume_hint()}</span>
-        {overQuota && (
+        {(overQuota || room <= 0) && (
           <span role="status" className="text-[13px] text-foreground">
-            {m.upload_over_quota({ size: overQuota })}
+            {overQuota ? m.upload_over_quota({ size: overQuota }) : m.upload_quota_full()}
           </span>
         )}
         {skipped > 0 && (
