@@ -164,6 +164,10 @@
   ::selection {
     @apply bg-primary/20;
   }
+  /* A sentence's last character does not end up alone on a line. */
+  p {
+    text-wrap: pretty;
+  }
 }
 
 /*
