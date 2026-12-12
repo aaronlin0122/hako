@@ -15,6 +15,9 @@ const (
 	textKillOld   = "關掉它並繼續"
 	textUsePort   = "改用 %d"
 
+	textShowDetails = "詳細資料"
+	textHideDetails = "隱藏詳細資料"
+
 	textInstallAsk     = "要把 hako %s 安裝到這台電腦嗎？"
 	textInstallBody    = "hako 會裝到 %s，以 Windows 服務在背景執行，開機就會啟動。\n\n按「安裝」後，Windows 會請你確認系統管理員權限。"
 	textInstallDetails = "資料：%s\n網址：%s\n防火牆會開放 hako，讓家中網路和 Tailscale 上的朋友連得進來。"

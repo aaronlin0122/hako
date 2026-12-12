@@ -3,6 +3,7 @@ import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { errorMessage, errorStatus } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Logo } from '@/components/ui/logo';
 import { m } from '@/paraglide/messages';
 
 /** A page that could not load: what went wrong, a retry and the way home. */
@@ -45,11 +46,13 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   );
 }
 
-/** An address no page answers. */
+/** An address no page answers. It shows outside the app's header, so it carries the logo. */
 export function NotFound() {
   return (
     <main className="mx-auto flex max-w-[560px] flex-col items-start gap-3 px-6 pt-24 pb-24">
+      <Logo className="mb-6" />
       <h1 className="text-[28px] font-bold">{m.not_found_title()}</h1>
+      <p className="text-muted-foreground">{m.not_found_body()}</p>
       <a href="/" className={`mt-3 ${buttonVariants()}`}>
         {m.not_found_home()}
       </a>

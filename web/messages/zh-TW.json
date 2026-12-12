@@ -24,6 +24,7 @@
   "links_home_only": "還沒設定對外網址，這個連結只能在家中網路或 Tailscale 開啟。到「後台 → 設定 → 網路與分享」設定。",
   "not_found_title": "找不到這一頁",
   "not_found_home": "回首頁",
+  "not_found_body": "網址可能打錯了，或這一頁已經不在了。",
   "route_error_title": "這一頁載入失敗",
   "route_error_retry": "再試一次",
   "new_version_ready": "hako 已更新到 {version}，重新載入就會用新版。",

@@ -198,8 +198,8 @@ func show(d dialog) (int, bool, error) {
 	u32(0) // nDefaultRadioButton
 	ptr(str(d.check))
 	ptr(str(d.details))
-	ptr(str("隱藏詳細資料"))
-	ptr(str("詳細資料"))
+	ptr(str(textHideDetails))
+	ptr(str(textShowDetails))
 	ptr(0) // footer icon
 	ptr(0) // footer
 	ptr(callback)
