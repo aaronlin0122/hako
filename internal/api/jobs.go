@@ -13,7 +13,7 @@ import (
 // Job is a piece of background work: an import, or analysing episodes.
 type Job struct {
 	ID         int64      `json:"id"`
-	Kind       string     `json:"kind" enum:"anime.import,media.analyze,resource.import"`
+	Kind       string     `json:"kind" enum:"anime.import,manga.import,manga.view,media.analyze,resource.import"`
 	Subject    string     `json:"subject" doc:"What it works on, such as a work's name; may be empty"`
 	Status     string     `json:"status" enum:"queued,running,done,failed"`
 	DoneUnits  int        `json:"doneUnits"`

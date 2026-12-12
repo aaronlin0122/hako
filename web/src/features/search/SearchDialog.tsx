@@ -6,6 +6,7 @@ import { $api } from '@/api/client';
 import { Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Poster } from '@/features/anime/Poster';
+import { Cover as MangaCover } from '@/features/manga/Cover';
 import { categoryLabel } from '@/features/resources/categories';
 import { CoverThumb, coverURL } from '@/features/resources/Cover';
 import { formatBytes } from '@/lib/format';
@@ -32,7 +33,7 @@ export function useSearchHotkey(open: () => void) {
   }, [open]);
 }
 
-/** Search works and resources by name; arrows pick, Enter opens. A shadcn Dialog round Base UI's Autocomplete. */
+/** Search works, manga and resources by name; arrows pick, Enter opens. A shadcn Dialog round Base UI's Autocomplete. */
 export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('');
   const deferred = useDeferredValue(q.trim());
@@ -63,6 +64,13 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               sub: m.search_work_episodes({ count: w.available }),
               poster: { hasPoster: w.hasPoster, version: w.imageVersion, r18: w.r18 },
             })),
+            ...result.data.manga.map((s) => ({
+              kind: 'manga' as const,
+              id: s.id,
+              title: s.title,
+              sub: [m.nav_manga(), s.authors].filter(Boolean).join(m.common_title_separator()),
+              cover: { hasCover: s.hasCover, version: s.imageVersion, r18: s.r18 },
+            })),
             ...result.data.resources.map((r) => ({
               kind: 'resource' as const,
               id: r.id,
@@ -81,6 +89,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
     rememberHit(h);
     onClose();
     if (h.kind === 'work') await navigate({ to: '/works/$workId', params: { workId: h.id } });
+    else if (h.kind === 'manga') await navigate({ to: '/manga/$mangaId', params: { mangaId: h.id } });
     else await navigate({ to: '/resources/$id', params: { id: h.id } });
   };
 
@@ -141,6 +150,17 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
                       title=""
                       {...h.poster}
                       r18={h.poster.r18 ?? false}
+                      className="w-8 shrink-0 rounded-md"
+                    />
+                  ) : h.kind === 'manga' ? (
+                    <MangaCover
+                      series={{
+                        id: h.id,
+                        title: '',
+                        hasCover: h.cover.hasCover,
+                        imageVersion: h.cover.version,
+                        r18: h.cover.r18,
+                      }}
                       className="w-8 shrink-0 rounded-md"
                     />
                   ) : (

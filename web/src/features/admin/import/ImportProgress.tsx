@@ -1,7 +1,5 @@
-import { buttonVariants } from '@/components/ui/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { failureMessage } from '@/api/client';
 import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -9,17 +7,25 @@ import { Progress } from '@/components/ui/progress';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 
-type ImportProgressProps = { workId: number; jobId: number; title: string; onAgain: () => void };
+type ImportProgressProps = {
+  jobId: number;
+  title: string;
+  /** What the import adds to, refreshed when it ends: /anime or /manga. */
+  area: string;
+  /** The way to what was imported. */
+  open: ReactNode;
+  onAgain: () => void;
+};
 
-/** Step 3: the work is in the library; files are placed in the background. */
-export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgressProps) {
+/** The last step: the work is in the library; files are placed in the background. */
+export function ImportProgress({ jobId, title, area, open, onAgain }: ImportProgressProps) {
   const job = useQuery(jobQuery(jobId));
   const queryClient = useQueryClient();
   const status = job.data?.status;
 
   useEffect(() => {
-    if (status === 'done' || status === 'failed') void invalidatePaths(queryClient, '/anime');
-  }, [status, queryClient]);
+    if (status === 'done' || status === 'failed') void invalidatePaths(queryClient, area);
+  }, [status, queryClient, area]);
 
   const done = job.data?.doneUnits ?? 0;
   const total = job.data?.totalUnits ?? 0;
@@ -54,9 +60,7 @@ export function ImportProgress({ workId, jobId, title, onAgain }: ImportProgress
         </p>
       )}
       <div className="flex gap-2">
-        <Link to="/works/$workId" params={{ workId }} className={buttonVariants()}>
-          {m.import_open_work()}
-        </Link>
+        {open}
         <Button variant="ghost" onClick={onAgain}>
           {m.import_again()}
         </Button>

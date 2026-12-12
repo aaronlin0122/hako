@@ -4,7 +4,7 @@ import { useTitle } from '@/components/ui/use-title';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { KeysTip } from './KeysTip';
 import { CopyMoment } from './CopyMoment';
-import { Summary } from './Summary';
+import { Summary } from '@/components/ui/summary';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { $api, api, errorMessage, type Episode } from '@/api/client';

@@ -10,12 +10,18 @@ import { m } from '@/paraglide/messages';
 
 const lastFolderKey = 'hako.picker.folder';
 
+/** A file the server reads as a manga volume, as comic.FormatOf does. */
+const volumeFile = /\.(zip|cbz|rar|cbr|pdf|epub)$/i;
+
 type PathPickerProps = {
   open: boolean;
   onClose: () => void;
   onChoose: (path: string) => void;
-  /** video: only video files can be chosen; any: every file; folder: no file. Folders always can. */
-  accept: 'video' | 'any' | 'folder';
+  /**
+   * video: only video files can be chosen; manga: only volume files (archives, PDF, EPUB); any: every
+   * file; folder: no file. Folders always can.
+   */
+  accept: 'video' | 'manga' | 'any' | 'folder';
   title: string;
 };
 
@@ -36,7 +42,8 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
     if (folder) localStorage.setItem(lastFolderKey, folder);
     onChoose(path);
   };
-  const canTake = (e: { dir: boolean; video: boolean }) => e.dir || accept === 'any' || (accept === 'video' && e.video);
+  const canTake = (e: { dir: boolean; video: boolean; name: string }) =>
+    e.dir || accept === 'any' || (accept === 'video' && e.video) || (accept === 'manga' && volumeFile.test(e.name));
   const data = listing.data;
 
   return (

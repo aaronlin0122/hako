@@ -1,6 +1,6 @@
 import type { Category } from '@/api/client';
 
-/** A search result: a work or a resource, as the list shows it; those kept before R18 was marked are not. */
+/** A search result: a work, a manga series or a resource, as the list shows it; those kept before R18 was marked are not. */
 export type Hit =
   | {
       kind: 'work';
@@ -8,6 +8,13 @@ export type Hit =
       title: string;
       sub: string;
       poster: { hasPoster: boolean; version: number; r18?: boolean };
+    }
+  | {
+      kind: 'manga';
+      id: number;
+      title: string;
+      sub: string;
+      cover: { hasCover: boolean; version: number; r18: boolean };
     }
   // Results kept before the cover was shown have neither cover nor category.
   | {
@@ -49,14 +56,16 @@ function isHit(v: unknown): v is Hit {
   if (typeof v !== 'object' || v === null) return false;
   const h = v as Record<string, unknown>;
   return (
-    (h.kind === 'work' || h.kind === 'resource') &&
+    (h.kind === 'work' || h.kind === 'manga' || h.kind === 'resource') &&
     typeof h.id === 'number' &&
     typeof h.title === 'string' &&
     typeof h.sub === 'string' &&
     (h.kind === 'resource'
       ? (h.cover === undefined || typeof h.cover === 'string') &&
         (h.category === undefined || (CATEGORIES as unknown[]).includes(h.category))
-      : typeof h.poster === 'object' && h.poster !== null)
+      : h.kind === 'manga'
+        ? typeof h.cover === 'object' && h.cover !== null
+        : typeof h.poster === 'object' && h.poster !== null)
   );
 }
 

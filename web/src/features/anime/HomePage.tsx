@@ -6,7 +6,7 @@ import { m } from '@/paraglide/messages';
 import { watchState, type WatchState } from './progress';
 import { seasonLabel } from './season';
 import { WorkTile } from './WorkTile';
-import { Row } from './Row';
+import { Row } from '@/components/ui/row';
 import { ContinueCard, Hero } from './ContinueWatching';
 import { Pills } from '@/components/ui/pills';
 

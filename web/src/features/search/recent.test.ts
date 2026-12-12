@@ -26,10 +26,11 @@ describe('recent search results', () => {
     expect(recentHits().map((h) => h.id)).toEqual([4, 6, 5, 3, 2]);
   });
 
-  test('tells a work from a resource with the same id', () => {
+  test('tells a work from a manga or a resource with the same id', () => {
     rememberHit(work(1));
     rememberHit({ kind: 'resource', id: 1, title: 'r1', sub: '' });
-    expect(recentHits()).toHaveLength(2);
+    rememberHit({ kind: 'manga', id: 1, title: 'm1', sub: '', cover: { hasCover: true, version: 1, r18: false } });
+    expect(recentHits().map((h) => h.kind)).toEqual(['manga', 'resource', 'work']);
   });
 
   test('are forgotten at logout', () => {
@@ -41,7 +42,10 @@ describe('recent search results', () => {
   test('ignores what it cannot read', () => {
     store.set('hako.search.recent', '{nope');
     expect(recentHits()).toEqual([]);
-    store.set('hako.search.recent', JSON.stringify([{ kind: 'work', id: 'x' }, work(2)]));
+    store.set(
+      'hako.search.recent',
+      JSON.stringify([{ kind: 'work', id: 'x' }, { kind: 'manga', id: 1, title: 'm', sub: '' }, work(2)]),
+    );
     expect(recentHits().map((h) => h.id)).toEqual([2]);
     store.set(
       'hako.search.recent',

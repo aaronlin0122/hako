@@ -18,7 +18,7 @@ import { R18Image } from '@/components/ui/r18-image';
 import { useBlurR18 } from '@/features/auth/blur';
 import { episodeSummary, watchedFraction } from './progress';
 import { seasonLabel } from './season';
-import { Summary } from './Summary';
+import { Summary } from '@/components/ui/summary';
 import { resolution } from './resolution';
 
 type WorkPageProps = { workId: number; canEdit: boolean };

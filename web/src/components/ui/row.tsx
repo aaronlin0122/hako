@@ -49,7 +49,7 @@ export function Row({ title, className, children }: RowProps) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={m.anime_row_back()}
+              aria-label={m.common_row_back()}
               disabled={ends.start}
               onClick={() => page(-1)}
             >
@@ -58,7 +58,7 @@ export function Row({ title, className, children }: RowProps) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={m.anime_row_forward()}
+              aria-label={m.common_row_forward()}
               disabled={ends.end}
               onClick={() => page(1)}
             >

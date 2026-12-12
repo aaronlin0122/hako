@@ -37,6 +37,8 @@ export function TasksPage() {
 
 const kindLabel: Record<Job['kind'], () => string> = {
   'anime.import': m.tasks_kind_anime_import,
+  'manga.import': m.tasks_kind_manga_import,
+  'manga.view': m.tasks_kind_manga_view,
   'media.analyze': m.tasks_kind_media_analyze,
   'resource.import': m.tasks_kind_resource_import,
 };

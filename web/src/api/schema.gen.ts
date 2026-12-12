@@ -3074,7 +3074,7 @@ export interface components {
       /** Format: int64 */
       id: number;
       /** @enum {string} */
-      kind: 'anime.import' | 'media.analyze' | 'resource.import';
+      kind: 'anime.import' | 'manga.import' | 'manga.view' | 'media.analyze' | 'resource.import';
       /** Format: date-time */
       startedAt?: string;
       /** @enum {string} */

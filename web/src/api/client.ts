@@ -31,6 +31,14 @@ export type BackupCopy = components['schemas']['BackupCopy'];
 export type Attention = components['schemas']['Attention'];
 export type Job = components['schemas']['Job'];
 export type AdminWork = components['schemas']['AdminWork'];
+export type MangaCard = components['schemas']['MangaCard'];
+export type MangaShelfItem = components['schemas']['MangaShelfItem'];
+export type ReadingItem = components['schemas']['ReadingItem'];
+export type MangaVolume = components['schemas']['MangaVolume'];
+export type MangaReader = components['schemas']['MangaReader'];
+export type AdminManga = components['schemas']['AdminManga'];
+export type BangumiBook = components['schemas']['BangumiBook'];
+export type PreviewVolume = components['schemas']['PreviewVolume'];
 export type Category = ResourceCard['category'];
 
 /** Typed fetch client for the Go API; types come from `vp run gen:api`. */

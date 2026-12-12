@@ -5,7 +5,7 @@ import type { User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
 import { Logo } from '@/components/ui/logo';
 import { Button } from '@/components/ui/button';
-import { Box, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
+import { BookOpen, Box, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
 import { SearchDialog, useSearchHotkey } from '@/features/search/SearchDialog';
 import { canUpload, canUse, startPage } from '@/features/auth/guard';
 import { initial } from '@/lib/text';
@@ -19,12 +19,17 @@ function useShell(user: User) {
   const origin = status.data?.origin ?? 'public';
   // A friend kept out of the resources but allowed to upload still has their uploads there.
   const resources = canUse(user, 'resources') ? '/resources' : canUpload(user) ? '/resources/mine' : undefined;
-  return { anime: canUse(user, 'anime'), resources, admin: user.role === 'admin' && origin !== 'public' };
+  return {
+    anime: canUse(user, 'anime'),
+    manga: canUse(user, 'manga'),
+    resources,
+    admin: user.role === 'admin' && origin !== 'public',
+  };
 }
 
 /** The top bar: the name, where to go, and the account. */
 export function AppHeader({ user }: { user: User }) {
-  const { anime, resources, admin } = useShell(user);
+  const { anime, manga, resources, admin } = useShell(user);
   return (
     <header className="sticky top-0 z-30 border-b border-border-soft bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-6 px-5 md:px-10">
@@ -35,6 +40,11 @@ export function AppHeader({ user }: { user: User }) {
           {anime && (
             <Link to="/" activeOptions={{ exact: true }} className={navLink}>
               {m.nav_anime()}
+            </Link>
+          )}
+          {manga && (
+            <Link to="/manga" className={navLink}>
+              {m.nav_manga()}
             </Link>
           )}
           {resources && (
@@ -61,7 +71,7 @@ const tab =
 
 /** On a phone, the main places sit under the thumb. */
 export function MobileNav({ user }: { user: User }) {
-  const { anime, resources, admin } = useShell(user);
+  const { anime, manga, resources, admin } = useShell(user);
   return (
     <nav
       aria-label={m.nav_main()}
@@ -72,6 +82,12 @@ export function MobileNav({ user }: { user: User }) {
         <Link to="/" activeOptions={{ exact: true }} className={tab}>
           <TvMinimalPlay size={22} />
           {m.nav_anime()}
+        </Link>
+      )}
+      {manga && (
+        <Link to="/manga" className={tab}>
+          <BookOpen size={22} />
+          {m.nav_manga()}
         </Link>
       )}
       {resources && (

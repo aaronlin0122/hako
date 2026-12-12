@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useMatchRoute, type LinkProps } from '@tanstack/react-router';
 import {
+  BookOpen,
   ChevronRight,
   ClipboardCheck,
   FolderInput,
@@ -56,6 +57,7 @@ function useAdminPlaces(): { label?: string; places: Place[] }[] {
       label: m.admin_group_content(),
       places: [
         { to: '/admin/anime', label: m.admin_tab_anime(), icon: TvMinimalPlay },
+        { to: '/admin/manga', label: m.admin_tab_manga(), icon: BookOpen },
         { to: '/admin/resources', label: m.admin_tab_resources(), icon: PackagePlus },
         {
           to: '/admin/inbox',

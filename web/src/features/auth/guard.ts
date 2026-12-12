@@ -15,7 +15,7 @@ export async function requireLogin(queryClient: QueryClient, href: string) {
   return { user, origin: status.origin };
 }
 
-type Kind = 'anime' | 'resources';
+type Kind = 'anime' | 'manga' | 'resources';
 
 /** Whether this user may use a kind of content online; the admin always may. */
 export function canUse(user: User, kind: Kind): boolean {
@@ -32,9 +32,10 @@ export function canUpload(user: User): boolean {
   return user.role === 'admin' || user.permissions.canUpload;
 }
 
-/** Where a user starts: the anime area, else the resources, else their uploads, else their account. */
-export function startPage(user: User): '/' | '/resources' | '/resources/mine' | '/account' {
+/** Where a user starts: the anime area, else the manga, else the resources, else their uploads, else their account. */
+export function startPage(user: User): '/' | '/manga' | '/resources' | '/resources/mine' | '/account' {
   if (canUse(user, 'anime')) return '/';
+  if (canUse(user, 'manga')) return '/manga';
   if (canUse(user, 'resources')) return '/resources';
   return canUpload(user) ? '/resources/mine' : '/account';
 }

@@ -1,6 +1,7 @@
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { BangumiSubject } from '@/api/client';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from 'cn';
 import { PathPicker } from '../PathPicker';
 import { ChooseFiles } from './ChooseFiles';
@@ -68,9 +69,14 @@ export function ImportPage({ source }: { source?: string }) {
       )}
       {step.at === 'progress' && (
         <ImportProgress
-          workId={step.workId}
           jobId={step.jobId}
           title={step.title}
+          area="/anime"
+          open={
+            <Link to="/works/$workId" params={{ workId: step.workId }} className={buttonVariants()}>
+              {m.import_open_work()}
+            </Link>
+          }
           onAgain={() => setStep({ at: 'files' })}
         />
       )}

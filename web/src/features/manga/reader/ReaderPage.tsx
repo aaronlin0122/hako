@@ -1,0 +1,495 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Settings2 } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { $api, api, type MangaReader } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
+import { useTitle } from '@/components/ui/use-title';
+import { cn } from 'cn';
+import { m } from '@/paraglide/messages';
+import { volumeLabel } from '../volume';
+import {
+  keyStep,
+  loadSettings,
+  saveSettings,
+  spreadOf,
+  spreads,
+  tapStep,
+  type Direction,
+  type Layout,
+  type Settings,
+} from './layout';
+
+/** Wide enough, and wider than tall, for two pages side by side. */
+const wideQuery = '(min-width: 900px) and (min-aspect-ratio: 1/1)';
+
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const q = matchMedia(wideQuery);
+      q.addEventListener('change', onChange);
+      return () => q.removeEventListener('change', onChange);
+    },
+    () => matchMedia(wideQuery).matches,
+  );
+}
+
+/** Saves the last page seen a moment after it changes, and on leaving the volume or the site. */
+function useSaveProgress(volumeId: number, start: { page: number; finished: boolean }) {
+  const queryClient = useQueryClient();
+  const latest = useRef(start);
+  const saved = useRef(start);
+  const timer = useRef<number>(undefined);
+  const save = useCallback(
+    (keepalive = false) => {
+      const p = latest.current;
+      if (p.page === saved.current.page && p.finished === saved.current.finished) return;
+      saved.current = p;
+      void api.PUT('/manga/volumes/{id}/progress', { params: { path: { id: volumeId } }, body: p, keepalive });
+    },
+    [volumeId],
+  );
+  useEffect(() => {
+    const onHide = () => save(true);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      window.clearTimeout(timer.current);
+      save(true);
+      void invalidatePaths(queryClient, '/manga');
+    };
+  }, [save, queryClient]);
+  return useCallback(
+    (page: number, finished: boolean) => {
+      latest.current = { page, finished };
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => save(), 1000);
+    },
+    [save],
+  );
+}
+
+/** A volume full screen: a page or two at a time, turned by key, tap or swipe, or one long column. */
+export function ReaderPage({ volumeId }: { volumeId: number }) {
+  const { data: v } = $api.useSuspenseQuery('get', '/manga/volumes/{id}', { params: { path: { id: volumeId } } });
+  useTitle(volumeLabel(v), v.title);
+  const navigate = useNavigate();
+  const [settings, setSettings] = useState(loadSettings);
+  const change = (s: Partial<Settings>) => {
+    const next = { ...settings, ...s };
+    setSettings(next);
+    saveSettings(next);
+  };
+  const wide = useWide();
+  const layout: Layout = settings.layout === 'auto' ? (wide ? 'double' : 'single') : settings.layout;
+  const groups = useMemo(() => spreads(v.pages, layout), [v.pages, layout]);
+  const last = v.pages.length - 1;
+  // Where the reader is, by page: a read volume opens at its start. Past
+  // the last page is the end, which offers the next volume.
+  const [page, setPage] = useState(() => (v.finished ? 0 : Math.min(v.page, last)));
+  const [ended, setEnded] = useState(false);
+  const [bars, setBars] = useState(true);
+  const [panel, setPanel] = useState(false);
+  const at = spreadOf(groups, page);
+  const shown = groups[at] ?? [];
+  const seen = Math.max(page, ...shown);
+
+  const progress = useSaveProgress(v.id, { page: v.page, finished: v.finished });
+  useEffect(() => progress(seen, ended), [progress, seen, ended]);
+
+  const src = useCallback((i: number) => `/api/manga/volumes/${v.id}/pages/${i}?v=${v.pageVersion}`, [v]);
+  const series = { mangaId: v.mangaId };
+  const openVolume = useCallback(
+    (id: number) => void navigate({ to: '/read/$volumeId', params: { volumeId: id }, replace: true }),
+    [navigate],
+  );
+
+  const turn = (step: -1 | 0 | 1) => {
+    if (step === 0) return;
+    setBars(false);
+    setPanel(false);
+    if (step > 0) {
+      if (ended) {
+        if (v.next) openVolume(v.next.id);
+      } else if (at >= groups.length - 1) setEnded(true);
+      else setPage(groups[at + 1]![0]!);
+    } else if (ended) setEnded(false);
+    else if (at > 0) setPage(groups[at - 1]![0]!);
+  };
+  const turnRef = useRef(turn);
+  turnRef.current = turn;
+
+  // The column scrolls itself; paged, the keys turn the page.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      // The slider takes the arrows; a button takes Space and Enter.
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
+      if (e.key === 'Escape') {
+        void navigate({ to: '/manga/$mangaId', params: series });
+        return;
+      }
+      if (layout === 'scroll') return;
+      const step = keyStep(e.key, settings.direction);
+      if (step === 0) return;
+      e.preventDefault();
+      turnRef.current(step);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // The next pages load while this one is read.
+  useEffect(() => {
+    if (layout === 'scroll') return;
+    for (const g of groups.slice(at + 1, at + 3)) for (const i of g) new Image().src = src(i);
+  }, [groups, at, layout, src]);
+
+  // In the column, the page is the one across the middle of the screen,
+  // and the end is reached at the bottom.
+  const measure = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const middle = el.scrollTop + el.clientHeight / 2;
+    let current = 0;
+    for (const img of el.querySelectorAll<HTMLImageElement>('img[data-page]')) {
+      if (img.offsetTop > middle) break;
+      current = Number(img.dataset.page);
+    }
+    setPage(current);
+    setEnded(el.scrollTop + el.clientHeight >= el.scrollHeight - 4);
+  };
+  // Changing to the column keeps the page in view.
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    if (layout !== 'scroll') {
+      placed.current = false;
+      return;
+    }
+    if (placed.current) return;
+    placed.current = true;
+    const img = scroller.current?.querySelector<HTMLImageElement>(`img[data-page="${page}"]`);
+    if (img && scroller.current) scroller.current.scrollTop = img.offsetTop;
+  }, [layout, page]);
+
+  const jump = (to: number) => {
+    setEnded(false);
+    setPage(to);
+    if (layout === 'scroll') {
+      const img = scroller.current?.querySelector<HTMLImageElement>(`img[data-page="${to}"]`);
+      if (img && scroller.current) scroller.current.scrollTop = img.offsetTop;
+    }
+  };
+
+  const end = <EndCard reader={v} onNext={v.next ? () => openVolume(v.next!.id) : undefined} />;
+
+  return (
+    <div className="fixed inset-0 z-40 bg-player-bg text-player-fg select-none">
+      {layout === 'scroll' ? (
+        <div
+          ref={scroller}
+          onScroll={measure}
+          onClick={() => {
+            setBars((b) => !b);
+            setPanel(false);
+          }}
+          className="size-full overflow-y-auto overscroll-contain"
+        >
+          <div className="mx-auto flex max-w-[960px] flex-col">
+            {v.pages.map((p, i) => (
+              <img
+                key={i}
+                data-page={i}
+                src={src(i)}
+                alt={m.manga_page_alt({ page: i + 1 })}
+                width={p.w}
+                height={p.h}
+                loading="lazy"
+                draggable={false}
+                className="h-auto w-full"
+              />
+            ))}
+            <div className="py-16">{end}</div>
+          </div>
+        </div>
+      ) : (
+        <Pages
+          shown={shown}
+          direction={settings.direction}
+          src={src}
+          onTurn={turn}
+          onBars={() => {
+            setBars((b) => !b);
+            setPanel(false);
+          }}
+        >
+          {ended && <div className="absolute inset-0 grid place-items-center bg-player-bg">{end}</div>}
+        </Pages>
+      )}
+
+      {bars && (
+        <>
+          <div className="absolute inset-x-0 top-0 flex items-center gap-2 bg-player-bg/85 px-3 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 backdrop-blur md:px-5">
+            <Link
+              to="/manga/$mangaId"
+              params={series}
+              aria-label={m.manga_reader_back()}
+              title={m.manga_reader_back()}
+              className={barButton}
+            >
+              <ArrowLeft size={20} />
+            </Link>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate font-semibold">{v.title}</span>
+              <span className="truncate text-[13px] text-player-muted">{volumeLabel(v)}</span>
+            </span>
+            {v.canDownload && (
+              <a
+                href={`/api/manga/volumes/${v.id}/download`}
+                download
+                aria-label={m.manga_download_volume()}
+                title={m.manga_download_volume()}
+                className={barButton}
+              >
+                <Download size={20} />
+              </a>
+            )}
+            <button
+              type="button"
+              aria-label={m.manga_reader_settings()}
+              title={m.manga_reader_settings()}
+              aria-expanded={panel}
+              onClick={() => setPanel((p) => !p)}
+              className={cn(barButton, panel && 'bg-on-scrim/15')}
+            >
+              <Settings2 size={20} />
+            </button>
+          </div>
+
+          <div className="absolute inset-x-0 bottom-0 flex flex-col">
+            {panel && (
+              <div className="px-3 pb-3">
+                <SettingsPanel settings={settings} onChange={change} />
+              </div>
+            )}
+            <div className="bg-player-bg/85 px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] backdrop-blur md:px-5">
+              <div className={cn('flex items-center gap-2', settings.direction === 'rtl' && 'flex-row-reverse')}>
+                <VolumeButton to={v.prev} label={m.manga_reader_prev_volume()} onOpen={openVolume}>
+                  {settings.direction === 'rtl' ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
+                </VolumeButton>
+                <input
+                  type="range"
+                  min={0}
+                  max={last}
+                  value={seen}
+                  dir={settings.direction}
+                  aria-label={m.manga_reader_page()}
+                  aria-valuetext={m.manga_reader_position({ page: seen + 1, pages: v.pages.length })}
+                  onChange={(e) => jump(Number(e.currentTarget.value))}
+                  className="h-8 min-w-0 flex-1 cursor-pointer accent-player-accent"
+                />
+                <span className="w-[76px] shrink-0 text-center text-[13px] text-player-muted tabular-nums">
+                  {m.manga_reader_position({ page: seen + 1, pages: v.pages.length })}
+                </span>
+                <VolumeButton to={v.next} label={m.manga_reader_next_volume()} onOpen={openVolume}>
+                  {settings.direction === 'rtl' ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+                </VolumeButton>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const barButton =
+  'grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-player-fg transition hover:bg-on-scrim/10 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent';
+
+type PagesProps = {
+  /** The pages shown together, in reading order. */
+  shown: number[];
+  direction: Direction;
+  src: (page: number) => string;
+  onTurn: (step: -1 | 0 | 1) => void;
+  onBars: () => void;
+  children: ReactNode;
+};
+
+/**
+ * A page or two, as large as the screen allows. A tap on the outer thirds
+ * turns the page and one in the middle shows the bars; on a phone a swipe
+ * turns it too, unless the page is pinched larger.
+ */
+function Pages({ shown, direction, src, onTurn, onBars, children }: PagesProps) {
+  // Read right to left, the first of two pages is on the right.
+  const ordered = direction === 'rtl' ? [...shown].reverse() : shown;
+  const down = useRef<{ id: number; x: number; y: number }>(undefined);
+  return (
+    <div
+      className="relative size-full touch-pinch-zoom"
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        down.current = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
+      }}
+      onPointerCancel={() => (down.current = undefined)}
+      onPointerUp={(e) => {
+        const from = down.current;
+        down.current = undefined;
+        if (!from || from.id !== e.pointerId) return;
+        if ((window.visualViewport?.scale ?? 1) > 1.01) return;
+        const dx = e.clientX - from.x;
+        const dy = e.clientY - from.y;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+          // A page is pulled the way it turns: right to left, from left to right.
+          onTurn(dx > 0 === (direction === 'rtl') ? 1 : -1);
+          return;
+        }
+        if (Math.hypot(dx, dy) > 10) return;
+        const step = tapStep(e.clientX / window.innerWidth, direction);
+        if (step === 0) onBars();
+        else onTurn(step);
+      }}
+    >
+      <div className="flex size-full items-center justify-center">
+        {ordered.map((i, k) => (
+          <img
+            key={i}
+            src={src(i)}
+            alt={m.manga_page_alt({ page: i + 1 })}
+            draggable={false}
+            className={cn(
+              'h-full min-w-0 object-contain',
+              ordered.length === 2 ? (k === 0 ? 'w-1/2 object-right' : 'w-1/2 object-left') : 'w-full',
+            )}
+          />
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+type VolumeButtonProps = {
+  to: MangaReader['next'];
+  label: string;
+  onOpen: (id: number) => void;
+  children: ReactNode;
+};
+
+function VolumeButton({ to, label, onOpen, children }: VolumeButtonProps) {
+  const name = to ? `${label}${m.common_title_separator()}${volumeLabel(to)}` : label;
+  return (
+    <button
+      type="button"
+      disabled={!to}
+      aria-label={name}
+      title={name}
+      onClick={() => to && onOpen(to.id)}
+      className={barButton}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Which way pages turn, and how many show at once. */
+function SettingsPanel({ settings, onChange }: { settings: Settings; onChange: (s: Partial<Settings>) => void }) {
+  return (
+    <div className="mx-auto flex w-full max-w-[520px] flex-col gap-3 rounded-xl bg-player-panel/95 p-4 text-[14px] shadow-lg backdrop-blur">
+      <Choice
+        label={m.manga_reader_direction()}
+        value={settings.direction}
+        options={[
+          { value: 'rtl', label: m.manga_reader_rtl() },
+          { value: 'ltr', label: m.manga_reader_ltr() },
+        ]}
+        onChange={(direction) => onChange({ direction })}
+      />
+      <Choice
+        label={m.manga_reader_layout()}
+        value={settings.layout}
+        options={[
+          { value: 'auto', label: m.manga_reader_auto() },
+          { value: 'single', label: m.manga_reader_single() },
+          { value: 'double', label: m.manga_reader_double() },
+          { value: 'scroll', label: m.manga_reader_scroll() },
+        ]}
+        onChange={(layout) => onChange({ layout })}
+      />
+    </div>
+  );
+}
+
+type ChoiceProps<T extends string> = {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+};
+
+function Choice<T extends string>({ label, value, options, onChange }: ChoiceProps<T>) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="w-16 shrink-0 text-player-muted">{label}</span>
+      <span className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={o.value === value}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              'cursor-pointer rounded-full px-3.5 py-1.5 transition',
+              o.value === value ? 'bg-player-accent font-semibold text-player-bg' : 'hover:bg-on-scrim/10',
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** The end of a volume: on to the next, or back to the series. */
+function EndCard({ reader: v, onNext }: { reader: MangaReader; onNext: (() => void) | undefined }) {
+  return (
+    <div
+      className="mx-auto flex max-w-[360px] flex-col items-center gap-4 px-6 text-center"
+      onPointerUp={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <p className="text-[18px] font-semibold">{m.manga_reader_end({ volume: volumeLabel(v) })}</p>
+      {v.next ? (
+        <button
+          type="button"
+          onClick={onNext}
+          className="cursor-pointer rounded-full bg-player-accent px-5 py-2.5 font-semibold text-player-bg transition hover:opacity-90"
+        >
+          {m.manga_reader_next({ volume: volumeLabel(v.next) })}
+        </button>
+      ) : (
+        <p className="text-[14px] text-player-muted">{m.manga_reader_last()}</p>
+      )}
+      <Link
+        to="/manga/$mangaId"
+        params={{ mangaId: v.mangaId }}
+        className="rounded-full px-5 py-2.5 text-player-muted transition hover:bg-on-scrim/10 hover:text-player-fg"
+      >
+        {m.manga_reader_back()}
+      </Link>
+    </div>
+  );
+}
