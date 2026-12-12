@@ -97,11 +97,11 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
   }, [pages, ready, gathered, hasNextPage, isFetchingNextPage, text.isError, fetchNextPage]);
 
   // Where the text goes once it is shown: the chapter picked, or the place reading stopped.
-  const pre = useRef<HTMLPreElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const goTo = useRef<Chapter>(undefined);
   const show = useCallback(
-    (el: HTMLPreElement | null) => {
-      pre.current = el;
+    (el: HTMLDivElement | null) => {
+      box.current = el;
       if (!el || !url) return;
       const at = goTo.current?.at ?? readingPlace(url)?.char;
       goTo.current = undefined;
@@ -118,7 +118,7 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
   const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
   const save = useCallback(() => {
     clearTimeout(saving.current);
-    const el = pre.current;
+    const el = box.current;
     const { url, pages, whole } = latest.current;
     if (!el?.isConnected || !url || !pages) return;
     const char = charAt(el);
@@ -128,7 +128,7 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     keepReadingPlace(url, char === 0 || end ? undefined : { char, parts: Math.max(1, parts) });
   }, []);
   useEffect(() => () => clearTimeout(saving.current), []);
-  const onScroll = (el: HTMLPreElement) => {
+  const onScroll = (el: HTMLDivElement) => {
     // The next part comes before the end of this one is reached.
     if (el.scrollHeight - el.clientHeight - el.scrollTop < 2 * el.clientHeight) more();
     clearTimeout(saving.current);
@@ -144,7 +144,7 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     if (!url) return;
     save();
     // The chapter being read is marked in the list.
-    const shown = pre.current;
+    const shown = box.current;
     const at = shown ? shown.scrollTop + 1 : 0;
     let lo = 0;
     let hi = headings.length - 1;
@@ -167,7 +167,7 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
   const sizeAt = TEXT_SIZES.indexOf(fontSize);
   const resize = (step: number) => {
     const next = TEXT_SIZES[sizeAt + step];
-    const el = pre.current;
+    const el = box.current;
     if (next === undefined || !el) return;
     const char = charAt(el);
     flushSync(() => setFontSize(next));
@@ -175,14 +175,52 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     keepTextSize(next);
   };
 
+  const tools = ready && (
+    <div className="flex shrink-0 items-center">
+      {headings.length > 0 && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={m.resource_text_contents()}
+          aria-pressed={contentsOpen}
+          className="aria-pressed:bg-accent"
+          onClick={() => (contentsOpen ? url && setContents({ url, open: false }) : openContents())}
+        >
+          <List />
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={m.resource_text_smaller()}
+        disabled={contentsOpen || sizeAt <= 0}
+        onClick={() => resize(-1)}
+      >
+        <AArrowDown />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={m.resource_text_larger()}
+        disabled={contentsOpen || sizeAt >= TEXT_SIZES.length - 1}
+        onClick={() => resize(1)}
+      >
+        <AArrowUp />
+      </Button>
+    </div>
+  );
+
   return (
     <Dialog open={open !== undefined} onOpenChange={(open) => !open && close()}>
       <DialogContent className="flex flex-col gap-3 sm:max-w-[820px]">
         {file && (
           <>
-            <DialogTitle className="min-w-0 pr-10 text-[15px] font-medium break-all">
-              <FilePath name={file.name} />
-            </DialogTitle>
+            <div className="flex min-w-0 items-center gap-2 pr-10">
+              <DialogTitle className="min-w-0 flex-1 text-[15px] font-medium break-all">
+                <FilePath name={file.name} />
+              </DialogTitle>
+              {tools}
+            </div>
             {sample.isError || (text.isError && !pages) ? (
               <p role="alert" className="text-destructive">
                 {m.resource_text_unreadable()}
@@ -211,14 +249,26 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
                 ))}
               </nav>
             ) : (
-              <pre
-                style={{ fontSize }}
+              <div
                 ref={show}
                 onScroll={(e) => onScroll(e.currentTarget)}
-                className="min-h-0 flex-1 overflow-auto rounded-md bg-muted p-4 font-reading leading-relaxed break-words whitespace-pre-wrap"
+                className="min-h-0 flex-1 overflow-auto rounded-md bg-muted p-4"
               >
-                {body}
-              </pre>
+                <pre style={{ fontSize }} className="font-reading leading-relaxed break-words whitespace-pre-wrap">
+                  {body}
+                </pre>
+                {hasNextPage ? (
+                  <Button variant="outline" size="sm" className="mt-4" onClick={more} disabled={isFetchingNextPage}>
+                    {m.resource_text_more({ read: formatBytes(read), size: formatBytes(size) })}
+                  </Button>
+                ) : (
+                  read < size && (
+                    <p className="mt-4 text-[13px] text-subtle-foreground">
+                      {m.resource_text_cut({ shown: formatBytes(read) })}
+                    </p>
+                  )
+                )}
+              </div>
             )}
             <div className="flex flex-wrap items-center gap-3">
               {simplified && (
@@ -231,51 +281,6 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
                   value={traditional ? 'traditional' : 'original'}
                   onChange={(v) => url && setChoice({ url, traditional: v === 'traditional' })}
                 />
-              )}
-              {ready && headings.length > 0 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={contentsOpen}
-                  onClick={() => (contentsOpen ? url && setContents({ url, open: false }) : openContents())}
-                >
-                  <List />
-                  {contentsOpen ? m.resource_text_back() : m.resource_text_contents()}
-                </Button>
-              )}
-              {ready && !contentsOpen && (
-                <span className="flex">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={m.resource_text_smaller()}
-                    disabled={sizeAt <= 0}
-                    onClick={() => resize(-1)}
-                  >
-                    <AArrowDown />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={m.resource_text_larger()}
-                    disabled={sizeAt >= TEXT_SIZES.length - 1}
-                    onClick={() => resize(1)}
-                  >
-                    <AArrowUp />
-                  </Button>
-                </span>
-              )}
-              {ready && hasNextPage ? (
-                <Button variant="ghost" size="sm" onClick={more} disabled={isFetchingNextPage}>
-                  {m.resource_text_more({ read: formatBytes(read), size: formatBytes(size) })}
-                </Button>
-              ) : (
-                ready &&
-                read < size && (
-                  <span className="text-[13px] text-subtle-foreground">
-                    {m.resource_text_cut({ shown: formatBytes(read) })}
-                  </span>
-                )
               )}
               <span className="flex-1" />
               <a href={url} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
@@ -290,10 +295,16 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
   );
 }
 
-/** How far down pre's text the character at index at is, in its scroll. */
-function top(pre: HTMLPreElement, at: number): number {
-  const node = pre.firstChild;
-  if (!(node instanceof Text) || node.length === 0) return 0;
+/** The text in the scrolling box: the one text node of its <pre>. */
+function textOf(box: HTMLDivElement): Text | undefined {
+  const node = box.firstElementChild?.firstChild;
+  return node instanceof Text ? node : undefined;
+}
+
+/** How far down box's text the character at index at is, in its scroll. */
+function top(box: HTMLDivElement, at: number): number {
+  const node = textOf(box);
+  if (!node || node.length === 0) return 0;
   // A collapsed range has no box in some browsers, nor has a line break in
   // others: measure a character, the one before a break.
   let from = Math.min(at, node.length - 1);
@@ -302,27 +313,29 @@ function top(pre: HTMLPreElement, at: number): number {
   range.setStart(node, from);
   range.setEnd(node, from + 1);
   // The dialog is scaled while it opens: the page's measures are scaled with it.
-  const box = pre.getBoundingClientRect();
-  const scale = box.height > 0 ? pre.offsetHeight / box.height : 1;
+  const rect = box.getBoundingClientRect();
+  const scale = rect.height > 0 ? box.offsetHeight / rect.height : 1;
   return (
-    (range.getBoundingClientRect().top - box.top) * scale + pre.scrollTop - parseFloat(getComputedStyle(pre).paddingTop)
+    (range.getBoundingClientRect().top - rect.top) * scale +
+    box.scrollTop -
+    parseFloat(getComputedStyle(box).paddingTop)
   );
 }
 
-/** The index of the first character on the line at the top of pre's scroll. */
-function charAt(pre: HTMLPreElement): number {
-  const node = pre.firstChild;
-  if (!(node instanceof Text) || pre.scrollTop <= 0) return 0;
-  const y = pre.scrollTop + 1;
+/** The index of the first character on the line at the top of box's scroll. */
+function charAt(box: HTMLDivElement): number {
+  const node = textOf(box);
+  if (!node || box.scrollTop <= 0) return 0;
+  const y = box.scrollTop + 1;
   let lo = 0;
   let hi = node.length - 1;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (top(pre, mid) <= y) lo = mid;
+    if (top(box, mid) <= y) lo = mid;
     else hi = mid - 1;
   }
   // Back to the start of that line, so it shows whole.
-  const line = top(pre, lo);
-  while (lo > 0 && top(pre, lo - 1) >= line - 1) lo--;
+  const line = top(box, lo);
+  while (lo > 0 && top(box, lo - 1) >= line - 1) lo--;
   return lo;
 }

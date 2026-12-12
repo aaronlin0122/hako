@@ -312,7 +312,6 @@
   "resource_text_cut": "只顯示前 {shown}，完整內容請下載。",
   "resource_text_more": "繼續載入（已讀入 {read}／{size}）",
   "resource_text_contents": "目錄",
-  "resource_text_back": "回到內文",
   "resource_text_smaller": "字小一點",
   "resource_text_larger": "字大一點",
   "resource_download_all": "全部下載",
