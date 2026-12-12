@@ -38,3 +38,12 @@ function isHit(v: unknown): v is Hit {
     (h.kind === 'resource' || (typeof h.poster === 'object' && h.poster !== null))
   );
 }
+
+/** Forgets the recent results, when someone logs out of a shared browser. */
+export function forgetRecentHits() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Nothing kept to forget.
+  }
+}

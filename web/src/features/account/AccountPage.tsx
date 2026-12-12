@@ -19,6 +19,7 @@ import { PasskeySection } from './PasskeySection';
 import { TwoFactorSection } from './TwoFactorSection';
 import { m } from '@/paraglide/messages';
 import { devicesQuery } from './queries';
+import { forgetRecentHits } from '@/features/search/recent';
 
 /** The viewer's own account: name, devices, password, passkeys and two-step verification. */
 export function AccountPage({ user }: { user: User }) {
@@ -57,6 +58,7 @@ function LogoutButton() {
         setBusy(true);
         await api.POST('/auth/logout');
         queryClient.clear();
+        forgetRecentHits();
         await navigate({ to: '/login' });
       }}
     >

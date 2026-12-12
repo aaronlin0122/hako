@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vite-plus/test';
-import { recentHits, rememberHit, type Hit } from './recent';
+import { forgetRecentHits, recentHits, rememberHit, type Hit } from './recent';
 
 const work = (id: number): Hit => ({
   kind: 'work',
@@ -16,6 +16,7 @@ describe('recent search results', () => {
     globalThis.localStorage = {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
     } as Storage;
   });
 
@@ -29,6 +30,12 @@ describe('recent search results', () => {
     rememberHit(work(1));
     rememberHit({ kind: 'resource', id: 1, title: 'r1', sub: '' });
     expect(recentHits()).toHaveLength(2);
+  });
+
+  test('are forgotten at logout', () => {
+    rememberHit(work(1));
+    forgetRecentHits();
+    expect(recentHits()).toEqual([]);
   });
 
   test('ignores what it cannot read', () => {
