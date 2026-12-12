@@ -136,7 +136,7 @@ func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
 	}
 	info := requestInfo{
 		ip:     ip,
-		origin: netpolicy.Classify(ctx.RemoteAddr()),
+		origin: netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context())),
 		tls:    ctx.TLS() != nil,
 		host:   ctx.Host(),
 	}
@@ -189,7 +189,7 @@ func (s *server) requireUser(ctx huma.Context, next func(huma.Context)) {
 // requireAdmin additionally requires the admin role and a request from this
 // computer, the home network or Tailscale.
 func (s *server) requireAdmin(ctx huma.Context, next func(huma.Context)) {
-	if !netpolicy.Classify(ctx.RemoteAddr()).AllowsAdmin() {
+	if !netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context())).AllowsAdmin() {
 		s.writeErr(ctx, errAdminOrigin)
 		return
 	}

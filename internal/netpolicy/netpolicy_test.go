@@ -19,8 +19,23 @@ func TestClassify(t *testing.T) {
 		"not-an-address":         Public,
 	}
 	for addr, want := range cases {
-		if got := Classify(addr); got != want {
-			t.Errorf("Classify(%q) = %s, want %s", addr, got, want)
+		// Tailscale peers reach this computer on its own Tailscale address.
+		local := "192.168.1.5:8080"
+		if want == Tailscale {
+			local = "100.100.1.1:8080"
+			if addr[0] == '[' {
+				local = "[fd7a:115c:a1e0::5]:8080"
+			}
+		}
+		if got := Classify(addr, local); got != want {
+			t.Errorf("Classify(%q, %q) = %s, want %s", addr, local, got, want)
+		}
+	}
+	// The same addresses on the internet side of the router are a provider's
+	// carrier-grade NAT, not Tailscale.
+	for _, local := range []string{"192.168.1.5:443", ""} {
+		if got := Classify("100.101.102.103:5000", local); got != Public {
+			t.Errorf("Classify from carrier-grade NAT to %q = %s, want public", local, got)
 		}
 	}
 }

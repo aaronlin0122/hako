@@ -65,7 +65,7 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 	if c.host != "" {
 		r.Host = c.host
 	}
-	if netpolicy.Classify(c.remote) == netpolicy.Public && !c.plain {
+	if netpolicy.Classify(c.remote, "") == netpolicy.Public && !c.plain {
 		r.TLS = &tls.ConnectionState{}
 	}
 	if c.cookie != "" {

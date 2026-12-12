@@ -20,7 +20,7 @@ func httpsFromInternet(public *publicnet.Service, next http.Handler) http.Handle
 			next.ServeHTTP(w, r)
 			return
 		}
-		if netpolicy.Classify(r.RemoteAddr) != netpolicy.Public {
+		if netpolicy.Classify(r.RemoteAddr, netpolicy.LocalAddr(r.Context())) != netpolicy.Public {
 			next.ServeHTTP(w, r)
 			return
 		}
