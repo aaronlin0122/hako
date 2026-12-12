@@ -20,9 +20,12 @@ function score(text: string): number {
   return hits;
 }
 
+/** An encoding a text file is read in, by the name both browsers and hako know it by. */
+export type Charset = 'utf-8' | 'utf-16le' | 'utf-16be' | 'big5' | 'gbk';
+
 /** Decodes bytes that may stop partway through a character, which is held back, not shown broken. */
-function decode(bytes: Uint8Array, encoding: string): string {
-  return new TextDecoder(encoding).decode(bytes, { stream: true });
+function decode(bytes: Uint8Array, charset: Charset): string {
+  return new TextDecoder(charset).decode(bytes, { stream: true });
 }
 
 /**
@@ -30,20 +33,42 @@ function decode(bytes: Uint8Array, encoding: string): string {
  * UTF-16 by its byte order mark, UTF-8 when it fits but for the odd broken
  * byte, otherwise Big5 or GBK, whichever reads as more ordinary Chinese.
  */
-export function decodeText(bytes: Uint8Array): string {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return decode(bytes, 'utf-16le');
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return decode(bytes, 'utf-16be');
-  const utf8 = decode(bytes, 'utf-8');
+export function decodeText(bytes: Uint8Array): { text: string; charset: Charset } {
+  const read = (charset: Charset) => ({ text: decode(bytes, charset), charset });
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return read('utf-16le');
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return read('utf-16be');
+  const utf8 = read('utf-8');
   // Big5 or GBK read as UTF-8 breaks at nearly every character past ASCII,
   // however much English is around it.
   let broken = 0;
   let wide = 0;
-  for (const ch of utf8) {
+  for (const ch of utf8.text) {
     if (ch === '\uFFFD') broken++;
     if (ch > '\u007f') wide++;
   }
   if (broken * 100 <= wide) return utf8;
-  const big5 = decode(bytes, 'big5');
-  const gbk = decode(bytes, 'gbk');
-  return score(gbk) > score(big5) ? gbk : big5;
+  const big5 = read('big5');
+  const gbk = read('gbk');
+  return score(gbk.text) > score(big5.text) ? gbk : big5;
+}
+
+// Common characters written one way in Simplified and another in Traditional.
+const simplifiedOnly = new Set(
+  '这个们来为国说时会对发过么学经现当没动还进从实无与长机关点将两间问头应体见内话给门儿声处认几条气题别变总电数结决马' +
+    '书则听却强难设记类边张该万觉领确传师观让识带飞风车亲办远单爱连价离请线断满视须写称较语随选红响虽节兴讲终紧黄绝双举',
+);
+const traditionalOnly = new Set(
+  '這個們來為國說時會對發過麼學經現當沒動還進從實無與長機關點將兩間問頭應體見內話給門兒聲處認幾條氣題別變總電數結決馬' +
+    '書則聽卻強難設記類邊張該萬覺領確傳師觀讓識帶飛風車親辦遠單愛連價離請線斷滿視須寫稱較語隨選紅響雖節興講終緊黃絕雙舉',
+);
+
+/** Whether text is Chinese written in Simplified characters. */
+export function isSimplified(text: string): boolean {
+  let simplified = 0;
+  let traditional = 0;
+  for (const ch of text) {
+    if (simplifiedOnly.has(ch)) simplified++;
+    else if (traditionalOnly.has(ch)) traditional++;
+  }
+  return simplified >= 3 && simplified > traditional;
 }

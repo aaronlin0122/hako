@@ -80,10 +80,11 @@ type shareTokenInput struct {
 }
 
 type shareFileInput struct {
-	Token  string `path:"token" maxLength:"64"`
-	Cookie string `header:"Cookie"`
-	FileID int64  `path:"fileId"`
-	View   string `query:"view" enum:"page,thumb" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid. Neither counts as a download; other files are still saved"`
+	Token   string `path:"token" maxLength:"64"`
+	Cookie  string `header:"Cookie"`
+	FileID  int64  `path:"fileId"`
+	View    string `query:"view" enum:"page,thumb,traditional" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; traditional: the start of a text file read in charset, its Simplified Chinese in Traditional characters, as UTF-8. None counts as a download; other files are still saved"`
+	Charset string `query:"charset" enum:"utf-8,utf-16le,utf-16be,big5,gbk" default:"utf-8" doc:"What the text file is written in, for view=traditional"`
 }
 
 type openShareOutput struct {
@@ -298,7 +299,7 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.downloadFile(ctx, r, in.FileID, in.View)
+		return s.downloadFile(ctx, r, in.FileID, in.View, in.Charset)
 	})
 
 	huma.Register(s.api, huma.Operation{

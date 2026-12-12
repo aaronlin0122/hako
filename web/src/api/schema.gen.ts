@@ -6943,8 +6943,10 @@ export interface operations {
   downloadResourceFile: {
     parameters: {
       query?: {
-        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid. Neither counts as a download; other files are still saved */
-        view?: 'page' | 'thumb';
+        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; traditional: the start of a text file read in charset, its Simplified Chinese in Traditional characters, as UTF-8. None counts as a download; other files are still saved */
+        view?: 'page' | 'thumb' | 'traditional';
+        /** @description What the text file is written in, for view=traditional */
+        charset?: 'utf-8' | 'utf-16le' | 'utf-16be' | 'big5' | 'gbk';
       };
       header?: never;
       path: {
@@ -7338,8 +7340,10 @@ export interface operations {
   shareFile: {
     parameters: {
       query?: {
-        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid. Neither counts as a download; other files are still saved */
-        view?: 'page' | 'thumb';
+        /** @description page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; traditional: the start of a text file read in charset, its Simplified Chinese in Traditional characters, as UTF-8. None counts as a download; other files are still saved */
+        view?: 'page' | 'thumb' | 'traditional';
+        /** @description What the text file is written in, for view=traditional */
+        charset?: 'utf-8' | 'utf-16le' | 'utf-16be' | 'big5' | 'gbk';
       };
       header?: {
         Cookie?: string;

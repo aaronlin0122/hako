@@ -24,9 +24,10 @@ type resourceFileInput struct {
 }
 
 type fileDownloadInput struct {
-	ID     int64  `path:"id"`
-	FileID int64  `path:"fileId"`
-	View   string `query:"view" enum:"page,thumb" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid. Neither counts as a download; other files are still saved"`
+	ID      int64  `path:"id"`
+	FileID  int64  `path:"fileId"`
+	View    string `query:"view" enum:"page,thumb,traditional" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; traditional: the start of a text file read in charset, its Simplified Chinese in Traditional characters, as UTF-8. None counts as a download; other files are still saved"`
+	Charset string `query:"charset" enum:"utf-8,utf-16le,utf-16be,big5,gbk" default:"utf-8" doc:"What the text file is written in, for view=traditional"`
 }
 
 type coverGetInput struct {
@@ -68,7 +69,7 @@ func (s *server) registerResourceFiles() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.downloadFile(ctx, r, in.FileID, in.View)
+		return s.downloadFile(ctx, r, in.FileID, in.View, in.Charset)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -123,7 +124,7 @@ func (s *server) registerResourceFiles() {
 // downloadFile saves one file of r. With view "page" it sends a picture or
 // text file for the page to show (resources.PreviewOf), with "thumb" a
 // picture scaled down for the grid; neither is counted as a download.
-func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view string) (*huma.StreamResponse, error) {
+func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view, charset string) (*huma.StreamResponse, error) {
 	if view == "thumb" {
 		path, t, err := s.deps.Resources.Thumbnail(ctx, r, fileID)
 		if err != nil {
@@ -136,7 +137,19 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID
 		return nil, toHTTP(err)
 	}
 	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
-	if preview, t := resources.PreviewOf(name); view == "page" && preview != resources.PreviewNone {
+	preview, t := resources.PreviewOf(name)
+	if view == "traditional" && preview == resources.PreviewText {
+		text, err := resources.Traditional(path, charset)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return &huma.StreamResponse{Body: func(hctx huma.Context) {
+			hctx.SetHeader("Content-Type", "text/plain; charset=utf-8")
+			hctx.SetHeader("Cache-Control", "private, no-cache")
+			_, _ = io.WriteString(hctx.BodyWriter(), text)
+		}}, nil
+	}
+	if view != "" && preview != resources.PreviewNone {
 		// no-cache: a file uploaded again under the same name keeps its id,
 		// and Last-Modified makes asking again cheap.
 		return serveFile(path, t, "private, no-cache"), nil
