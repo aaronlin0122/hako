@@ -1,7 +1,6 @@
 package library
 
 import (
-	"cmp"
 	"errors"
 	"io/fs"
 	"os"
@@ -101,7 +100,7 @@ func Browse(dir string) (*Listing, error) {
 			}
 			return 1
 		}
-		return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		return NaturalCompare(a.Name, b.Name)
 	})
 	return l, nil
 }

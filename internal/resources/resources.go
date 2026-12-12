@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -240,7 +241,7 @@ func (s *Service) byID(ctx context.Context, id int64) (*Resource, error) {
 
 func (s *Service) files(ctx context.Context, id int64) ([]File, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, name, size_bytes, added_at FROM resource_files
-		WHERE resource_id = ? ORDER BY name`, id)
+		WHERE resource_id = ?`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +258,8 @@ func (s *Service) files(ctx context.Context, id int64) ([]File, error) {
 		f.AddedAt = time.Unix(added, 0)
 		out = append(out, f)
 	}
+	// As a file manager lists them, on the page and in the ZIP: 第2話 before 第10話.
+	slices.SortFunc(out, func(a, b File) int { return library.NaturalCompare(a.Name, b.Name) })
 	return out, rows.Err()
 }
 

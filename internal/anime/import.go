@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -267,7 +266,7 @@ func scanSource(source string) (videos []foundFile, subs []string, err error) {
 	if len(videos) == 0 {
 		return nil, nil, ErrNoVideos
 	}
-	sort.Slice(videos, func(i, j int) bool { return videos[i].path < videos[j].path })
+	slices.SortFunc(videos, func(a, b foundFile) int { return library.NaturalCompare(a.path, b.path) })
 	return videos, subs, nil
 }
 

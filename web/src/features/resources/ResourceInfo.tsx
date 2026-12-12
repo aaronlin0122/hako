@@ -1,11 +1,10 @@
 import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
-import { getLocale } from '@/paraglide/runtime';
 import { FilePath } from '@/components/ui/file-path';
 import { fileIcon } from './fileKind';
 
@@ -34,15 +33,11 @@ type FileListProps = {
 /** Past this many files the list can be filtered. */
 const filterFrom = 12;
 
-// 第2話 before 第10話, as a file manager lists them.
-const byName = new Intl.Collator(getLocale(), { numeric: true });
-
 /** Each file with its own download, which browsers can resume. */
 export function FileList({ files, href, actions }: FileListProps) {
   const [filter, setFilter] = useState('');
   const q = filter.trim().toLowerCase();
-  const sorted = useMemo(() => files.toSorted((a, b) => byName.compare(a.name, b.name)), [files]);
-  const shown = q ? sorted.filter((f) => f.name.toLowerCase().includes(q)) : sorted;
+  const shown = q ? files.filter((f) => f.name.toLowerCase().includes(q)) : files;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
