@@ -145,6 +145,10 @@
     scrollbar-gutter: stable;
     scrollbar-color: var(--color-primary) transparent;
   }
+  /* The skip link moves focus to the page; the page itself is not a control to ring. */
+  main:focus {
+    outline: none;
+  }
   /* Base UI's popups stack above the app, and iOS draws their backdrop. */
   #root {
     isolation: isolate;
