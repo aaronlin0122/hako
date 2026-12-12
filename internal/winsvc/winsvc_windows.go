@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -223,28 +224,47 @@ func Relaunch(pid int, exe string, args []string, rollback func() error) error {
 			return fmt.Errorf("process %d did not end", pid)
 		}
 	}
-	cmd, err := startInConsole(exe, args)
-	if err != nil || rollback == nil {
+	proc, err := startInConsole(exe, args)
+	if err != nil {
 		return err
 	}
-	exited := make(chan struct{})
-	go func() { _ = cmd.Wait(); close(exited) }()
-	select {
-	case <-time.After(30 * time.Second):
+	defer windows.CloseHandle(proc)
+	if rollback == nil {
 		return nil
-	case <-exited:
+	}
+	if ev, err := windows.WaitForSingleObject(proc, uint32((30 * time.Second).Milliseconds())); err != nil || ev == uint32(windows.WAIT_TIMEOUT) {
+		return err
 	}
 	if err := rollback(); err != nil {
 		return err
 	}
-	_, err = startInConsole(exe, args)
+	proc, err = startInConsole(exe, args)
+	if err == nil {
+		windows.CloseHandle(proc)
+	}
 	return err
 }
 
-func startInConsole(exe string, args []string) (*exec.Cmd, error) {
-	cmd := exec.Command(exe, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
-	return cmd, cmd.Start()
+// startInConsole starts exe with args in a new console window and returns
+// its process handle. It calls CreateProcess itself because os/exec always
+// hands the child standard handles, NUL where none are given, and a
+// process writing to NUL leaves its new console blank.
+func startInConsole(exe string, args []string) (windows.Handle, error) {
+	name, err := windows.UTF16PtrFromString(exe)
+	if err != nil {
+		return 0, err
+	}
+	line, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{exe}, args...)))
+	if err != nil {
+		return 0, err
+	}
+	si := windows.StartupInfo{Cb: uint32(unsafe.Sizeof(windows.StartupInfo{}))}
+	var pi windows.ProcessInformation
+	if err := windows.CreateProcess(name, line, nil, nil, false, windows.CREATE_NEW_CONSOLE, nil, nil, &si, &pi); err != nil {
+		return 0, err
+	}
+	windows.CloseHandle(pi.Thread)
+	return pi.Process, nil
 }
 
 // Detach starts exe with args as a process of its own, which keeps running
