@@ -1,6 +1,7 @@
 package resources
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -32,6 +33,10 @@ const (
 var (
 	ErrUploadNotFound = apperr.New(apperr.NotFound, "upload_not_found")
 	ErrUploadBusy     = apperr.New(apperr.Conflict, "upload_busy")
+	// ErrUploadTaken: someone else is sending a file of that name.
+	ErrUploadTaken = apperr.New(apperr.Conflict, "upload_taken")
+	// ErrNameClash: a folder and a file cannot share a name.
+	ErrNameClash = apperr.New(apperr.Conflict, "file_name_clash")
 	// ErrFilesFailed ends an import job in which some files were not placed.
 	ErrFilesFailed = apperr.New(apperr.Internal, "files_not_imported")
 	ErrChunkTooBig = apperr.New(apperr.TooLarge, "chunk_too_big").With("mb", MaxChunk>>20)
@@ -88,6 +93,18 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 		return nil, err
 	}
 
+	// A file where a folder of that name is, or the other way round, could
+	// not be put in place once it had all come.
+	var clash bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM resource_files WHERE resource_id = ?
+		AND (lower(substr(name, 1, length(?) + 1)) = lower(?) || '/' OR lower(substr(?, 1, length(name) + 1)) = lower(name) || '/'))`,
+		id, name, name, name).Scan(&clash); err != nil {
+		return nil, err
+	}
+	if clash {
+		return nil, ErrNameClash
+	}
+
 	root, err := s.root(ctx)
 	if err != nil {
 		return nil, err
@@ -97,12 +114,21 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	err = s.db.QueryRowContext(ctx, `SELECT id, user_id, size_bytes, received_bytes FROM uploads
 		WHERE resource_id = ? AND lower(name) = lower(?)`, id, name).Scan(&up.ID, &ownerID, &up.Size, &up.Received)
 	switch {
-	case err == nil && ownerID == u.ID && up.Size == size:
-		if _, err := os.Stat(partialPath(root, up.ID)); err == nil {
+	case err == nil && ownerID != u.ID:
+		return nil, ErrUploadTaken
+	case err == nil:
+		if !s.claimUpload(up.ID) {
+			return nil, ErrUploadBusy
+		}
+		defer s.releaseUpload(up.ID)
+		if _, err := os.Stat(partialPath(root, up.ID)); err == nil && up.Size == size {
+			// All of it came, but putting it in place failed: try again.
+			if up.Received == up.Size {
+				return s.finishUpload(ctx, u, root, up)
+			}
 			return up, nil
 		}
-		fallthrough // the bytes are gone: start over
-	case err == nil:
+		// Another size, or the bytes are gone: start over.
 		if err := s.dropUpload(ctx, root, up.ID); err != nil {
 			return nil, err
 		}
@@ -116,9 +142,13 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	}
 	now := s.now().Unix()
 	res, err := s.db.ExecContext(ctx, `INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, id, u.ID, name, size, now, now)
+		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, id, u.ID, name, size, now, now)
 	if err != nil {
 		return nil, err
+	}
+	// Another start of that name, in any case, came in between.
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return nil, cmp.Or[error](err, ErrUploadBusy)
 	}
 	if up.ID, err = res.LastInsertId(); err != nil {
 		return nil, err
@@ -204,12 +234,16 @@ func (s *Service) WriteChunk(ctx context.Context, u *auth.User, id, uploadID, of
 	if offset != up.Received {
 		return nil, &OffsetError{Received: up.Received}
 	}
-	if length <= 0 || offset+length > up.Size {
-		return nil, ErrIncomplete
-	}
 	root, err := s.root(ctx)
 	if err != nil {
 		return nil, err
+	}
+	// Everything came before, but putting it in place failed: try again.
+	if length == 0 && up.Received == up.Size {
+		return s.finishUpload(ctx, u, root, up)
+	}
+	if length <= 0 || offset+length > up.Size {
+		return nil, ErrIncomplete
 	}
 
 	f, err := os.OpenFile(partialPath(root, uploadID), os.O_WRONLY, 0)
@@ -284,8 +318,9 @@ func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, u
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return nil, err
 	}
+	// On Windows a file being downloaded or watched cannot be replaced.
 	if err := os.Rename(src, dst); err != nil {
-		return nil, err
+		return nil, place.InUse(err)
 	}
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM uploads WHERE id = ?`, up.ID); err != nil {
 		return nil, err

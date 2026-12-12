@@ -20,5 +20,22 @@ func SafeName(s string) string {
 	if s == "" {
 		return "未命名"
 	}
+	// CON, nul.txt and the like name devices, whatever follows the dot.
+	if base, ext, dot := strings.Cut(s, "."); reserved[strings.ToUpper(strings.TrimRight(base, " "))] {
+		s = base + "_"
+		if dot {
+			s += "." + ext
+		}
+	}
 	return s
 }
+
+// reserved are the base names Windows keeps for devices.
+var reserved = func() map[string]bool {
+	m := map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true}
+	for _, d := range "0123456789" {
+		m["COM"+string(d)] = true
+		m["LPT"+string(d)] = true
+	}
+	return m
+}()

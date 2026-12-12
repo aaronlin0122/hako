@@ -133,3 +133,70 @@ func TestDraftKeptWhileUploading(t *testing.T) {
 		t.Fatalf("abandoned draft kept: %v", err)
 	}
 }
+
+// An upload whose bytes all came but could not be put in place finishes
+// when started again or sent an empty last piece; names a folder holds, or
+// another person sends, are refused at the start; device names are renamed.
+func TestUploadEdgeCases(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "邊角", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stuck := func(name string) *Upload {
+		t.Helper()
+		up, err := f.s.StartUpload(ctx, f.friend, r.ID, name, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// As if the rename after the last piece had failed.
+		if err := os.WriteFile(partialPath(f.root, up.ID), []byte("ok"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.s.db.Exec(`UPDATE uploads SET received_bytes = 2 WHERE id = ?`, up.ID); err != nil {
+			t.Fatal(err)
+		}
+		return up
+	}
+	a := stuck("a.txt")
+	if up, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.txt", 2); err != nil || up.ID != a.ID || up.File == nil {
+		t.Fatalf("restart of a stuck upload: %+v %v", up, err)
+	}
+	b := stuck("b.txt")
+	if up, err := f.s.WriteChunk(ctx, f.friend, r.ID, b.ID, 2, 0, strings.NewReader("")); err != nil || up.File == nil {
+		t.Fatalf("empty last piece: %+v %v", up, err)
+	}
+
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.txt/x", 1); !errors.Is(err, ErrNameClash) {
+		t.Fatalf("file inside a file: %v", err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "d/x.txt", 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "D", 1); !errors.Is(err, ErrNameClash) {
+		t.Fatalf("file over a folder: %v", err)
+	}
+
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "mine.bin", 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.admin, r.ID, "MINE.bin", 2); !errors.Is(err, ErrUploadTaken) {
+		t.Fatalf("another person's upload: %v", err)
+	}
+	if _, err := f.s.db.Exec(`INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
+		VALUES (?, 1, 'Mine.BIN', 2, 0, 0)`, r.ID); err == nil {
+		t.Fatal("two uploads of one name in different case")
+	}
+
+	for in, want := range map[string]string{"con.txt": "con_.txt", "x/AUX": "x/AUX_"} {
+		if up, err := f.s.StartUpload(ctx, f.friend, r.ID, in, 0); err != nil || up.File == nil || up.File.Name != want {
+			t.Fatalf("%s: %+v %v", in, up, err)
+		}
+	}
+	for _, bad := range []string{"..", "\x01.hako", strings.Repeat("長", 256)} {
+		if _, err := f.s.StartUpload(ctx, f.friend, r.ID, bad, 1); !errors.Is(err, ErrInvalidFileName) {
+			t.Fatalf("%q: %v", bad, err)
+		}
+	}
+}

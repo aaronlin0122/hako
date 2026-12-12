@@ -99,18 +99,36 @@ export async function uploadFile(
     } catch (err) {
       if (!(err instanceof Dropped) || ++tries >= maxTries) throw err;
       await wait(backoff[Math.min(tries, backoff.length) - 1]!, signal);
-      const status = await api.GET('/resources/{id}/uploads/{uploadId}', {
-        params: { path: { id: resourceId, uploadId: up.id } },
-        signal,
-      });
-      // A failed check is retried with the next piece.
-      if (status.data) up = status.data;
-      else if (status.response.status === 404) throw new Error(errorMessage(status.error));
+      const status = await api
+        .GET('/resources/{id}/uploads/{uploadId}', { params: { path: { id: resourceId, uploadId: up.id } }, signal })
+        // Still no connection: the next piece tries again, as one more try.
+        .catch((e: unknown) => {
+          signal.throwIfAborted();
+          return e instanceof Error ? undefined : Promise.reject(e);
+        });
+      if (status?.data) up = status.data;
+      else if (status?.response.status === 404) {
+        // The last piece may have arrived with its answer lost: the file is then in place.
+        const arrived = await placed(resourceId, name, file.size, signal);
+        if (arrived) return arrived;
+        throw new Error(errorMessage(status.error));
+      }
     }
   }
   onProgress(file.size);
   return up.file;
 }
+
+/** The resource's file of that name and size, if there is one. */
+async function placed(resourceId: number, name: string, size: number, signal: AbortSignal) {
+  const { data } = await api
+    .GET('/resources/{id}', { params: { path: { id: resourceId } }, signal })
+    .catch(() => ({ data: undefined }));
+  return data?.files.find((f) => f.name.toLowerCase() === name.toLowerCase() && f.size === size);
+}
+
+/** Answers to a piece that asking where the upload stopped, and going on, fixes. */
+const passing = new Set(['upload_offset', 'upload_busy', 'upload_incomplete', 'file_in_use']);
 
 /**
  * Sends the piece that starts where the upload stopped. fetch cannot report
@@ -135,17 +153,21 @@ function sendPiece(
         return;
       }
       let detail: string = m.upload_failed_status({ status: xhr.status });
+      let code: Failure['code'] | undefined;
       try {
         const body = JSON.parse(xhr.responseText) as Partial<Failure>;
-        if (typeof body.code === 'string') detail = failureMessage({ code: body.code, params: body.params });
+        if (typeof body.code === 'string') {
+          code = body.code;
+          detail = failureMessage({ code, params: body.params });
+        }
       } catch {
         // not JSON: keep the generic message
       }
-      // 409: the piece did not start where the server stopped, or the one
-      // before is still being written. 400: the piece arrived cut short.
-      // 5xx: something in between gave up. Asking where it stopped and
-      // going on fixes all of these.
-      const again = xhr.status === 409 || xhr.status === 400 || xhr.status >= 500;
+      // The piece did not start where the server stopped, the one before is
+      // still being written, it arrived cut short, the file it completes is
+      // open on Windows, or something in between gave up (5xx): asking where
+      // it stopped and going on fixes these. Anything else would only fail again.
+      const again = (code !== undefined && passing.has(code)) || xhr.status >= 500;
       reject(again ? new Dropped(detail) : new Error(detail));
     };
     xhr.onerror = () => reject(new Dropped(m.upload_dropped()));

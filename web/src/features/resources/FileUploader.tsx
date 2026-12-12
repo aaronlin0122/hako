@@ -36,7 +36,8 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
   const folderInput = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const busy = useRef(false);
-  const abort = useRef(new AbortController());
+  // Made with the page, and aborted as it goes (StrictMode mounts it twice).
+  const abort = useRef<AbortController>(null);
   const nextKey = useRef(0);
 
   // A file dropped just outside the drop area would make the browser open it
@@ -55,13 +56,15 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
 
   useEffect(() => {
     folderInput.current?.setAttribute('webkitdirectory', '');
-    const controller = abort.current;
+    const controller = new AbortController();
+    abort.current = controller;
     return () => controller.abort();
   }, []);
 
   // Send the next waiting file whenever nothing is being sent.
   useEffect(() => {
-    if (busy.current) return;
+    const signal = abort.current?.signal;
+    if (busy.current || !signal) return;
     const next = items.find((it) => it.state === 'waiting');
     if (!next) return;
     busy.current = true;
@@ -69,7 +72,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
     const update = (patch: Partial<Item>) =>
       setItems((list) => list.map((it) => (it.key === next.key ? { ...it, ...patch } : it)));
     update({ state: 'sending' });
-    uploadFile(resourceId, next, (sent) => update({ sent }), abort.current.signal)
+    uploadFile(resourceId, next, (sent) => update({ sent }), signal)
       .then(() => {
         update({ state: 'done' });
       })

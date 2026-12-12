@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/auth"
@@ -198,11 +199,16 @@ func cleanName(name string) (string, error) {
 		return "", ErrInvalidFileName
 	}
 	for i, p := range parts {
-		p = strings.TrimSpace(p)
-		if p == "" || strings.HasPrefix(p, ".") {
+		if p = strings.TrimSpace(p); p == "" || strings.HasPrefix(p, ".") {
 			return "", ErrInvalidFileName
 		}
-		parts[i] = place.SafeName(p)
+		// What is left once control characters go may start with a dot too.
+		p = place.SafeName(p)
+		// Windows takes 255 UTF-16 units a name.
+		if strings.HasPrefix(p, ".") || len(utf16.Encode([]rune(p))) > 255 {
+			return "", ErrInvalidFileName
+		}
+		parts[i] = p
 	}
 	return strings.Join(parts, "/"), nil
 }
