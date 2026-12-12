@@ -82,7 +82,7 @@ export function Hero({ item }: { item: ContinueItem }) {
             <Link
               to="/works/$workId"
               params={{ workId: watch.workId }}
-              className="rounded-full bg-on-scrim/15 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-on-scrim/25"
+              className="flex items-center rounded-full bg-on-scrim/15 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-on-scrim/25"
             >
               {m.anime_work_page()}
             </Link>
