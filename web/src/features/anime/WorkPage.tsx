@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import { $api, type Episode } from '@/api/client';
 import { Check, Play } from 'lucide-react';
+import { Pills } from '@/components/ui/pills';
 import { Progress } from '@/components/ui/progress';
 import { cn } from 'cn';
 import { formatBytes, formatClock, formatEpisode, upcomingDay } from '@/lib/format';
@@ -34,6 +35,11 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
   const first = work.episodes.find((e) => e.available);
   const params = (e: { id: number }) => ({ workId: work.id, episodeId: e.id });
   const [choosing, setChoosing] = useState(false);
+  // A long series shows its episodes a hundred at a time, from the hundred with the next one.
+  const ranges = episodeRanges(work.episodes);
+  const nextAt = work.next ? work.episodes.findIndex((e) => e.id === work.next?.id) : -1;
+  const [range, setRange] = useState(() => Math.max(0, Math.floor(nextAt / RANGE)));
+  const shown = ranges.length > 1 ? work.episodes.slice(range * RANGE, (range + 1) * RANGE) : work.episodes;
   const poster = { workId: work.id, title: work.title, hasPoster: work.hasPoster, version: work.imageVersion };
 
   return (
@@ -131,9 +137,20 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
         {work.summary && <Summary text={work.summary} />}
 
         <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">{m.anime_episode_list()}</h2>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <h2 className="text-lg font-semibold">{m.anime_episode_list()}</h2>
+            {ranges.length > 1 && (
+              <Pills
+                label={m.anime_episode_ranges()}
+                options={ranges.map((label, i) => ({ value: i, label }))}
+                value={range}
+                onChange={setRange}
+                className="flex-wrap"
+              />
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-5 sm:gap-y-6 lg:grid-cols-3 xl:grid-cols-4">
-            {work.episodes.map((e) => (
+            {shown.map((e) => (
               <EpisodeCard
                 key={e.id}
                 episode={e}
@@ -148,6 +165,19 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
       {canEdit && <ImagesDialog workId={work.id} open={choosing} onClose={() => setChoosing(false)} />}
     </div>
   );
+}
+
+/** How many episodes a long series shows at a time. */
+const RANGE = 100;
+
+/** A long series' episodes in hundreds, each named by its first and last number: 「101–200」. */
+function episodeRanges(episodes: Episode[]): string[] {
+  const ranges: string[] = [];
+  for (let i = 0; i < episodes.length; i += RANGE) {
+    const part = episodes.slice(i, i + RANGE);
+    ranges.push(m.anime_episode_range({ from: String(part[0]!.number), to: String(part.at(-1)!.number) }));
+  }
+  return ranges;
 }
 
 /** When the next episode yet to air comes out, for a show still airing: "第 11 集 12月19日 播出". */

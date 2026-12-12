@@ -165,6 +165,8 @@
   "anime_from_start": "從頭播放",
   "anime_finished_count": "看完 {finished} 集，共 {total} 集",
   "anime_episode_list": "集數",
+  "anime_episode_ranges": "集數範圍",
+  "anime_episode_range": "{from}–{to}",
   "anime_no_file": "還沒有檔案",
   "anime_airs_on": "{date} 播出",
   "anime_next_airs": "{episode} {date} 播出",
