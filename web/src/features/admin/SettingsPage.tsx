@@ -36,7 +36,7 @@ export function SettingsPage() {
     if (hash) document.getElementById(hash)?.scrollIntoView();
   }, [hash]);
   return (
-    <div className="flex max-w-[760px] min-w-0 flex-col gap-5 [&>[id]]:scroll-mt-24">
+    <div className="flex min-w-0 flex-col gap-5 [&>[id]]:scroll-mt-24">
       <h1 className="text-xl font-semibold">{m.admin_tab_settings()}</h1>
       <nav aria-label={m.settings_sections()} className="flex flex-wrap gap-2">
         {sections.map((s) => (

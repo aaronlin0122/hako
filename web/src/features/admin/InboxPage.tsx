@@ -29,7 +29,7 @@ export function InboxPage() {
   const skipped = data.entries.filter((e) => e.skipped);
 
   return (
-    <div className="flex max-w-[960px] flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{m.admin_tab_inbox()}</h1>
         <p className="text-subtle-foreground">

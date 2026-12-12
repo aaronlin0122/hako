@@ -49,7 +49,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
 
   const p = preview.data;
   return (
-    <div className="flex max-w-[880px] flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{m.admin_tab_resources()}</h1>
         <p className="text-subtle-foreground">{m.resource_import_intro()}</p>

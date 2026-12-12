@@ -61,7 +61,7 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
     .toSorted(compare(sort));
 
   return (
-    <div className="flex max-w-[880px] flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-xl font-semibold">
           {m.works_title()}

@@ -29,6 +29,7 @@
   "not_found_home": "回首頁",
   "route_error_title": "這一頁載入失敗",
   "route_error_retry": "再試一次",
+  "route_error_waiting": "hako 回來後，這一頁會自己重新載入。",
   "code_title": "輸入驗證碼",
   "code_intro_recovery": "輸入一組復原碼，每組只能用一次。",
   "code_intro_app": "輸入驗證器 App 上的 6 位數字。",

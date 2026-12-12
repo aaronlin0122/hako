@@ -2,14 +2,15 @@ import { Outlet, useMatchRoute } from '@tanstack/react-router';
 import { BackLink } from '@/components/ui/back-link';
 import { useTitle } from '@/components/ui/use-title';
 import { m } from '@/paraglide/messages';
-import { AdminSidebar } from './AdminNav';
+import { AdminSidebar, useAdminPageName } from './AdminNav';
 
 /*
  * A wide screen keeps the admin's pages down the side. A phone has no room
  * for them: 後台 itself lists them, and every other admin page leads back.
  */
 export function AdminLayout() {
-  useTitle(m.nav_admin());
+  // A parent's effects run after its children's, so the page's name is set here.
+  useTitle(useAdminPageName(), m.nav_admin());
   const onOverview = Boolean(useMatchRoute()({ to: '/admin' }));
 
   return (
@@ -20,7 +21,8 @@ export function AdminLayout() {
           {m.nav_admin()}
         </BackLink>
       )}
-      <main className="min-w-0 flex-1">
+      {/* Every admin page is as wide as the next, so moving between them does not jump. */}
+      <main className="max-w-[960px] min-w-0 flex-1">
         <Outlet />
       </main>
     </div>

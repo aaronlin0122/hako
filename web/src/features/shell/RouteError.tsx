@@ -1,5 +1,6 @@
 import { useQueryErrorResetBoundary } from '@tanstack/react-query';
 import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
+import { useCallback, useEffect } from 'react';
 import { errorMessage, errorStatus } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { m } from '@/paraglide/messages';
@@ -8,23 +9,34 @@ import { m } from '@/paraglide/messages';
 export function RouteError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const queries = useQueryErrorResetBoundary();
-  const missing = errorStatus(error) === 404;
+  const status = errorStatus(error);
+  const missing = status === 404;
+  // Not reached at all, or a proxy saying hako is away: it is likely
+  // restarting, after an update or a reboot.
+  const away = status === undefined || status === 502 || status === 503 || status === 504;
+  const retry = useCallback(() => {
+    queries.reset();
+    reset();
+    void router.invalidate();
+  }, [queries, reset, router]);
+  // Look for hako every few seconds, and load the page again once it answers.
+  useEffect(() => {
+    if (!away) return;
+    const timer = setInterval(() => {
+      fetch('/api/system/status', { cache: 'no-store' }).then(
+        (r) => r.ok && retry(),
+        () => {},
+      );
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [away, retry]);
   return (
     <main className="mx-auto flex max-w-[560px] flex-col items-start gap-3 px-6 pt-24 pb-24">
       <h1 className="text-[28px] font-bold">{missing ? m.not_found_title() : m.route_error_title()}</h1>
       <p className="text-muted-foreground">{errorMessage(error)}</p>
+      {away && <p className="text-[13px] text-subtle-foreground">{m.route_error_waiting()}</p>}
       <div className="mt-3 flex gap-2.5">
-        {!missing && (
-          <Button
-            onClick={() => {
-              queries.reset();
-              reset();
-              void router.invalidate();
-            }}
-          >
-            {m.route_error_retry()}
-          </Button>
-        )}
+        {!missing && <Button onClick={retry}>{m.route_error_retry()}</Button>}
         <a href="/" className={buttonVariants({ variant: missing ? 'default' : 'outline' })}>
           {m.not_found_home()}
         </a>

@@ -18,7 +18,7 @@ export function OverviewPage() {
   const active = data.jobs.filter((j) => j.status === 'queued' || j.status === 'running');
 
   return (
-    <div className="flex max-w-[960px] flex-col gap-10">
+    <div className="flex flex-col gap-10">
       <h1 className="sr-only max-lg:hidden">{m.admin_tab_overview()}</h1>
       <h1 className="-mb-4 text-2xl font-bold lg:hidden">{m.nav_admin()}</h1>
       {/* On a phone this page is also the way into every other admin page. */}

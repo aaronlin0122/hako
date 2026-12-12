@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, type LinkProps } from '@tanstack/react-router';
+import { Link, useMatchRoute, type LinkProps } from '@tanstack/react-router';
 import {
   ChevronRight,
   ClipboardCheck,
@@ -87,6 +87,15 @@ function useAdminPlaces(): { label?: string; places: Place[] }[] {
       ],
     },
   ];
+}
+
+/** The name of the admin page being shown, for the browser tab; none on 總覽. */
+export function useAdminPageName(): string | undefined {
+  const matchRoute = useMatchRoute();
+  const place = useAdminPlaces()
+    .flatMap((g) => g.places)
+    .find((p) => p.to !== '/admin' && matchRoute({ to: p.to, fuzzy: true }));
+  return place?.label;
 }
 
 function Count({ place }: { place: Place }) {
