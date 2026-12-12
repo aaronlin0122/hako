@@ -10,11 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { formatBytes, formatWhen } from '@/lib/format';
 import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
-
-// While a copy or the resource mirror runs, look again every few seconds.
-const backupQuery = $api.queryOptions('get', '/admin/backup', undefined, {
-  refetchInterval: (q) => (q.state.data?.running || q.state.data?.resources.running ? 3000 : false),
-});
+import { backupQuery } from './settingsQueries';
 
 const kindLabel = {
   daily: m.settings_backup_kind_daily,

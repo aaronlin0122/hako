@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+/* 思源黑體 (Noto Sans TC), served by hako itself: every device shows the same type. */
+@import '@fontsource-variable/noto-sans-tc';
 
 /* Dark is the theme on <html>, which may differ from the system's. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
@@ -85,7 +87,7 @@
 }
 
 @theme inline {
-  --font-sans: Inter, 'Noto Sans TC', 'Microsoft JhengHei UI', 'PingFang TC', system-ui, sans-serif;
+  --font-sans: 'Noto Sans TC Variable', 'Microsoft JhengHei UI', 'PingFang TC', system-ui, sans-serif;
   --font-mono: ui-monospace, Consolas, 'Cascadia Mono', monospace;
 
   --color-background: var(--background);

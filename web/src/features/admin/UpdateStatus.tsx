@@ -7,18 +7,10 @@ import { Progress } from '@/components/ui/progress';
 import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { updateQuery } from './settingsQueries';
 
 // While an update downloads or the server restarts on it, look every second;
 // while it waits for people to finish, every few.
-// The server is unreachable for a moment during the restart; the last answer
-// still says restarting, so it keeps looking.
-const updateQuery = $api.queryOptions('get', '/admin/update', undefined, {
-  refetchInterval: (q) => {
-    const state = q.state.data?.state;
-    if (state === 'downloading' || state === 'restarting') return 1000;
-    return state === 'waiting' ? 5000 : false;
-  },
-});
 
 /** A restart that takes longer than this probably did not happen. */
 const restartSlowMs = 120_000;

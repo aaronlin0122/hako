@@ -15,6 +15,7 @@ import { SharesSection } from './SharesSection';
 import { TmdbSection } from './TmdbSection';
 import { UpdateStatus, UpdateToken } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
+import { ffmpegQuery } from './settingsQueries';
 
 const panel = 'p-5 shadow-card md:p-6';
 
@@ -79,14 +80,6 @@ export function SettingsPage() {
     </div>
   );
 }
-
-// While a download is under way or about to start, look again every second.
-const ffmpegQuery = $api.queryOptions('get', '/admin/ffmpeg', undefined, {
-  refetchInterval: (q) => {
-    const f = q.state.data;
-    return f?.managed && (f.state === 'downloading' || f.state === 'missing') ? 1000 : false;
-  },
-});
 
 /** The ffmpeg version, a download under way, and a newer build to install. */
 function FFmpegStatus() {

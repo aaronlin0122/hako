@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
+import { Suspense } from 'react';
 import { requireLogin } from '@/features/auth/guard';
 import { AppHeader, MobileNav } from '@/features/shell/AppHeader';
 import { NewVersionBar } from '@/features/shell/NewVersionBar';
@@ -11,7 +12,10 @@ export const Route = createFileRoute('/_app')({
       <div className="min-h-dvh pb-20 md:pb-0">
         <AppHeader user={user} />
         <NewVersionBar />
-        <Outlet />
+        {/* Data a page fetches as it draws hides only the page, never the header. */}
+        <Suspense>
+          <Outlet />
+        </Suspense>
         <MobileNav user={user} />
       </div>
     );

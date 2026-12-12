@@ -1,20 +1,11 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
-import { api, type User } from '@/api/client';
+import type { User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
 import { Logo } from '@/components/ui/logo';
 import { Button } from '@/components/ui/button';
-import { Box, LogOut, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Box, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
 import { SearchDialog, useSearchHotkey } from '@/features/search/SearchDialog';
 import { canWatchAnime } from '@/features/auth/guard';
 import { initial } from '@/lib/text';
@@ -55,7 +46,7 @@ export function AppHeader({ user }: { user: User }) {
         </nav>
         <span className="flex-1 md:hidden" />
         <SearchButton />
-        <AccountMenu user={user} />
+        <AccountLink user={user} />
       </div>
     </header>
   );
@@ -119,41 +110,15 @@ function SearchButton() {
   );
 }
 
-function AccountMenu({ user }: { user: User }) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-
-  const logout = async () => {
-    await api.POST('/auth/logout');
-    queryClient.clear();
-    await navigate({ to: '/login' });
-  };
-
+/** The avatar: the way to the viewer's own account page. */
+function AccountLink({ user }: { user: User }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={m.nav_account_menu({ name: user.displayName })}
-        className="grid size-9 cursor-pointer place-items-center rounded-full bg-avatar pointer-coarse:size-10 font-semibold text-on-avatar ring-primary/40 transition hover:ring-2 data-popup-open:ring-2"
-      >
-        {initial(user.displayName)}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="flex flex-col pb-2.5">
-            <span className="font-semibold text-foreground">{user.displayName}</span>
-            <span className="text-[13px] text-subtle-foreground">{user.username}</span>
-          </DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link to="/account" />}>
-          <UserIcon />
-          {m.nav_account()}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => void logout()}>
-          <LogOut />
-          {m.nav_logout()}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Link
+      to="/account"
+      aria-label={m.nav_account()}
+      className="grid size-9 place-items-center rounded-full bg-avatar pointer-coarse:size-10 font-semibold text-on-avatar ring-primary/40 transition hover:ring-2 data-[status=active]:ring-2"
+    >
+      {initial(user.displayName)}
+    </Link>
   );
 }

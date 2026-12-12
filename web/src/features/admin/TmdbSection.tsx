@@ -5,8 +5,7 @@ import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { m } from '@/paraglide/messages';
-
-const tmdbQuery = $api.queryOptions('get', '/admin/tmdb');
+import { tmdbQuery } from './settingsQueries';
 
 /** The TMDB key that gives works their Traditional Chinese text. */
 export function TmdbSection() {

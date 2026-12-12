@@ -1,9 +1,10 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useTitle } from '@/components/ui/use-title';
-import { useRouter } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { LogOut } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { useState } from 'react';
-import { $api, errorMessage, type User } from '@/api/client';
+import { $api, api, errorMessage, type User } from '@/api/client';
 import { invalidatePaths, meQuery } from '@/api/queries';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,11 +25,14 @@ export function AccountPage({ user }: { user: User }) {
   useTitle(m.nav_account());
   return (
     <main className="mx-auto flex max-w-[720px] flex-col gap-12 px-5 pt-6 pb-24 md:pt-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[28px] font-bold tracking-tight">{m.account_title()}</h1>
-        <p className="text-muted-foreground">
-          {user.displayName}（{user.username}）
-        </p>
+      <div className="flex items-start gap-4">
+        <div className="flex flex-1 flex-col gap-1">
+          <h1 className="text-[28px] font-bold tracking-tight">{m.account_title()}</h1>
+          <p className="text-muted-foreground">
+            {user.displayName}（{user.username}）
+          </p>
+        </div>
+        <LogoutButton />
       </div>
       <DisplayName current={user.displayName} />
       <Theme />
@@ -37,6 +41,28 @@ export function AccountPage({ user }: { user: User }) {
       <PasskeySection />
       <TwoFactorSection />
     </main>
+  );
+}
+
+/** Signs this device out. */
+function LogoutButton() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      variant="outline"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await api.POST('/auth/logout');
+        queryClient.clear();
+        await navigate({ to: '/login' });
+      }}
+    >
+      <LogOut />
+      {m.nav_logout()}
+    </Button>
   );
 }
 

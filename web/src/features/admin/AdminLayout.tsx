@@ -1,4 +1,5 @@
 import { Outlet, useMatchRoute } from '@tanstack/react-router';
+import { Suspense } from 'react';
 import { BackLink } from '@/components/ui/back-link';
 import { useTitle } from '@/components/ui/use-title';
 import { m } from '@/paraglide/messages';
@@ -23,7 +24,10 @@ export function AdminLayout() {
       )}
       {/* Every admin page is as wide as the next, so moving between them does not jump. */}
       <main className="max-w-[960px] min-w-0 flex-1">
-        <Outlet />
+        {/* Data a page fetches as it draws hides only the page, never the side list. */}
+        <Suspense>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );
