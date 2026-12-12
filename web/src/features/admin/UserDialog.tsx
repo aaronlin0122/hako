@@ -8,7 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Pills } from '@/components/ui/pills';
-import { formatWhen } from '@/lib/format';
+import { formatBytes, formatWhen } from '@/lib/format';
 import { GB, quotaOptions } from './quota';
 import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
@@ -69,6 +69,9 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
             <div className="flex flex-col gap-2">
               <span className="font-medium">{m.perm_quota()}</span>
               <Pills label={m.perm_quota()} options={quotaOptions} value={quota} onChange={setQuota} />
+              <p className="text-[13px] text-subtle-foreground">
+                {m.perm_quota_used({ size: formatBytes(user.uploadedBytes) })}
+              </p>
             </div>
           )}
           {save.isError && (

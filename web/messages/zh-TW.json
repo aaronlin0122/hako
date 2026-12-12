@@ -662,6 +662,7 @@
   "perm_watch": "看動漫",
   "perm_upload": "上傳檔案（要你核准才會公開）",
   "perm_quota": "上傳上限",
+  "perm_quota_used": "目前已用 {size}。",
   "invite_link": "邀請連結",
   "users_invite": "邀請朋友",
   "invite_link_intro": "把連結傳給朋友。只顯示這一次，7 天內有效，只能用一次。",
