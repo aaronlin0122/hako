@@ -41,6 +41,9 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // Fonts stay files: the server's CSP allows fonts only from 'self', not
+    // the data: URLs Vite would inline the smallest Noto Sans TC subsets as.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') || file.endsWith('.woff') ? false : undefined),
   },
   fmt: {
     ignorePatterns: ['dist/**', 'src/routeTree.gen.ts', 'src/paraglide/**'],
