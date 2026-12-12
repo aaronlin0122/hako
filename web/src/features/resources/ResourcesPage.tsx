@@ -14,6 +14,7 @@ import { categories, categoryLabel } from './categories';
 import { Cover, CoverThumb, coverURL } from './Cover';
 import { readingResources } from './reading';
 import { newSince } from './seen';
+import { MoreTrigger, useBatches } from './batches';
 import { Badge } from '@/components/ui/badge';
 import { m } from '@/paraglide/messages';
 
@@ -56,6 +57,8 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
       all.filter((r) => r.id === id && r.category === 'book').map((r) => ({ r, file, through })),
     )
     .slice(0, readingShown);
+  const resources = list.data?.resources ?? [];
+  const { shown, more } = useBatches(`${category ?? ''}|${sort}|${deferredQ.trim()}`);
 
   return (
     <main className="mx-auto flex max-w-[1320px] flex-col gap-5 px-5 pt-6 pb-24 sm:gap-7 md:px-10 md:pt-8">
@@ -135,7 +138,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
         </p>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
-          {list.data?.resources.map((r) => (
+          {resources.slice(0, shown).map((r) => (
             <li key={r.id}>
               <ResourceTile
                 resource={r}
@@ -145,6 +148,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           ))}
         </ul>
       )}
+      {resources.length > shown && <MoreTrigger key={shown} onReach={more} />}
     </main>
   );
 }
