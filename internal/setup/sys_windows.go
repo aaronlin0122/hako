@@ -237,6 +237,22 @@ func startDetached(exe string, args ...string) error {
 	return cmd.Process.Release()
 }
 
+// removeWhenClosed deletes path, the hako.exe that was downloaded, once
+// this process has ended: a running file cannot be deleted, so a hidden
+// cmd.exe tries every second for ten seconds. Paths on Windows cannot
+// hold a double quote, so quoting is safe.
+func removeWhenClosed(path string) error {
+	cmd := exec.Command("cmd.exe")
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		CmdLine:       fmt.Sprintf(`cmd.exe /d /q /c for /l %%i in (1,1,10) do @(ping -n 2 127.0.0.1 >nul & del /f /q "%s" 2>nul)`, path),
+		CreationFlags: windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP,
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
 // copyFile copies src to dst through a temporary file next to dst.
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)

@@ -29,7 +29,7 @@ const (
 	textStepStart      = "啟動 hako"
 	textInstalled      = "hako 已經裝好了"
 	textInstalledBody  = "右下角會出現 hako 的圖示，開始選單也搜得到 hako。接下來在瀏覽器建立管理員帳號、選好媒體庫的位置。"
-	textDeleteDownload = "下載的這個 hako.exe 可以刪掉了。"
+	textDeleteDownload = "關掉這個視窗後，下載的這個 hako.exe 會自己刪除。"
 	textInstallFailed  = "hako 沒有裝好"
 	textNoAnswer       = "hako 啟動後沒有回應。紀錄檔在 %s。可以再雙擊 hako.exe 試一次。"
 	textRolledBack     = "新版啟動不了，已經換回原本的版本"

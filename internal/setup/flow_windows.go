@@ -85,6 +85,7 @@ func Launch(version string, cfg config.Config) error {
 		buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
 		openBrowser(localURL(port))
 	}
+	_ = removeWhenClosed(self)
 	return nil
 }
 
@@ -121,6 +122,7 @@ func firstInstall(self, version string, cfg config.Config) error {
 		buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
 		openBrowser(localURL(port))
 	}
+	_ = removeWhenClosed(self)
 	return nil
 }
 
