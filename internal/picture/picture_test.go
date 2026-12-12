@@ -68,9 +68,18 @@ func TestShrink(t *testing.T) {
 	} else if img, _ := jpeg.Decode(bytes.NewReader(out)); img == nil || img.Bounds().Dx() != 300 {
 		t.Errorf("heavy image re-encoded wrong")
 	}
-	// Transparency would turn black in a JPEG.
-	if _, ok := Shrink(encoded(t, 1600, 1000, color.NRGBA{200, 30, 30, 100}, true), 400, 1<<20); ok {
-		t.Error("a transparent PNG was turned into a JPEG")
+	// Transparency would turn black in a JPEG: a PNG keeps it.
+	seeThrough := color.NRGBA{200, 30, 30, 100}
+	if out, ok := Shrink(encoded(t, 1600, 1000, seeThrough, true), 400, 1<<20); !ok {
+		t.Error("a wide transparent PNG was not shrunk")
+	} else if img, err := png.Decode(bytes.NewReader(out)); err != nil || img.Bounds().Dx() != 400 {
+		t.Errorf("transparent PNG shrunk wrong: %v", err)
+	} else if c := color.NRGBAModel.Convert(img.At(200, 125)).(color.NRGBA); c.A < 95 || c.A > 105 || c.R < 190 || c.G > 40 {
+		t.Errorf("transparent colour changed: %v", c)
+	}
+	// Narrow and transparent: a PNG at the same size is no smaller, kept.
+	if _, ok := Shrink(encoded(t, 300, 200, seeThrough, true), 400, 100); ok {
+		t.Error("a narrow transparent PNG was re-encoded")
 	}
 	if _, ok := Shrink([]byte("RIFF....WEBPVP8 not decodable here"), 400, 0); ok {
 		t.Error("an unreadable image was shrunk")

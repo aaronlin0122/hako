@@ -7,17 +7,19 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
-	_ "image/png" // posters and covers come as PNG too
+	"image/png" // posters and covers come as PNG too
 )
 
 // maxPixels is the largest picture Shrink decodes: a 50-megapixel scan,
 // some 200 MB once decoded.
 const maxPixels = 50_000_000
 
-// Shrink returns data as a JPEG at most width pixels wide, and true, when it
-// is a JPEG or PNG wider than that or larger than maxBytes. Otherwise, as
-// for an image it cannot read or one with transparency, which a JPEG would
-// lose, or one too large to decode safely, it returns false.
+// Shrink returns data at most width pixels wide, and true, when it is a JPEG
+// or PNG wider than that or larger than maxBytes: as a JPEG, or as a PNG
+// when it has transparency, which a JPEG would lose (such a picture is
+// shrunk only when too wide, PNG being no smaller at the same size).
+// Otherwise, as for an image it cannot read or one too large to decode
+// safely, it returns false.
 func Shrink(data []byte, width, maxBytes int) ([]byte, bool) {
 	// A few kilobytes of PNG can claim to be 60000 pixels square; decoding it
 	// would take gigabytes.
@@ -37,24 +39,29 @@ func Shrink(data []byte, width, maxBytes int) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	if o, ok := img.(interface{ Opaque() bool }); ok && !o.Opaque() {
-		return nil, false
-	}
-	if img.Bounds().Dx() <= width && len(data) <= maxBytes {
+	o, ok := img.(interface{ Opaque() bool })
+	seeThrough := ok && !o.Opaque()
+	if img.Bounds().Dx() <= width && (seeThrough || len(data) <= maxBytes) {
 		return nil, false
 	}
 	if img.Bounds().Dx() > width {
 		img = scale(img, width)
 	}
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 82}); err != nil {
+	if seeThrough {
+		err = png.Encode(&buf, img)
+	} else {
+		err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: 82})
+	}
+	if err != nil {
 		return nil, false
 	}
 	return buf.Bytes(), true
 }
 
 // scale shrinks img to width pixels wide, keeping its shape, each pixel the
-// average of the source pixels it covers.
+// average of the source pixels it covers. Colours are averaged as
+// premultiplied by their alpha, so a clear pixel adds no colour of its own.
 func scale(img image.Image, width int) image.Image {
 	if y, ok := img.(*image.YCbCr); ok {
 		return scaleYCbCr(y, width)
@@ -66,14 +73,14 @@ func scale(img image.Image, width int) image.Image {
 		y0, y1 := b.Min.Y+y*b.Dy()/height, b.Min.Y+(y+1)*b.Dy()/height
 		for x := range width {
 			x0, x1 := b.Min.X+x*b.Dx()/width, b.Min.X+(x+1)*b.Dx()/width
-			var r, g, bl, n uint64
+			var r, g, bl, a, n uint64
 			for sy := y0; sy < max(y1, y0+1); sy++ {
 				for sx := x0; sx < max(x1, x0+1); sx++ {
-					cr, cg, cb, _ := img.At(sx, sy).RGBA()
-					r, g, bl, n = r+uint64(cr), g+uint64(cg), bl+uint64(cb), n+1
+					cr, cg, cb, ca := img.At(sx, sy).RGBA()
+					r, g, bl, a, n = r+uint64(cr), g+uint64(cg), bl+uint64(cb), a+uint64(ca), n+1
 				}
 			}
-			out.SetRGBA(x, y, color.RGBA{uint8(r / n >> 8), uint8(g / n >> 8), uint8(bl / n >> 8), 0xff})
+			out.SetRGBA(x, y, color.RGBA{uint8(r / n >> 8), uint8(g / n >> 8), uint8(bl / n >> 8), uint8(a / n >> 8)})
 		}
 	}
 	return out

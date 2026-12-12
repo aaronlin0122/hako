@@ -50,6 +50,19 @@ func TestThumbnail(t *testing.T) {
 		t.Errorf("thumbnail not made again: %v", err)
 	}
 
+	// A picture with transparency scales to a PNG, which keeps it.
+	f.upload(t, f.admin, r.ID, "04.png", string(clearPNGOf(t, 1600, 300)))
+	if r, err = f.s.Get(ctx, f.admin, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	clearPic := r.Files[2] // by name: 01.jpg, 02.webp, 04.png, 說明.txt
+	if clearPic.Name != "04.png" {
+		t.Fatalf("files %+v", r.Files)
+	}
+	if thumb, typ, err := f.s.Thumbnail(ctx, r, clearPic.ID); err != nil || typ != "image/png" || widthOf(t, thumb) != thumbWidth {
+		t.Errorf("transparent thumbnail %q %q %v", thumb, typ, err)
+	}
+
 	if path, typ, err := f.s.Thumbnail(ctx, r, webp.ID); err != nil || path != mustPath(t, f, r, webp.ID) || typ != "image/webp" {
 		t.Errorf("webp thumbnail %q %q %v", path, typ, err)
 	}
