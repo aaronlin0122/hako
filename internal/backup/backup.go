@@ -316,8 +316,14 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return Copy{}, errors.Join(ErrDirUnwritable, err)
 	}
+	removeUnfinished(root)
 	at := s.opts.Now()
 	name := at.Format(nameLayout) + "-" + kind
+	// Names count seconds: a second copy within one takes the next free one.
+	for exists(filepath.Join(root, name)) {
+		at = at.Add(time.Second)
+		name = at.Format(nameLayout) + "-" + kind
+	}
 	tmp := filepath.Join(root, ".tmp-"+name)
 	defer os.RemoveAll(tmp) // gone once renamed
 	if err := os.MkdirAll(tmp, 0o755); err != nil {
@@ -347,6 +353,20 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 	slog.Info("backup made", "name", name, "bytes", c.Size)
 	s.prune(root)
 	return c, nil
+}
+
+// removeUnfinished removes what earlier snapshots left half made, when
+// hako stopped before they were done. Only one snapshot runs at a time, so
+// none of these is still being written.
+func removeUnfinished(root string) {
+	entries, _ := os.ReadDir(root)
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".tmp-") {
+			if err := os.RemoveAll(filepath.Join(root, e.Name())); err != nil {
+				slog.Warn("unfinished backup not removed", "name", e.Name(), "err", err)
+			}
+		}
+	}
 }
 
 // check opens a copy read-only and runs SQLite's integrity check on it.

@@ -85,6 +85,17 @@ func TestSnapshot(t *testing.T) {
 	if left, _ := filepath.Glob(filepath.Join(dir, DatabaseDir, ".tmp-*")); len(left) != 0 {
 		t.Errorf("temporary folders left: %v", left)
 	}
+
+	// A copy in the same second takes the next one; what a stopped hako
+	// left half made goes.
+	os.MkdirAll(filepath.Join(dir, DatabaseDir, ".tmp-2026-12-10_040000-daily", "certs"), 0o755)
+	c, err = f.svc.Snapshot(ctx, Manual)
+	if err != nil || c.Name != "2026-12-11_040001-manual" {
+		t.Errorf("second copy in a second = %+v, %v", c, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, DatabaseDir, ".tmp-*")); len(left) != 0 {
+		t.Errorf("unfinished folders left: %v", left)
+	}
 }
 
 func TestSetDir(t *testing.T) {
