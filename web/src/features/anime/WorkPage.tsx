@@ -1,3 +1,4 @@
+import { Facts } from '@/components/ui/facts';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useTitle } from '@/components/ui/use-title';
 import { Badge } from '@/components/ui/badge';
@@ -62,14 +63,14 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
             <div className="flex flex-col gap-2">
               <h1 className="hidden text-[44px] leading-tight font-bold tracking-tight md:block">{work.title}</h1>
               <span className="text-[14px] text-muted-foreground">
-                {[
-                  work.season && seasonLabel(work.season),
-                  episodeSummary(work),
-                  nextAiring(work.episodes),
-                  work.originalTitle,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                <Facts
+                  items={[
+                    work.season && seasonLabel(work.season),
+                    episodeSummary(work),
+                    nextAiring(work.episodes),
+                    work.originalTitle,
+                  ]}
+                />
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">

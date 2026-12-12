@@ -1,3 +1,4 @@
+import { Facts } from '@/components/ui/facts';
 import { useEffect, useState } from 'react';
 import { $api, errorMessage, type BangumiSubject, type PreviewFile } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -82,13 +83,13 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-semibold">{subject.title}</span>
           <span className="text-[13px] text-subtle-foreground">
-            {[
-              formatMonth(subject.airDate),
-              subject.episodes > 0 ? m.anime_episodes({ count: subject.episodes }) : '',
-              p && metadataLabel[p.metadata],
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+            <Facts
+              items={[
+                formatMonth(subject.airDate),
+                subject.episodes > 0 && m.anime_episodes({ count: subject.episodes }),
+                p && metadataLabel[p.metadata],
+              ]}
+            />
           </span>
         </div>
         <Button variant="ghost" size="sm" onClick={onBack}>

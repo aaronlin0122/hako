@@ -1,3 +1,4 @@
+import { Facts } from '@/components/ui/facts';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
 import { buttonVariants } from '@/components/ui/button';
@@ -88,7 +89,9 @@ function Row({ e }: { e: Entry }) {
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-mono text-[14px] break-all">{e.path}</span>
-        <span className="text-[13px] text-subtle-foreground">{details.join(' · ')}</span>
+        <span className="text-[13px] text-subtle-foreground">
+          <Facts items={details} />
+        </span>
         {e.settling && <span className="text-[13px] text-primary">{m.inbox_settling()}</span>}
         {skip.isError && (
           <span role="alert" className="text-[13px] text-destructive">

@@ -1,3 +1,4 @@
+import { Facts } from '@/components/ui/facts';
 import { ChevronRight, Clock } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -129,17 +130,6 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   );
 }
 
-/** "電子書 · 1.2 GB · 3 個檔案 · 今天 14:20" */
-export function metaLine(r: ResourceCard): string {
-  const when = r.publishedAt ?? r.updatedAt;
-  return [
-    categoryLabel(r.category),
-    formatBytes(r.sizeBytes),
-    m.resource_file_count({ count: r.fileCount }),
-    formatWhen(when),
-  ].join(' · ');
-}
-
 function ResourceTile({ resource: r }: { resource: ResourceCard }) {
   return (
     <Card
@@ -154,7 +144,16 @@ function ResourceTile({ resource: r }: { resource: ResourceCard }) {
       />
       <div className="flex min-w-0 flex-col gap-1 p-3 sm:p-4">
         <span className="line-clamp-2 font-semibold">{r.title}</span>
-        <span className="text-[13px] text-subtle-foreground">{metaLine(r)}</span>
+        <span className="text-[13px] text-subtle-foreground">
+          <Facts
+            items={[
+              categoryLabel(r.category),
+              formatBytes(r.sizeBytes),
+              m.resource_file_count({ count: r.fileCount }),
+              formatWhen(r.publishedAt ?? r.updatedAt),
+            ]}
+          />
+        </span>
       </div>
     </Card>
   );

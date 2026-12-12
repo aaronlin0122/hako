@@ -1,3 +1,4 @@
+import { Facts } from '@/components/ui/facts';
 import { Link } from '@tanstack/react-router';
 import { BackLink } from '@/components/ui/back-link';
 import { useTitle } from '@/components/ui/use-title';
@@ -67,8 +68,14 @@ function Row({ r }: { r: ResourceCard }) {
           </Badge>
         </div>
         <span className="text-[13px] text-subtle-foreground">
-          {categoryLabel(r.category)} · {formatBytes(r.sizeBytes)} · {m.resource_file_count({ count: r.fileCount })} ·{' '}
-          {formatWhen(r.updatedAt)}
+          <Facts
+            items={[
+              categoryLabel(r.category),
+              formatBytes(r.sizeBytes),
+              m.resource_file_count({ count: r.fileCount }),
+              formatWhen(r.updatedAt),
+            ]}
+          />
         </span>
         {r.status === 'draft' && (
           <span className="text-[13px] text-muted-foreground">
