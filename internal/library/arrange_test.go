@@ -38,6 +38,10 @@ func TestArrange(t *testing.T) {
 	write("files/音樂/OST/01.flac")
 	write("files/雜物.zip")
 	write("音樂/OST/01.flac") // the owner's own folder, in the way
+	// and one of the same name with other files: not merged, or deleting
+	// the resource would take the owner's files with it.
+	write("files/音樂/OST2/01.flac")
+	write("音樂/OST2/bonus.flac")
 	for _, q := range []string{
 		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (1, 'a', 'A', 'x', 'admin', 0)`,
 		`INSERT INTO resources (title, category, status, folder, created_by, created_at, updated_at)
@@ -71,7 +75,7 @@ func TestArrange(t *testing.T) {
 	if !exists("動漫/芙莉蓮 (2023)/Season 01/01.mkv") || !exists("軟體/7-Zip/7z.exe") || !exists("其他/雜物.zip") || exists("anime") {
 		t.Fatal("not moved")
 	}
-	if !exists("files/音樂/OST/01.flac") {
+	if !exists("files/音樂/OST/01.flac") || !exists("files/音樂/OST2/01.flac") || exists("音樂/OST2/01.flac") {
 		t.Fatal("a clash was moved over")
 	}
 	if got := folders(); got["7-Zip"] != "軟體/7-Zip" || got["OST"] != "files/音樂/OST" || got["上傳中"] != ".hako/uploads/3" {
@@ -88,8 +92,10 @@ func TestArrange(t *testing.T) {
 	}
 
 	// The owner clears the way; the next start finishes.
-	if err := os.RemoveAll(filepath.Join(root, "音樂", "OST")); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{"OST", "OST2"} {
+		if err := os.RemoveAll(filepath.Join(root, "音樂", dir)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := s.Arrange(ctx); err != nil {
 		t.Fatal(err)
@@ -127,5 +133,37 @@ func TestNewPlace(t *testing.T) {
 		if got := newPlace(from); got != want {
 			t.Errorf("newPlace(%q) = %q, want %q", from, got, want)
 		}
+	}
+}
+
+// TestArrangeLeavesOtherFolders moves nothing out of a root that is not a
+// library hako laid out the old way, such as a drive with a files folder.
+func TestArrangeLeavesOtherFolders(t *testing.T) {
+	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	root := t.TempDir()
+	for _, rel := range []string{"files/report.docx", "anime/mine.txt"} {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := NewService(conn)
+	if _, err := s.SetRoot(context.Background(), root); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"files/report.docx", "anime/mine.txt"} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+			t.Fatalf("%s moved: %v", rel, err)
+		}
+	}
+	if s.Pending(context.Background()) {
+		t.Fatal("pending for a root that is not hako's")
 	}
 }

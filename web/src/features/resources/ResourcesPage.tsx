@@ -43,8 +43,9 @@ const sorts: { value: ResourceSort; label: () => string }[] = [
 export function ResourcesPage({ user, category: kind, q, sort, onSearch }: ResourcesPageProps) {
   useTitle(m.nav_resources());
   const deferredQ = useDeferredValue(q);
-  const anime = kind === 'anime';
-  const category = anime ? undefined : kind;
+  // The anime tab, for those who may watch anime; anyone else gets every resource.
+  const anime = kind === 'anime' && canUse(user, 'anime');
+  const category = kind === 'anime' ? undefined : kind;
   const list = $api.useQuery(
     'get',
     '/resources',
