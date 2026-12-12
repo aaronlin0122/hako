@@ -49,8 +49,9 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   const [since] = useState(() => newSince());
 
   return (
-    <main className="mx-auto flex max-w-[1320px] flex-col gap-7 px-5 pt-6 pb-24 md:px-10 md:pt-8">
-      <div className="flex flex-wrap items-end gap-4">
+    <main className="mx-auto flex max-w-[1320px] flex-col gap-5 px-5 pt-6 pb-24 sm:gap-7 md:px-10 md:pt-8">
+      {/* On a phone the search goes under the title and its buttons, the full width. */}
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-4 sm:gap-4">
         <h1 className="flex-1 text-[28px] font-bold tracking-tight">{m.resources_title()}</h1>
         <Input
           type="search"
@@ -58,7 +59,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           placeholder={m.resources_search_placeholder()}
           value={q}
           onChange={(e) => onSearch({ q: e.target.value })}
-          className="h-10 rounded-full px-4 sm:w-64 sm:max-w-full"
+          className="h-10 rounded-full px-4 max-sm:order-last sm:w-64 sm:max-w-full"
         />
         {canUpload && (
           <Link to="/resources/mine" className={buttonVariants({ variant: 'outline' })}>
