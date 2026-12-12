@@ -4,7 +4,6 @@ import { useCallback, useState } from 'react';
 import { api, type User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
 import { Logo } from '@/components/ui/logo';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Box, LogOut, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
 import {
@@ -21,25 +20,18 @@ import { canWatchAnime } from '@/features/auth/guard';
 import { initial } from '@/lib/text';
 import { m } from '@/paraglide/messages';
 
-const originLabel = {
-  loopback: m.origin_loopback(),
-  lan: m.origin_lan(),
-  tailscale: m.origin_tailscale(),
-  public: '',
-} as const;
-
 const navLink =
   'rounded-full px-3.5 py-1.5 text-subtle-foreground transition-colors hover:text-foreground data-[status=active]:bg-muted data-[status=active]:font-semibold data-[status=active]:text-foreground';
 
 function useShell(user: User) {
   const status = useQuery(statusQuery);
   const origin = status.data?.origin ?? 'public';
-  return { origin, anime: canWatchAnime(user), admin: user.role === 'admin' && origin !== 'public' };
+  return { anime: canWatchAnime(user), admin: user.role === 'admin' && origin !== 'public' };
 }
 
 /** The top bar: the name, where to go, and the account. */
 export function AppHeader({ user }: { user: User }) {
-  const { origin, anime, admin } = useShell(user);
+  const { anime, admin } = useShell(user);
   return (
     <header className="sticky top-0 z-30 border-b border-border-soft bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-6 px-5 md:px-10">
@@ -63,11 +55,6 @@ export function AppHeader({ user }: { user: User }) {
         </nav>
         <span className="flex-1 md:hidden" />
         <SearchButton />
-        {admin && (
-          <Badge variant="outline" className="hidden px-2.5 py-1 text-xs sm:inline-flex">
-            {originLabel[origin]}
-          </Badge>
-        )}
         <AccountMenu user={user} />
       </div>
     </header>
