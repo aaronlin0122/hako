@@ -16,7 +16,7 @@ type statusOutput struct {
 		Version       string `json:"version"`
 		SetupRequired bool   `json:"setupRequired" doc:"No account exists yet"`
 		Origin        string `json:"origin" enum:"loopback,lan,tailscale,public" doc:"Where this request comes from"`
-		Accent        string `json:"accent" enum:"vermilion,blue,teal,purple,pink" doc:"The accent colour the admin chose"`
+		Accent        string `json:"accent" enum:"red,blue,pink" doc:"The accent colour the admin chose"`
 		PublicURL     string `json:"publicUrl" doc:"The address friends use, e.g. https://hako.example.com; empty while none is set. Links made for others start with it."`
 	}
 }

@@ -13,7 +13,7 @@ import (
 )
 
 // Accents the admin can choose from, the default first.
-var Accents = []string{"vermilion", "blue", "teal", "purple", "pink"}
+var Accents = []string{"red", "blue", "pink"}
 
 const accentKey = "accent"
 

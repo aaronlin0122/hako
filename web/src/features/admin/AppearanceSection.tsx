@@ -9,10 +9,8 @@ import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 
 const accents: { value: Accent; label: () => string }[] = [
-  { value: 'vermilion', label: m.appearance_vermilion },
+  { value: 'red', label: m.appearance_red },
   { value: 'blue', label: m.appearance_blue },
-  { value: 'teal', label: m.appearance_teal },
-  { value: 'purple', label: m.appearance_purple },
   { value: 'pink', label: m.appearance_pink },
 ];
 

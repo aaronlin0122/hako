@@ -2035,7 +2035,7 @@ export interface components {
        * @description Colour of buttons, links and the player's progress
        * @enum {string}
        */
-      accent: 'vermilion' | 'blue' | 'teal' | 'purple' | 'pink';
+      accent: 'red' | 'blue' | 'pink';
     };
     Attention: {
       /** Format: int64 */
@@ -3235,7 +3235,7 @@ export interface components {
        * @description The accent colour the admin chose
        * @enum {string}
        */
-      accent: 'vermilion' | 'blue' | 'teal' | 'purple' | 'pink';
+      accent: 'red' | 'blue' | 'pink';
       /**
        * @description Where this request comes from
        * @enum {string}

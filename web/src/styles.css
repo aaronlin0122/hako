@@ -5,8 +5,8 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /*
- * Design tokens. Soft paper in light, deep ink in dark, one accent the
- * admin chooses (vermilion unless changed). Light or dark is each device's
+ * Design tokens. Soft paper in light, neutral grey in dark, one accent the
+ * admin chooses (red unless changed). Light or dark is each device's
  * choice, the system's by default: public/theme.js sets data-theme and
  * data-accent on <html> before the page draws. Components use these names
  * only, never raw colours, so a restyle changes this file and nothing else.
@@ -22,7 +22,7 @@
   --faint-foreground: #a9a399;
   --border: #e3dfd8;
   --border-soft: #eeebe6;
-  --primary: #b83f1d;
+  --primary: #c2262e;
   --primary-foreground: #ffffff;
   --success: #3a7a4c;
   /* The avatar takes the accent's hue: a tint behind, a deep shade in front. */
@@ -31,12 +31,12 @@
   --destructive-muted: #fbe9e3;
   --shadow-rgb: 28 20 12;
   /* The player is dark in both themes. */
-  --player-bg: #0b0b0c;
-  --player-panel: #18181a;
+  --player-bg: #0b0b0b;
+  --player-panel: #181818;
   --player-fg: #ededec;
   --player-muted: #a3a3a0;
   --player-line: #333333;
-  --player-accent: #ff7148;
+  --player-accent: #ff6b6b;
   /* QR codes stay dark on light in both themes, so every phone can scan them. */
   --qr-bg: #ffffff;
   --qr-fg: #000000;
@@ -57,22 +57,23 @@
 }
 
 :root[data-theme='dark'] {
-  --background: #0f1013;
-  --muted: #181a1e;
-  --card: #1c1e23;
-  --accent: #24272d;
-  --foreground: #efede9;
-  --muted-foreground: #bdb9b2;
-  --subtle-foreground: #8e8a84;
-  --faint-foreground: #5e5b57;
-  --border: #2b2e34;
-  --border-soft: #212329;
-  --primary: #ff7148;
-  --primary-foreground: #1a0c06;
+  /* Neutral greys, leaning neither blue nor warm, so any accent sits clean. */
+  --background: #121212;
+  --muted: #1a1a1a;
+  --card: #1f1f1f;
+  --accent: #2a2a2a;
+  --foreground: #ededed;
+  --muted-foreground: #b5b5b5;
+  --subtle-foreground: #8c8c8c;
+  --faint-foreground: #5c5c5c;
+  --border: #2e2e2e;
+  --border-soft: #242424;
+  --primary: #ff6b6b;
+  --primary-foreground: #121212;
   --success: #7cc192;
   --avatar: color-mix(in srgb, var(--primary) 20%, var(--background));
   --on-avatar: var(--primary);
-  --destructive-muted: #3a201a;
+  --destructive-muted: #3a1f20;
   --shadow-rgb: 0 0 0;
   color-scheme: dark;
 }
@@ -83,21 +84,13 @@
  * surface of their theme. On an element as well as on <html>, so a swatch
  * can show one that is not in force.
  */
-[data-accent='vermilion'] {
-  --primary: #b83f1d;
-  --player-accent: #ff7148;
+[data-accent='red'] {
+  --primary: #c2262e;
+  --player-accent: #ff6b6b;
 }
 [data-accent='blue'] {
   --primary: #2456c2;
   --player-accent: #6ea8ff;
-}
-[data-accent='teal'] {
-  --primary: #0c7369;
-  --player-accent: #3ccfb9;
-}
-[data-accent='purple'] {
-  --primary: #6d43c2;
-  --player-accent: #b39cff;
 }
 [data-accent='pink'] {
   --primary: #b82c69;

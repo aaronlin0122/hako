@@ -5,5 +5,5 @@
   var choice = localStorage.getItem('hako.theme');
   var dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   root.dataset.theme = dark ? 'dark' : 'light';
-  root.dataset.accent = localStorage.getItem('hako.accent') || 'vermilion';
+  root.dataset.accent = localStorage.getItem('hako.accent') || 'red';
 })();

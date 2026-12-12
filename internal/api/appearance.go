@@ -9,7 +9,7 @@ import (
 
 // Appearance is the look the admin chooses for everyone.
 type Appearance struct {
-	Accent string `json:"accent" enum:"vermilion,blue,teal,purple,pink" doc:"Colour of buttons, links and the player's progress"`
+	Accent string `json:"accent" enum:"red,blue,pink" doc:"Colour of buttons, links and the player's progress"`
 }
 
 type appearanceInput struct {

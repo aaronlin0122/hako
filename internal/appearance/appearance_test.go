@@ -18,7 +18,7 @@ func TestAccent(t *testing.T) {
 	ctx := context.Background()
 	s := New(conn)
 
-	if a, err := s.Accent(ctx); err != nil || a != "vermilion" {
+	if a, err := s.Accent(ctx); err != nil || a != "red" {
 		t.Fatalf("default: %q %v", a, err)
 	}
 	if err := s.SetAccent(ctx, "blue"); err != nil {
@@ -34,7 +34,7 @@ func TestAccent(t *testing.T) {
 	if _, err := conn.Exec(`UPDATE settings SET value = 'beige' WHERE key = 'accent'`); err != nil {
 		t.Fatal(err)
 	}
-	if a, _ := s.Accent(ctx); a != "vermilion" {
+	if a, _ := s.Accent(ctx); a != "red" {
 		t.Errorf("withdrawn: %q", a)
 	}
 }
