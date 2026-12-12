@@ -698,6 +698,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/manga/{id}/shares': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Live share links to a series */
+    get: operations['listMangaShares'];
+    put?: never;
+    /** Make a share link that opens this series without an account */
+    post: operations['createMangaShare'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/network': {
     parameters: {
       query?: never;
@@ -2135,7 +2153,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** The cover through a share link */
+    /** The cover of the resource or series through a share link */
     get: operations['shareCover'];
     put?: never;
     post?: never;
@@ -2154,6 +2172,74 @@ export interface paths {
     };
     /** Download one file through a share link, with Range support */
     get: operations['shareFile'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/manga/volumes/{volumeId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A volume to read through a share link */
+    get: operations['shareMangaVolume'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/manga/volumes/{volumeId}/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Save a volume through a share link that allows it */
+    get: operations['shareMangaDownload'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/manga/volumes/{volumeId}/pages/{page}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A page of a volume through a share link, made smaller to read online */
+    get: operations['shareMangaPage'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/manga/zip': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every volume of the series in one ZIP, through a share link that allows it */
+    get: operations['shareMangaZip'];
     put?: never;
     post?: never;
     delete?: never;
@@ -2370,6 +2456,8 @@ export interface components {
       volumes: number;
     };
     AdminShareLink: {
+      /** @description Whether its visitor may save the files; false: they read online only */
+      canDownload: boolean;
       /** Format: date-time */
       createdAt: string;
       /** @description Display name of who made it; empty if the account is gone */
@@ -2387,14 +2475,22 @@ export interface components {
       hasPassword: boolean;
       /** Format: int64 */
       id: number;
+      /**
+       * @description What it opens: a resource or a manga series
+       * @enum {string}
+       */
+      kind: 'resource' | 'manga';
       /** Format: date-time */
       lastDownloadAt?: string;
       /** @description Its maker's account is disabled: the link opens nothing until the account is enabled again */
       paused: boolean;
-      /** Format: int64 */
-      resourceId: number;
       /** @description Whether the viewer may stop the link */
       revocable: boolean;
+      /**
+       * Format: int64
+       * @description The resource's or the series' id
+       */
+      targetId: number;
       title: string;
     };
     AdminUser: {
@@ -2677,6 +2773,14 @@ export interface components {
       invite: components['schemas']['Invite'];
       /** @description Goes into the invite link; shown only once */
       token: string;
+    };
+    CreateMangaShareInputBody: {
+      /** @description Let the visitor save the files too, not only read online */
+      canDownload?: boolean;
+      /** @enum {string} */
+      expires: '1d' | '7d' | '30d' | 'never';
+      /** @description Empty for no password */
+      password?: string;
     };
     CreateShareInputBody: {
       /** @enum {string} */
@@ -3378,9 +3482,11 @@ export interface components {
       expiresAt?: string;
       /** @description A password is needed first */
       locked: boolean;
-      /** @description The resource is marked R18: the page asks the visitor to confirm they are an adult before showing it. False while locked */
+      /** @description What a link to a manga series opens, without anyone's progress; absent while locked */
+      manga?: components['schemas']['MangaDetail'];
+      /** @description What it opens is marked R18: the page asks the visitor to confirm they are an adult before showing it. False while locked */
       r18: boolean;
-      /** @description Absent while locked */
+      /** @description What a link to a resource opens; absent while locked */
       resource?: components['schemas']['SharedResource'];
     };
     PasskeyInfo: {
@@ -4008,6 +4114,8 @@ export interface components {
       username: string;
     };
     ShareLink: {
+      /** @description Whether its visitor may save the files; false: they read online only */
+      canDownload: boolean;
       /** Format: date-time */
       createdAt: string;
       /**
@@ -5829,6 +5937,72 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listMangaShares: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShareLink'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createMangaShare: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateMangaShareInputBody'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreateShareOutputBody'];
+        };
       };
       /** @description Error */
       default: {
@@ -8956,6 +9130,145 @@ export interface operations {
         };
         content: {
           'application/octet-stream': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareMangaVolume: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        volumeId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MangaReader'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareMangaDownload: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        volumeId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareMangaPage: {
+    parameters: {
+      query?: {
+        /** @description The volume's pageVersion */
+        v?: number;
+      };
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        volumeId: number;
+        page: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareMangaZip: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/zip': unknown;
         };
       };
       /** @description Error */

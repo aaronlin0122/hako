@@ -1,7 +1,8 @@
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link, useRouter, type ToOptions } from '@tanstack/react-router';
 import { BookOpen, Check, Download } from 'lucide-react';
-import { useEffect } from 'react';
-import { $api, failureMessage, type Failure, type MangaVolume } from '@/api/client';
+import { useEffect, useState, type ReactNode } from 'react';
+import { $api, failureMessage, type Failure, type MangaDetail, type MangaVolume } from '@/api/client';
+import { ShareDialog } from '@/features/shares/ShareDialog';
 import { Badge } from '@/components/ui/badge';
 import { Facts } from '@/components/ui/facts';
 import { Progress } from '@/components/ui/progress';
@@ -16,15 +17,70 @@ import { pageLabel, volumeLabel } from './volume';
 
 type SeriesPageProps = { mangaId: number; canEdit: boolean };
 
-/** The series under a blur of its cover, then its volumes. */
+/** A series as a member sees it, with their progress; the admin manages and shares it from here. */
 export function SeriesPage({ mangaId, canEdit }: SeriesPageProps) {
   const { data: s } = $api.useSuspenseQuery('get', '/manga/series/{id}', { params: { path: { id: mangaId } } });
-  useTitle(s.title);
+  const [sharing, setSharing] = useState(false);
   // The reader is its own chunk; fetch it while the page is read, so a volume opens at once.
   const router = useRouter();
   useEffect(() => {
     void router.loadRouteChunk(router.routesById['/_app/read/$volumeId']);
   }, [router]);
+  return (
+    <>
+      <SeriesView
+        series={s}
+        read={(volumeId) => ({ to: '/read/$volumeId', params: { volumeId } })}
+        zip={`/api/manga/series/${s.id}/zip`}
+        menu={(v) => <VolumeMenu volume={v} canDownload={s.canDownload} className={menuPlace} />}
+        actions={
+          canEdit && (
+            <>
+              <button type="button" onClick={() => setSharing(true)} className={quietAction}>
+                {m.manga_share()}
+              </button>
+              <Link to="/admin/manga" search={{ manage: s.id }} className={quietAction}>
+                {m.works_manage()}
+              </Link>
+            </>
+          )
+        }
+      />
+      {canEdit && (
+        <ShareDialog
+          target={{ kind: 'manga', id: s.id }}
+          title={s.title}
+          open={sharing}
+          onClose={() => setSharing(false)}
+        />
+      )}
+    </>
+  );
+}
+
+const quietAction =
+  'cursor-pointer rounded-full px-4 py-2.5 text-[13px] text-subtle-foreground transition hover:bg-accent hover:text-foreground';
+
+/** Where a volume's menu sits on its card: shown on hover, or always on touch. */
+export const menuPlace =
+  'absolute top-2.5 right-2.5 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100';
+
+type SeriesViewProps = {
+  series: MangaDetail;
+  /** Where the cover is, when not the series' own. */
+  coverSrc?: string;
+  read: (volumeId: number) => ToOptions;
+  zip: string;
+  /** Beside the volume card: a menu, or nothing. */
+  menu: (volume: MangaVolume) => ReactNode;
+  actions?: ReactNode;
+  /** Below the buttons. */
+  note?: ReactNode;
+};
+
+/** The series under a blur of its cover, then its volumes. */
+export function SeriesView({ series: s, coverSrc, read, zip, menu, actions, note }: SeriesViewProps) {
+  useTitle(s.title);
   const ready = s.volumes.filter((v) => v.view === 'ready');
   const finished = s.volumes.filter((v) => v.finished).length;
   const total = Math.max(s.totalVolumes, s.volumes.length);
@@ -35,7 +91,7 @@ export function SeriesPage({ mangaId, canEdit }: SeriesPageProps) {
     <div className="relative isolate">
       <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[300px] overflow-hidden md:h-[400px]">
         <div className="size-full scale-125 opacity-60 blur-3xl saturate-150">
-          <Cover series={{ ...s, title: '' }} className="size-full rounded-none" />
+          <Cover series={{ ...s, title: '' }} src={coverSrc} className="size-full rounded-none" />
         </div>
         <div className="absolute inset-0 bg-linear-to-b from-background/20 via-background/70 to-background" />
       </div>
@@ -46,7 +102,7 @@ export function SeriesPage({ mangaId, canEdit }: SeriesPageProps) {
       >
         <section className="flex flex-col gap-5 md:flex-row md:items-end md:gap-10">
           <div className="flex items-end gap-4 md:contents">
-            <Cover series={s} className="w-[104px] shrink-0 shadow-lift md:w-[220px]" />
+            <Cover series={s} src={coverSrc} className="w-[104px] shrink-0 shadow-lift md:w-[220px]" />
             <h1 className="min-w-0 text-[24px] leading-tight font-bold tracking-tight md:hidden">{s.title}</h1>
           </div>
           <div className="flex min-w-0 flex-col gap-4">
@@ -66,8 +122,7 @@ export function SeriesPage({ mangaId, canEdit }: SeriesPageProps) {
             <div className="flex flex-wrap items-center gap-2.5">
               {(s.next ?? first) && (
                 <Link
-                  to="/read/$volumeId"
-                  params={{ volumeId: s.next?.volume.id ?? first!.id }}
+                  {...read(s.next?.volume.id ?? first!.id)}
                   className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition hover:opacity-90"
                 >
                   <BookOpen size={16} />
@@ -80,7 +135,7 @@ export function SeriesPage({ mangaId, canEdit }: SeriesPageProps) {
               )}
               {s.canDownload && s.volumes.length > 0 && (
                 <a
-                  href={`/api/manga/series/${s.id}/zip`}
+                  href={zip}
                   download
                   className="flex items-center gap-2 rounded-full border border-border bg-background/60 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-accent"
                 >
@@ -88,16 +143,9 @@ export function SeriesPage({ mangaId, canEdit }: SeriesPageProps) {
                   {m.manga_download_all()}
                 </a>
               )}
-              {canEdit && (
-                <Link
-                  to="/admin/manga"
-                  search={{ manage: s.id }}
-                  className="rounded-full px-4 py-2.5 text-[13px] text-subtle-foreground transition hover:bg-accent hover:text-foreground"
-                >
-                  {m.works_manage()}
-                </Link>
-              )}
+              {actions}
             </div>
+            {note}
             {finished > 0 && (
               <div className="flex items-center gap-3">
                 <Progress aria-label={m.manga_read_progress()} value={(finished / total) * 100} className="w-[220px]" />
@@ -115,7 +163,7 @@ export function SeriesPage({ mangaId, canEdit }: SeriesPageProps) {
           <h2 className="text-lg font-semibold">{m.manga_volume_list()}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">
             {s.volumes.map((v) => (
-              <VolumeCard key={v.id} volume={v} current={v.id === s.next?.volume.id} canDownload={s.canDownload} />
+              <VolumeCard key={v.id} volume={v} current={v.id === s.next?.volume.id} read={read} menu={menu} />
             ))}
           </div>
         </section>
@@ -128,11 +176,12 @@ type VolumeCardProps = {
   volume: MangaVolume;
   /** The volume the read button opens. */
   current: boolean;
-  canDownload: boolean;
+  read: SeriesViewProps['read'];
+  menu: SeriesViewProps['menu'];
 };
 
 /** A volume: its number large, how far the reader is, and a menu beside it. */
-function VolumeCard({ volume: v, current, canDownload }: VolumeCardProps) {
+function VolumeCard({ volume: v, current, read, menu }: VolumeCardProps) {
   const info =
     v.view === 'ready'
       ? [
@@ -182,23 +231,13 @@ function VolumeCard({ volume: v, current, canDownload }: VolumeCardProps) {
   return (
     <div className="group relative">
       {v.view === 'ready' ? (
-        <Link
-          to="/read/$volumeId"
-          params={{ volumeId: v.id }}
-          className={cn(box, 'transition duration-200 hover:-translate-y-0.5 hover:shadow-lift')}
-        >
+        <Link {...read(v.id)} className={cn(box, 'transition duration-200 hover:-translate-y-0.5 hover:shadow-lift')}>
           {body}
         </Link>
       ) : (
         <div className={box}>{body}</div>
       )}
-      {v.view === 'ready' && (
-        <VolumeMenu
-          volume={v}
-          canDownload={canDownload}
-          className="absolute top-2.5 right-2.5 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100"
-        />
-      )}
+      {v.view === 'ready' && menu(v)}
     </div>
   );
 }

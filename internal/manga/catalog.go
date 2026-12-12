@@ -430,3 +430,13 @@ func (s *Service) Find(ctx context.Context, q string, limit int, r18 bool) ([]Ca
 	}
 	return out, rows.Err()
 }
+
+// SeriesOf returns the series a volume belongs to.
+func (s *Service) SeriesOf(ctx context.Context, volumeID int64) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT manga_id FROM manga_volumes WHERE id = ?`, volumeID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrVolumeNotFound
+	}
+	return id, err
+}

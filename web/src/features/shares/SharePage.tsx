@@ -1,0 +1,91 @@
+import { Logo } from '@/components/ui/logo';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { $api, errorMessage } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
+import { Button } from '@/components/ui/button';
+import { TextField } from '@/components/ui/text-field';
+import { SharedResource } from '@/features/resources/SharedResource';
+import { SharedSeries } from '@/features/manga/SharedSeries';
+import { AuthLayout } from '@/features/auth/AuthLayout';
+import { m } from '@/paraglide/messages';
+import { useAdult } from './adult';
+
+/** What someone without an account sees through a share link. */
+export function SharePage({ token }: { token: string }) {
+  const share = $api.useQuery('get', '/s/{token}', { params: { path: { token } } });
+  const [adult, confirmAdult] = useAdult(token);
+
+  if (share.isPending) return <Shell>{null}</Shell>;
+  if (share.isError) return <Unusable />;
+  const { resource, manga } = share.data;
+  if (share.data.locked || (!resource && !manga)) return <Unlock token={token} />;
+  if (share.data.r18 && !adult) return <AgeCheck onConfirm={confirmAdult} />;
+  if (manga) return <SharedSeries token={token} series={manga} expiresAt={share.data.expiresAt} />;
+  return (
+    <Shell>
+      <SharedResource token={token} resource={resource!} expiresAt={share.data.expiresAt} />
+    </Shell>
+  );
+}
+
+/** A link that is gone, expired or stopped. */
+export function Unusable() {
+  return (
+    <AuthLayout title={m.link_unusable()} intro={m.share_unusable_intro()}>
+      {null}
+    </AuthLayout>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <main id="main" className="mx-auto flex max-w-[1100px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
+      <Logo />
+      {children}
+    </main>
+  );
+}
+
+/** Before what is marked R18, the visitor says they are an adult. */
+export function AgeCheck({ onConfirm }: { onConfirm: () => void }) {
+  return (
+    <AuthLayout title={m.share_r18_title()} intro={m.share_r18_intro()}>
+      <Button className="h-11" onClick={onConfirm}>
+        {m.share_r18_confirm()}
+      </Button>
+    </AuthLayout>
+  );
+}
+
+export function Unlock({ token }: { token: string }) {
+  const [password, setPassword] = useState('');
+  const queryClient = useQueryClient();
+  const unlock = $api.useMutation('post', '/s/{token}/unlock', {
+    onSuccess: () => invalidatePaths(queryClient, '/s/'),
+  });
+  return (
+    <AuthLayout title={m.share_password_title()} intro={m.share_password_intro()}>
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          unlock.mutate({ params: { path: { token } }, body: { password } });
+        }}
+      >
+        <TextField
+          label={m.field_password()}
+          type="password"
+          autoFocus
+          maxLength={64}
+          value={password}
+          onValueChange={setPassword}
+          error={unlock.isError ? errorMessage(unlock.error) : undefined}
+        />
+        <Button type="submit" className="h-11" disabled={unlock.isPending || !password}>
+          {unlock.isPending ? m.code_checking() : m.share_open()}
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}

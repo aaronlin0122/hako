@@ -38,8 +38,13 @@ var (
 // Kind is what sort of thing a link opens.
 type Kind string
 
-// KindResource opens one resource in the resource area.
-const KindResource Kind = "resource"
+// What a link can open.
+const (
+	// KindResource opens one resource in the resource area.
+	KindResource Kind = "resource"
+	// KindManga opens one manga series.
+	KindManga Kind = "manga"
+)
 
 // Target is the thing a link opens.
 type Target struct {
@@ -60,6 +65,9 @@ type Link struct {
 	ID          int64
 	Target      Target
 	HasPassword bool
+	// CanDownload is false for a link that lets its visitor read online
+	// but not save the files.
+	CanDownload bool
 	CreatedBy   int64
 	CreatedAt   time.Time
 	ExpiresAt   *time.Time
@@ -99,9 +107,10 @@ func NewService(db *sql.DB) *Service {
 }
 
 // Create makes a link to t that lasts expiry (a key of Expiries), with an
-// optional password. The token goes into the URL and is not kept.
-func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry, password string) (string, *Link, error) {
-	if t.Kind != KindResource {
+// optional password, that lets its visitor save the files if canDownload.
+// The token goes into the URL and is not kept.
+func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry, password string, canDownload bool) (string, *Link, error) {
+	if t.Kind != KindResource && t.Kind != KindManga {
 		return "", nil, errUnknownKind
 	}
 	d, ok := Expiries[expiry]
@@ -129,13 +138,14 @@ func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry,
 		expires = sql.NullInt64{Int64: now.Add(d).Unix(), Valid: true}
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO share_links
-		(token_hash, target_kind, target_id, password_hash, created_by, created_at, expires_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, hash, t.Kind, t.ID, pwHash, createdBy, now.Unix(), expires)
+		(token_hash, target_kind, target_id, password_hash, created_by, created_at, expires_at, can_download)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, hash, t.Kind, t.ID, pwHash, createdBy, now.Unix(), expires, canDownload)
 	if err != nil {
 		return "", nil, err
 	}
 	id, _ := res.LastInsertId()
-	l := &Link{ID: id, Target: t, HasPassword: pwHash.Valid, CreatedBy: createdBy, CreatedAt: time.Unix(now.Unix(), 0)}
+	l := &Link{ID: id, Target: t, HasPassword: pwHash.Valid, CanDownload: canDownload, CreatedBy: createdBy,
+		CreatedAt: time.Unix(now.Unix(), 0)}
 	l.ExpiresAt = unixOrNil(expires)
 	return token, l, nil
 }
@@ -157,11 +167,11 @@ func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 	)
 	// A link stops with its maker's account: deleted, it takes its links
 	// along; disabled, they wait until it is enabled again.
-	err := s.db.QueryRowContext(ctx, `SELECT l.id, l.target_kind, l.target_id, l.password_hash, l.created_by,
-			l.created_at, l.expires_at, l.revoked_at
+	err := s.db.QueryRowContext(ctx, `SELECT l.id, l.target_kind, l.target_id, l.password_hash, l.can_download,
+			l.created_by, l.created_at, l.expires_at, l.revoked_at
 		FROM share_links l JOIN users u ON u.id = l.created_by
 		WHERE l.token_hash = ? AND u.disabled_at IS NULL`, secret.HashToken(token)).
-		Scan(&r.ID, &r.Target.Kind, &r.Target.ID, &pw, &r.CreatedBy, &created, &expires, &revoke)
+		Scan(&r.ID, &r.Target.Kind, &r.Target.ID, &pw, &r.CanDownload, &r.CreatedBy, &created, &expires, &revoke)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInvalid
 	}
@@ -281,8 +291,8 @@ func (s *Service) List(ctx context.Context, t *Target) ([]Link, error) {
 	if t != nil {
 		where, args = `target_kind = ? AND target_id = ?`, []any{t.Kind, t.ID}
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, target_kind, target_id, password_hash IS NOT NULL, created_by,
-			created_at, expires_at, downloads, last_download_at
+	rows, err := s.db.QueryContext(ctx, `SELECT id, target_kind, target_id, password_hash IS NOT NULL, can_download,
+			created_by, created_at, expires_at, downloads, last_download_at
 		FROM share_links
 		WHERE `+where+` AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
 		ORDER BY created_at DESC, id DESC`, append(args, s.now().Unix())...)
@@ -297,7 +307,7 @@ func (s *Service) List(ctx context.Context, t *Target) ([]Link, error) {
 			created                            int64
 			expires, downloads, lastDownloadAt sql.NullInt64
 		)
-		if err := rows.Scan(&l.ID, &l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CreatedBy, &created,
+		if err := rows.Scan(&l.ID, &l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CanDownload, &l.CreatedBy, &created,
 			&expires, &downloads, &lastDownloadAt); err != nil {
 			return nil, err
 		}
@@ -317,8 +327,10 @@ func (s *Service) List(ctx context.Context, t *Target) ([]Link, error) {
 func (s *Service) Get(ctx context.Context, id int64) (*Link, error) {
 	l := &Link{ID: id}
 	var created int64
-	err := s.db.QueryRowContext(ctx, `SELECT target_kind, target_id, password_hash IS NOT NULL, created_by, created_at
-		FROM share_links WHERE id = ?`, id).Scan(&l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CreatedBy, &created)
+	err := s.db.QueryRowContext(ctx, `SELECT target_kind, target_id, password_hash IS NOT NULL, can_download, created_by,
+			created_at
+		FROM share_links WHERE id = ?`, id).Scan(&l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CanDownload,
+		&l.CreatedBy, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrLinkNotFound
 	}

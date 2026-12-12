@@ -154,7 +154,7 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 		t.Fatalf("friend edits published: got %v", err)
 	}
 
-	token, _, _ := f.shares.Create(ctx, 1, share.Target{Kind: share.KindResource, ID: r.ID}, "7d", "")
+	token, _, _ := f.shares.Create(ctx, 1, share.Target{Kind: share.KindResource, ID: r.ID}, "7d", "", true)
 	if err := f.s.Undo(ctx, r.ID); err != nil {
 		t.Fatal(err)
 	}

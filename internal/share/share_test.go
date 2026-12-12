@@ -35,10 +35,10 @@ func TestLinkExpiresAndRevokes(t *testing.T) {
 	s, now := newTestService(t)
 	ctx := context.Background()
 
-	if _, _, err := s.Create(ctx, 1, target, "2d", ""); !errors.Is(err, ErrInvalidExpiry) {
+	if _, _, err := s.Create(ctx, 1, target, "2d", "", true); !errors.Is(err, ErrInvalidExpiry) {
 		t.Fatalf("bad expiry: got %v", err)
 	}
-	token, link, err := s.Create(ctx, 1, target, "1d", "")
+	token, link, err := s.Create(ctx, 1, target, "1d", "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestLinkExpiresAndRevokes(t *testing.T) {
 		t.Fatalf("expired link still listed among all: %+v", links)
 	}
 
-	forever, link, err := s.Create(ctx, 1, target, "never", "")
+	forever, link, err := s.Create(ctx, 1, target, "never", "", true)
 	if err != nil || link.ExpiresAt != nil {
 		t.Fatalf("never: %+v %v", link, err)
 	}
@@ -84,7 +84,7 @@ func TestLinkExpiresAndRevokes(t *testing.T) {
 func TestPasswordGrant(t *testing.T) {
 	s, now := newTestService(t)
 	ctx := context.Background()
-	token, _, err := s.Create(ctx, 1, target, "7d", "secret")
+	token, _, err := s.Create(ctx, 1, target, "7d", "secret", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestPasswordGrant(t *testing.T) {
 	if _, err := s.Open(ctx, token, g); err != nil {
 		t.Fatalf("with grant: %v", err)
 	}
-	other, _, _ := s.Create(ctx, 1, target, "7d", "secret")
+	other, _, _ := s.Create(ctx, 1, target, "7d", "secret", true)
 	if _, err := s.Open(ctx, other, g); !errors.Is(err, ErrLocked) {
 		t.Fatalf("grant reused on another link: got %v", err)
 	}
@@ -154,7 +154,7 @@ func (s *Service) mustID(t *testing.T, token string) int64 {
 func TestDisabledMaker(t *testing.T) {
 	s, _ := newTestService(t)
 	ctx := context.Background()
-	token, _, _ := s.Create(ctx, 1, target, "7d", "")
+	token, _, _ := s.Create(ctx, 1, target, "7d", "", true)
 	if _, err := s.db.Exec(`UPDATE users SET disabled_at = 1 WHERE id = 1`); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestDisabledMaker(t *testing.T) {
 func TestDeleteFor(t *testing.T) {
 	s, _ := newTestService(t)
 	ctx := context.Background()
-	token, _, _ := s.Create(ctx, 1, target, "7d", "")
+	token, _, _ := s.Create(ctx, 1, target, "7d", "", true)
 	if err := s.DeleteFor(ctx, target); err != nil {
 		t.Fatal(err)
 	}

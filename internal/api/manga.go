@@ -13,6 +13,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/manga"
+	"github.com/aaronlin0122/hako/internal/share"
 )
 
 // MangaCard is a series as a tile shows it.
@@ -238,22 +239,7 @@ func (s *server) registerManga() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		out := MangaDetail{
-			MangaCard: toMangaCard(d.Card), OriginalTitle: d.OriginalTitle, Summary: d.Summary, Date: d.Date,
-			TotalVolumes: d.TotalVolumes, Volumes: make([]MangaVolume, 0, len(d.Volumes)),
-			CanDownload: currentUser(ctx).Can(auth.KindManga, auth.AccessDownload),
-		}
-		for _, v := range d.Volumes {
-			out.Volumes = append(out.Volumes, MangaVolume{
-				VolumeRef: toVolumeRef(v.VolumeRef), Format: string(v.Format), SizeBytes: v.Size, Pages: v.Pages,
-				View: v.View, ViewError: v.ViewError, Page: v.Page, Started: v.Started, Finished: v.Finished,
-			})
-		}
-		if d.Next != nil {
-			n := toReadingItem(*d.Next)
-			out.Next = &n
-		}
-		return &mangaOutput{Body: out}, nil
+		return &mangaOutput{Body: toMangaDetail(d, currentUser(ctx).Can(auth.KindManga, auth.AccessDownload))}, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -284,16 +270,7 @@ func (s *server) registerManga() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		out := MangaReader{
-			VolumeRef: toVolumeRef(r.VolumeRef), MangaID: r.MangaID, Title: r.Title, PageVersion: r.ViewAt,
-			Pages: make([]MangaPage, 0, len(r.Pages)), Page: r.Page, Finished: r.Finished,
-			Prev: toVolumeRefPtr(r.Prev), Next: toVolumeRefPtr(r.Next),
-			CanDownload: currentUser(ctx).Can(auth.KindManga, auth.AccessDownload),
-		}
-		for _, p := range r.Pages {
-			out.Pages = append(out.Pages, MangaPage{W: p.Width, H: p.Height})
-		}
-		return &mangaReaderOutput{Body: out}, nil
+		return &mangaReaderOutput{Body: toMangaReader(r, currentUser(ctx).Can(auth.KindManga, auth.AccessDownload))}, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -348,23 +325,7 @@ func (s *server) registerManga() {
 		if !currentUser(ctx).Can(auth.KindManga, auth.AccessDownload) {
 			return nil, toHTTP(auth.ErrCannotDownload)
 		}
-		title, name, files, err := s.deps.Manga.VolumeFiles(ctx, in.ID)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		if len(files) == 1 && !strings.Contains(files[0].Name, "/") {
-			f := files[0]
-			inner := serveFile(f.Path, "application/octet-stream", "private, no-cache")
-			return &huma.StreamResponse{Body: func(hctx huma.Context) {
-				if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
-					s.record(ctx, activity.Download, title+" / "+f.Name)
-				}
-				hctx.SetHeader("Content-Disposition", attachment(f.Name))
-				inner.Body(hctx)
-			}}, nil
-		}
-		s.record(ctx, activity.Zip, title+" / "+name)
-		return streamZip(name, savedEntries(files)), nil
+		return s.downloadVolume(ctx, in.ID, nil)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -379,13 +340,75 @@ func (s *server) registerManga() {
 		if !currentUser(ctx).Can(auth.KindManga, auth.AccessDownload) {
 			return nil, toHTTP(auth.ErrCannotDownload)
 		}
-		title, files, err := s.deps.Manga.SeriesFiles(ctx, in.ID)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		s.record(ctx, activity.Zip, title)
-		return streamZip(title, savedEntries(files)), nil
+		return s.zipSeries(ctx, in.ID, nil)
 	})
+}
+
+func toMangaDetail(d *manga.Detail, canDownload bool) MangaDetail {
+	out := MangaDetail{
+		MangaCard: toMangaCard(d.Card), OriginalTitle: d.OriginalTitle, Summary: d.Summary, Date: d.Date,
+		TotalVolumes: d.TotalVolumes, Volumes: make([]MangaVolume, 0, len(d.Volumes)), CanDownload: canDownload,
+	}
+	for _, v := range d.Volumes {
+		out.Volumes = append(out.Volumes, MangaVolume{
+			VolumeRef: toVolumeRef(v.VolumeRef), Format: string(v.Format), SizeBytes: v.Size, Pages: v.Pages,
+			View: v.View, ViewError: v.ViewError, Page: v.Page, Started: v.Started, Finished: v.Finished,
+		})
+	}
+	if d.Next != nil {
+		n := toReadingItem(*d.Next)
+		out.Next = &n
+	}
+	return out
+}
+
+func toMangaReader(r *manga.Reader, canDownload bool) MangaReader {
+	out := MangaReader{
+		VolumeRef: toVolumeRef(r.VolumeRef), MangaID: r.MangaID, Title: r.Title, PageVersion: r.ViewAt,
+		Pages: make([]MangaPage, 0, len(r.Pages)), Page: r.Page, Finished: r.Finished,
+		Prev: toVolumeRefPtr(r.Prev), Next: toVolumeRefPtr(r.Next), CanDownload: canDownload,
+	}
+	for _, p := range r.Pages {
+		out.Pages = append(out.Pages, MangaPage{W: p.Width, H: p.Height})
+	}
+	return out
+}
+
+// downloadVolume sends a volume's file as it is, or a folder volume as a
+// ZIP; via is the share link it came through, or nil.
+func (s *server) downloadVolume(ctx context.Context, id int64, via *share.Link) (*huma.StreamResponse, error) {
+	title, name, files, err := s.deps.Manga.VolumeFiles(ctx, id)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	if len(files) == 1 && !strings.Contains(files[0].Name, "/") {
+		f := files[0]
+		inner := serveFile(f.Path, "application/octet-stream", "private, no-cache")
+		return &huma.StreamResponse{Body: func(hctx huma.Context) {
+			// A resumed download asks for a later range: count only the start.
+			if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
+				s.record(ctx, activity.Download, title+" / "+f.Name)
+				s.countShareDownload(ctx, via)
+			}
+			hctx.SetHeader("Content-Disposition", attachment(f.Name))
+			inner.Body(hctx)
+		}}, nil
+	}
+	s.record(ctx, activity.Zip, title+" / "+name)
+	s.countShareDownload(ctx, via)
+	return streamZip(name, savedEntries(files)), nil
+}
+
+// zipSeries sends every volume of a series as one ZIP; via is the share
+// link it came through, or nil.
+func (s *server) zipSeries(ctx context.Context, id int64, via *share.Link) (*huma.StreamResponse, error) {
+	title, files, err := s.deps.Manga.SeriesFiles(ctx, id)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	s.record(ctx, activity.Zip, title)
+	s.countShareDownload(ctx, via)
+	return streamZip(title, savedEntries(files)), nil
 }
 
 func savedEntries(files []manga.SavedFile) []zipEntry {

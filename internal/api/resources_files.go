@@ -183,6 +183,12 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, via *s
 // through when via is not nil.
 func (s *server) countDownload(ctx context.Context, r *resources.Resource, via *share.Link) {
 	s.deps.Resources.CountDownload(ctx, r.ID)
+	s.countShareDownload(ctx, via)
+}
+
+// countShareDownload counts a download through via, if it came through a
+// share link.
+func (s *server) countShareDownload(ctx context.Context, via *share.Link) {
 	if via != nil {
 		s.deps.Shares.CountDownload(ctx, via.ID)
 	}

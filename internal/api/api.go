@@ -98,6 +98,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerResourceUploads()
 	s.registerResourceFiles()
 	s.registerShares()
+	s.registerMangaShares()
 	s.registerResourcesAdmin()
 	s.registerAccount()
 	s.registerActivity()

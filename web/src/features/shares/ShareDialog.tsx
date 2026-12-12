@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { $api, errorMessage, type ShareLink } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { Facts } from '@/components/ui/facts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
@@ -21,30 +23,40 @@ const expiryOptions: readonly { value: Expiry; label: string }[] = [
   { value: 'never', label: m.share_expiry_never() },
 ];
 
-type ShareDialogProps = { resourceId: number; title: string; open: boolean; onClose: () => void };
+/** What a link opens: a resource, or a manga series (only the admin shares those). */
+type Target = { kind: 'resource' | 'manga'; id: number };
+
+type ShareDialogProps = { target: Target; title: string; open: boolean; onClose: () => void };
 
 /** Make a share link for someone without an account, and see the live ones. */
-export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogProps) {
+export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) {
   const [expires, setExpires] = useState<Expiry>('7d');
   const [password, setPassword] = useState('');
+  // A resource is shared to download; a series to read, and to save only if asked.
+  const [canDownload, setCanDownload] = useState(false);
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
-  const links = $api.useQuery(
-    'get',
-    '/resources/{id}/shares',
-    { params: { path: { id: resourceId } } },
-    { enabled: open },
-  );
-
-  const create = $api.useMutation('post', '/resources/{id}/shares', {
-    onSuccess: () => invalidatePaths(queryClient, '/resources'),
+  const params = { params: { path: { id: target.id } } };
+  const resourceLinks = $api.useQuery('get', '/resources/{id}/shares', params, {
+    enabled: open && target.kind === 'resource',
   });
+  const mangaLinks = $api.useQuery('get', '/admin/manga/{id}/shares', params, {
+    enabled: open && target.kind === 'manga',
+  });
+  const links = target.kind === 'manga' ? mangaLinks : resourceLinks;
+
+  const onSuccess = () => invalidatePaths(queryClient, '/resources', '/admin/manga', '/admin/shares');
+  const shareResource = $api.useMutation('post', '/resources/{id}/shares', { onSuccess });
+  const shareManga = $api.useMutation('post', '/admin/manga/{id}/shares', { onSuccess });
+  const create = target.kind === 'manga' ? shareManga : shareResource;
+  const readOnly = target.kind === 'manga' && !(create.data?.link.canDownload ?? canDownload);
 
   const close = () => {
     onClose();
     create.reset();
     setExpires('7d');
     setPassword('');
+    setCanDownload(false);
     setCopied(false);
   };
 
@@ -60,7 +72,10 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
         {create.data ? (
           <>
             <p className="text-muted-foreground">
-              {m.share_created({ title, password: password ? m.share_created_password() : '' })}
+              {(readOnly ? m.share_created_read : m.share_created)({
+                title,
+                password: password ? m.share_created_password() : '',
+              })}
             </p>
             <LinkBox link={link} label={m.share_link()} homeOnly={homeOnly} />
             <div className="flex justify-end gap-2">
@@ -81,10 +96,9 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
             className="flex flex-col gap-5"
             onSubmit={(e) => {
               e.preventDefault();
-              create.mutate({
-                params: { path: { id: resourceId } },
-                body: { expires, password: password || undefined },
-              });
+              const body = { expires, password: password || undefined };
+              if (target.kind === 'manga') shareManga.mutate({ ...params, body: { ...body, canDownload } });
+              else shareResource.mutate({ ...params, body });
             }}
           >
             <div className="flex flex-col gap-2">
@@ -100,6 +114,15 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
               onValueChange={setPassword}
               hint={m.share_password_hint()}
             />
+            {target.kind === 'manga' && (
+              <div className="flex flex-col gap-1">
+                <Label className="cursor-pointer gap-2.5 font-normal">
+                  <Checkbox checked={canDownload} onCheckedChange={setCanDownload} />
+                  {m.share_can_download()}
+                </Label>
+                <p className="pl-[26px] text-[13px] text-subtle-foreground">{m.share_can_download_hint()}</p>
+              </div>
+            )}
             {create.isError && (
               <p role="alert" className="text-destructive">
                 {errorMessage(create.error)}
@@ -120,7 +143,7 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
             <h3 className="font-medium">{m.share_active()}</h3>
             <ul className="flex flex-col">
               {links.data.map((l) => (
-                <LiveLink key={l.id} link={l} />
+                <LiveLink key={l.id} link={l} readOnly={target.kind === 'manga' && !l.canDownload} />
               ))}
             </ul>
           </section>
@@ -130,10 +153,10 @@ export function ShareDialog({ resourceId, title, open, onClose }: ShareDialogPro
   );
 }
 
-function LiveLink({ link }: { link: ShareLink }) {
+function LiveLink({ link, readOnly }: { link: ShareLink; readOnly: boolean }) {
   const queryClient = useQueryClient();
   const revoke = $api.useMutation('delete', '/shares/{id}', {
-    onSettled: () => invalidatePaths(queryClient, '/resources'),
+    onSettled: () => invalidatePaths(queryClient, '/resources', '/admin/manga', '/admin/shares'),
   });
   return (
     <li className="flex items-center gap-3 border-b border-border-soft py-2 text-muted-foreground last:border-b-0">
@@ -143,7 +166,7 @@ function LiveLink({ link }: { link: ShareLink }) {
             m.share_link_created({ date: formatDate(link.createdAt) }),
             link.expiresAt ? m.share_link_expires({ date: formatDate(link.expiresAt) }) : m.share_expiry_never(),
             link.hasPassword && m.share_link_has_password(),
-            shareUse(link),
+            readOnly ? m.share_link_read_only() : shareUse(link),
           ]}
         />
       </span>

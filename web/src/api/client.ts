@@ -35,6 +35,7 @@ export type MangaCard = components['schemas']['MangaCard'];
 export type MangaShelfItem = components['schemas']['MangaShelfItem'];
 export type ReadingItem = components['schemas']['ReadingItem'];
 export type MangaVolume = components['schemas']['MangaVolume'];
+export type MangaDetail = components['schemas']['MangaDetail'];
 export type MangaReader = components['schemas']['MangaReader'];
 export type AdminManga = components['schemas']['AdminManga'];
 export type BangumiBook = components['schemas']['BangumiBook'];

@@ -152,6 +152,57 @@ func TestMangaImportReadDownload(t *testing.T) {
 		t.Fatalf("zip: %v", err)
 	}
 
+	// A share link opens the series to anyone, its files only if it says so.
+	shares := fmt.Sprintf("/api/admin/manga/%d/shares", started.MangaID)
+	expect(t, friend.do("POST", shares, map[string]any{"expires": "7d"}), http.StatusForbidden)
+	w = admin.do("POST", shares, map[string]any{"expires": "7d"})
+	expect(t, w, http.StatusCreated)
+	readOnly := "/api/s/" + decode[struct{ Token string }](t, w).Token
+	w = admin.do("POST", shares, map[string]any{"expires": "never", "canDownload": true})
+	expect(t, w, http.StatusCreated)
+	full := "/api/s/" + decode[struct{ Token string }](t, w).Token
+	guest := &client{t: t, h: h, remote: public}
+	opened := decode[struct {
+		Resource *struct{}
+		Manga    *struct {
+			Title       string
+			CanDownload bool
+			Volumes     []struct{ Page int }
+		}
+	}](t, guest.do("GET", readOnly, nil))
+	if opened.Resource != nil || opened.Manga == nil || opened.Manga.Title != "測試漫畫" || opened.Manga.CanDownload ||
+		len(opened.Manga.Volumes) != 2 {
+		t.Fatalf("share: %+v", opened)
+	}
+	shared := fmt.Sprintf("%s/manga/volumes/%d", readOnly, d.Volumes[0].ID)
+	expect(t, guest.do("GET", shared, nil), http.StatusOK)
+	expect(t, guest.do("GET", shared+"/pages/1", nil), http.StatusOK)
+	expect(t, guest.do("GET", readOnly+"/cover", nil), http.StatusOK)
+	expect(t, guest.do("GET", shared+"/download", nil), http.StatusForbidden)
+	expect(t, guest.do("GET", readOnly+"/manga/zip", nil), http.StatusForbidden)
+	expect(t, guest.do("GET", readOnly+"/zip", nil), http.StatusNotFound)
+	w = guest.do("GET", fmt.Sprintf("%s/manga/volumes/%d/download", full, d.Volumes[0].ID), nil)
+	expect(t, w, http.StatusOK)
+	if orig, _ := os.ReadFile(v1); !bytes.Equal(w.Body.Bytes(), orig) {
+		t.Fatal("the shared download is not the volume's file")
+	}
+	expect(t, guest.do("GET", full+"/manga/zip", nil), http.StatusOK)
+	links := decode[[]struct {
+		CanDownload bool
+		Downloads   *int
+	}](t, admin.do("GET", shares, nil))
+	if len(links) != 2 || links[0].CanDownload != true || links[0].Downloads == nil || *links[0].Downloads != 2 {
+		t.Fatalf("links: %+v", links)
+	}
+	all := decode[[]struct {
+		Kind     string
+		TargetID int64
+		Title    string
+	}](t, admin.do("GET", "/api/admin/shares", nil))
+	if len(all) != 2 || all[0].Kind != "manga" || all[0].TargetID != started.MangaID || all[0].Title != "測試漫畫" {
+		t.Fatalf("all links: %+v", all)
+	}
+
 	// Marked R18, the series is gone for the friend, as if it never was.
 	expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/manga/%d", started.MangaID), map[string]any{
 		"title": "測試漫畫", "summary": "", "authors": "某人", "r18": true}), http.StatusNoContent)
@@ -171,6 +222,7 @@ func TestMangaImportReadDownload(t *testing.T) {
 	// Taken out with its files, which go to the trash.
 	expect(t, admin.do("DELETE", fmt.Sprintf("/api/admin/manga/%d?deleteFiles=true", started.MangaID), nil), http.StatusNoContent)
 	expect(t, admin.do("GET", series, nil), http.StatusNotFound)
+	expect(t, guest.do("GET", full, nil), http.StatusNotFound)
 }
 
 // setPermissions changes what the friend called username may do.

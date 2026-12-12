@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, type ToOptions } from '@tanstack/react-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Settings2 } from 'lucide-react';
 import {
   useCallback,
@@ -78,9 +78,38 @@ function useSaveProgress(volumeId: number, start: { page: number; finished: bool
   );
 }
 
-/** A volume full screen: a page or two at a time, turned by key, tap or swipe, or one long column. */
+/** A volume a member reads, keeping their place. */
 export function ReaderPage({ volumeId }: { volumeId: number }) {
   const { data: v } = $api.useSuspenseQuery('get', '/manga/volumes/{id}', { params: { path: { id: volumeId } } });
+  const onSeen = useSaveProgress(v.id, { page: v.page, finished: v.finished });
+  const source = useMemo<ReaderSource>(
+    () => ({
+      page: (i) => `/api/manga/volumes/${v.id}/pages/${i}?v=${v.pageVersion}`,
+      download: `/api/manga/volumes/${v.id}/download`,
+      back: { to: '/manga/$mangaId', params: { mangaId: v.mangaId } },
+      volume: (id) => ({ to: '/read/$volumeId', params: { volumeId: id } }),
+      onSeen,
+    }),
+    [v, onSeen],
+  );
+  return <Reader reader={v} source={source} />;
+}
+
+/** Where a volume's pages come from, and where the reader leads. */
+export type ReaderSource = {
+  page: (i: number) => string;
+  /** Saves the volume, when the reader may. */
+  download: string;
+  /** The series. */
+  back: ToOptions;
+  /** Another volume of the series. */
+  volume: (id: number) => ToOptions;
+  /** Told the last page seen, and whether the end was reached. */
+  onSeen?: (page: number, ended: boolean) => void;
+};
+
+/** A volume full screen: a page or two at a time, turned by key, tap or swipe, or one long column. */
+export function Reader({ reader: v, source }: { reader: MangaReader; source: ReaderSource }) {
   useTitle(volumeLabel(v), v.title);
   const navigate = useNavigate();
   const [settings, setSettings] = useState(loadSettings);
@@ -103,14 +132,13 @@ export function ReaderPage({ volumeId }: { volumeId: number }) {
   const shown = groups[at] ?? [];
   const seen = Math.max(page, ...shown);
 
-  const progress = useSaveProgress(v.id, { page: v.page, finished: v.finished });
-  useEffect(() => progress(seen, ended), [progress, seen, ended]);
+  const { onSeen } = source;
+  useEffect(() => onSeen?.(seen, ended), [onSeen, seen, ended]);
 
-  const src = useCallback((i: number) => `/api/manga/volumes/${v.id}/pages/${i}?v=${v.pageVersion}`, [v]);
-  const series = { mangaId: v.mangaId };
+  const src = source.page;
   const openVolume = useCallback(
-    (id: number) => void navigate({ to: '/read/$volumeId', params: { volumeId: id }, replace: true }),
-    [navigate],
+    (id: number) => void navigate({ ...source.volume(id), replace: true }),
+    [navigate, source],
   );
 
   const turn = (step: -1 | 0 | 1) => {
@@ -137,7 +165,7 @@ export function ReaderPage({ volumeId }: { volumeId: number }) {
       if (e.target instanceof HTMLInputElement) return;
       if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
       if (e.key === 'Escape') {
-        void navigate({ to: '/manga/$mangaId', params: series });
+        void navigate(source.back);
         return;
       }
       if (layout === 'scroll') return;
@@ -192,7 +220,7 @@ export function ReaderPage({ volumeId }: { volumeId: number }) {
     }
   };
 
-  const end = <EndCard reader={v} onNext={v.next ? () => openVolume(v.next!.id) : undefined} />;
+  const end = <EndCard reader={v} back={source.back} onNext={v.next ? () => openVolume(v.next!.id) : undefined} />;
 
   return (
     <div className="fixed inset-0 z-40 bg-player-bg text-player-fg select-none">
@@ -242,8 +270,7 @@ export function ReaderPage({ volumeId }: { volumeId: number }) {
         <>
           <div className="absolute inset-x-0 top-0 flex items-center gap-2 bg-player-bg/85 px-3 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 backdrop-blur md:px-5">
             <Link
-              to="/manga/$mangaId"
-              params={series}
+              {...source.back}
               aria-label={m.manga_reader_back()}
               title={m.manga_reader_back()}
               className={barButton}
@@ -256,7 +283,7 @@ export function ReaderPage({ volumeId }: { volumeId: number }) {
             </span>
             {v.canDownload && (
               <a
-                href={`/api/manga/volumes/${v.id}/download`}
+                href={source.download}
                 download
                 aria-label={m.manga_download_volume()}
                 title={m.manga_download_volume()}
@@ -464,7 +491,9 @@ function Choice<T extends string>({ label, value, options, onChange }: ChoicePro
 }
 
 /** The end of a volume: on to the next, or back to the series. */
-function EndCard({ reader: v, onNext }: { reader: MangaReader; onNext: (() => void) | undefined }) {
+type EndCardProps = { reader: MangaReader; back: ToOptions; onNext: (() => void) | undefined };
+
+function EndCard({ reader: v, back, onNext }: EndCardProps) {
   return (
     <div
       className="mx-auto flex max-w-[360px] flex-col items-center gap-4 px-6 text-center"
@@ -484,8 +513,7 @@ function EndCard({ reader: v, onNext }: { reader: MangaReader; onNext: (() => vo
         <p className="text-[14px] text-player-muted">{m.manga_reader_last()}</p>
       )}
       <Link
-        to="/manga/$mangaId"
-        params={{ mangaId: v.mangaId }}
+        {...back}
         className="rounded-full px-5 py-2.5 text-player-muted transition hover:bg-on-scrim/10 hover:text-player-fg"
       >
         {m.manga_reader_back()}

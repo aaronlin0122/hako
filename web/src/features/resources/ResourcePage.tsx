@@ -13,7 +13,7 @@ import { Cover, coverURL } from './Cover';
 import { FileUploader } from './FileUploader';
 import { Description, FactTable, FileList, ZipLink } from './ResourceInfo';
 import { ResourceForm } from './ResourceForm';
-import { ShareDialog } from './ShareDialog';
+import { ShareDialog } from '@/features/shares/ShareDialog';
 import { m } from '@/paraglide/messages';
 
 const detailQuery = (id: number) => $api.queryOptions('get', '/resources/{id}', { params: { path: { id } } });
@@ -83,7 +83,14 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
       {r.canEditFiles && <FileUploader resourceId={r.id} existing={r.files} onBusy={setUploading} />}
       {r.status === 'draft' && <SubmitBar r={r} user={user} uploading={uploading} />}
 
-      {r.canShare && <ShareDialog resourceId={r.id} title={r.title} open={sharing} onClose={() => setSharing(false)} />}
+      {r.canShare && (
+        <ShareDialog
+          target={{ kind: 'resource', id: r.id }}
+          title={r.title}
+          open={sharing}
+          onClose={() => setSharing(false)}
+        />
+      )}
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent>
           <DialogHeader>

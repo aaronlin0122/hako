@@ -25,6 +25,7 @@ var publicOps = map[string]bool{
 	"getInvite": true, "acceptInvite": true,
 	"getPasswordReset": true, "resetPassword": true,
 	"openShare": true, "unlockShare": true, "shareFile": true, "shareZip": true, "shareCover": true,
+	"shareMangaVolume": true, "shareMangaPage": true, "shareMangaDownload": true, "shareMangaZip": true,
 }
 
 // TestAccessRules sends every operation the requests it must refuse, before
