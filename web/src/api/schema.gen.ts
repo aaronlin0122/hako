@@ -2238,6 +2238,11 @@ export interface components {
       finished: boolean;
       /** @description File extension, e.g. mp4; empty without a file */
       format: string;
+      /**
+       * Format: int64
+       * @description Picture height once the file has been probed, else 0
+       */
+      height: number;
       /** Format: int64 */
       id: number;
       /** Format: double */
@@ -2248,6 +2253,11 @@ export interface components {
       sizeBytes: number;
       thumbnail: boolean;
       title: string;
+      /**
+       * Format: int64
+       * @description Picture width once the file has been probed, else 0
+       */
+      width: number;
     };
     EpisodeRef: {
       /** Format: int64 */

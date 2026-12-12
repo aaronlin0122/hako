@@ -177,11 +177,27 @@ type EpisodeCardProps = {
   params: { workId: number; episodeId: number };
 };
 
+const lineCounts = [2160, 1440, 1080, 720, 480, 360];
+
+// resolution names a picture by its usual line count, reading a letterboxed
+// 1920×800 film as 1080p and a 4:3 1440×1080 one as 1080p as well.
+function resolution(width: number, height: number) {
+  const lines = Math.max(height, (width * 9) / 16);
+  const n = lineCounts.find((c) => lines >= c * 0.9);
+  if (!n) return '';
+  return n === 2160 ? m.anime_resolution_4k() : m.anime_resolution({ lines: n });
+}
+
 function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
   const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
   const airs = upcomingDay(e.airDate);
   const info = e.available
-    ? [e.durationSeconds > 0 ? formatClock(e.durationSeconds) : '', e.format, formatBytes(e.sizeBytes)]
+    ? [
+        e.durationSeconds > 0 ? formatClock(e.durationSeconds) : '',
+        resolution(e.width, e.height),
+        e.format,
+        formatBytes(e.sizeBytes),
+      ]
         .filter(Boolean)
         .join(' · ')
     : airs

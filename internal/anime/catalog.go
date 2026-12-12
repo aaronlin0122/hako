@@ -101,10 +101,12 @@ type Episode struct {
 	// Format is the file extension without the dot, e.g. "mp4".
 	Format    string
 	SizeBytes int64
-	Thumbnail bool
-	Position  float64
-	Duration  float64
-	Finished  bool
+	// Width and Height are the picture size once the file has been probed.
+	Width, Height int
+	Thumbnail     bool
+	Position      float64
+	Duration      float64
+	Finished      bool
 }
 
 // WorkDetail is the work page.
@@ -416,9 +418,13 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 		return nil, err
 	}
 
-	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, e.title, e.air_date, e.duration_seconds,
-		e.path, e.size_bytes, `+hasThumbnail+`, p.position_seconds, p.duration_seconds, p.finished, p.updated_at
+	// A probed file's own length and picture size replace the listed length.
+	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, e.title, e.air_date,
+		COALESCE(CAST(ROUND(json_extract(m.info, '$.duration')) AS INTEGER), e.duration_seconds),
+		COALESCE(json_extract(m.info, '$.video.width'), 0), COALESCE(json_extract(m.info, '$.video.height'), 0),
+		e.path, e.size_bytes, COALESCE(m.has_thumbnail, 0), p.position_seconds, p.duration_seconds, p.finished, p.updated_at
 		FROM episodes e LEFT JOIN watch_progress p ON p.episode_id = e.id AND p.user_id = ?
+		LEFT JOIN episode_media m ON m.episode_id = e.id AND e.path IS NOT NULL
 		WHERE e.work_id = ? ORDER BY e.number`, userID, id)
 	if err != nil {
 		return nil, err
@@ -436,7 +442,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 			finished sql.NullBool
 			updated  sql.NullInt64
 		)
-		if err := rows.Scan(&e.ID, &e.Number, &e.Title, &e.AirDate, &e.DurationSeconds,
+		if err := rows.Scan(&e.ID, &e.Number, &e.Title, &e.AirDate, &e.DurationSeconds, &e.Width, &e.Height,
 			&path, &e.SizeBytes, &e.Thumbnail, &pos, &dur, &finished, &updated); err != nil {
 			return nil, err
 		}

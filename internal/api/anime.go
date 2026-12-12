@@ -95,6 +95,8 @@ type Episode struct {
 	Available       bool    `json:"available"`
 	Format          string  `json:"format" doc:"File extension, e.g. mp4; empty without a file"`
 	SizeBytes       int64   `json:"sizeBytes"`
+	Width           int     `json:"width" doc:"Picture width once the file has been probed, else 0"`
+	Height          int     `json:"height" doc:"Picture height once the file has been probed, else 0"`
 	Thumbnail       bool    `json:"thumbnail"`
 	Position        float64 `json:"position"`
 	Duration        float64 `json:"duration"`
@@ -299,7 +301,8 @@ func (s *server) registerAnime() {
 		for _, e := range w.Episodes {
 			d.Episodes = append(d.Episodes, Episode{
 				ID: e.ID, Number: e.Number, Title: e.Title, AirDate: e.AirDate, DurationSeconds: e.DurationSeconds,
-				Available: e.Available, Format: e.Format, SizeBytes: e.SizeBytes, Thumbnail: e.Thumbnail,
+				Available: e.Available, Format: e.Format, SizeBytes: e.SizeBytes,
+				Width: e.Width, Height: e.Height, Thumbnail: e.Thumbnail,
 				Position: e.Position, Duration: e.Duration, Finished: e.Finished,
 			})
 		}

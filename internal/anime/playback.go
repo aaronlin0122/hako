@@ -207,6 +207,11 @@ func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, e
 		ON CONFLICT (episode_id) DO UPDATE SET file_size = excluded.file_size, file_mtime = excluded.file_mtime,
 			info = excluded.info, has_thumbnail = 0, has_storyboard = 0, analyzed_at = excluded.analyzed_at`,
 		f.id, f.size, f.mtime, string(data), time.Now().Unix())
+	if err != nil {
+		return nil, err
+	}
+	// The size recorded at import goes stale when the file is replaced.
+	_, err = s.db.ExecContext(ctx, `UPDATE episodes SET size_bytes = ? WHERE id = ?`, f.size, f.id)
 	return info, err
 }
 

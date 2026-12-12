@@ -179,6 +179,38 @@ func TestOpeningFromChapters(t *testing.T) {
 		t.Fatalf("opening = %+v, want 3 to 27", o)
 	}
 
+	// The work page shows the probed file, not the listed length or the
+	// size taken at import.
+	if _, err := f.db.Exec(`UPDATE episodes SET size_bytes = 0, duration_seconds = 1440`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Playback(ctx, episode); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(video)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workID int64
+	_ = f.db.QueryRow(`SELECT work_id FROM episodes`).Scan(&workID)
+	w, err := f.svc.Work(ctx, workID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := w.Episodes[0]; e.DurationSeconds != 30 || e.Width != 160 || e.Height != 90 || e.SizeBytes != 0 {
+		t.Fatalf("episode before a new probe = %+v", e)
+	}
+	_, _ = f.db.Exec(`UPDATE episode_media SET file_size = 0`)
+	if _, err := f.svc.Playback(ctx, episode); err != nil {
+		t.Fatal(err)
+	}
+	if w, err = f.svc.Work(ctx, workID, 0); err != nil {
+		t.Fatal(err)
+	}
+	if e := w.Episodes[0]; e.SizeBytes != fi.Size() {
+		t.Fatalf("size after a new probe = %d, want %d", e.SizeBytes, fi.Size())
+	}
+
 	// As stored before chapters were read.
 	if _, err := f.db.Exec(`UPDATE episode_media SET info = json_remove(info, '$.chapters')`); err != nil {
 		t.Fatal(err)
