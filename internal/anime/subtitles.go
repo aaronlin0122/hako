@@ -122,7 +122,12 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 	if err != nil {
 		return "", err
 	}
-	if n, err := strconv.Atoi(strings.TrimPrefix(track, "f")); err == nil && strings.HasPrefix(track, "f") {
+	// One spelling per track (not s03 or s+3), so each is made and kept once.
+	n, err := strconv.Atoi(track[min(1, len(track)):])
+	if err != nil || len(track) < 2 || strconv.Itoa(n) != track[1:] {
+		return "", ErrNoSuchTrack
+	}
+	if track[0] == 'f' {
 		if n < 0 || n >= len(f.subtitles) {
 			return "", ErrNoSuchTrack
 		}
@@ -148,8 +153,7 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 			return s.tools().SubtitleFromSRT(ctx, sub, dst)
 		})
 	}
-	n, err := strconv.Atoi(strings.TrimPrefix(track, "s"))
-	if err != nil || !strings.HasPrefix(track, "s") {
+	if track[0] != 's' {
 		return "", ErrNoSuchTrack
 	}
 	info, err := s.mediaInfo(ctx, f)

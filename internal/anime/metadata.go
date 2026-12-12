@@ -6,9 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/aaronlin0122/hako/internal/bangumi"
 	"github.com/aaronlin0122/hako/internal/hant"
@@ -49,7 +47,7 @@ type episodeText struct{ title, summary string }
 // Bangumi's text for the rest. known is the TMDB entry matched before, if
 // any; without it TMDB is searched.
 func (s *Service) metadata(ctx context.Context, subj *bangumi.Subject, eps []bangumi.Episode, known *tmdb.Match) metadata {
-	md := metadata{title: subj.Title(), summary: traditional(subj.Summary), episodes: map[float64]episodeText{},
+	md := metadata{title: subj.Title(), summary: hant.ConvertLines(subj.Summary), episodes: map[float64]episodeText{},
 		from: FromBangumi}
 	for i := range eps {
 		// Bangumi's episode summaries are mostly the Japanese of the official site.
@@ -96,20 +94,6 @@ func (s *Service) metadata(ctx context.Context, subj *bangumi.Subject, eps []ban
 		md.episodes[n] = text
 	}
 	return md
-}
-
-// traditional writes Bangumi's Chinese in Traditional characters, line by
-// line: a summary often goes on with the Japanese original, which stays.
-func traditional(s string) string {
-	var b strings.Builder
-	for line := range strings.Lines(s) {
-		if strings.IndexFunc(line, func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana) }) >= 0 {
-			b.WriteString(line)
-		} else {
-			b.WriteString(hant.Convert(line))
-		}
-	}
-	return b.String()
 }
 
 // RefreshSoon has every work's text read again now, as after a TMDB key is

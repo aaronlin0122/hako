@@ -272,6 +272,11 @@ func TestImportThenWatch(t *testing.T) {
 	if _, err := f.svc.SubtitleFile(ctx, ep1ID, "f1tt"); !errors.Is(err, ErrNoSuchTrack) {
 		t.Errorf("converted twice: %v", err)
 	}
+	for _, other := range []string{"f01", "f+1", "x1", "f", ""} {
+		if _, err := f.svc.SubtitleFile(ctx, ep1ID, other); !errors.Is(err, ErrNoSuchTrack) {
+			t.Errorf("%q: %v", other, err)
+		}
+	}
 
 	// Subtitles put beside the videos later, or taken away, are found when
 	// the work is analysed again (Reanalyze, which needs ffmpeg).

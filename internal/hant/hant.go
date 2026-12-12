@@ -122,3 +122,24 @@ func (t *tables) tw(r rune) rune {
 	}
 	return r
 }
+
+// ConvertLines is Convert line by line, leaving the lines with kana in them
+// as they are: Japanese also writes 会 and 学, which are not Simplified
+// there. A summary that goes on with its Japanese original keeps it.
+func ConvertLines(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for line := range strings.Lines(s) {
+		if HasKana(line) {
+			b.WriteString(line)
+		} else {
+			b.WriteString(Convert(line))
+		}
+	}
+	return b.String()
+}
+
+// HasKana reports whether s has hiragana or katakana in it, as Japanese does.
+func HasKana(s string) bool {
+	return strings.IndexFunc(s, func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana) }) >= 0
+}

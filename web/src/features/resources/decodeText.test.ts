@@ -43,6 +43,11 @@ describe('isSimplified', () => {
     expect(isSimplified('這是一個關於我們的故事，他說時間不多了。')).toBe(false);
   });
 
+  test('leaves Japanese alone', () => {
+    expect(isSimplified('学校の帰り道、来週の会議、国語の授業。')).toBe(false);
+    expect(isSimplified('第一章 出会い　春の風が体育館に吹いた。')).toBe(false);
+  });
+
   test('needs a few telling characters', () => {
     expect(isSimplified('第一章 这')).toBe(false);
     expect(isSimplified('Readme: build with make.')).toBe(false);

@@ -47,6 +47,8 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     queryKey: ['file-text-traditional', url, file?.addedAt],
     enabled: traditional,
     staleTime: Infinity,
+    // Failing, the original shows at once.
+    retry: false,
     queryFn: async ({ signal }) => {
       const res = await fetch(`${href(file!)}?view=traditional&charset=${charset}`, { signal });
       if (!res.ok) throw new Error(res.statusText);

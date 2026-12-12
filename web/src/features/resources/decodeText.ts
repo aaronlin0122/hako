@@ -62,13 +62,20 @@ const traditionalOnly = new Set(
     '書則聽卻強難設記類邊張該萬覺領確傳師觀讓識帶飛風車親辦遠單愛連價離請線斷滿視須寫稱較語隨選紅響雖節興講終緊黃絕雙舉',
 );
 
-/** Whether text is Chinese written in Simplified characters. */
+const kana = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+/**
+ * Whether text is Chinese written in Simplified characters. Japanese, which
+ * also writes 会 and 学, is told by its kana.
+ */
 export function isSimplified(text: string): boolean {
   let simplified = 0;
   let traditional = 0;
+  let japanese = 0;
   for (const ch of text) {
     if (simplifiedOnly.has(ch)) simplified++;
     else if (traditionalOnly.has(ch)) traditional++;
+    else if (kana.test(ch)) japanese++;
   }
-  return simplified >= 3 && simplified > traditional;
+  return simplified >= 3 && simplified > traditional && simplified > japanese;
 }

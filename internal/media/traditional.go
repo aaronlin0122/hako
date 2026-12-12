@@ -3,7 +3,6 @@ package media
 import (
 	"os"
 	"strings"
-	"unicode"
 
 	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/hant"
@@ -43,7 +42,7 @@ func traditionalLine(line string) string {
 	}
 	pieces := strings.Split(line[at:], `\N`)
 	for i, piece := range pieces {
-		if !hasKana(piece) {
+		if !hant.HasKana(piece) {
 			pieces[i] = traditionalText(piece)
 		}
 	}
@@ -69,8 +68,4 @@ func traditionalText(text string) string {
 		text = text[open+end+1:]
 	}
 	return b.String()
-}
-
-func hasKana(s string) bool {
-	return strings.IndexFunc(s, func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana) }) >= 0
 }

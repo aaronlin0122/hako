@@ -39,7 +39,8 @@ var boms = map[string][]byte{
 
 // Traditional reads the first TextShown bytes of the text file at path in
 // charset, one the page names, and writes its Simplified Chinese in
-// Traditional characters. A character cut off at the end is left out.
+// Traditional characters; lines of Japanese stay as they are. A character
+// cut off at the end is left out.
 func Traditional(path, charset string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {

@@ -26,3 +26,10 @@ func TestConvert(t *testing.T) {
 		}
 	}
 }
+
+func TestConvertLines(t *testing.T) {
+	in := "来周的会议\n来週の会議に出る。\n学校"
+	if got, want := ConvertLines(in), "來周的會議\n来週の会議に出る。\n學校"; got != want {
+		t.Errorf("ConvertLines = %q, want %q", got, want)
+	}
+}

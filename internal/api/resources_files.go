@@ -123,7 +123,9 @@ func (s *server) registerResourceFiles() {
 
 // downloadFile saves one file of r. With view "page" it sends a picture or
 // text file for the page to show (resources.PreviewOf), with "thumb" a
-// picture scaled down for the grid; neither is counted as a download.
+// picture scaled down for the grid, with "traditional" the start of a text
+// file read in charset, in Traditional characters; none is counted as a
+// download.
 func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view, charset string) (*huma.StreamResponse, error) {
 	if view == "thumb" {
 		path, t, err := s.deps.Resources.Thumbnail(ctx, r, fileID)
