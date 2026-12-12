@@ -200,6 +200,7 @@
   "player_keys_seek": "倒退／快轉 10 秒",
   "player_keys_episodes": "上一集／下一集",
   "player_keys_settings": "速度、字幕和畫質在播放器右下角的設定。",
+  "player_copy_moment": "複製這一刻的連結",
   "player_playable": "{count} 集可看",
   "player_unreadable": "影片讀不到，檔案可能被移走或刪除。",
   "player_play": "播放",

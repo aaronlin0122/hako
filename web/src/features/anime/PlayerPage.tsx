@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTitle } from '@/components/ui/use-title';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { KeysTip } from './KeysTip';
+import { CopyMoment } from './CopyMoment';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { $api, api, errorMessage, type Episode } from '@/api/client';
@@ -14,7 +15,12 @@ import { watchedFraction } from './progress';
 import { PlayerStage } from './player/PlayerStage';
 import { m } from '@/paraglide/messages';
 
-type PlayerPageProps = { workId: number; episodeId: number; fromStart: boolean };
+type PlayerPageProps = {
+  workId: number;
+  episodeId: number;
+  /** The second to start at; absent picks up where the viewer left off. */
+  startAt?: number;
+};
 
 const SAVE_EVERY_MS = 10_000;
 
@@ -22,7 +28,7 @@ const SAVE_EVERY_MS = 10_000;
  * The episode playing, what it is, and the episodes to go to: beside the
  * video on a wide screen, under it on a narrow one.
  */
-export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
+export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
   const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -125,7 +131,13 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
   useEffect(() => () => save(true), [episodeId, save]);
 
   const resumeAt =
-    episode && !fromStart && !episode.finished && episode.position > 0 ? Math.max(0, episode.position - 3) : 0;
+    startAt ?? (episode && !episode.finished && episode.position > 0 ? Math.max(0, episode.position - 3) : 0);
+  // A link to the second on screen, for a friend to land on the same scene.
+  const momentLink = () => {
+    const p = seen.current;
+    const t = p?.id === episodeId ? Math.floor(p.position) : 0;
+    return `${location.origin}/watch/${workId}/${episodeId}?t=${t}`;
+  };
 
   let stage: ReactNode;
   if (!episode?.available) stage = <StageNote>{m.player_no_file()}</StageNote>;
@@ -184,6 +196,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
             <span className="pointer-coarse:hidden">
               <KeysTip />
             </span>
+            <CopyMoment link={momentLink} />
             <Button variant="outline" size="sm" disabled={!previous} onClick={() => previous && goTo(previous.id)}>
               <ChevronLeft />
               {m.player_previous()}

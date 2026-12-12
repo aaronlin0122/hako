@@ -86,7 +86,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                 <Link
                   to="/watch/$workId/$episodeId"
                   params={params(first)}
-                  search={{ from: 'start' }}
+                  search={{ t: 0 }}
                   className="rounded-full border border-border bg-background/60 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-accent"
                 >
                   {m.anime_from_start()}
@@ -212,7 +212,7 @@ function EpisodeCard({ episode: e, first, current, params }: EpisodeCardProps) {
         e.durationSeconds > 0 ? formatClock(e.durationSeconds) : '',
         resolution(e.width, e.height),
         e.format,
-        formatBytes(e.sizeBytes),
+        e.sizeBytes > 0 ? formatBytes(e.sizeBytes) : '',
       ]
         .filter(Boolean)
         .join(' · ')

@@ -9,7 +9,8 @@ export const Route = createFileRoute('/_app/watch/$workId/$episodeId')({
     parse: (p) => ({ workId: Number(p.workId), episodeId: Number(p.episodeId) }),
     stringify: (p) => ({ workId: String(p.workId), episodeId: String(p.episodeId) }),
   },
-  validateSearch: z.object({ from: z.optional(z.literal('start')) }),
+  // t: the second to start at, for a link to a moment; 0 plays from the start.
+  validateSearch: z.object({ t: z.optional(z.int().check(z.nonnegative())) }),
   beforeLoad: ({ context }) => {
     if (!canWatchAnime(context.user)) throw redirect({ to: '/' });
   },
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/_app/watch/$workId/$episodeId')({
     ),
   component: function Watch() {
     const { workId, episodeId } = Route.useParams();
-    const { from } = Route.useSearch();
-    return <PlayerPage workId={workId} episodeId={episodeId} fromStart={from === 'start'} />;
+    const { t } = Route.useSearch();
+    return <PlayerPage workId={workId} episodeId={episodeId} startAt={t} />;
   },
 });
