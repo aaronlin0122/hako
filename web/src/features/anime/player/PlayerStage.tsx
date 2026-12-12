@@ -40,6 +40,8 @@ import {
   savePreferences,
   saveAudio,
   saveSubtitle,
+  saveSubtitleDelay,
+  subtitleDelay as savedSubtitleDelay,
 } from './preferences';
 import { NativeSubtitles } from './NativeSubtitles';
 import { SubtitleLayer } from './SubtitleLayer';
@@ -50,6 +52,7 @@ import { EndCard, endCardPrimary, endCardSecondary } from './EndCard';
 import { within, type Span } from './span';
 
 type PlayerStageProps = {
+  workId: number;
   episodeId: number;
   playback: Playback;
   /** Where to start, in seconds. */
@@ -110,6 +113,7 @@ const overlayButton =
 
 /** The video with its subtitles and controls. Mount one per episode. */
 export function PlayerStage({
+  workId,
   episodeId,
   playback,
   startAt,
@@ -125,7 +129,7 @@ export function PlayerStage({
   const [subtitle, setSubtitle] = useState(() => preferredSubtitle(playback.subtitles) ?? SUBTITLES_OFF);
   const [audio, setAudio] = useState(() => preferredAudio(playback.audio, playback.defaultAudio));
   const subtitleTrack = playback.subtitles.find((t) => t.id === subtitle);
-  const [subtitleDelay, setSubtitleDelay] = useState(0);
+  const [subtitleDelay, setSubtitleDelay] = useState(() => savedSubtitleDelay(workId));
   // Switching audio reloads the stream: resume where it was.
   const seekTo = useRef(startAt);
   const [error, setError] = useState<string>();
@@ -426,7 +430,10 @@ export function PlayerStage({
                     saveSubtitle(playback.subtitles.find((t) => t.id === id) ?? null);
                   }}
                   subtitleDelay={subtitleDelay}
-                  onSubtitleDelay={setSubtitleDelay}
+                  onSubtitleDelay={(seconds) => {
+                    setSubtitleDelay(seconds);
+                    saveSubtitleDelay(workId, seconds);
+                  }}
                   audio={playback.audio.map((a) => ({ value: String(a.index), label: audioLabel(a) }))}
                   audioValue={String(audio)}
                   onAudio={(value) => {

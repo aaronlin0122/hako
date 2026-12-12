@@ -7,6 +7,8 @@ import {
   saveAudio,
   saveAutoSkip,
   saveSubtitle,
+  saveSubtitleDelay,
+  subtitleDelay,
 } from './preferences';
 
 const track = (id: string, script: SubtitleTrack['script'], isDefault = false): SubtitleTrack => ({
@@ -92,5 +94,34 @@ describe('audio preference', () => {
     saveAudio(zh);
     saveAudio(audio(4, ''));
     expect(preferredAudio([ja, zh], 1)).toBe(2);
+  });
+});
+
+describe('subtitle delay', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    } as Storage;
+  });
+
+  it('is kept per work', () => {
+    saveSubtitleDelay(1, 0.5);
+    saveSubtitleDelay(2, -1);
+    expect(subtitleDelay(1)).toBe(0.5);
+    expect(subtitleDelay(2)).toBe(-1);
+    expect(subtitleDelay(3)).toBe(0);
+  });
+
+  it('forgets a work set back to none, and the oldest past fifty', () => {
+    saveSubtitleDelay(1, 2);
+    saveSubtitleDelay(1, 0);
+    expect(subtitleDelay(1)).toBe(0);
+    // Set from the highest id down: the first set, 60, is the one to go.
+    for (let id = 60; id > 9; id--) saveSubtitleDelay(id, 1);
+    expect(subtitleDelay(60)).toBe(0);
+    expect(subtitleDelay(10)).toBe(1);
+    expect(subtitleDelay(59)).toBe(1);
   });
 });

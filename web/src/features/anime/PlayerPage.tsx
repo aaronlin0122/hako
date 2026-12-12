@@ -148,6 +148,7 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
     stage = (
       <PlayerStage
         key={episodeId}
+        workId={workId}
         episodeId={episodeId}
         playback={playback.data}
         startAt={resumeAt}

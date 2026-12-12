@@ -14,7 +14,16 @@ type Preferences = {
   autoSkip: boolean;
   /** The language of the audio track last chosen, such as ja. */
   audio: string;
+  /**
+   * Seconds the subtitles were moved, as [work id, seconds], least recently
+   * set first: a release's subtitles are off by the same amount in every
+   * episode. Only works with a delay.
+   */
+  delays: [number, number][];
 };
+
+// Works whose subtitle delay is kept; the oldest go first.
+const KEPT_DELAYS = 50;
 
 const KEY = 'hako.player';
 
@@ -89,4 +98,19 @@ export function preferredAudio(tracks: AudioTrack[], fallback: number): number {
 /** Remembers the language of the viewer's audio choice; one without a language leaves the last. */
 export function saveAudio(track: AudioTrack | undefined) {
   if (track?.language) save({ audio: track.language });
+}
+
+/** The subtitle delay last set for a work, in seconds; 0 when none. */
+export function subtitleDelay(workId: number): number {
+  const delays = load().delays;
+  const v = Array.isArray(delays) ? delays.find((d) => Array.isArray(d) && d[0] === workId)?.[1] : undefined;
+  return typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 60 ? v : 0;
+}
+
+/** Remembers a work's subtitle delay for its other episodes. */
+export function saveSubtitleDelay(workId: number, seconds: number) {
+  const saved = load().delays;
+  const delays = (Array.isArray(saved) ? saved : []).filter((d) => Array.isArray(d) && d[0] !== workId);
+  if (seconds !== 0) delays.push([workId, seconds]);
+  save({ delays: delays.slice(-KEPT_DELAYS) });
 }
