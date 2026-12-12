@@ -1,3 +1,4 @@
+import { ChevronRight, Clock } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -69,9 +70,11 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
       {(list.data?.myPending ?? 0) > 0 && (
         <Link
           to="/resources/mine"
-          className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-foreground hover:bg-primary/15"
+          className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-[15px] transition-colors hover:bg-accent"
         >
-          {m.resources_my_pending({ count: list.data?.myPending ?? 0 })}
+          <Clock size={18} className="shrink-0 text-muted-foreground" aria-hidden />
+          <span className="flex-1">{m.resources_my_pending({ count: list.data?.myPending ?? 0 })}</span>
+          <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden />
         </Link>
       )}
 
