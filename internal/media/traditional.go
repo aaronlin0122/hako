@@ -3,6 +3,7 @@ package media
 import (
 	"os"
 	"strings"
+	"unicode"
 
 	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/hant"
@@ -26,7 +27,8 @@ func TraditionalASS(src, dst string) error {
 }
 
 // traditionalLine converts the text of a Dialogue line, the field after the
-// ninth comma, outside its override tags.
+// ninth comma, outside its override tags. The Japanese of bilingual
+// subtitles, a piece of the line with kana in it, stays as it is.
 func traditionalLine(line string) string {
 	if !strings.HasPrefix(line, "Dialogue:") {
 		return line
@@ -39,9 +41,18 @@ func traditionalLine(line string) string {
 		}
 		at += i + 1
 	}
+	pieces := strings.Split(line[at:], `\N`)
+	for i, piece := range pieces {
+		if !hasKana(piece) {
+			pieces[i] = traditionalText(piece)
+		}
+	}
+	return line[:at] + strings.Join(pieces, `\N`)
+}
+
+// traditionalText converts what is outside the override tags of text.
+func traditionalText(text string) string {
 	var b strings.Builder
-	b.WriteString(line[:at])
-	text := line[at:]
 	for text != "" {
 		open := strings.IndexByte(text, '{')
 		if open < 0 {
@@ -58,4 +69,8 @@ func traditionalLine(line string) string {
 		text = text[open+end+1:]
 	}
 	return b.String()
+}
+
+func hasKana(s string) bool {
+	return strings.IndexFunc(s, func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana) }) >= 0
 }
