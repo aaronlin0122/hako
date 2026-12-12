@@ -1,4 +1,3 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AArrowDown, AArrowUp, Download, List } from 'lucide-react';
 import { flushSync } from 'react-dom';
@@ -13,14 +12,9 @@ import { formatBytes, formatPercent } from '@/lib/format';
 import { useLast } from '@/lib/use-last';
 import { m } from '@/paraglide/messages';
 import { type Chapter, chapters } from './chapters';
-import { decodeText, isSimplified } from './decodeText';
 import { TEXT_SIZES, keepReadingPlace, keepTextSize, readingPlace, textSize } from './reading';
+import { PART_BYTES, useTextParts } from './textParts';
 
-/** What the encoding and the script are told from. */
-const SAMPLE_BYTES = 64 << 10;
-/** About how much of the file a part is, and how many parts are read at most: the server's TextPart and TextParts. */
-const PART_BYTES = 1 << 20;
-const PARTS = 64;
 /** How many parts the table of contents reads in for chapters further on. */
 const CONTENTS_PARTS = 8;
 
@@ -37,42 +31,8 @@ type TextViewerProps = {
 export function TextViewer({ file: open, onClose, href, keepPlace }: TextViewerProps) {
   const file = useLast(open);
   const url = file && href(file);
-  const sample = useQuery({
-    queryKey: ['file-text-sample', url, file?.addedAt],
-    enabled: url !== undefined,
-    staleTime: Infinity,
-    // A file that is gone stays gone: say so at once.
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const res = await fetch(`${url!}?view=page`, { headers: { Range: `bytes=0-${SAMPLE_BYTES - 1}` }, signal });
-      if (!res.ok) throw new Error(res.statusText);
-      const { text, charset } = decodeText(new Uint8Array(await res.arrayBuffer()));
-      return { charset, simplified: isSimplified(text) };
-    },
-  });
-
-  // Simplified Chinese reads in Traditional characters unless the reader
-  // asks for the original, which holds for this file until another opens.
-  const simplified = sample.data?.simplified ?? false;
-  const [choice, setChoice] = useState<{ url: string; traditional: boolean }>();
-  const traditional = simplified && (choice && choice.url === url ? choice.traditional : true);
-  const view = traditional ? 'traditional' : 'text';
   const size = file?.size ?? 0;
-  const text = useInfiniteQuery({
-    queryKey: ['file-text', url, file?.addedAt, view, sample.data?.charset],
-    enabled: sample.data !== undefined,
-    staleTime: Infinity,
-    retry: false,
-    initialPageParam: 0,
-    queryFn: async ({ pageParam, signal }) => {
-      const res = await fetch(`${url!}?view=${view}&charset=${sample.data!.charset}&part=${pageParam}`, { signal });
-      if (!res.ok) throw new Error(res.statusText);
-      return res.text();
-    },
-    // Parts run on to the end of a line, so the last can come early, empty.
-    getNextPageParam: (last, all) =>
-      last !== '' && all.length * PART_BYTES < size && all.length < PARTS ? all.length : undefined,
-  });
+  const { text, sampleFailed, simplified, traditional, setTraditional } = useTextParts(file, url);
   const pages = text.data?.pages;
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = text;
   const more = () => {
@@ -257,7 +217,7 @@ export function TextViewer({ file: open, onClose, href, keepPlace }: TextViewerP
               </DialogTitle>
               {tools}
             </div>
-            {sample.isError || (text.isError && !pages) ? (
+            {sampleFailed || (text.isError && !pages) ? (
               <p role="alert" className="text-destructive">
                 {m.resource_text_unreadable()}
               </p>
@@ -316,7 +276,7 @@ export function TextViewer({ file: open, onClose, href, keepPlace }: TextViewerP
                     { value: 'original', label: m.resource_text_original() },
                   ]}
                   value={traditional ? 'traditional' : 'original'}
-                  onChange={(v) => url && setChoice({ url, traditional: v === 'traditional' })}
+                  onChange={(v) => setTraditional(v === 'traditional')}
                 />
               )}
               {/* A phone gives where the reader is a line of its own, over the buttons. */}
