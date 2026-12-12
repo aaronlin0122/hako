@@ -50,6 +50,14 @@ func TestShrink(t *testing.T) {
 		t.Errorf("colour changed: %v", img.At(200, 125))
 	}
 
+	// A wide JPEG takes the YCbCr way, to the same colour.
+	if out, ok := Shrink(encoded(t, 1600, 1000, red, false), 400, 1<<20); !ok {
+		t.Error("a wide JPEG was not shrunk")
+	} else if img, _ := jpeg.Decode(bytes.NewReader(out)); img == nil || img.Bounds().Dx() != 400 {
+		t.Error("JPEG shrunk wrong")
+	} else if r, g, _, _ := img.At(200, 125).RGBA(); r>>8 < 180 || g>>8 > 60 {
+		t.Errorf("JPEG colour changed: %v", img.At(200, 125))
+	}
 	// Narrow enough and small enough: kept as it is.
 	if _, ok := Shrink(encoded(t, 300, 200, red, false), 400, 1<<20); ok {
 		t.Error("a small JPEG was re-encoded")
