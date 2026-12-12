@@ -230,7 +230,7 @@ export function PlayerStage({
   return (
     <I18nProvider locale="zh-TW">
       <VideoPlayer>
-        <Container className="group/player relative aspect-video overflow-hidden bg-scrim data-[user-active=false]:cursor-none">
+        <Container className="group/player relative aspect-video overflow-hidden bg-scrim not-data-controls-visible:cursor-none">
           {playback.mode === 'hls' ? (
             <HlsJsVideo {...media} source={source}>
               {storyboard}
@@ -274,7 +274,7 @@ export function PlayerStage({
           )}
 
           <Controls.Root>
-            <Controls.Content className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-scrim/75 to-transparent px-4 pt-7 pb-3 text-player-fg transition-opacity data-[visible=false]:pointer-events-none data-[visible=false]:opacity-0">
+            <Controls.Content className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-scrim/75 to-transparent px-4 pt-7 pb-3 text-player-fg transition-opacity not-data-visible:pointer-events-none not-data-visible:opacity-0">
               <TimeSlider.Root className="group/slider relative flex h-4 cursor-pointer items-center">
                 <TimeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-on-scrim/20 transition-[height] group-hover/slider:h-1.5">
                   <TimeSlider.Buffer className="absolute inset-y-0 left-0 w-(--media-slider-buffer) bg-on-scrim/30" />
