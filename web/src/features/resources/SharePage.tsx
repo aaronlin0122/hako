@@ -30,7 +30,7 @@ export function SharePage({ token }: { token: string }) {
   if (share.data.locked || !r) return <Unlock token={token} />;
   return (
     <Shell>
-      <div className="grid gap-8 md:grid-cols-[minmax(0,440px)_1fr]">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
         <Cover
           src={r.hasCover ? `${base}/cover` : undefined}
           category={r.category}

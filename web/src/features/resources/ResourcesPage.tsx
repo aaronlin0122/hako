@@ -166,7 +166,7 @@ function ReadingShelf({ books }: { books: { r: ResourceCard; file: number; throu
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{m.resource_read_on()}</h2>
-      <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
         {books.map(({ r, file, through }) => (
           <li key={r.id}>
             <Link

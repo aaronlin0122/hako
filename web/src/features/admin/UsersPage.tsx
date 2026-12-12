@@ -75,20 +75,20 @@ function UserTable() {
           {users.map((u) => (
             <TableRow
               key={u.id}
-              className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3 max-md:[&>td]:p-0"
+              className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3 max-md:[&>td]:p-0"
             >
               <TableCell className="py-3.5 max-md:col-start-1 max-md:row-start-1">
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-avatar font-semibold text-on-avatar">
                     {initial(u.displayName)}
                   </span>
-                  <div className="flex flex-col">
+                  <div className="flex min-w-0 flex-col">
                     <Link
                       to="/admin/activity"
                       search={{ user: u.id }}
                       title={m.users_activity({ name: u.displayName })}
                       className={cn(
-                        'w-fit hover:underline hover:underline-offset-4',
+                        'w-fit max-w-full wrap-break-word hover:underline hover:underline-offset-4',
                         u.disabled ? 'text-subtle-foreground line-through' : 'font-medium',
                       )}
                     >

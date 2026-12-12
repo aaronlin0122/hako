@@ -91,7 +91,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
         <p className="py-12 text-center text-subtle-foreground">{m.activity_empty()}</p>
       ) : (
         <Card className="overflow-hidden">
-          <Table className="max-md:block md:min-w-[640px] md:[&_td:first-child]:pl-4 md:[&_th:first-child]:pl-4">
+          <Table className="max-md:block md:min-w-[640px] md:[&_td:first-child]:pl-4 md:[&_th:first-child]:pl-4 md:[&_td:last-child]:pr-4 md:[&_th:last-child]:pr-4">
             <TableHeader className="max-md:hidden">
               <TableRow>
                 <TableHead className="py-2 pr-4 font-normal">{m.activity_col_time()}</TableHead>
@@ -114,12 +114,14 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
                       </TableCell>
                     </TableRow>
                   )}
-                  <TableRow className="align-top max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0">
+                  <TableRow className="align-top max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)] max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-4 max-md:py-2.5 max-md:[&>td]:p-0">
                     <TableCell className="py-2.5 pr-4 whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatTime(e.at)}
                     </TableCell>
-                    <TableCell className="py-2.5 pr-4 whitespace-nowrap">{actorLabel(e)}</TableCell>
-                    <TableCell className={cn('py-2.5 pr-4 max-md:col-span-2', isWarning(e) && 'text-destructive')}>
+                    <TableCell className="py-2.5 pr-4 wrap-anywhere">{actorLabel(e)}</TableCell>
+                    <TableCell
+                      className={cn('py-2.5 pr-4 wrap-anywhere max-md:col-span-2', isWarning(e) && 'text-destructive')}
+                    >
                       {actionLabel[e.action]}
                       {subjectLabel(e) && <span className="text-muted-foreground">　{subjectLabel(e)}</span>}
                       {count > 1 && (
