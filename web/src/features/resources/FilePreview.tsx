@@ -75,7 +75,7 @@ export function useFilePreview(files: ResourceFile[], href: (f: ResourceFile) =>
     open,
     viewers,
     playing: track,
-    pictures: { place, read: () => show(book[Math.max(place, 0)]) },
+    pictures: { place, left: kept, read: () => show(book[Math.max(place, 0)]) },
     playAll: () => play(tracks[0]),
     // Whether reading the novel was left part way.
     novel: novel && { left: readingPlace(href(novel)) !== undefined, read: () => setText(novel) },

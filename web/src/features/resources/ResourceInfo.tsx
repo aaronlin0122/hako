@@ -114,7 +114,7 @@ export function FileList({ files, href, actions }: FileListProps) {
       ) : shown.length === 0 ? (
         <p className="text-subtle-foreground">{m.resource_files_none_match()}</p>
       ) : grid ? (
-        <FileGrid files={shown} href={href} onOpen={preview.open} />
+        <FileGrid files={shown} href={href} onOpen={preview.open} left={preview.pictures.left} />
       ) : (
         <Card render={<ul />} variant="list">
           {shown.map((f) => {

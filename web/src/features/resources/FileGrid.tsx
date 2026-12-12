@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { ResourceFile } from '@/api/client';
+import { Badge } from '@/components/ui/badge';
 import { FilePath } from '@/components/ui/file-path';
+import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { fileIcon } from './fileKind';
 import { openLabel } from './FilePreview';
@@ -9,15 +11,17 @@ type FileGridProps = {
   files: ResourceFile[];
   href: (f: ResourceFile) => string;
   onOpen: (f: ResourceFile) => void;
+  /** The picture looking through them stopped at, if it did. */
+  left?: number | undefined;
 };
 
 /** Pictures as thumbnails, to leaf through an art book; any other file as its icon. */
-export function FileGrid({ files, href, onOpen }: FileGridProps) {
+export function FileGrid({ files, href, onOpen, left }: FileGridProps) {
   return (
     <ul className="grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))]">
       {files.map((f) => (
         <li key={f.id}>
-          <Tile file={f} href={href} onOpen={onOpen} />
+          <Tile file={f} href={href} onOpen={onOpen} left={f.id === left} />
         </li>
       ))}
     </ul>
@@ -28,17 +32,24 @@ function Tile({
   file,
   href,
   onOpen,
+  left,
 }: {
   file: ResourceFile;
   href: (f: ResourceFile) => string;
   onOpen: (f: ResourceFile) => void;
+  left: boolean;
 }) {
   // A picture too large for the grid, or unreadable, falls back to its icon.
   const [broken, setBroken] = useState(false);
   const Icon = fileIcon(file.name);
   const body = (
     <>
-      <span className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-border-soft bg-muted transition-opacity group-hover:opacity-85">
+      <span
+        className={cn(
+          'relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-border-soft bg-muted transition-opacity group-hover:opacity-85',
+          left && 'ring-2 ring-primary',
+        )}
+      >
         {file.preview === 'image' && !broken ? (
           <img
             src={`${href(file)}?view=thumb`}
@@ -50,6 +61,11 @@ function Tile({
           />
         ) : (
           <Icon size={32} strokeWidth={1.5} aria-hidden className="text-subtle-foreground" />
+        )}
+        {left && (
+          <Badge variant="scrim" className="absolute top-1.5 left-1.5">
+            {m.resource_pictures_left()}
+          </Badge>
         )}
       </span>
       <span className="line-clamp-2 text-[13px] break-all">
