@@ -19,6 +19,9 @@ type ShareLink struct {
 	HasPassword bool       `json:"hasPassword"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	ExpiresAt   *time.Time `json:"expiresAt,omitempty" doc:"Absent when it never expires"`
+	Downloads   *int       `json:"downloads,omitempty" doc:"Downloads made through the link (files from their start and ZIPs); absent for links made before they were counted"`
+	// When the last download through the link was; absent before the first.
+	LastDownloadAt *time.Time `json:"lastDownloadAt,omitempty"`
 }
 
 // AdminShareLink is a live link with what it opens and who made it.
@@ -34,7 +37,10 @@ type adminSharesOutput struct {
 }
 
 func toShareLink(l *share.Link) ShareLink {
-	return ShareLink{ID: l.ID, HasPassword: l.HasPassword, CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt}
+	return ShareLink{
+		ID: l.ID, HasPassword: l.HasPassword, CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt,
+		Downloads: l.Downloads, LastDownloadAt: l.LastDownloadAt,
+	}
 }
 
 // SharedResource is what someone with a share link sees.
@@ -296,11 +302,11 @@ func (s *server) registerShares() {
 		Tags:        public,
 		Responses:   binaryResponse("application/octet-stream"),
 	}, func(ctx context.Context, in *shareFileInput) (*huma.StreamResponse, error) {
-		_, r, err := s.openShare(ctx, &shareTokenInput{Token: in.Token, Cookie: in.Cookie})
+		l, r, err := s.openShare(ctx, &shareTokenInput{Token: in.Token, Cookie: in.Cookie})
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.downloadFile(ctx, r, in.FileID, in.View, in.Charset, in.Part)
+		return s.downloadFile(ctx, r, l, in.FileID, in.View, in.Charset, in.Part)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -311,11 +317,11 @@ func (s *server) registerShares() {
 		Tags:        public,
 		Responses:   binaryResponse("application/zip"),
 	}, func(ctx context.Context, in *shareTokenInput) (*huma.StreamResponse, error) {
-		_, r, err := s.openShare(ctx, in)
+		l, r, err := s.openShare(ctx, in)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.zipResource(ctx, r)
+		return s.zipResource(ctx, r, l)
 	})
 
 	huma.Register(s.api, huma.Operation{

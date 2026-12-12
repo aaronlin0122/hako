@@ -371,6 +371,8 @@
   "share_link_created": "{date} 建立",
   "share_link_expires": "{date} 到期",
   "share_link_has_password": " · 有密碼",
+  "share_link_downloads": " · 下載 {count} 次，最後 {when}",
+  "share_link_unused": " · 還沒有人下載",
   "common_disable": "停用",
   "activity_login": "登入",
   "activity_login_failed": "登入失敗",

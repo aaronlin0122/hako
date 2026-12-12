@@ -1953,6 +1953,11 @@ export interface components {
       /** @description Display name of who made it; empty if the account is gone */
       createdBy: string;
       /**
+       * Format: int64
+       * @description Downloads made through the link (files from their start and ZIPs); absent for links made before they were counted
+       */
+      downloads?: number;
+      /**
        * Format: date-time
        * @description Absent when it never expires
        */
@@ -1960,6 +1965,8 @@ export interface components {
       hasPassword: boolean;
       /** Format: int64 */
       id: number;
+      /** Format: date-time */
+      lastDownloadAt?: string;
       /** Format: int64 */
       resourceId: number;
       title: string;
@@ -3213,6 +3220,11 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
       /**
+       * Format: int64
+       * @description Downloads made through the link (files from their start and ZIPs); absent for links made before they were counted
+       */
+      downloads?: number;
+      /**
        * Format: date-time
        * @description Absent when it never expires
        */
@@ -3220,6 +3232,8 @@ export interface components {
       hasPassword: boolean;
       /** Format: int64 */
       id: number;
+      /** Format: date-time */
+      lastDownloadAt?: string;
     };
     SharedResource: {
       /** @enum {string} */

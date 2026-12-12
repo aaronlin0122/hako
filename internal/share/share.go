@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -60,6 +61,10 @@ type Link struct {
 	CreatedBy   int64
 	CreatedAt   time.Time
 	ExpiresAt   *time.Time
+	// Downloads made through the link, nil for a link made before they were
+	// counted; and when the last one was.
+	Downloads      *int
+	LastDownloadAt *time.Time
 }
 
 // Password attempts allowed per link and address in attemptWindow.
@@ -125,10 +130,7 @@ func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry,
 	}
 	id, _ := res.LastInsertId()
 	l := &Link{ID: id, Target: t, HasPassword: pwHash.Valid, CreatedBy: createdBy, CreatedAt: time.Unix(now.Unix(), 0)}
-	if expires.Valid {
-		e := time.Unix(expires.Int64, 0)
-		l.ExpiresAt = &e
-	}
+	l.ExpiresAt = unixOrNil(expires)
 	return token, l, nil
 }
 
@@ -161,10 +163,7 @@ func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 		return nil, ErrInvalid
 	}
 	r.CreatedAt = time.Unix(created, 0)
-	if expires.Valid {
-		e := time.Unix(expires.Int64, 0)
-		r.ExpiresAt = &e
-	}
+	r.ExpiresAt = unixOrNil(expires)
 	r.HasPassword = pw.Valid
 	r.passwordHash = pw.String
 	return r, nil
@@ -244,7 +243,7 @@ func (s *Service) List(ctx context.Context, t *Target) ([]Link, error) {
 		where, args = `target_kind = ? AND target_id = ?`, []any{t.Kind, t.ID}
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, target_kind, target_id, password_hash IS NOT NULL, created_by,
-			created_at, expires_at
+			created_at, expires_at, downloads, last_download_at
 		FROM share_links
 		WHERE `+where+` AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
 		ORDER BY created_at DESC, id DESC`, append(args, s.now().Unix())...)
@@ -256,17 +255,19 @@ func (s *Service) List(ctx context.Context, t *Target) ([]Link, error) {
 	for rows.Next() {
 		var l Link
 		var (
-			created int64
-			expires sql.NullInt64
+			created                            int64
+			expires, downloads, lastDownloadAt sql.NullInt64
 		)
 		if err := rows.Scan(&l.ID, &l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CreatedBy, &created,
-			&expires); err != nil {
+			&expires, &downloads, &lastDownloadAt); err != nil {
 			return nil, err
 		}
 		l.CreatedAt = time.Unix(created, 0)
-		if expires.Valid {
-			e := time.Unix(expires.Int64, 0)
-			l.ExpiresAt = &e
+		l.ExpiresAt = unixOrNil(expires)
+		l.LastDownloadAt = unixOrNil(lastDownloadAt)
+		if downloads.Valid {
+			n := int(downloads.Int64)
+			l.Downloads = &n
 		}
 		links = append(links, l)
 	}
@@ -284,6 +285,22 @@ func (s *Service) Get(ctx context.Context, id int64) (*Link, error) {
 	}
 	l.CreatedAt = time.Unix(created, 0)
 	return l, err
+}
+
+// CountDownload notes a download made through link id.
+func (s *Service) CountDownload(ctx context.Context, id int64) {
+	if _, err := s.db.ExecContext(ctx, `UPDATE share_links SET downloads = downloads + 1, last_download_at = ?
+		WHERE id = ?`, s.now().Unix(), id); err != nil {
+		slog.Warn("share download not counted", "link", id, "err", err)
+	}
+}
+
+func unixOrNil(v sql.NullInt64) *time.Time {
+	if !v.Valid {
+		return nil
+	}
+	t := time.Unix(v.Int64, 0)
+	return &t
 }
 
 // Revoke ends a link at once.

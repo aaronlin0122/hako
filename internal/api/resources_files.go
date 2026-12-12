@@ -14,6 +14,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/resources"
+	"github.com/aaronlin0122/hako/internal/share"
 )
 
 // A resource's files: downloads, views, the ZIP of them all, and the cover.
@@ -70,7 +71,7 @@ func (s *server) registerResourceFiles() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.downloadFile(ctx, r, in.FileID, in.View, in.Charset, in.Part)
+		return s.downloadFile(ctx, r, nil, in.FileID, in.View, in.Charset, in.Part)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -86,7 +87,7 @@ func (s *server) registerResourceFiles() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return s.zipResource(ctx, r)
+		return s.zipResource(ctx, r, nil)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -126,8 +127,9 @@ func (s *server) registerResourceFiles() {
 // text file for the page to show (resources.PreviewOf), with "thumb" a
 // picture scaled down for the grid, with "text" part of a text file read in
 // charset and with "traditional" the same in Traditional characters; none
-// is counted as a download.
-func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID int64, view, charset string, part int) (*huma.StreamResponse, error) {
+// is counted as a download. A download through a share link counts for the
+// link too (via).
+func (s *server) downloadFile(ctx context.Context, r *resources.Resource, via *share.Link, fileID int64, view, charset string, part int) (*huma.StreamResponse, error) {
 	if view == "thumb" {
 		path, t, err := s.deps.Resources.Thumbnail(ctx, r, fileID)
 		if err != nil {
@@ -162,11 +164,20 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, fileID
 		// A resumed download asks for a later range: count only the start.
 		if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
 			s.record(ctx, activity.Download, r.Title+" / "+f.Name)
-			s.deps.Resources.CountDownload(ctx, r.ID)
+			s.countDownload(ctx, r, via)
 		}
 		hctx.SetHeader("Content-Disposition", attachment(name))
 		inner.Body(hctx)
 	}}, nil
+}
+
+// countDownload counts a download of r, and of the share link it came
+// through when via is not nil.
+func (s *server) countDownload(ctx context.Context, r *resources.Resource, via *share.Link) {
+	s.deps.Resources.CountDownload(ctx, r.ID)
+	if via != nil {
+		s.deps.Shares.CountDownload(ctx, via.ID)
+	}
 }
 
 func (s *server) cover(r *resources.Resource) (*huma.StreamResponse, error) {
@@ -183,7 +194,7 @@ func (s *server) coverAt(path string, err error) (*huma.StreamResponse, error) {
 // zipResource streams every file of r as one ZIP, stored without
 // compression: most resources are already compressed, and it keeps the
 // download as fast as the disk.
-func (s *server) zipResource(ctx context.Context, r *resources.Resource) (*huma.StreamResponse, error) {
+func (s *server) zipResource(ctx context.Context, r *resources.Resource, via *share.Link) (*huma.StreamResponse, error) {
 	if len(r.Files) == 0 {
 		return nil, toHTTP(resources.ErrNoFiles)
 	}
@@ -198,7 +209,7 @@ func (s *server) zipResource(ctx context.Context, r *resources.Resource) (*huma.
 	}
 	title := r.Title
 	s.record(ctx, activity.Zip, title)
-	s.deps.Resources.CountDownload(ctx, r.ID)
+	s.countDownload(ctx, r, via)
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		hctx.SetHeader("Content-Type", "application/zip")
 		hctx.SetHeader("Content-Disposition", attachment(title+".zip"))

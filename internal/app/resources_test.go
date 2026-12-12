@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestResourceUploadReviewShare(t *testing.T) {
@@ -181,6 +182,15 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	}
 	// Only files of the shared resource.
 	expect(t, stranger.do("GET", fmt.Sprintf("/api/s/%s/files/%d", share.Token, 999), nil), http.StatusNotFound)
+	// The download counts for the link; looking at the file in the page does not.
+	expect(t, stranger.do("GET", fmt.Sprintf("/api/s/%s/files/%d?view=page", share.Token, detail.Files[0].ID), nil), http.StatusOK)
+	links := decode[[]struct {
+		Downloads      *int
+		LastDownloadAt *time.Time
+	}](t, friend.do("GET", base+"/shares", nil))
+	if len(links) != 1 || links[0].Downloads == nil || *links[0].Downloads != 1 || links[0].LastDownloadAt == nil {
+		t.Fatalf("link downloads: %+v", links)
+	}
 
 	expect(t, viewer.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNotFound)
 	expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNoContent)

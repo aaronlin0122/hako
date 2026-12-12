@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
 import { Pills } from '@/components/ui/pills';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatWhen } from '@/lib/format';
 import { HomeOnlyNote, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 
@@ -148,6 +148,7 @@ function LiveLink({ link }: { link: ShareLink }) {
         {m.share_link_created({ date: formatDate(link.createdAt) })} ·{' '}
         {link.expiresAt ? m.share_link_expires({ date: formatDate(link.expiresAt) }) : m.share_expiry_never()}
         {link.hasPassword ? m.share_link_has_password() : ''}
+        {shareUse(link)}
       </span>
       <Button
         size="sm"
@@ -159,4 +160,15 @@ function LiveLink({ link }: { link: ShareLink }) {
       </Button>
     </li>
   );
+}
+
+/**
+ * How much a link was used: " · 下載 3 次，最後 昨天 08:58", or that nobody
+ * has yet; nothing for a link made before downloads were counted.
+ */
+export function shareUse({ downloads, lastDownloadAt }: Pick<ShareLink, 'downloads' | 'lastDownloadAt'>): string {
+  if (downloads === undefined) return '';
+  return lastDownloadAt && downloads > 0
+    ? m.share_link_downloads({ count: downloads, when: formatWhen(lastDownloadAt) })
+    : m.share_link_unused();
 }
