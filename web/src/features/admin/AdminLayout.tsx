@@ -23,7 +23,7 @@ export function AdminLayout() {
         </BackLink>
       )}
       {/* Every admin page is as wide as the next, so moving between them does not jump. */}
-      <main className="max-w-[960px] min-w-0 flex-1">
+      <main id="main" className="max-w-[960px] min-w-0 flex-1">
         {/* Data a page fetches as it draws hides only the page, never the side list. */}
         <Suspense>
           <Outlet />

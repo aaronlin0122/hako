@@ -25,7 +25,7 @@ export function HomePage({ user, show, onShow }: HomePageProps) {
 
   if (data.shelves.length === 0) {
     return (
-      <main className={`${page} items-start gap-3 pt-20 pb-24`}>
+      <main id="main" className={`${page} items-start gap-3 pt-20 pb-24`}>
         <h1 className="text-[28px] font-bold">{m.home_empty_title()}</h1>
         {user.role === 'admin' ? (
           <p className="max-w-[560px] leading-relaxed text-muted-foreground">
@@ -51,7 +51,7 @@ export function HomePage({ user, show, onShow }: HomePageProps) {
   // The newest season on a shelf of its own; the rest together, newest first.
   const [latest, ...older] = data.shelves;
   return (
-    <main className={`${page} gap-12 pt-5 pb-24 md:pt-8`}>
+    <main id="main" className={`${page} gap-12 pt-5 pb-24 md:pt-8`}>
       {first && <Hero item={first} />}
       {more.length > 0 && (
         <Row title={m.anime_continue()} className="gap-4">

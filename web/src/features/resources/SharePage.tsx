@@ -69,7 +69,7 @@ export function SharePage({ token }: { token: string }) {
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto flex max-w-[1100px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
+    <main id="main" className="mx-auto flex max-w-[1100px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
       <Logo />
       {children}
     </main>

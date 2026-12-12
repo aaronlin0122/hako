@@ -30,7 +30,7 @@ export function MinePage() {
   useTitle(m.mine_title());
   const { data } = $api.useSuspenseQuery('get', '/resources/mine');
   return (
-    <main className="mx-auto flex max-w-[880px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
+    <main id="main" className="mx-auto flex max-w-[880px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
       <BackLink to="/resources">{m.back_to_resources()}</BackLink>
       <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
       {data.quotaBytes > 0 && (

@@ -15,7 +15,7 @@ export function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <main className="relative isolate flex min-h-svh justify-center overflow-hidden px-5 pt-[10vh] pb-16">
+    <main id="main" className="relative isolate flex min-h-svh justify-center overflow-hidden px-5 pt-[10vh] pb-16">
       <div
         aria-hidden
         className="absolute -top-40 left-1/2 -z-10 size-[560px] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl"

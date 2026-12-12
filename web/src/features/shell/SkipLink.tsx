@@ -9,7 +9,7 @@ export function SkipLink() {
     <a
       href="#main"
       onClick={(e) => {
-        const main = document.querySelector('main');
+        const main = document.getElementById('main');
         if (!main) return;
         e.preventDefault();
         main.tabIndex = -1;

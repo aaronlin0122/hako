@@ -41,7 +41,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   }, [away, badQuery, retry]);
   if (badQuery) return null;
   return (
-    <main className="mx-auto flex max-w-[560px] flex-col items-start gap-3 px-6 pt-24 pb-24">
+    <main id="main" className="mx-auto flex max-w-[560px] flex-col items-start gap-3 px-6 pt-24 pb-24">
       <h1 className="text-[28px] font-bold">{missing ? m.not_found_title() : m.route_error_title()}</h1>
       <p className="text-muted-foreground">{errorMessage(error)}</p>
       {away && <p className="text-[13px] text-subtle-foreground">{m.route_error_waiting()}</p>}
@@ -58,7 +58,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
 /** An address no page answers. It shows outside the app's header, so it carries the logo. */
 export function NotFound() {
   return (
-    <main className="mx-auto flex max-w-[560px] flex-col items-start gap-3 px-6 pt-24 pb-24">
+    <main id="main" className="mx-auto flex max-w-[560px] flex-col items-start gap-3 px-6 pt-24 pb-24">
       <Logo className="mb-6" />
       <h1 className="text-[28px] font-bold">{m.not_found_title()}</h1>
       <p className="text-muted-foreground">{m.not_found_body()}</p>

@@ -13,7 +13,7 @@ export function NewResourcePage({ user }: { user: User }) {
   const create = $api.useMutation('post', '/resources');
   const admin = user.role === 'admin';
   return (
-    <main className="mx-auto flex max-w-[640px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
+    <main id="main" className="mx-auto flex max-w-[640px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
       <BackLink to="/resources">{m.back_to_resources()}</BackLink>
       <div className="flex flex-col gap-2">
         <h1 className="text-[28px] font-bold">{admin ? m.new_resource_admin() : m.new_resource_friend()}</h1>

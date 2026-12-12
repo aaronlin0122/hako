@@ -61,7 +61,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
   const { shown, more } = useBatches(`${category ?? ''}|${sort}|${deferredQ.trim()}`);
 
   return (
-    <main className="mx-auto flex max-w-[1320px] flex-col gap-5 px-5 pt-6 pb-24 sm:gap-7 md:px-10 md:pt-8">
+    <main id="main" className="mx-auto flex max-w-[1320px] flex-col gap-5 px-5 pt-6 pb-24 sm:gap-7 md:px-10 md:pt-8">
       {/* On a phone the search goes under the title and its buttons, the full width. */}
       <div className="flex flex-wrap items-end gap-x-3 gap-y-4 sm:gap-4">
         <h1 className="flex-1 text-[28px] font-bold tracking-tight">{m.resources_title()}</h1>

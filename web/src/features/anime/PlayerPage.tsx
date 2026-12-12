@@ -176,7 +176,10 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
     );
 
   return (
-    <main className="mx-auto grid max-w-[1320px] gap-6 pb-16 md:px-10 md:pt-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+    <main
+      id="main"
+      className="mx-auto grid max-w-[1320px] gap-6 pb-16 md:px-10 md:pt-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8"
+    >
       <div className="flex min-w-0 flex-col gap-5">
         {/* Edge to edge on a phone, a framed screen on anything wider. */}
         <div className="md:overflow-hidden md:rounded-xl md:shadow-lift">{stage}</div>
