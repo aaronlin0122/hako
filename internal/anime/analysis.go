@@ -31,29 +31,37 @@ type analyzePayload struct {
 
 // EnqueueAnalysis queues the background job that reads each episode's
 // file and makes its thumbnail and storyboard, unless one is already
-// waiting. workID 0 covers the whole library and replaces the failed
-// analysis jobs before it.
+// waiting. A job for one work is named after it. workID 0 covers the whole
+// library, which runs at every start: it replaces the failed analysis jobs
+// before it and the whole-library runs that finished, so the task list
+// keeps one of them rather than a line per start.
 func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
 	if s.tools() == nil {
 		return nil
 	}
-	if workID == 0 {
-		// A run over the whole library reports every unreadable file again,
-		// so the failures of earlier runs would only repeat it.
-		if _, err := s.db.ExecContext(ctx, `DELETE FROM jobs WHERE kind = ? AND status = ?`,
-			analyzeJobKind, jobs.Failed); err != nil {
+	if workID != 0 {
+		var title string
+		if err := s.db.QueryRowContext(ctx, `SELECT title FROM works WHERE id = ?`, workID).Scan(&title); err != nil {
 			return err
 		}
+		_, err := s.jobs.Enqueue(ctx, analyzeJobKind, title, analyzePayload{WorkID: workID})
+		return err
+	}
+	// A run over the whole library reports every unreadable file again,
+	// so the failures of earlier runs would only repeat it.
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM jobs WHERE kind = ? AND (status = ? OR (status = ? AND subject = ''))`,
+		analyzeJobKind, jobs.Failed, jobs.Done); err != nil {
+		return err
 	}
 	var pending bool
 	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status = ?)`,
 		analyzeJobKind, jobs.Queued).Scan(&pending); err != nil {
 		return err
 	}
-	if pending && workID == 0 {
+	if pending {
 		return nil
 	}
-	_, err := s.jobs.Enqueue(ctx, analyzeJobKind, "", analyzePayload{WorkID: workID})
+	_, err := s.jobs.Enqueue(ctx, analyzeJobKind, "", analyzePayload{})
 	return err
 }
 

@@ -36,7 +36,7 @@ func TestAnalysisSkipsBrokenFiles(t *testing.T) {
 		t.Fatalf("import: %+v", j)
 	}
 	// The import queued an analysis of its own work; let it fail first.
-	if j := f.runJobs(t, jobID+1); j.Kind != analyzeJobKind || j.Status != jobs.Failed {
+	if j := f.runJobs(t, jobID+1); j.Kind != analyzeJobKind || j.Status != jobs.Failed || j.Subject == "" {
 		t.Fatalf("work analysis: %+v", j)
 	}
 
@@ -96,5 +96,37 @@ func TestAnalysisSkipsBrokenFiles(t *testing.T) {
 	}
 	if _, err := f.svc.Playback(ctx, episode); !errors.Is(err, ErrUnreadable) {
 		t.Fatalf("playback of a broken file: %v", err)
+	}
+}
+
+// TestLibraryAnalysisKeepsOneRun checks that the analysis queued at each
+// start replaces the finished one before it, so the task list does not
+// grow by a line per start.
+func TestLibraryAnalysisKeepsOneRun(t *testing.T) {
+	tools, err := media.FindTools(t.Context())
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	f := newFixture(t)
+	f.svc.UseTools(tools, nil)
+	ctx := context.Background()
+	for range 3 {
+		if err := f.svc.EnqueueAnalysis(ctx, 0); err != nil {
+			t.Fatal(err)
+		}
+		var id int64
+		if err := f.db.QueryRow(`SELECT MAX(id) FROM jobs WHERE kind = ?`, analyzeJobKind).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if j := f.runJobs(t, id); j.Status != jobs.Done {
+			t.Fatalf("analysis: %+v", j)
+		}
+	}
+	var runs int
+	if err := f.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE kind = ?`, analyzeJobKind).Scan(&runs); err != nil {
+		t.Fatal(err)
+	}
+	if runs != 1 {
+		t.Fatalf("%d analysis runs kept, want 1", runs)
 	}
 }
