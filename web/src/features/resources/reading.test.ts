@@ -3,6 +3,7 @@ import {
   keepPicturePlace,
   keepReadingPlace,
   keepTextSize,
+  lastRead,
   picturePlace,
   readingPlace,
   readingResources,
@@ -45,6 +46,14 @@ describe('reading places', () => {
     expect(readingResources()).toEqual([{ id: 3, file: 9, through: 0.512 }]);
     localStorage.setItem('hako.reading', '[["/api/resources/4/files/1",5,1,7]]');
     expect(readingResources()).toEqual([{ id: 4, file: 1, through: undefined }]);
+  });
+
+  test('tells which of some files was left part way last', () => {
+    keepReadingPlace('/a', { char: 5, parts: 1 });
+    keepReadingPlace('/b', { char: 5, parts: 1 });
+    keepReadingPlace('/c', { char: 5, parts: 1 });
+    expect(lastRead(['/a', '/b'])).toBe('/b');
+    expect(lastRead(['/d'])).toBeUndefined();
   });
 
   test('forgets a file given no place', () => {

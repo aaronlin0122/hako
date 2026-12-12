@@ -299,6 +299,7 @@
   "resource_play_all": "全部播放",
   "resource_read": "閱讀",
   "resource_read_on": "繼續閱讀",
+  "resource_read_on_file": "繼續閱讀 {name}",
   "resource_read_through": "讀到 {percent}",
   "resource_image_previous": "上一張",
   "resource_image_next": "下一張",

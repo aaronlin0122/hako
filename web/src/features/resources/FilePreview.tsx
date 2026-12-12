@@ -5,7 +5,7 @@ import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { AudioBar, type Album } from './AudioBar';
 import { ImageViewer } from './ImageViewer';
-import { keepPicturePlace, picturePlace, readingPlace } from './reading';
+import { keepPicturePlace, lastRead, picturePlace, readingPlace } from './reading';
 import { TextViewer } from './TextViewer';
 
 /** Opens a resource's pictures, text and music in the page; render `viewers` once after the list. */
@@ -16,12 +16,15 @@ export function useFilePreview(
     keepPlace = true,
     album,
     reading,
+    isBook = false,
   }: {
     // Off where pictures are only checked, as in review: no place is kept.
     keepPlace?: boolean;
     album?: Album | undefined;
     /** The text, by id, the page opens reading. */
     reading?: number | undefined;
+    /** Whether the texts are the resource itself, a book: one left part way is offered to go on with. */
+    isBook?: boolean | undefined;
   } = {},
 ) {
   const images = files.filter((f) => f.preview === 'image');
@@ -30,6 +33,10 @@ export function useFilePreview(
   // One text that is the resource itself, as a novel, not a readme beside a program.
   const only = texts.length === 1 ? texts[0] : undefined;
   const novel = only && files.every((f) => f.size <= only.size) ? only : undefined;
+  // The text of a book left part way last, as a volume of several.
+  const lastURL = isBook ? lastRead(texts.map(href)) : undefined;
+  const resume = texts.find((f) => href(f) === lastURL);
+  const toRead = resume ?? novel;
   const [image, setImage] = useState<number>();
   const [text, setText] = useState<ResourceFile | undefined>(() => texts.find((f) => f.id === reading));
   const [track, setTrack] = useState<number>();
@@ -92,8 +99,12 @@ export function useFilePreview(
     playing: track,
     pictures: { place, left: kept, read: () => show(book[Math.max(place, 0)]) },
     playAll: () => play(tracks[0]),
-    // Whether reading the novel was left part way.
-    novel: novel && { left: readingPlace(href(novel)) !== undefined, read: () => setText(novel) },
+    // The text to read, and whether it was left part way; named where there are several.
+    novel: toRead && {
+      left: readingPlace(href(toRead)) !== undefined,
+      name: texts.length > 1 ? toRead.name : undefined,
+      read: () => setText(toRead),
+    },
   };
 }
 

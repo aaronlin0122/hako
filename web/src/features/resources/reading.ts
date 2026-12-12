@@ -33,6 +33,11 @@ export function readingPlace(file: string): ReadingPlace | undefined {
   return p && { char: p[1], parts: p[2], through: fraction(p[3]) };
 }
 
+/** Which of files was left part way last, if any. */
+export function lastRead(files: string[]): string | undefined {
+  return places().findLast(([f]) => files.includes(f))?.[0];
+}
+
 /** Keeps where reading of file stopped; none, at its start or end, forgets it. */
 export function keepReadingPlace(file: string, place: ReadingPlace | undefined) {
   const rest = places().filter(([f]) => f !== file);

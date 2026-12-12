@@ -38,7 +38,14 @@ type FileListProps = {
   album?: Album;
   /** The text, by id, the page opens reading. */
   reading?: number | undefined;
+  /** Whether the resource is a book, its texts what it is. */
+  isBook?: boolean;
 };
+
+/** A text's name in a button: 「卷2/第7話.txt」 reads 「第7話」. */
+function bookName(name: string): string {
+  return name.slice(name.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+}
 
 /** Past this many files the list can be filtered. */
 const filterFrom = 12;
@@ -50,9 +57,9 @@ const gridFrom = 4;
 const albumFrom = 2;
 
 /** Each file with its own download, which browsers can resume. */
-export function FileList({ files, href, actions, album, reading }: FileListProps) {
+export function FileList({ files, href, actions, album, reading, isBook }: FileListProps) {
   const [filter, setFilter] = useState('');
-  const preview = useFilePreview(files, href, { album, reading });
+  const preview = useFilePreview(files, href, { album, reading, isBook });
   const pictures = files.filter((f) => f.preview === 'image').length;
   const canGrid = pictures >= gridFrom;
   const tracks = files.filter((f) => f.preview === 'audio').length;
@@ -76,7 +83,11 @@ export function FileList({ files, href, actions, album, reading }: FileListProps
         {preview.novel && (
           <Button variant="outline" size="sm" onClick={preview.novel.read}>
             <BookOpenText aria-hidden />
-            {preview.novel.left ? m.resource_read_on() : m.resource_read()}
+            {!preview.novel.left
+              ? m.resource_read()
+              : preview.novel.name
+                ? m.resource_read_on_file({ name: bookName(preview.novel.name) })
+                : m.resource_read_on()}
           </Button>
         )}
         {tracks >= albumFrom && preview.playing === undefined && (
