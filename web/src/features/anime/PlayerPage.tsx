@@ -139,6 +139,7 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
         playback={playback.data}
         startAt={resumeAt}
         onNext={next && (() => goTo(next.id))}
+        nextLabel={next && [formatEpisode(next.number), next.title].filter(Boolean).join(m.common_title_separator())}
         onPrevious={previous && (() => goTo(previous.id))}
         onProgress={onProgress}
         onPause={() => {
@@ -147,21 +148,16 @@ export function PlayerPage({ workId, episodeId, fromStart }: PlayerPageProps) {
         }}
         onEnded={() => {
           save();
-          if (next) goTo(next.id);
         }}
-        finale={
-          <>
-            <p className="text-lg font-semibold">{m.player_finished({ title: work.title })}</p>
-            {playable.length < work.total && <p className="text-[14px] opacity-80">{m.player_finished_more()}</p>}
-            <Link
-              to="/works/$workId"
-              params={{ workId }}
-              className={cn(buttonVariants(), 'bg-player-accent text-player-bg hover:bg-player-accent/90')}
-            >
+        finale={{
+          title: m.player_finished({ title: work.title }),
+          note: playable.length < work.total ? m.player_finished_more() : undefined,
+          action: (className) => (
+            <Link to="/works/$workId" params={{ workId }} className={cn(buttonVariants(), className)}>
               {m.player_back_to_work()}
             </Link>
-          </>
-        }
+          ),
+        }}
       />
     );
 

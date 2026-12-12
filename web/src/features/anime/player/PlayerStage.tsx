@@ -46,6 +46,7 @@ import { SubtitleLayer } from './SubtitleLayer';
 import { m } from '@/paraglide/messages';
 import { audioLabel, subtitleLabel } from './tracks';
 import { SeekBar } from './SeekBar';
+import { EndCard, endCardPrimary, endCardSecondary } from './EndCard';
 import { within, type Span } from './span';
 
 type PlayerStageProps = {
@@ -55,13 +56,18 @@ type PlayerStageProps = {
   startAt: number;
   /** Goes to the next episode; absent on the last one. */
   onNext?: () => void;
+  /** What the next episode is, shown while counting down to it. */
+  nextLabel?: string;
   /** Goes to the previous episode; absent on the first one. */
   onPrevious?: () => void;
   onProgress: (video: HTMLVideoElement) => void;
   onPause: () => void;
   onEnded: () => void;
-  /** Shown over the picture when the last episode ends, beside a button to watch it again. */
-  finale?: ReactNode;
+  /**
+   * Shown over the picture when the last episode ends: what to say, and a
+   * way on drawn with the class given, beside a button to watch it again.
+   */
+  finale?: { title: string; note?: string; action: (className: string) => ReactNode };
 };
 
 // Most TV anime open with a 90-second song; 85 seconds lands just after it
@@ -71,6 +77,8 @@ const SKIP_OPENING = 85;
 // Openings start within the first few minutes, after a cold open at most;
 // past this the unmarked skip is not offered.
 const OPENING_WINDOW = 5 * 60;
+// Long enough to read what comes next and stop it, short enough not to wait.
+const UP_NEXT_SECONDS = 5;
 
 /** Jumps past the opening while it plays, otherwise forward by SKIP_OPENING. */
 function skipOpening(video: HTMLVideoElement | null, opening: Span | undefined) {
@@ -106,6 +114,7 @@ export function PlayerStage({
   playback,
   startAt,
   onNext,
+  nextLabel,
   onPrevious,
   onProgress,
   onPause,
@@ -121,6 +130,8 @@ export function PlayerStage({
   const seekTo = useRef(startAt);
   const [error, setError] = useState<string>();
   const [over, setOver] = useState(false);
+  // Seconds left before the next episode starts by itself, once this one ends.
+  const [countdown, setCountdown] = useState<number>();
   const opening = playback.opening;
   const ending = playback.ending;
   const [inOpening, setInOpening] = useState(false);
@@ -183,6 +194,21 @@ export function PlayerStage({
     return () => document.removeEventListener('keydown', onKey);
   }, [opening, onNext, onPrevious]);
 
+  // The page hands a new onNext at each render; the countdown must not restart with it.
+  const goNext = useRef(onNext);
+  useEffect(() => {
+    goNext.current = onNext;
+  });
+  useEffect(() => {
+    if (countdown === undefined) return;
+    if (countdown === 0) {
+      goNext.current?.();
+      return;
+    }
+    const timer = window.setTimeout(() => setCountdown(countdown - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [countdown]);
+
   const base = `/api/anime/episodes/${episodeId}`;
   const source = useMemo(
     () => ({
@@ -217,10 +243,14 @@ export function PlayerStage({
     onRateChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
     onEnded: (e: SyntheticEvent<HTMLVideoElement>) => {
       onProgress(e.currentTarget);
-      setOver(!onNext);
+      if (onNext) setCountdown(UP_NEXT_SECONDS);
+      else setOver(true);
       onEnded();
     },
-    onPlay: () => setOver(false),
+    onPlay: () => {
+      setOver(false);
+      setCountdown(undefined);
+    },
     onError: () => setError(m.player_unreadable()),
   };
   const storyboard = playback.storyboard && (
@@ -267,9 +297,23 @@ export function PlayerStage({
               {m.player_next()} ›
             </Button>
           )}
+          {countdown !== undefined && onNext && (
+            <EndCard
+              eyebrow={m.player_up_next()}
+              title={nextLabel}
+              note={<span aria-live="polite">{m.player_up_next_in({ seconds: countdown })}</span>}
+            >
+              <Button onClick={onNext} className={endCardPrimary}>
+                {m.player_play_now()}
+              </Button>
+              <Button variant="outline" onClick={() => setCountdown(undefined)} className={endCardSecondary}>
+                {m.common_cancel()}
+              </Button>
+            </EndCard>
+          )}
           {over && finale && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-scrim/80 p-8 text-center text-player-fg">
-              {finale}
+            <EndCard title={finale.title} note={finale.note}>
+              {finale.action(endCardPrimary)}
               <Button
                 variant="outline"
                 onClick={() => {
@@ -277,12 +321,12 @@ export function PlayerStage({
                   videoRef.current.currentTime = 0;
                   void videoRef.current.play();
                 }}
-                className="border-on-scrim/30 bg-transparent text-player-fg hover:bg-on-scrim/10 hover:text-player-fg"
+                className={endCardSecondary}
               >
                 <RotateCcw size={16} />
                 {m.player_replay()}
               </Button>
-            </div>
+            </EndCard>
           )}
           {error && (
             <div className="absolute inset-0 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">
