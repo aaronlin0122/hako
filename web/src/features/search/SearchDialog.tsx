@@ -9,10 +9,7 @@ import { Poster } from '@/features/anime/Poster';
 import { categoryLabel } from '@/features/resources/categories';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
-
-type Hit =
-  | { kind: 'work'; id: number; title: string; sub: string; poster: { hasPoster: boolean; version: number } }
-  | { kind: 'resource'; id: number; title: string; sub: string };
+import { recentHits, rememberHit, type Hit } from './recent';
 
 /** True while focus is in a place that takes typing, where "/" must stay a character. */
 function typing(e: KeyboardEvent): boolean {
@@ -40,8 +37,11 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
   const deferred = useDeferredValue(q.trim());
   const navigate = useNavigate();
 
+  const [recent, setRecent] = useState<Hit[]>([]);
   useEffect(() => {
-    if (open) setQ('');
+    if (!open) return;
+    setQ('');
+    setRecent(recentHits());
   }, [open]);
 
   const result = useQuery({
@@ -50,25 +50,28 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
     placeholderData: keepPreviousData,
   });
   const hits: Hit[] =
-    deferred === '' || !result.data
-      ? []
-      : [
-          ...result.data.works.map((w) => ({
-            kind: 'work' as const,
-            id: w.id,
-            title: w.title,
-            sub: m.search_work_episodes({ count: w.available }),
-            poster: { hasPoster: w.hasPoster, version: w.imageVersion },
-          })),
-          ...result.data.resources.map((r) => ({
-            kind: 'resource' as const,
-            id: r.id,
-            title: r.title,
-            sub: `${categoryLabel(r.category)} · ${formatBytes(r.sizeBytes)}`,
-          })),
-        ];
+    deferred === ''
+      ? recent
+      : !result.data
+        ? []
+        : [
+            ...result.data.works.map((w) => ({
+              kind: 'work' as const,
+              id: w.id,
+              title: w.title,
+              sub: m.search_work_episodes({ count: w.available }),
+              poster: { hasPoster: w.hasPoster, version: w.imageVersion },
+            })),
+            ...result.data.resources.map((r) => ({
+              kind: 'resource' as const,
+              id: r.id,
+              title: r.title,
+              sub: `${categoryLabel(r.category)} · ${formatBytes(r.sizeBytes)}`,
+            })),
+          ];
 
   const go = async (h: Hit) => {
+    rememberHit(h);
     onClose();
     if (h.kind === 'work') await navigate({ to: '/works/$workId', params: { workId: h.id } });
     else await navigate({ to: '/resources/$id', params: { id: h.id } });
@@ -105,7 +108,11 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
           </div>
           <div className="max-h-[60vh] overflow-y-auto p-2">
             {deferred === '' ? (
-              <p className="px-3 py-6 text-center text-subtle-foreground">{m.search_hint()}</p>
+              recent.length > 0 ? (
+                <p className="px-3 pt-1 pb-1.5 text-[12px] font-medium text-subtle-foreground">{m.search_recent()}</p>
+              ) : (
+                <p className="px-3 py-6 text-center text-subtle-foreground">{m.search_hint()}</p>
+              )
             ) : result.isError ? (
               <p role="alert" className="px-3 py-6 text-center text-destructive">
                 {m.search_failed()}

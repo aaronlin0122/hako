@@ -922,6 +922,7 @@
   "search_title": "搜尋",
   "search_placeholder": "搜尋動漫或資源的名稱",
   "search_hint": "輸入名稱，動漫和資源一起找。",
+  "search_recent": "最近開過",
   "search_none": "找不到「{query}」。",
   "search_failed": "現在搜尋不了，請稍後再試。",
   "search_work_episodes": "動漫 · {count} 集可看",

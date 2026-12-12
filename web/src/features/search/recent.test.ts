@@ -1,0 +1,40 @@
+import { beforeEach, describe, expect, test } from 'vite-plus/test';
+import { recentHits, rememberHit, type Hit } from './recent';
+
+const work = (id: number): Hit => ({
+  kind: 'work',
+  id,
+  title: `w${id}`,
+  sub: '',
+  poster: { hasPoster: false, version: 0 },
+});
+
+describe('recent search results', () => {
+  let store: Map<string, string>;
+  beforeEach(() => {
+    store = new Map();
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    } as Storage;
+  });
+
+  test('keeps the last five opened, newest first, each once', () => {
+    for (const id of [1, 2, 3, 4, 5, 6]) rememberHit(work(id));
+    rememberHit(work(4));
+    expect(recentHits().map((h) => h.id)).toEqual([4, 6, 5, 3, 2]);
+  });
+
+  test('tells a work from a resource with the same id', () => {
+    rememberHit(work(1));
+    rememberHit({ kind: 'resource', id: 1, title: 'r1', sub: '' });
+    expect(recentHits()).toHaveLength(2);
+  });
+
+  test('ignores what it cannot read', () => {
+    store.set('hako.search.recent', '{nope');
+    expect(recentHits()).toEqual([]);
+    store.set('hako.search.recent', JSON.stringify([{ kind: 'work', id: 'x' }, work(2)]));
+    expect(recentHits().map((h) => h.id)).toEqual([2]);
+  });
+});
