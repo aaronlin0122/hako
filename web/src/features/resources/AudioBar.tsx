@@ -1,10 +1,11 @@
 import { Download, SkipBack, SkipForward, X } from 'lucide-react';
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
+import { keepListeningPlace } from './listening';
 
 /** The <audio> whose track the lock screen shows, if any. */
 let sessionOwner: HTMLAudioElement | null = null;
@@ -32,6 +33,8 @@ type AudioBarProps = {
   href: (f: ResourceFile) => string;
   /** What the lock screen names the music after, and its picture. */
   album?: Album | undefined;
+  /** Whether to keep where a long track was left. */
+  keepPlace: boolean;
 };
 
 export type Album = { title: string; cover?: string | undefined };
@@ -41,11 +44,20 @@ export type Album = { title: string; cover?: string | undefined };
  * view while the list scrolls; above the tab bar on a phone, whose lock
  * screen shows the track and skips with its own buttons.
  */
-export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, href, album }: AudioBarProps) {
+export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, href, album, keepPlace }: AudioBarProps) {
   const index = tracks.findIndex((f) => f.id === playing);
   const track = index < 0 ? undefined : tracks[index];
   const previous = index > 0 ? tracks[index - 1] : undefined;
   const next = index >= 0 ? tracks[index + 1] : undefined;
+
+  // Where a long track is, kept every few seconds and when it stops.
+  const saved = useRef(0);
+  const keep = (audio: HTMLAudioElement, every: number) => {
+    if (!keepPlace || !track || !Number.isFinite(audio.duration)) return;
+    if (Math.abs(audio.currentTime - saved.current) < every) return;
+    saved.current = audio.currentTime;
+    keepListeningPlace(href(track), audio.currentTime, audio.duration);
+  };
 
   // The track playing was taken out of the resource.
   useEffect(() => {
@@ -111,7 +123,12 @@ export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, hr
         <audio
           ref={audioRef}
           controls
-          onEnded={() => onPlay(next)}
+          onTimeUpdate={(e) => keep(e.currentTarget, 5)}
+          onPause={(e) => keep(e.currentTarget, 0)}
+          onEnded={(e) => {
+            keep(e.currentTarget, 0);
+            onPlay(next);
+          }}
           // One album at a time where a page lists several (the review page).
           onPlay={(e) => {
             for (const other of document.querySelectorAll('audio')) if (other !== e.currentTarget) other.pause();

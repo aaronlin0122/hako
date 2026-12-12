@@ -4,6 +4,7 @@ import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { AudioBar, type Album } from './AudioBar';
+import { listeningPlace } from './listening';
 import { ImageViewer } from './ImageViewer';
 import { keepPicturePlace, lastRead, picturePlace, readingPlace } from './reading';
 import { TextViewer } from './TextViewer';
@@ -59,7 +60,19 @@ export function useFilePreview(
       audio.load();
       return;
     }
-    audio.src = `${hrefRef.current(f)}?view=page`;
+    const url = hrefRef.current(f);
+    audio.src = `${url}?view=page`;
+    // A long track left part way carries on there, once its length is known.
+    const at = listeningPlace(url);
+    if (at !== undefined) {
+      audio.addEventListener(
+        'loadedmetadata',
+        () => {
+          if (audio.currentSrc.endsWith(`${url}?view=page`)) audio.currentTime = at;
+        },
+        { once: true },
+      );
+    }
     // Refused (no tap behind it): the controls are there to press play.
     audio.play().catch(() => {});
   }, []);
@@ -84,6 +97,7 @@ export function useFilePreview(
         onFail={() => setFailed(true)}
         href={href}
         album={album}
+        keepPlace={keepPlace}
       />
       <ImageViewer images={images} shown={image} onShow={show} href={href} />
       <TextViewer file={text} onClose={() => setText(undefined)} href={href} keepPlace={keepPlace} />
