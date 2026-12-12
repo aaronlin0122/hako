@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# Actions minutes are metered: a newer push to the same branch makes an
+# older run moot, so that run stops. Release follows the newest green run,
+# which carries the newest VERSION.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # Lint runs once per GOOS so the Windows-only code is checked too.
   lint:
