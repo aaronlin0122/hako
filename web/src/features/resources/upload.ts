@@ -4,6 +4,28 @@ import { m } from '@/paraglide/messages';
 /** A file to send and the path it gets inside the resource. */
 export type Picked = { file: File; name: string };
 
+type Sized = { name: string; size: number };
+
+/**
+ * What to say about the upload quota, given the files still to go: that
+ * they need more than the room left (and how much that is), that there is
+ * no room at all, or nothing. Each file counts whole, as the server holds
+ * room for it; one that replaces a file of the same name counts only what
+ * it adds. A quota of 0 is none.
+ */
+export function quotaNote(
+  quota: { quotaBytes: number; usedBytes: number } | undefined,
+  pending: readonly Sized[],
+  existing: readonly Sized[],
+): { room: number } | 'full' | undefined {
+  if (!quota || quota.quotaBytes <= 0) return undefined;
+  const room = quota.quotaBytes - quota.usedBytes;
+  const replaced = new Map(existing.map((f) => [f.name.toLowerCase(), f.size]));
+  const wanted = pending.reduce((n, f) => n + f.size - (replaced.get(f.name.toLowerCase()) ?? 0), 0);
+  if (room <= 0) return pending.length === 0 || wanted > 0 ? 'full' : undefined;
+  return wanted > room ? { room } : undefined;
+}
+
 /** Picked files, with their folder too when a folder was picked. */
 export function picked(files: FileList): Picked[] {
   return Array.from(files)

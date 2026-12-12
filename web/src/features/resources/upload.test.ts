@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test';
-import { dropped, hidden } from './upload';
+import { dropped, hidden, quotaNote } from './upload';
 
 describe('hidden', () => {
   test('finds hidden files and folders anywhere in a path', () => {
@@ -72,5 +72,46 @@ describe('dropped', () => {
     ]);
     const names = (await dropped(drop(album))).map((p) => p.name);
     expect(names).toEqual(['album/ok.txt']);
+  });
+});
+
+describe('quotaNote', () => {
+  const quota = { quotaBytes: 100, usedBytes: 60 };
+  test('no quota, or one of 0, says nothing', () => {
+    expect(quotaNote(undefined, [{ name: 'a', size: 1000 }], [])).toBeUndefined();
+    expect(quotaNote({ quotaBytes: 0, usedBytes: 500 }, [{ name: 'a', size: 1000 }], [])).toBeUndefined();
+  });
+  test('files that fit say nothing', () => {
+    expect(
+      quotaNote(
+        quota,
+        [
+          { name: 'a', size: 25 },
+          { name: 'b', size: 15 },
+        ],
+        [],
+      ),
+    ).toBeUndefined();
+  });
+  test('files that do not fit say the room left', () => {
+    expect(
+      quotaNote(
+        quota,
+        [
+          { name: 'a', size: 25 },
+          { name: 'b', size: 16 },
+        ],
+        [],
+      ),
+    ).toEqual({ room: 40 });
+  });
+  test('a file replacing one of the same name counts what it adds', () => {
+    expect(quotaNote(quota, [{ name: 'A.iso', size: 70 }], [{ name: 'a.iso', size: 30 }])).toBeUndefined();
+  });
+  test('no room left says so, unless the files to go add nothing', () => {
+    const fullQuota = { quotaBytes: 100, usedBytes: 100 };
+    expect(quotaNote(fullQuota, [], [])).toBe('full');
+    expect(quotaNote(fullQuota, [{ name: 'a', size: 1 }], [])).toBe('full');
+    expect(quotaNote(fullQuota, [{ name: 'a', size: 10 }], [{ name: 'a', size: 10 }])).toBeUndefined();
   });
 });

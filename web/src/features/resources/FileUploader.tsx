@@ -16,7 +16,7 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { cn } from 'cn';
 import { formatBytes } from '@/lib/format';
-import { dropped, picked, uploadFile, type Picked } from './upload';
+import { dropped, picked, quotaNote, uploadFile, type Picked } from './upload';
 import { m } from '@/paraglide/messages';
 
 type Item = Picked & { key: number; sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
@@ -100,13 +100,11 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
   };
 
   const pending = items.filter((it) => it.state === 'waiting' || it.state === 'sending');
-  // The room left, when the files still to go need more than that. Each one
-  // whole, as the server holds room for it; one that replaces a file of the
-  // same name needs only what it adds.
-  const room = mine && mine.quotaBytes > 0 ? mine.quotaBytes - mine.usedBytes : Infinity;
-  const replaced = new Map(existing.map((f) => [f.name.toLowerCase(), f.size]));
-  const wanted = pending.reduce((n, it) => n + it.file.size - (replaced.get(it.name.toLowerCase()) ?? 0), 0);
-  const overQuota = room > 0 && wanted > room ? formatBytes(room) : undefined;
+  const quota = quotaNote(
+    mine,
+    pending.map((it) => ({ name: it.name, size: it.file.size })),
+    existing,
+  );
   const sending = pending.length > 0;
   useEffect(() => onBusy(sending), [sending, onBusy]);
   useEffect(() => () => onBusy(false), [onBusy]); // gone, so no longer sending
@@ -173,9 +171,9 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
           }}
         />
         <span className="text-[13px] text-subtle-foreground">{m.upload_resume_hint()}</span>
-        {(overQuota || (room <= 0 && (pending.length === 0 || wanted > 0))) && (
+        {quota && (
           <span role="status" className="text-[13px] text-foreground">
-            {overQuota ? m.upload_over_quota({ size: overQuota }) : m.upload_quota_full()}
+            {quota === 'full' ? m.upload_quota_full() : m.upload_over_quota({ size: formatBytes(quota.room) })}
           </span>
         )}
         {skipped > 0 && (
