@@ -52,6 +52,21 @@ func TestMirror(t *testing.T) {
 		t.Fatalf("status = %+v", st)
 	}
 
+	// With the library's drive not plugged in, the copies stay.
+	away := lib + ".away"
+	if err := os.Rename(lib, away); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Mirror(ctx); !errors.Is(err, ErrLibraryMissing) {
+		t.Fatalf("mirror without the library: %v", err)
+	}
+	if read("軟體/7-Zip/7z.exe") != "seven" || f.svc.Status(ctx).Resources.Error != ErrLibraryMissing {
+		t.Fatal("the mirror changed without the library")
+	}
+	if err := os.Rename(away, lib); err != nil {
+		t.Fatal(err)
+	}
+
 	// A changed file is copied again, a removed one set aside, and an
 	// unchanged one left alone.
 	unchanged := filepath.Join(mirrored, "軟體", "7-Zip", "7z.exe")

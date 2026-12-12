@@ -39,6 +39,9 @@ var (
 	ErrMirrorNoSpace = apperr.New(apperr.Conflict, "backup_resources_no_space")
 	ErrMirrorFailed  = apperr.New(apperr.Internal, "backup_resources_failed")
 	ErrNoLibrary     = apperr.New(apperr.Conflict, "backup_resources_no_library")
+	// ErrLibraryMissing: the library folder is not there (a drive not
+	// plugged in). Mirroring then would set every copy aside as removed.
+	ErrLibraryMissing = apperr.New(apperr.Conflict, "backup_resources_library_missing")
 )
 
 // MirrorStatus is how the resource mirror stands.
@@ -133,6 +136,9 @@ func (s *Service) mirrorClaimed(ctx context.Context) (err error) {
 	root := s.library(ctx)
 	if root == "" {
 		return ErrNoLibrary
+	}
+	if fi, err := os.Stat(root); err != nil || !fi.IsDir() {
+		return ErrLibraryMissing
 	}
 	now := s.opts.Now()
 	copied, bytes, removed, err := mirror(filepath.Join(root, library.FilesDir), filepath.Join(dir, ResourcesDir),

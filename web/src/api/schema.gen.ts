@@ -2047,6 +2047,7 @@ export interface components {
       freeBytes?: number;
       /** @enum {string} */
       kind:
+        | 'library_missing'
         | 'reviews_waiting'
         | 'jobs_failed'
         | 'library_low_space'
@@ -2059,6 +2060,7 @@ export interface components {
         | 'update_token_needed'
         | 'update_token_expiring'
         | 'ffmpeg_failed';
+      path?: string;
       version?: string;
     };
     AttentionOutputBody: {
@@ -2347,6 +2349,7 @@ export interface components {
         | 'backup_no_dir'
         | 'backup_no_such_copy'
         | 'backup_resources_failed'
+        | 'backup_resources_library_missing'
         | 'backup_resources_no_library'
         | 'backup_resources_no_space'
         | 'backup_restore_failed'
@@ -2599,6 +2602,8 @@ export interface components {
        * @description Free space on the root's volume; 0 if unknown
        */
       freeBytes: number;
+      /** @description The root is not a folder there: a drive not plugged in, or the folder moved */
+      missing: boolean;
       root: string;
     };
     ListResourcesOutputBody: {
@@ -2828,6 +2833,7 @@ export interface components {
         | 'backup_no_dir'
         | 'backup_no_such_copy'
         | 'backup_resources_failed'
+        | 'backup_resources_library_missing'
         | 'backup_resources_no_library'
         | 'backup_resources_no_space'
         | 'backup_restore_failed'

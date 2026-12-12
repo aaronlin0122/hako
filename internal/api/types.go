@@ -75,8 +75,12 @@ type Library struct {
 	AnimeDir   string `json:"animeDir"`
 	FilesDir   string `json:"filesDir"`
 	FreeBytes  uint64 `json:"freeBytes" doc:"Free space on the root's volume; 0 if unknown"`
+	Missing    bool   `json:"missing" doc:"The root is not a folder there: a drive not plugged in, or the folder moved"`
 }
 
 func toLibrary(s library.Status) Library {
-	return Library{Configured: s.Configured, Root: s.Root, AnimeDir: s.AnimeDir, FilesDir: s.FilesDir, FreeBytes: s.FreeBytes}
+	return Library{
+		Configured: s.Configured, Root: s.Root, AnimeDir: s.AnimeDir, FilesDir: s.FilesDir,
+		FreeBytes: s.FreeBytes, Missing: s.Missing,
+	}
 }

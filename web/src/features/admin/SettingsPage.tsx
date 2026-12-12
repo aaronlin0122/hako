@@ -173,7 +173,13 @@ function LibrarySection() {
           mono
           value={root}
           onValueChange={setRoot}
-          error={save.isError ? errorMessage(save.error) : undefined}
+          error={
+            save.isError
+              ? errorMessage(save.error)
+              : library.missing && !changed
+                ? m.settings_root_missing()
+                : undefined
+          }
           hint={library.freeBytes > 0 ? m.settings_free({ size: formatBytes(library.freeBytes) }) : undefined}
         />
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-muted-foreground md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">

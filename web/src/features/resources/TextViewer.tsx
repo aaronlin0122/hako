@@ -38,6 +38,8 @@ export function TextViewer({ file: open, onClose, href }: TextViewerProps) {
     queryKey: ['file-text-sample', url, file?.addedAt],
     enabled: url !== undefined,
     staleTime: Infinity,
+    // A file that is gone stays gone: say so at once.
+    retry: false,
     queryFn: async ({ signal }) => {
       const res = await fetch(`${url!}?view=page`, { headers: { Range: `bytes=0-${SAMPLE_BYTES - 1}` }, signal });
       if (!res.ok) throw new Error(res.statusText);

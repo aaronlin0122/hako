@@ -12,9 +12,11 @@ import (
 
 // Attention is something only the admin can deal with.
 type Attention struct {
-	Kind string `json:"kind" enum:"reviews_waiting,jobs_failed,library_low_space,backup_off,backup_failed,backup_overdue,backup_low_space,backup_resources_failed,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
+	Kind string `json:"kind" enum:"library_missing,reviews_waiting,jobs_failed,library_low_space,backup_off,backup_failed,backup_overdue,backup_low_space,backup_resources_failed,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
 	// Count is the number of uploads to review, or of failed jobs.
 	Count int `json:"count,omitempty"`
+	// Path is the library folder that is not there, for library_missing.
+	Path string `json:"path,omitempty"`
 	// FreeBytes is what is left on the library's disk, for library_low_space.
 	FreeBytes uint64 `json:"freeBytes,omitempty"`
 	// Version is the new version, for update_available.
@@ -41,6 +43,13 @@ const libraryLowSpace = 20 << 30
 
 func (s *server) attention(ctx context.Context) ([]Attention, error) {
 	items := []Attention{}
+	lib, err := s.deps.Library.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if lib.Configured && lib.Missing {
+		items = append(items, Attention{Kind: "library_missing", Path: lib.Root})
+	}
 	waiting, err := s.deps.Resources.CountPending(ctx)
 	if err != nil {
 		return nil, err
@@ -56,10 +65,6 @@ func (s *server) attention(ctx context.Context) ([]Attention, error) {
 		items = append(items, Attention{Kind: "jobs_failed", Count: failed})
 	}
 
-	lib, err := s.deps.Library.Status(ctx)
-	if err != nil {
-		return nil, err
-	}
 	if lib.Configured && lib.FreeBytes > 0 && lib.FreeBytes < libraryLowSpace {
 		items = append(items, Attention{Kind: "library_low_space", FreeBytes: lib.FreeBytes})
 	}

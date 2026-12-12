@@ -8,6 +8,8 @@ import { m } from '@/paraglide/messages';
 
 function attentionText(a: Attention): ReactNode {
   switch (a.kind) {
+    case 'library_missing':
+      return m.attention_library_missing({ path: a.path ?? '' });
     case 'reviews_waiting':
       return m.attention_reviews_waiting({ count: a.count ?? 0 });
     case 'jobs_failed':
@@ -51,6 +53,7 @@ function AttentionAction({ item }: { item: Attention }) {
           {m.attention_open_tasks()}
         </Link>
       );
+    case 'library_missing':
     case 'library_low_space':
       return (
         <Link to="/admin/settings" hash="library" className={cls}>

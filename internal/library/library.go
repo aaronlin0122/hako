@@ -43,6 +43,9 @@ type Status struct {
 	FilesDir   string
 	// FreeBytes is the space left on the root's volume; 0 if unknown.
 	FreeBytes uint64
+	// Missing says the root is not a folder there: a drive not plugged in,
+	// or the folder moved.
+	Missing bool
 }
 
 // Service reads and changes the library root.
@@ -67,7 +70,9 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		AnimeDir:   filepath.Join(root, AnimeDir),
 		FilesDir:   filepath.Join(root, FilesDir),
 	}
-	if free, err := disk.Free(root); err == nil {
+	if fi, err := os.Stat(root); err != nil || !fi.IsDir() {
+		st.Missing = true
+	} else if free, err := disk.Free(root); err == nil {
 		st.FreeBytes = free
 	}
 	return st, nil
