@@ -26,10 +26,17 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
   const at = (step: number) => (index < 0 ? undefined : images[(index + step + images.length) % images.length]);
   const go = (step: number) => {
     const to = at(step);
+    setZoom(undefined);
     if (to) onShow(to.id);
   };
-  // A swipe across the picture turns the page on a phone; a double tap zooms.
-  const touch = useRef<{ x: number; y: number; at: number }>(undefined);
+  const close = () => {
+    setZoom(undefined);
+    onShow(undefined);
+  };
+  // A swipe across the picture turns the page on a phone; a double tap
+  // zooms. A second finger (a pinch) is neither.
+  const touch = useRef<{ id: number; x: number; y: number; at: number }>(undefined);
+  const fingers = useRef(new Set<number>());
   const lastTap = useRef<{ x: number; y: number; at: number }>(undefined);
   const lastPointer = useRef<string>(undefined);
 
@@ -40,7 +47,18 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
   // The id of a picture shown smaller than it is, which zooming makes larger.
   const [shrunk, setShrunk] = useState<number>();
   const box = useRef<HTMLDivElement>(null);
-  const toggleZoom = (x = 0.5, y = 0.5) => setZoom(zoomed || !image ? undefined : { id: image.id, x, y });
+  const toggleZoom = (x = 0.5, y = 0.5) => {
+    if (zoomed) setZoom(undefined);
+    else if (image && shrunk === image.id) setZoom({ id: image.id, x, y });
+  };
+  /** Where a point falls on the picture, as fractions of it. */
+  const onPicture = (clientX: number, clientY: number): [number, number] => {
+    const img = box.current?.querySelector('img');
+    if (!img) return [0.5, 0.5];
+    const r = img.getBoundingClientRect();
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    return [clamp((clientX - r.left) / r.width), clamp((clientY - r.top) / r.height)];
+  };
   useLayoutEffect(() => {
     const el = box.current;
     const img = el?.querySelector('img');
@@ -59,12 +77,15 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
   }, [next]);
 
   return (
-    <Dialog open={current !== undefined} onOpenChange={(open) => !open && onShow(undefined)}>
+    <Dialog open={current !== undefined} onOpenChange={(open) => !open && close()}>
       <DialogContent
         className="gap-3 p-3 sm:max-w-[min(1200px,calc(100%-2rem))] sm:p-4"
         onKeyDown={(e) => {
-          if (e.key === 'ArrowLeft') go(-1);
-          else if (e.key === 'ArrowRight') go(1);
+          const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+          if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          // Zoomed, the arrows move about the picture.
+          if (zoomed && box.current) box.current.scrollLeft += step * 80;
+          else go(step);
         }}
       >
         {image && (
@@ -81,7 +102,11 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
               onPointerDown={(e) => {
                 lastPointer.current = e.pointerType;
                 if (e.pointerType === 'touch') {
-                  touch.current = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+                  fingers.current.add(e.pointerId);
+                  touch.current =
+                    fingers.current.size === 1
+                      ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
+                      : undefined;
                 } else if (zoomed && e.button === 0) {
                   e.preventDefault();
                   drag.current = {
@@ -99,25 +124,37 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
                 e.currentTarget.scrollLeft = from.left - (e.clientX - from.x);
                 e.currentTarget.scrollTop = from.top - (e.clientY - from.y);
               }}
+              onPointerCancel={(e) => {
+                fingers.current.delete(e.pointerId);
+                drag.current = undefined;
+                touch.current = undefined;
+              }}
               onPointerUp={(e) => {
+                fingers.current.delete(e.pointerId);
                 drag.current = undefined;
                 const from = touch.current;
+                if (!from || from.id !== e.pointerId) return;
                 touch.current = undefined;
-                if (!from) return;
                 const dx = e.clientX - from.x;
-                if (!zoomed && Math.abs(dx) > 50) {
+                const dy = e.clientY - from.y;
+                if (!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
                   go(dx < 0 ? 1 : -1);
                   return;
                 }
-                if (Math.hypot(dx, e.clientY - from.y) > 10) return;
+                if (Math.hypot(dx, dy) > 10) return;
                 const tap = { x: e.clientX, y: e.clientY, at: e.timeStamp };
                 const last = lastTap.current;
                 lastTap.current = tap;
                 if (last && tap.at - last.at < 350 && Math.hypot(tap.x - last.x, tap.y - last.y) < 40) {
                   lastTap.current = undefined;
-                  const r = (e.target as HTMLElement).getBoundingClientRect();
-                  toggleZoom((tap.x - r.left) / r.width, (tap.y - r.top) / r.height);
+                  toggleZoom(...onPicture(tap.x, tap.y));
                 }
+              }}
+              onDoubleClick={(e) => {
+                // A double tap is told by its taps, as not every phone sends this.
+                // On the box: while it is dragged, the box has the pointer.
+                if (lastPointer.current === 'touch') return;
+                toggleZoom(...onPicture(e.clientX, e.clientY));
               }}
             >
               <img
@@ -130,16 +167,10 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
                   if (img.naturalWidth > img.clientWidth + 1 || img.naturalHeight > img.clientHeight + 1)
                     setShrunk(image.id);
                 }}
-                onDoubleClick={(e) => {
-                  // A double tap is told by its taps, as not every phone sends this.
-                  if (lastPointer.current === 'touch') return;
-                  const r = e.currentTarget.getBoundingClientRect();
-                  toggleZoom((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-                }}
                 className={cn(
                   'select-none',
                   zoomed
-                    ? 'max-w-none'
+                    ? 'mx-auto max-w-none'
                     : 'mx-auto max-h-[calc(100dvh-10rem)] w-auto max-w-full touch-pan-y rounded-md object-contain',
                   !zoomed && shrunk === image.id && 'cursor-zoom-in',
                 )}
@@ -170,7 +201,6 @@ export function ImageViewer({ images, shown, onShow, href }: ImageViewerProps) {
                   variant="outline"
                   size="icon-sm"
                   onClick={() => toggleZoom()}
-                  aria-pressed={zoomed}
                   aria-label={zoomed ? m.resource_image_fit() : m.resource_image_actual_size()}
                 >
                   {zoomed ? <ZoomOut /> : <ZoomIn />}

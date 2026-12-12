@@ -107,9 +107,10 @@ function Pending({ r }: { r: ReviewItem }) {
               </li>
             ))}
           </ul>
-          {preview.viewers}
         </CollapsibleContent>
       </Collapsible>
+      {/* Outside the collapsible: closing it would take the music playing with it. */}
+      {preview.viewers}
       {rejecting ? (
         <form
           className="flex flex-col gap-3"

@@ -6,6 +6,18 @@ import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 
+/** The <audio> whose track the lock screen shows, if any. */
+let sessionOwner: HTMLAudioElement | null = null;
+
+function release(audio: HTMLAudioElement | null) {
+  if (!audio || sessionOwner !== audio || !('mediaSession' in navigator)) return;
+  sessionOwner = null;
+  const session = navigator.mediaSession;
+  session.metadata = null;
+  session.setActionHandler('previoustrack', null);
+  session.setActionHandler('nexttrack', null);
+}
+
 type AudioBarProps = {
   /** The one <audio> the music plays in, kept for the whole page: iOS lets an element play only once a tap has started it. */
   audioRef: RefObject<HTMLAudioElement | null>;
@@ -36,18 +48,29 @@ export function AudioBar({ audioRef, tracks, playing, failed, onPlay, onFail, hr
     if (playing !== undefined && index < 0) onPlay(undefined);
   }, [playing, index, onPlay]);
 
+  // The lock screen shows the bar whose music last started: a page with
+  // several (the review page) does not hand it to one that is paused.
   useEffect(() => {
-    if (!track || !('mediaSession' in navigator)) return;
-    const session = navigator.mediaSession;
-    session.metadata = new MediaMetadata({ title: track.name.slice(track.name.lastIndexOf('/') + 1) });
-    session.setActionHandler('previoustrack', previous ? () => onPlay(previous) : null);
-    session.setActionHandler('nexttrack', next ? () => onPlay(next) : null);
-    return () => {
-      session.metadata = null;
-      session.setActionHandler('previoustrack', null);
-      session.setActionHandler('nexttrack', null);
+    const audio = audioRef.current;
+    if (!track || !audio || !('mediaSession' in navigator)) return;
+    const claim = () => {
+      sessionOwner = audio;
+      const session = navigator.mediaSession;
+      session.metadata = new MediaMetadata({ title: track.name.slice(track.name.lastIndexOf('/') + 1) });
+      session.setActionHandler('previoustrack', previous ? () => onPlay(previous) : null);
+      session.setActionHandler('nexttrack', next ? () => onPlay(next) : null);
     };
-  }, [track, previous, next, onPlay]);
+    if (sessionOwner === audio || !audio.paused) claim();
+    audio.addEventListener('play', claim);
+    return () => audio.removeEventListener('play', claim);
+  }, [audioRef, track, previous, next, onPlay]);
+  // Closed, or gone with its page: the lock screen lets go of it.
+  const closed = track === undefined;
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (closed) release(audio);
+    return () => release(audio);
+  }, [audioRef, closed]);
 
   return (
     <div
