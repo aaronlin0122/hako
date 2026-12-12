@@ -155,3 +155,38 @@ func TestMirrorEdges(t *testing.T) {
 		t.Fatal("files set aside while the resources folder was gone")
 	}
 }
+
+// A mirror asked for in the background is done by Run.
+func TestMirrorLater(t *testing.T) {
+	ctx, stop := context.WithCancel(context.Background())
+	f := newFixture(t)
+	lib := t.TempDir()
+	f.svc.opts.Library = func(context.Context) string { return lib }
+	if err := os.MkdirAll(filepath.Join(lib, "files", "書"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(lib, "files", "書", "1.txt"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if _, err := f.svc.SetDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	ran := make(chan struct{})
+	go func() { f.svc.Run(ctx); close(ran) }()
+
+	if err := f.svc.SetMirror(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if !f.svc.Status(ctx).Resources.Running {
+		t.Fatal("not running once asked")
+	}
+	for f.svc.Status(ctx).Resources.Running {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, ResourcesDir, "書", "1.txt")); string(b) != "one" {
+		t.Fatal("not mirrored")
+	}
+	stop()
+	<-ran
+}

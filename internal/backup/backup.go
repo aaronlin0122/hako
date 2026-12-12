@@ -139,6 +139,8 @@ type Service struct {
 	// the last mirror failed.
 	mirroring bool
 	mirrorErr *apperr.Error
+	// mirrorAsked carries a mirror MirrorLater claimed to Run, which does it.
+	mirrorAsked chan struct{}
 }
 
 // New returns a Service. It makes nothing until Run or Snapshot.
@@ -146,7 +148,7 @@ func New(opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	return &Service{opts: opts}
+	return &Service{opts: opts, mirrorAsked: make(chan struct{}, 1)}
 }
 
 // Dir returns the chosen folder, or "" when backups are off.
@@ -241,29 +243,35 @@ func (s *Service) library(ctx context.Context) string {
 }
 
 // Run makes the daily copy at dailyHour, and one soon after start when the
-// last is more than a day old, until ctx ends.
+// last is more than a day old, until ctx ends. It also does the mirrors
+// MirrorLater asks for, and waits for them before it returns.
 func (s *Service) Run(ctx context.Context) {
+	var mirrors sync.WaitGroup
+	defer mirrors.Wait()
 	wait := s.untilNext()
 	if s.overdue(ctx) {
 		wait = catchUpIn
 	}
+	next := time.NewTimer(wait)
+	defer next.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(wait):
+		case <-s.mirrorAsked:
+			mirrors.Go(func() { logMirror(ctx, s.mirrorClaimed(ctx)) })
+			continue
+		case <-next.C:
 		}
 		if s.Dir(ctx) != "" {
 			if _, err := s.Snapshot(ctx, Daily); err != nil && ctx.Err() == nil {
 				slog.Warn("daily backup failed", "err", err)
 			}
 			if s.mirrorStatus(ctx).On {
-				if err := s.Mirror(ctx); err != nil && ctx.Err() == nil {
-					slog.Warn("resource mirror failed", "err", err)
-				}
+				logMirror(ctx, s.Mirror(ctx))
 			}
 		}
-		wait = s.untilNext()
+		next.Reset(s.untilNext())
 	}
 }
 

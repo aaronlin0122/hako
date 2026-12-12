@@ -85,17 +85,20 @@ func (s *Service) SetMirror(ctx context.Context, on bool) error {
 	return nil
 }
 
-// MirrorLater mirrors the resources in the background when the mirror is
-// on and none is running. Status says running once it returns.
+// MirrorLater asks Run to mirror the resources when the mirror is on and
+// none is running. Status says running once it returns.
 func (s *Service) MirrorLater(ctx context.Context) {
 	if !s.mirrorStatus(ctx).On || !s.claimMirror() {
 		return
 	}
-	go func() {
-		if err := s.mirrorClaimed(context.WithoutCancel(ctx)); err != nil {
-			slog.Warn("resource mirror failed", "err", err)
-		}
-	}()
+	s.mirrorAsked <- struct{}{}
+}
+
+// logMirror logs a mirror that failed for any reason but ctx ending.
+func logMirror(ctx context.Context, err error) {
+	if err != nil && ctx.Err() == nil {
+		slog.Warn("resource mirror failed", "err", err)
+	}
 }
 
 // Mirror brings <dir>/resources in line with <library>/files now.
