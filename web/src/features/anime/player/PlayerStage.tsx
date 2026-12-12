@@ -195,8 +195,10 @@ export function PlayerStage({
   return (
     <I18nProvider locale="zh-TW">
       <VideoPlayer>
-        {/* The subtitles step up while the controls show, so the bar does not cover the line. */}
-        <Container className="group/player relative aspect-video overflow-hidden bg-scrim not-data-controls-visible:cursor-none [&_.JASSUB]:transition-transform [&_.JASSUB]:duration-200 data-controls-visible:[&_.JASSUB]:-translate-y-14 pointer-coarse:data-controls-visible:[&_.JASSUB]:-translate-y-[4.5rem]">
+        {/* The subtitles step up while the controls show, so the bar does not cover the line.
+            The player takes focus for its keys when tapped; the controls showing say so, and
+            the browser's own ring (blue on iOS) would only draw a line along its bottom edge. */}
+        <Container className="group/player relative aspect-video overflow-hidden bg-scrim outline-none not-data-controls-visible:cursor-none [&_.JASSUB]:transition-transform [&_.JASSUB]:duration-200 data-controls-visible:[&_.JASSUB]:-translate-y-14 pointer-coarse:data-controls-visible:[&_.JASSUB]:-translate-y-[4.5rem]">
           {playback.mode === 'hls' ? (
             <HlsJsVideo {...media} source={source}>
               {storyboard}
