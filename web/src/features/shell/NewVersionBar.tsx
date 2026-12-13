@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { pageFrame } from '@/components/ui/page';
+import { cn } from 'cn';
 import { RefreshCw } from 'lucide-react';
 import { pageVersion, statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -17,7 +19,7 @@ export function NewVersionBar() {
   if (!data || data.version === pageVersion(data.version)) return null;
   return (
     <div role="status" className="border-b border-border-soft bg-muted">
-      <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2.5 md:px-10">
+      <div className={cn(pageFrame, 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5')}>
         <span>{m.new_version_ready({ version: data.version })}</span>
         <Button size="sm" onClick={() => window.location.reload()}>
           <RefreshCw />

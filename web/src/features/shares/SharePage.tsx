@@ -1,4 +1,6 @@
 import { Logo } from '@/components/ui/logo';
+import { pageFrame } from '@/components/ui/page';
+import { cn } from 'cn';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { $api, errorMessage } from '@/api/client';
@@ -42,7 +44,7 @@ export function Unusable() {
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <main id="main" className="mx-auto flex max-w-[1100px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
+    <main id="main" className={cn(pageFrame, 'flex flex-col gap-8 pt-6 pb-24 md:pt-8')}>
       <Logo />
       {children}
     </main>

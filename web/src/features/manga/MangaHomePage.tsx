@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { pageFrame } from '@/components/ui/page';
 import { Upload } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { canUpload } from '@/features/auth/guard';
@@ -12,7 +13,7 @@ import { Cover } from './Cover';
 import { SeriesTile } from './SeriesTile';
 import { pageLabel, volumeLabel } from './volume';
 
-const page = 'mx-auto flex max-w-[1320px] flex-col px-5 md:px-10';
+const page = `${pageFrame} flex flex-col`;
 
 /** Where the reader left off, then every series, the latest added first. */
 export function MangaHomePage({ user }: { user: User }) {

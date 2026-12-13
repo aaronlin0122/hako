@@ -1,4 +1,6 @@
 import { Facts } from '@/components/ui/facts';
+import { pageFrame } from '@/components/ui/page';
+import { cn } from 'cn';
 import { Link } from '@tanstack/react-router';
 import { BackLink } from '@/components/ui/back-link';
 import { useTitle } from '@/components/ui/use-title';
@@ -30,7 +32,7 @@ export function MinePage() {
   useTitle(m.mine_title());
   const { data } = $api.useSuspenseQuery('get', '/resources/mine');
   return (
-    <main id="main" className="mx-auto flex max-w-[880px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
+    <main id="main" className={cn(pageFrame, 'flex flex-col gap-7 pt-6 pb-24 md:pt-8')}>
       <BackLink to="/resources">{m.back_to_resources()}</BackLink>
       <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
       {(data.quotaBytes > 0 || data.usedBytes > 0) && (

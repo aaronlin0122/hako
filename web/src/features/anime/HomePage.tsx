@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { pageFrame } from '@/components/ui/page';
 import type { ReactNode } from 'react';
 import { $api, type Shelf as HomeShelf, type User } from '@/api/client';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
@@ -10,7 +11,7 @@ import { Row } from '@/components/ui/row';
 import { ContinueCard, Hero } from './ContinueWatching';
 import { Pills } from '@/components/ui/pills';
 
-const page = 'mx-auto flex max-w-[1320px] flex-col px-5 md:px-10';
+const page = `${pageFrame} flex flex-col`;
 
 type HomePageProps = {
   user: User;

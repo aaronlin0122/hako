@@ -1,4 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { pageFrame } from '@/components/ui/page';
+import { cn } from 'cn';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, type User } from '@/api/client';
@@ -38,7 +40,7 @@ export function NewResourcePage({ user, manga, onServer }: { user: User; manga: 
   const size = (files ?? []).reduce((n, f) => n + f.file.size, 0);
 
   return (
-    <main id="main" className="mx-auto flex max-w-[640px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
+    <main id="main" className={cn(pageFrame, 'flex flex-col gap-7 pt-6 pb-24 md:pt-8')}>
       {manga ? (
         <BackLink to="/manga">{m.nav_manga()}</BackLink>
       ) : (

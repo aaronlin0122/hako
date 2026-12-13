@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { pageFrame } from '@/components/ui/page';
+import { cn } from 'cn';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import type { User } from '@/api/client';
@@ -35,7 +37,7 @@ export function AppHeader({ user }: { user: User }) {
   const { home, anime, manga, resources, admin } = useShell(user);
   return (
     <header className="sticky top-0 z-30 border-b border-border-soft bg-background/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-6 px-5 md:px-10">
+      <div className={cn(pageFrame, 'flex h-16 items-center gap-6')}>
         <Link to={startPage(user)}>
           <Logo />
         </Link>

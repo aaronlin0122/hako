@@ -1,4 +1,5 @@
 import { Link, useRouter, type ToOptions } from '@tanstack/react-router';
+import { pageFrame } from '@/components/ui/page';
 import { BookOpen, Check, Download } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { $api, failureMessage, type Failure, type MangaDetail, type MangaVolume } from '@/api/client';
@@ -96,10 +97,7 @@ export function SeriesView({ series: s, coverSrc, read, zip, menu, actions, note
         <div className="absolute inset-0 bg-linear-to-b from-background/20 via-background/70 to-background" />
       </div>
 
-      <main
-        id="main"
-        className="mx-auto flex max-w-[1320px] flex-col gap-10 px-5 pt-20 pb-24 md:gap-12 md:px-10 md:pt-32"
-      >
+      <main id="main" className={cn(pageFrame, 'flex flex-col gap-10 pt-20 pb-24 md:gap-12 md:pt-32')}>
         <section className="flex flex-col gap-5 md:flex-row md:items-end md:gap-10">
           <div className="flex items-end gap-4 md:contents">
             <Cover series={s} src={coverSrc} className="w-[104px] shrink-0 shadow-lift md:w-[220px]" />

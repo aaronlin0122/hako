@@ -1,4 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { pageFrame } from '@/components/ui/page';
+import { cn } from 'cn';
 import { useTitle } from '@/components/ui/use-title';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
@@ -23,7 +25,7 @@ import { WatchHistory } from '@/features/anime/WatchHistory';
 export function AccountPage({ user }: { user: User }) {
   useTitle(m.nav_account());
   return (
-    <main id="main" className="mx-auto flex max-w-[720px] flex-col gap-12 px-5 pt-6 pb-24 md:pt-8">
+    <main id="main" className={cn(pageFrame, 'flex flex-col gap-12 pt-6 pb-24 md:pt-8')}>
       <div className="flex items-start gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-[28px] font-bold tracking-tight">{m.account_title()}</h1>
@@ -34,13 +36,20 @@ export function AccountPage({ user }: { user: User }) {
         <LogoutButton />
       </div>
       {canUse(user, 'anime') && <WatchHistory />}
-      <DisplayName current={user.displayName} />
-      <Theme />
-      {seesR18(user) && <BlurR18 blur={user.blurR18} />}
-      <DevicesSection />
-      <ChangePassword />
-      <PasskeySection />
-      <TwoFactorSection />
+      {/* Side by side on a wide screen, so no field runs the page's full width: how hako looks, then how the account is kept safe. */}
+      <div className="grid gap-12 lg:grid-cols-2 lg:items-start lg:gap-x-16">
+        <div className="flex min-w-0 flex-col gap-12">
+          <DisplayName current={user.displayName} />
+          <Theme />
+          {seesR18(user) && <BlurR18 blur={user.blurR18} />}
+          <DevicesSection />
+        </div>
+        <div className="flex min-w-0 flex-col gap-12">
+          <ChangePassword />
+          <PasskeySection />
+          <TwoFactorSection />
+        </div>
+      </div>
     </main>
   );
 }

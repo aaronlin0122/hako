@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { pageFrame } from '@/components/ui/page';
+import { cn } from 'cn';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
@@ -106,7 +108,7 @@ export function HomePage({ user }: { user: User }) {
   const empty = resume.length + latestWorks.length + latestSeries.length + latestResources.length === 0;
 
   return (
-    <main id="main" className="mx-auto flex max-w-[1320px] flex-col gap-12 px-5 pt-5 pb-24 md:px-10 md:pt-8">
+    <main id="main" className={cn(pageFrame, 'flex flex-col gap-12 pt-5 pb-24 md:pt-8')}>
       <h1 className="sr-only">{m.nav_home()}</h1>
       {!loading && empty && (
         <div className="flex flex-col items-start gap-3 pt-14">

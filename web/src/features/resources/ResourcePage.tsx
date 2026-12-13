@@ -1,4 +1,5 @@
 import { cn } from 'cn';
+import { pageFrame } from '@/components/ui/page';
 import { BackLink } from '@/components/ui/back-link';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useTitle } from '@/components/ui/use-title';
@@ -28,7 +29,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
   const base = `/api/resources/${r.id}`;
 
   return (
-    <main id="main" className="mx-auto flex max-w-[1320px] flex-col gap-8 px-5 pt-6 pb-24 md:px-10 md:pt-8">
+    <main id="main" className={cn(pageFrame, 'flex flex-col gap-8 pt-6 pb-24 md:pt-8')}>
       {r.manga ? (
         <BackLink to="/manga">{m.nav_manga()}</BackLink>
       ) : (

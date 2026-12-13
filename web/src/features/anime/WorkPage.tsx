@@ -1,4 +1,5 @@
 import { Facts } from '@/components/ui/facts';
+import { pageFrame } from '@/components/ui/page';
 import { Link, useRouter, type ToOptions } from '@tanstack/react-router';
 import { useTitle } from '@/components/ui/use-title';
 import { Badge } from '@/components/ui/badge';
@@ -143,10 +144,7 @@ export function WorkView({
         <div className="absolute inset-0 bg-linear-to-b from-background/20 via-background/70 to-background" />
       </div>
 
-      <main
-        id="main"
-        className="mx-auto flex max-w-[1320px] flex-col gap-10 px-5 pt-20 pb-24 md:gap-12 md:px-10 md:pt-40"
-      >
+      <main id="main" className={cn(pageFrame, 'flex flex-col gap-10 pt-20 pb-24 md:gap-12 md:pt-40')}>
         <section className="flex flex-col gap-5 md:flex-row md:items-end md:gap-10">
           <div className="flex items-end gap-4 md:contents">
             <Poster {...poster} full className="w-[104px] shrink-0 shadow-lift md:w-[230px]" />
