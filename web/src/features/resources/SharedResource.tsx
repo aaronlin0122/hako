@@ -33,7 +33,8 @@ export function SharedResource({ token, resource: r, expiresAt, sharedBy }: Shar
               [m.fact_size(), formatBytes(r.sizeBytes)],
               [m.fact_files(), m.fact_files_count({ count: r.files.length })],
               [m.fact_uploader(), r.creatorName],
-              ...(sharedBy ? [[m.fact_sharer(), sharedBy] as [string, string]] : []),
+              // Only who made the link when that is someone else.
+              ...(sharedBy && sharedBy !== r.creatorName ? [[m.fact_sharer(), sharedBy] as [string, string]] : []),
               ...(r.publishedAt ? [[m.fact_added(), formatWhen(r.publishedAt)] as [string, string]] : []),
             ]}
           />
