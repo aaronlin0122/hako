@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/secret"
 )
 
 func newTestService(t *testing.T) (*Service, *time.Time) {
@@ -24,7 +25,11 @@ func newTestService(t *testing.T) (*Service, *time.Time) {
 		VALUES (1, 'aaron', 'Aaron', 'x', 'admin', 0)`); err != nil {
 		t.Fatal(err)
 	}
-	s := NewService(conn)
+	box, err := secret.OpenBox(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(conn, box)
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	s.now = func() time.Time { return now }
 	return s, &now
@@ -49,13 +54,20 @@ func TestLinkExpiresAndRevokes(t *testing.T) {
 	if _, err := s.Open(ctx, token+"x", ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("wrong token: got %v", err)
 	}
-	if links, _ := s.List(ctx, &target); len(links) != 1 || links[0].ID != link.ID || links[0].Target != target {
-		t.Fatalf("list: %+v", links)
+	if links, _ := s.List(ctx, Filter{Target: &target}); len(links) != 1 || links[0].ID != link.ID ||
+		links[0].Target != target || links[0].Token != token {
+		t.Fatalf("list, with the token to copy again: %+v", links)
 	}
-	if all, _ := s.List(ctx, nil); len(all) != 1 || all[0].Target != target {
+	if mine, _ := s.List(ctx, Filter{CreatedBy: 1}); len(mine) != 1 {
+		t.Fatalf("its maker's links: %+v", mine)
+	}
+	if others, _ := s.List(ctx, Filter{CreatedBy: 2}); len(others) != 0 {
+		t.Fatalf("someone else's links: %+v", others)
+	}
+	if all, _ := s.List(ctx, Filter{}); len(all) != 1 || all[0].Target != target {
 		t.Fatalf("every live link: %+v", all)
 	}
-	if other, _ := s.List(ctx, &Target{Kind: KindResource, ID: target.ID + 1}); len(other) != 0 {
+	if other, _ := s.List(ctx, Filter{Target: &Target{Kind: KindResource, ID: target.ID + 1}}); len(other) != 0 {
 		t.Fatalf("links to another resource: %+v", other)
 	}
 
@@ -63,10 +75,10 @@ func TestLinkExpiresAndRevokes(t *testing.T) {
 	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("expired: got %v", err)
 	}
-	if links, _ := s.List(ctx, &target); len(links) != 0 {
+	if links, _ := s.List(ctx, Filter{Target: &target}); len(links) != 0 {
 		t.Fatalf("expired link still listed: %+v", links)
 	}
-	if links, _ := s.List(ctx, nil); len(links) != 0 {
+	if links, _ := s.List(ctx, Filter{}); len(links) != 0 {
 		t.Fatalf("expired link still listed among all: %+v", links)
 	}
 

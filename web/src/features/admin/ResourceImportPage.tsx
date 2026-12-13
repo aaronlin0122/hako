@@ -11,6 +11,7 @@ import { ResourceForm, type ResourceFields } from '@/features/resources/Resource
 import { ModePicker, type Mode } from './ModePicker';
 import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
+import { pageTitle } from './headings';
 
 type ResourceImportPageProps = {
   /** A source to read at once, from 待整理, and the category folder it was in. */
@@ -51,7 +52,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{m.admin_tab_resources()}</h1>
+        <h1 className={pageTitle}>{m.admin_tab_resources()}</h1>
         <p className="text-subtle-foreground">{m.resource_import_intro()}</p>
       </div>
       <div className="flex flex-col items-start gap-2">

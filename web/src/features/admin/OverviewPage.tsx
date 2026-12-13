@@ -11,6 +11,7 @@ import { m } from '@/paraglide/messages';
 import { AdminMenu } from './AdminNav';
 import { AttentionList } from './AttentionList';
 import { JobRow, jobsQuery } from './TasksPage';
+import { pageTitle, sectionTitle } from './headings';
 
 /** Where the admin lands: the library at a glance, what needs them, the usual jobs, and what runs now. */
 export function OverviewPage() {
@@ -20,8 +21,8 @@ export function OverviewPage() {
 
   return (
     <div className="flex flex-col gap-10">
-      <h1 className="sr-only max-lg:hidden">{m.admin_tab_overview()}</h1>
-      <h1 className="-mb-4 text-2xl font-bold max-lg:-order-2 lg:hidden">{m.nav_admin()}</h1>
+      <h1 className={cn(pageTitle, '-mb-4 max-lg:hidden')}>{m.admin_tab_overview()}</h1>
+      <h1 className={cn(pageTitle, '-mb-4 max-lg:-order-2 lg:hidden')}>{m.nav_admin()}</h1>
       {/* On a phone this page is also the way into every other admin page. */}
       <AdminMenu className="lg:hidden" />
       <Stats />
@@ -30,12 +31,12 @@ export function OverviewPage() {
 
       {/* On a phone, what needs doing comes before the menu. */}
       <section className={cn('flex flex-col gap-3', attention.items.length > 0 && 'max-lg:-order-1')}>
-        <h2 className="text-lg font-semibold">{m.attention_title()}</h2>
+        <h2 className={sectionTitle}>{m.attention_title()}</h2>
         <AttentionList items={attention.items} />
       </section>
 
       <section className="flex flex-col gap-3 max-lg:hidden">
-        <h2 className="text-lg font-semibold">{m.overview_actions()}</h2>
+        <h2 className={sectionTitle}>{m.overview_actions()}</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Action to="/admin/anime/import" icon={<TvMinimalPlay size={20} />} label={m.admin_import_anime()} />
           <Action to="/admin/resources" icon={<Box size={20} />} label={m.admin_tab_resources()} />
@@ -47,7 +48,7 @@ export function OverviewPage() {
       {active.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline gap-4">
-            <h2 className="flex-1 text-lg font-semibold">{m.overview_running()}</h2>
+            <h2 className={cn('flex-1', sectionTitle)}>{m.overview_running()}</h2>
             <Link
               to="/admin/tasks"
               className="text-[13px] text-muted-foreground underline underline-offset-4 hover:text-foreground"
@@ -73,7 +74,7 @@ function WatchingNow() {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <h2 className="text-lg font-semibold">{m.overview_watching()}</h2>
+        <h2 className={sectionTitle}>{m.overview_watching()}</h2>
         <p className="text-[13px] text-subtle-foreground">{m.overview_watching_hint()}</p>
       </div>
       <Card render={<ul />} variant="list">

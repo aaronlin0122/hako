@@ -182,7 +182,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 			}})
 		background.Go(func() { ffmpegMgr.Run(bgCtx) })
 	}
-	shares := share.NewService(conn)
+	shares := share.NewService(conn, box)
 	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 		CoverDir: cfg.CoverDir()})
 	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,

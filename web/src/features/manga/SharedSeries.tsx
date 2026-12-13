@@ -5,10 +5,15 @@ import { formatDate } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { menuPlace, SeriesView } from './SeriesPage';
 
-type SharedSeriesProps = { token: string; series: MangaDetail; expiresAt: string | undefined };
+type SharedSeriesProps = {
+  token: string;
+  series: MangaDetail;
+  expiresAt: string | undefined;
+  sharedBy: string | undefined;
+};
 
 /** A series opened through a share link: to read, and to save if the link allows. */
-export function SharedSeries({ token, series, expiresAt }: SharedSeriesProps) {
+export function SharedSeries({ token, series, expiresAt, sharedBy }: SharedSeriesProps) {
   const base = `/api/s/${encodeURIComponent(token)}`;
   return (
     <>
@@ -37,6 +42,7 @@ export function SharedSeries({ token, series, expiresAt }: SharedSeriesProps) {
         note={
           <p className="text-[13px] text-subtle-foreground">
             {[
+              sharedBy && m.share_shared_by({ name: sharedBy }),
               !series.canDownload && m.share_read_only_note(),
               expiresAt && m.share_expires({ date: formatDate(expiresAt) }),
             ]

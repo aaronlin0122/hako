@@ -16,6 +16,7 @@ import { TmdbSection } from './TmdbSection';
 import { UpdateStatus, UpdateToken } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
 import { ffmpegQuery } from './settingsQueries';
+import { pageTitle, sectionTitle } from './headings';
 
 const panel = 'p-5 shadow-card md:p-6';
 
@@ -35,7 +36,7 @@ export function SettingsPage() {
   }, [hash]);
   return (
     <div className="flex min-w-0 flex-col gap-5 [&>[id]]:scroll-mt-24">
-      <h1 className="text-xl font-semibold">{m.admin_tab_settings()}</h1>
+      <h1 className={pageTitle}>{m.admin_tab_settings()}</h1>
       <nav aria-label={m.settings_sections()} className="flex flex-wrap gap-2">
         {sections.map((s) => (
           <a key={s.id} href={`#${s.id}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
@@ -56,7 +57,7 @@ export function SettingsPage() {
         <SecuritySection />
       </Card>
       <Card render={<section />} id="system" className={cn(panel, 'flex flex-col gap-2')}>
-        <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
+        <h2 className={sectionTitle}>{m.settings_system()}</h2>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-muted-foreground md:grid-cols-[120px_minmax(0,1fr)] md:gap-x-0">
           <dt>{m.settings_version()}</dt>
           <dd>
@@ -155,7 +156,7 @@ function LibrarySection() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{m.settings_library()}</h2>
+        <h2 className={sectionTitle}>{m.settings_library()}</h2>
         <p className="text-subtle-foreground">{m.settings_library_intro()}</p>
       </div>
       <form

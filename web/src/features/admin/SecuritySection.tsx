@@ -8,6 +8,7 @@ import { Pills } from '@/components/ui/pills';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { lifetimesQuery, locksQuery } from './settingsQueries';
+import { sectionTitle } from './headings';
 
 const friendDays = [
   { value: 7, label: m.common_days({ count: 7 }) },
@@ -31,7 +32,7 @@ export function SecuritySection() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">{m.security_title()}</h2>
+      <h2 className={sectionTitle}>{m.security_title()}</h2>
       {/* On a phone each label sits above its setting, which needs the width. */}
       <dl className="grid grid-cols-1 gap-y-1 text-muted-foreground max-md:[&>dd]:mb-3 max-md:[&>dd]:last:mb-0 max-md:[&>dt]:font-medium max-md:[&>dt]:text-foreground md:grid-cols-[120px_1fr] md:gap-y-3">
         <dt>{m.security_password()}</dt>

@@ -13,6 +13,7 @@ import { permissionParts } from '@/features/auth/permissions';
 import { InviteDialog } from './InviteDialog';
 import { UserDialog } from './UserDialog';
 import { m } from '@/paraglide/messages';
+import { pageTitle, sectionTitle } from './headings';
 
 export function UsersPage() {
   const [inviting, setInviting] = useState(false);
@@ -21,7 +22,7 @@ export function UsersPage() {
       <section className="flex flex-col gap-4">
         <div className="flex items-end gap-4">
           <div className="flex flex-1 flex-col gap-1">
-            <h1 className="text-xl font-semibold">{m.admin_tab_users()}</h1>
+            <h1 className={pageTitle}>{m.admin_tab_users()}</h1>
             <p className="text-subtle-foreground">{m.users_intro()}</p>
           </div>
           <Button onClick={() => setInviting(true)}>{m.users_invite()}</Button>
@@ -168,7 +169,7 @@ function PendingInvites() {
   if (invites.length === 0) return null;
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-semibold">{m.users_pending_invites()}</h2>
+      <h2 className={sectionTitle}>{m.users_pending_invites()}</h2>
       <Card render={<ul />} variant="list">
         {invites.map((inv) => (
           <PendingInvite key={inv.id} invite={inv} />

@@ -10,6 +10,7 @@ import { cn } from 'cn';
 import { daysUntil, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { networkQuery } from './settingsQueries';
+import { sectionTitle } from './headings';
 
 /** The public address friends use, its certificate and a connection test. */
 export function NetworkSection() {
@@ -30,7 +31,7 @@ export function NetworkSection() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{m.network_title()}</h2>
+        <h2 className={sectionTitle}>{m.network_title()}</h2>
         <p className="text-subtle-foreground">
           {m.network_intro()}
           <InfoTip>{m.network_more()}</InfoTip>

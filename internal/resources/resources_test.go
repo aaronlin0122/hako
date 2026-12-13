@@ -15,6 +15,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
+	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
 )
 
@@ -52,7 +53,11 @@ func setup(t *testing.T) *fixture {
 	if _, err := lib.SetRoot(context.Background(), root); err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{shares: share.NewService(conn), jobs: jobs.New(conn), root: root,
+	box, err := secret.OpenBox(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fixture{shares: share.NewService(conn, box), jobs: jobs.New(conn), root: root,
 		admin: &auth.User{ID: 1, Role: auth.RoleAdmin},
 		friend: &auth.User{ID: 2, Role: auth.RoleFriend, Permissions: auth.Permissions{
 			Resources: auth.AccessDownload, CanUpload: true, UploadQuotaBytes: 10}},

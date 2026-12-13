@@ -14,6 +14,7 @@ import { m } from '@/paraglide/messages';
 import { FilePath } from '@/components/ui/file-path';
 import { FileName, useFilePreview } from '@/features/resources/FilePreview';
 import { coverURL } from '@/features/resources/Cover';
+import { pageTitle, sectionTitle } from './headings';
 
 /** Friends' uploads waiting for the admin, and the decisions just made. */
 export function ReviewPage() {
@@ -24,7 +25,7 @@ export function ReviewPage() {
         <div className="flex flex-wrap items-end gap-4">
           {/* Too narrow for both, the space figures go under the lead. */}
           <div className="flex min-w-64 flex-1 flex-col gap-1">
-            <h1 className="text-xl font-semibold">{m.admin_tab_review()}</h1>
+            <h1 className={pageTitle}>{m.admin_tab_review()}</h1>
             <p className="text-subtle-foreground">{m.review_intro()}</p>
           </div>
           <span className="text-muted-foreground">
@@ -44,7 +45,7 @@ export function ReviewPage() {
       </section>
       {data.recent.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="font-semibold">{m.review_recent()}</h2>
+          <h2 className={sectionTitle}>{m.review_recent()}</h2>
           <Card render={<ul />} variant="list">
             {data.recent.map((r) => (
               <Decided key={r.id} r={r} />

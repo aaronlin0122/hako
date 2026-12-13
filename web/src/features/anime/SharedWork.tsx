@@ -6,10 +6,15 @@ import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { WorkView } from './WorkPage';
 
-type SharedWorkProps = { token: string; work: WorkDetail; expiresAt: string | undefined };
+type SharedWorkProps = {
+  token: string;
+  work: WorkDetail;
+  expiresAt: string | undefined;
+  sharedBy: string | undefined;
+};
 
 /** A work opened through a share link: to watch, and to save if the link allows. */
-export function SharedWork({ token, work, expiresAt }: SharedWorkProps) {
+export function SharedWork({ token, work, expiresAt, sharedBy }: SharedWorkProps) {
   const base = `/api/s/${encodeURIComponent(token)}`;
   return (
     <>
@@ -43,6 +48,7 @@ export function SharedWork({ token, work, expiresAt }: SharedWorkProps) {
         note={
           <p className="text-[13px] text-subtle-foreground">
             {[
+              sharedBy && m.share_shared_by({ name: sharedBy }),
               !work.canDownload && m.share_read_only_note(),
               expiresAt && m.share_expires({ date: formatDate(expiresAt) }),
             ]

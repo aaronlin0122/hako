@@ -20,8 +20,9 @@ import { m } from '@/paraglide/messages';
 import { forgetRecentHits } from '@/features/search/recent';
 import { canUse, seesR18 } from '@/features/auth/guard';
 import { WatchHistory } from '@/features/anime/WatchHistory';
+import { MyShares } from './MyShares';
 
-/** The viewer's own account: what they watched lately, name, devices, password, passkeys and two-step verification. */
+/** The viewer's own account: what they watched lately, the links they shared, name, devices, password, passkeys and two-step verification. */
 export function AccountPage({ user }: { user: User }) {
   useTitle(m.nav_account());
   return (
@@ -36,6 +37,7 @@ export function AccountPage({ user }: { user: User }) {
         <LogoutButton />
       </div>
       {canUse(user, 'anime') && <WatchHistory />}
+      <MyShares />
       {/* Side by side on a wide screen, so no field runs the page's full width: how hako looks, then how the account is kept safe. */}
       <div className="grid gap-12 lg:grid-cols-2 lg:items-start lg:gap-x-16">
         <div className="flex min-w-0 flex-col gap-12">

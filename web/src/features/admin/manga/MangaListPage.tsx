@@ -9,6 +9,7 @@ import { Cover } from '@/features/manga/Cover';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { MangaDialog } from './MangaDialog';
+import { pageTitle } from '../headings';
 
 type MangaListPageProps = {
   /** A series whose dialog starts open. */
@@ -28,7 +29,7 @@ export function MangaListPage({ manage, onManaged }: MangaListPageProps) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-xl font-semibold">
+        <h1 className={pageTitle}>
           {m.manga_manage_title()}
           <span className="ml-2 text-base font-normal text-subtle-foreground tabular-nums">{list.length}</span>
         </h1>

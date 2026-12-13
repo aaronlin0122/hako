@@ -24,10 +24,11 @@ type ShareLink struct {
 	// When the last download through the link was; absent before the first.
 	LastDownloadAt *time.Time `json:"lastDownloadAt,omitempty"`
 	Revocable      bool       `json:"revocable" doc:"Whether the viewer may stop the link"`
+	Token          string     `json:"token,omitempty" doc:"What follows /s/ in the link, for copying it again; only for its maker and the admin, and absent for a link made before tokens were kept"`
 }
 
-// AdminShareLink is a live link with what it opens and who made it.
-type AdminShareLink struct {
+// ListedShareLink is a live link with what it opens and who made it.
+type ListedShareLink struct {
 	ShareLink
 	Kind      string `json:"kind" enum:"resource,manga,anime" doc:"What it opens: a resource, a manga series or an anime work"`
 	TargetID  int64  `json:"targetId" doc:"The resource's, the series' or the work's id"`
@@ -36,15 +37,38 @@ type AdminShareLink struct {
 	Paused    bool   `json:"paused" doc:"Its maker's account is disabled: the link opens nothing until the account is enabled again"`
 }
 
-type adminSharesOutput struct {
-	Body []AdminShareLink
+type listedSharesOutput struct {
+	Body []ListedShareLink
 }
 
-func toShareLink(l *share.Link, revocable bool) ShareLink {
-	return ShareLink{
+func toShareLink(ctx context.Context, l *share.Link, revocable bool) ShareLink {
+	out := ShareLink{
 		ID: l.ID, HasPassword: l.HasPassword, CanDownload: l.CanDownload, CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt,
 		Downloads: l.Downloads, LastDownloadAt: l.LastDownloadAt, Revocable: revocable,
 	}
+	// The link itself goes back to who made it, and to the admin at home;
+	// whoever else may stop it (the uploader of what it opens) need not
+	// hand it out.
+	u := currentUser(ctx)
+	if l.CreatedBy == u.ID || (u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()) {
+		out.Token = l.Token
+	}
+	return out
+}
+
+// listed adds to links what each opens and who made it.
+func (s *server) listed(ctx context.Context, links []share.Link) []ListedShareLink {
+	out := make([]ListedShareLink, 0, len(links))
+	for i := range links {
+		l := &links[i]
+		a := ListedShareLink{ShareLink: toShareLink(ctx, l, true), Kind: string(l.Target.Kind), TargetID: l.Target.ID,
+			Title: s.shareTitle(ctx, l.Target)}
+		if u, err := s.deps.Auth.User(ctx, l.CreatedBy); err == nil {
+			a.CreatedBy, a.Paused = u.DisplayName, u.Disabled
+		}
+		out = append(out, a)
+	}
+	return out
 }
 
 // mayRevoke says whether the viewer may stop l, a link to r (nil when they
@@ -62,7 +86,7 @@ type SharedResource struct {
 	Description string         `json:"description"`
 	HasCover    bool           `json:"hasCover"`
 	SizeBytes   int64          `json:"sizeBytes"`
-	CreatorName string         `json:"creatorName"`
+	CreatorName string         `json:"creatorName" doc:"Display name of who uploaded it"`
 	PublishedAt *time.Time     `json:"publishedAt,omitempty"`
 	Files       []ResourceFile `json:"files"`
 }
@@ -118,6 +142,7 @@ type shareFileInput struct {
 type openShareOutput struct {
 	Body struct {
 		Locked    bool            `json:"locked" doc:"A password is needed first"`
+		SharedBy  string          `json:"sharedBy,omitempty" doc:"Display name of who made the link; absent while locked"`
 		R18       bool            `json:"r18" doc:"What it opens is marked R18: the page asks the visitor to confirm they are an adult before showing it. False while locked"`
 		ExpiresAt *time.Time      `json:"expiresAt,omitempty"`
 		Resource  *SharedResource `json:"resource,omitempty" doc:"What a link to a resource opens; absent while locked"`
@@ -215,13 +240,13 @@ func (s *server) registerWorkShares(kind share.Kind, path, name, what string,
 		Tags:        []string{"admin"},
 		Middlewares: admin,
 	}, func(ctx context.Context, in *idInput) (*sharesOutput, error) {
-		links, err := s.deps.Shares.List(ctx, &share.Target{Kind: kind, ID: in.ID})
+		links, err := s.deps.Shares.List(ctx, share.Filter{Target: &share.Target{Kind: kind, ID: in.ID}})
 		if err != nil {
 			return nil, toHTTP(err)
 		}
 		out := &sharesOutput{Body: make([]ShareLink, 0, len(links))}
 		for i := range links {
-			out.Body = append(out.Body, toShareLink(&links[i], true))
+			out.Body = append(out.Body, toShareLink(ctx, &links[i], true))
 		}
 		return out, nil
 	})
@@ -246,7 +271,7 @@ func (s *server) registerWorkShares(kind share.Kind, path, name, what string,
 		}
 		s.record(ctx, activity.ShareCreated, t)
 		out := &createShareOutput{}
-		out.Body.Token, out.Body.Link = token, toShareLink(l, true)
+		out.Body.Token, out.Body.Link = token, toShareLink(ctx, l, true)
 		return out, nil
 	})
 }
@@ -267,13 +292,13 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		links, err := s.deps.Shares.List(ctx, &share.Target{Kind: share.KindResource, ID: in.ID})
+		links, err := s.deps.Shares.List(ctx, share.Filter{Target: &share.Target{Kind: share.KindResource, ID: in.ID}})
 		if err != nil {
 			return nil, toHTTP(err)
 		}
 		out := &sharesOutput{Body: make([]ShareLink, 0, len(links))}
 		for i := range links {
-			out.Body = append(out.Body, toShareLink(&links[i], mayRevoke(ctx, &links[i], r)))
+			out.Body = append(out.Body, toShareLink(ctx, &links[i], mayRevoke(ctx, &links[i], r)))
 		}
 		return out, nil
 	})
@@ -285,22 +310,27 @@ func (s *server) registerShares() {
 		Summary:     "Every live share link",
 		Tags:        []string{"admin"},
 		Middlewares: huma.Middlewares{s.requireAdmin},
-	}, func(ctx context.Context, _ *struct{}) (*adminSharesOutput, error) {
-		links, err := s.deps.Shares.List(ctx, nil)
+	}, func(ctx context.Context, _ *struct{}) (*listedSharesOutput, error) {
+		links, err := s.deps.Shares.List(ctx, share.Filter{})
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		out := &adminSharesOutput{Body: make([]AdminShareLink, 0, len(links))}
-		for i := range links {
-			l := &links[i]
-			a := AdminShareLink{ShareLink: toShareLink(l, true), Kind: string(l.Target.Kind), TargetID: l.Target.ID,
-				Title: s.shareTitle(ctx, l.Target)}
-			if u, err := s.deps.Auth.User(ctx, l.CreatedBy); err == nil {
-				a.CreatedBy, a.Paused = u.DisplayName, u.Disabled
-			}
-			out.Body = append(out.Body, a)
+		return &listedSharesOutput{Body: s.listed(ctx, links)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "listMyShares",
+		Method:      http.MethodGet,
+		Path:        "/shares/mine",
+		Summary:     "The viewer's own live share links",
+		Tags:        tags,
+		Middlewares: user,
+	}, func(ctx context.Context, _ *struct{}) (*listedSharesOutput, error) {
+		links, err := s.deps.Shares.List(ctx, share.Filter{CreatedBy: currentUser(ctx).ID})
+		if err != nil {
+			return nil, toHTTP(err)
 		}
-		return out, nil
+		return &listedSharesOutput{Body: s.listed(ctx, links)}, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -322,7 +352,7 @@ func (s *server) registerShares() {
 		}
 		s.record(ctx, activity.ShareCreated, s.resourceTitle(ctx, in.ID))
 		out := &createShareOutput{}
-		out.Body.Token, out.Body.Link = token, toShareLink(l, true)
+		out.Body.Token, out.Body.Link = token, toShareLink(ctx, l, true)
 		return out, nil
 	})
 
@@ -373,6 +403,9 @@ func (s *server) registerShares() {
 			return nil, toHTTP(err)
 		}
 		out.Body.ExpiresAt = l.ExpiresAt
+		if u, err := s.deps.Auth.User(ctx, l.CreatedBy); err == nil {
+			out.Body.SharedBy = u.DisplayName
+		}
 		if l.Target.Kind == share.KindAnime {
 			w, err := s.sharedWork(ctx, l)
 			if err != nil {

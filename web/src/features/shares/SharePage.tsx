@@ -24,11 +24,20 @@ export function SharePage({ token }: { token: string }) {
   const { resource, manga, anime } = share.data;
   if (share.data.locked || (!resource && !manga && !anime)) return <Unlock token={token} />;
   if (share.data.r18 && !adult) return <AgeCheck onConfirm={confirmAdult} />;
-  if (manga) return <SharedSeries token={token} series={manga} expiresAt={share.data.expiresAt} />;
-  if (anime) return <SharedWork token={token} work={anime} expiresAt={share.data.expiresAt} />;
+  if (manga)
+    return (
+      <SharedSeries token={token} series={manga} expiresAt={share.data.expiresAt} sharedBy={share.data.sharedBy} />
+    );
+  if (anime)
+    return <SharedWork token={token} work={anime} expiresAt={share.data.expiresAt} sharedBy={share.data.sharedBy} />;
   return (
     <Shell>
-      <SharedResource token={token} resource={resource!} expiresAt={share.data.expiresAt} />
+      <SharedResource
+        token={token}
+        resource={resource!}
+        expiresAt={share.data.expiresAt}
+        sharedBy={share.data.sharedBy}
+      />
     </Shell>
   );
 }

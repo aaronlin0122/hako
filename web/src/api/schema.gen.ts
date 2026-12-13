@@ -2555,6 +2555,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/shares/mine': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The viewer's own live share links */
+    get: operations['listMyShares'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/shares/{id}': {
     parameters: {
       query?: never;
@@ -2693,44 +2710,6 @@ export interface components {
       updatedAt: string;
       /** Format: int64 */
       volumes: number;
-    };
-    AdminShareLink: {
-      /** @description Whether its visitor may save the files; false: they read online only */
-      canDownload: boolean;
-      /** Format: date-time */
-      createdAt: string;
-      /** @description Display name of who made it; empty if the account is gone */
-      createdBy: string;
-      /**
-       * Format: int64
-       * @description Downloads made through the link (files from their start and ZIPs); absent for links made before they were counted
-       */
-      downloads?: number;
-      /**
-       * Format: date-time
-       * @description Absent when it never expires
-       */
-      expiresAt?: string;
-      hasPassword: boolean;
-      /** Format: int64 */
-      id: number;
-      /**
-       * @description What it opens: a resource, a manga series or an anime work
-       * @enum {string}
-       */
-      kind: 'resource' | 'manga' | 'anime';
-      /** Format: date-time */
-      lastDownloadAt?: string;
-      /** @description Its maker's account is disabled: the link opens nothing until the account is enabled again */
-      paused: boolean;
-      /** @description Whether the viewer may stop the link */
-      revocable: boolean;
-      /**
-       * Format: int64
-       * @description The resource's, the series' or the work's id
-       */
-      targetId: number;
-      title: string;
     };
     AdminUser: {
       /**
@@ -3463,6 +3442,46 @@ export interface components {
       myPending: number;
       resources: components['schemas']['ResourceCard'][];
     };
+    ListedShareLink: {
+      /** @description Whether its visitor may save the files; false: they read online only */
+      canDownload: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** @description Display name of who made it; empty if the account is gone */
+      createdBy: string;
+      /**
+       * Format: int64
+       * @description Downloads made through the link (files from their start and ZIPs); absent for links made before they were counted
+       */
+      downloads?: number;
+      /**
+       * Format: date-time
+       * @description Absent when it never expires
+       */
+      expiresAt?: string;
+      hasPassword: boolean;
+      /** Format: int64 */
+      id: number;
+      /**
+       * @description What it opens: a resource, a manga series or an anime work
+       * @enum {string}
+       */
+      kind: 'resource' | 'manga' | 'anime';
+      /** Format: date-time */
+      lastDownloadAt?: string;
+      /** @description Its maker's account is disabled: the link opens nothing until the account is enabled again */
+      paused: boolean;
+      /** @description Whether the viewer may stop the link */
+      revocable: boolean;
+      /**
+       * Format: int64
+       * @description The resource's, the series' or the work's id
+       */
+      targetId: number;
+      title: string;
+      /** @description What follows /s/ in the link, for copying it again; only for its maker and the admin, and absent for a link made before tokens were kept */
+      token?: string;
+    };
     LoginCodeInputBody: {
       challenge: string;
       /** @description 6 digits, or a recovery code */
@@ -3747,6 +3766,8 @@ export interface components {
       r18: boolean;
       /** @description What a link to a resource opens; absent while locked */
       resource?: components['schemas']['SharedResource'];
+      /** @description Display name of who made the link; absent while locked */
+      sharedBy?: string;
     };
     PasskeyInfo: {
       /** Format: date-time */
@@ -4419,10 +4440,13 @@ export interface components {
       lastDownloadAt?: string;
       /** @description Whether the viewer may stop the link */
       revocable: boolean;
+      /** @description What follows /s/ in the link, for copying it again; only for its maker and the admin, and absent for a link made before tokens were kept */
+      token?: string;
     };
     SharedResource: {
       /** @enum {string} */
       category: 'software' | 'book' | 'music' | 'other';
+      /** @description Display name of who uploaded it */
       creatorName: string;
       description: string;
       files: components['schemas']['ResourceFile'][];
@@ -6752,7 +6776,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['AdminShareLink'][];
+          'application/json': components['schemas']['ListedShareLink'][];
         };
       };
       /** @description Error */
@@ -10206,6 +10230,35 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['User'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listMyShares: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ListedShareLink'][];
         };
       };
       /** @description Error */

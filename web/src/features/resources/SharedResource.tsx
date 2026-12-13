@@ -9,10 +9,11 @@ type SharedResourceProps = {
   token: string;
   resource: components['schemas']['SharedResource'];
   expiresAt: string | undefined;
+  sharedBy: string | undefined;
 };
 
 /** A resource opened through a share link: its files to download. */
-export function SharedResource({ token, resource: r, expiresAt }: SharedResourceProps) {
+export function SharedResource({ token, resource: r, expiresAt, sharedBy }: SharedResourceProps) {
   useTitle(r.title);
   const base = `/api/s/${encodeURIComponent(token)}`;
   return (
@@ -31,7 +32,8 @@ export function SharedResource({ token, resource: r, expiresAt }: SharedResource
             rows={[
               [m.fact_size(), formatBytes(r.sizeBytes)],
               [m.fact_files(), m.fact_files_count({ count: r.files.length })],
-              [m.fact_creator(), r.creatorName],
+              [m.fact_uploader(), r.creatorName],
+              ...(sharedBy ? [[m.fact_sharer(), sharedBy] as [string, string]] : []),
               ...(r.publishedAt ? [[m.fact_added(), formatWhen(r.publishedAt)] as [string, string]] : []),
             ]}
           />

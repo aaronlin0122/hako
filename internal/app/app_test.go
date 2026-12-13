@@ -128,7 +128,7 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 		go st.Run(t.Context())
 		opts.Tools, opts.Streamer = tools, st
 	}
-	shares := share.NewService(conn)
+	shares := share.NewService(conn, box)
 	public, err := publicnet.New(t.Context(), conn, publicnet.Options{
 		CertDir: filepath.Join(cache, "certs"),
 		// Nothing listens there: tests never reach Let's Encrypt.

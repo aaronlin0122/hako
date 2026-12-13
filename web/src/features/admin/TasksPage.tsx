@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from 'cn';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { pageTitle } from './headings';
 
 // While something is queued or running, look again every two seconds.
 export const jobsQuery = $api.queryOptions('get', '/admin/jobs', undefined, {
@@ -20,8 +21,7 @@ export function TasksPage() {
   const { data } = useSuspenseQuery(jobsQuery);
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="sr-only">{m.admin_tab_tasks()}</h1>
-      <h2 className="text-lg font-semibold">{m.tasks_jobs()}</h2>
+      <h1 className={pageTitle}>{m.admin_tab_tasks()}</h1>
       {data.jobs.length === 0 ? (
         <p className="text-subtle-foreground">{m.tasks_jobs_none()}</p>
       ) : (

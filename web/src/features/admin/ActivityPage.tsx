@@ -19,6 +19,7 @@ import {
   type ActivityGroup,
 } from './activity';
 import { m } from '@/paraglide/messages';
+import { pageTitle } from './headings';
 
 const PAGE = 100;
 
@@ -47,7 +48,7 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{m.admin_tab_activity()}</h1>
+        <h1 className={pageTitle}>{m.admin_tab_activity()}</h1>
         <Select
           items={[
             { value: 0, label: m.activity_everyone() },

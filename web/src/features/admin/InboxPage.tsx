@@ -13,6 +13,7 @@ import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from '@/features/resources/categories';
 import type { components } from '@/api/schema.gen';
 import { m } from '@/paraglide/messages';
+import { pageTitle } from './headings';
 
 type Entry = components['schemas']['InboxEntry'];
 
@@ -32,7 +33,7 @@ export function InboxPage() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{m.admin_tab_inbox()}</h1>
+        <h1 className={pageTitle}>{m.admin_tab_inbox()}</h1>
         <p className="text-subtle-foreground">
           {m.inbox_intro()}
           <InfoTip>{m.inbox_more()}</InfoTip>

@@ -10,7 +10,8 @@ import { Facts } from '@/components/ui/facts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
 import { Pills } from '@/components/ui/pills';
-import { formatDate, formatWhen } from '@/lib/format';
+import { formatDate } from '@/lib/format';
+import { CopyLink, sharePaths, shareUse } from './ShareTable';
 import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 
@@ -50,7 +51,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
   });
   const links = { resource: resourceLinks, manga: mangaLinks, anime: animeLinks }[target.kind];
 
-  const onSuccess = () => invalidatePaths(queryClient, '/resources', '/admin/manga', '/admin/anime', '/admin/shares');
+  const onSuccess = () => invalidatePaths(queryClient, ...sharePaths);
   const shareResource = $api.useMutation('post', '/resources/{id}/shares', { onSuccess });
   const shareManga = $api.useMutation('post', '/admin/manga/{id}/shares', { onSuccess });
   const shareAnime = $api.useMutation('post', '/admin/anime/works/{id}/shares', { onSuccess });
@@ -165,7 +166,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
 function LiveLink({ link, readOnly }: { link: ShareLink; readOnly: boolean }) {
   const queryClient = useQueryClient();
   const revoke = $api.useMutation('delete', '/shares/{id}', {
-    onSettled: () => invalidatePaths(queryClient, '/resources', '/admin/manga', '/admin/anime', '/admin/shares'),
+    onSettled: () => invalidatePaths(queryClient, ...sharePaths),
   });
   return (
     <li className="flex items-center gap-3 border-b border-border-soft py-2 text-muted-foreground last:border-b-0">
@@ -179,6 +180,7 @@ function LiveLink({ link, readOnly }: { link: ShareLink; readOnly: boolean }) {
           ]}
         />
       </span>
+      {link.token && <CopyLink token={link.token} />}
       {link.revocable && (
         <Button
           size="sm"
@@ -191,15 +193,4 @@ function LiveLink({ link, readOnly }: { link: ShareLink; readOnly: boolean }) {
       )}
     </li>
   );
-}
-
-/**
- * How much a link was used: "下載 3 次，最後 昨天 08:58", or that nobody
- * has yet; nothing for a link made before downloads were counted.
- */
-export function shareUse({ downloads, lastDownloadAt }: Pick<ShareLink, 'downloads' | 'lastDownloadAt'>): string {
-  if (downloads === undefined) return '';
-  return lastDownloadAt && downloads > 0
-    ? m.share_link_downloads({ count: downloads, when: formatWhen(lastDownloadAt) })
-    : m.share_link_unused();
 }

@@ -13,6 +13,7 @@ import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import { WorkDialog } from './WorkDialog';
+import { pageTitle } from '../headings';
 
 type WorkSort = 'added' | 'title' | 'size' | 'watched';
 
@@ -68,7 +69,7 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-xl font-semibold">
+        <h1 className={pageTitle}>
           {m.works_title()}
           <span className="ml-2 text-base font-normal text-subtle-foreground tabular-nums">{works.length}</span>
         </h1>

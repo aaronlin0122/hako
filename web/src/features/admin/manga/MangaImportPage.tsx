@@ -8,6 +8,7 @@ import { keywordFromPath } from '../import/keyword';
 import { ChooseBook, type Book } from './ChooseBook';
 import { ChooseVolumes } from './ChooseVolumes';
 import { m } from '@/paraglide/messages';
+import { pageTitle } from '../headings';
 
 type Step =
   | { at: 'files' }
@@ -29,7 +30,7 @@ export function MangaImportPage({ source, title }: { source?: string; title?: st
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
-        <h1 className="text-xl font-semibold">{m.manga_import_title()}</h1>
+        <h1 className={pageTitle}>{m.manga_import_title()}</h1>
         <ol className="flex gap-6">
           {steps.map((label, i) => (
             <li

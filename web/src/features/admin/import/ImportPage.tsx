@@ -9,6 +9,7 @@ import { ChooseWork } from './ChooseWork';
 import { ImportProgress } from './ImportProgress';
 import { keywordFromPath } from './keyword';
 import { m } from '@/paraglide/messages';
+import { pageTitle } from '../headings';
 
 type Step =
   | { at: 'files' }
@@ -29,7 +30,7 @@ export function ImportPage({ source }: { source?: string }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
-        <h1 className="text-xl font-semibold">{m.admin_import_anime()}</h1>
+        <h1 className={pageTitle}>{m.admin_import_anime()}</h1>
         <ol className="flex gap-6">
           {steps.map((label, i) => (
             <li

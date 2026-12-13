@@ -63,9 +63,12 @@ var Expiries = map[string]time.Duration{
 	"never": 0,
 }
 
-// Link is a share link without its token, which only its creator ever saw.
+// Link is a share link.
 type Link struct {
-	ID          int64
+	ID int64
+	// Token is what goes in the link's URL, kept sealed so it can be copied
+	// again; empty for a link made before tokens were kept.
+	Token       string
 	Target      Target
 	HasPassword bool
 	// CanDownload is false for a link that lets its visitor read online
@@ -98,6 +101,7 @@ const (
 // Service stores share links.
 type Service struct {
 	db  *sql.DB
+	box *secret.Box
 	now func() time.Time
 
 	mu       sync.Mutex
@@ -110,14 +114,15 @@ type failureKey struct {
 	ip   string
 }
 
-// NewService returns a Service using db.
-func NewService(db *sql.DB) *Service {
-	return &Service{db: db, now: time.Now, failures: map[failureKey][]time.Time{}}
+// NewService returns a Service using db, keeping tokens sealed with box.
+func NewService(db *sql.DB, box *secret.Box) *Service {
+	return &Service{db: db, box: box, now: time.Now, failures: map[failureKey][]time.Time{}}
 }
 
 // Create makes a link to t that lasts expiry (a key of Expiries), with an
 // optional password (none, or MinPassword to MaxPassword characters), that lets its visitor save the files if canDownload.
-// The token goes into the URL and is not kept.
+// The token goes into the URL; only its hash is looked up, and a sealed copy
+// is kept for showing the link again.
 func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry, password string, canDownload bool) (string, *Link, error) {
 	if t.Kind != KindResource && t.Kind != KindManga && t.Kind != KindAnime {
 		return "", nil, errUnknownKind
@@ -150,13 +155,14 @@ func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry,
 		expires = sql.NullInt64{Int64: now.Add(d).Unix(), Valid: true}
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO share_links
-		(token_hash, target_kind, target_id, password_hash, created_by, created_at, expires_at, can_download)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, hash, t.Kind, t.ID, pwHash, createdBy, now.Unix(), expires, canDownload)
+		(token_hash, token_sealed, target_kind, target_id, password_hash, created_by, created_at, expires_at, can_download)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, hash, s.box.Seal([]byte(token)), t.Kind, t.ID, pwHash, createdBy,
+		now.Unix(), expires, canDownload)
 	if err != nil {
 		return "", nil, err
 	}
 	id, _ := res.LastInsertId()
-	l := &Link{ID: id, Target: t, HasPassword: pwHash.Valid, CanDownload: canDownload, CreatedBy: createdBy,
+	l := &Link{ID: id, Token: token, Target: t, HasPassword: pwHash.Valid, CanDownload: canDownload, CreatedBy: createdBy,
 		CreatedAt: time.Unix(now.Unix(), 0)}
 	l.ExpiresAt = unixOrNil(expires)
 	return token, l, nil
@@ -296,15 +302,24 @@ func (s *Service) release(keys []failureKey, at time.Time) {
 	}
 }
 
-// List returns the live links to t, or to anything when t is nil, newest
-// first.
-func (s *Service) List(ctx context.Context, t *Target) ([]Link, error) {
+// Filter narrows List: to links to Target, made by CreatedBy, or both; the
+// zero Filter lists every link.
+type Filter struct {
+	Target    *Target
+	CreatedBy int64
+}
+
+// List returns the live links f allows, newest first.
+func (s *Service) List(ctx context.Context, f Filter) ([]Link, error) {
 	where, args := `1`, []any{}
-	if t != nil {
-		where, args = `target_kind = ? AND target_id = ?`, []any{t.Kind, t.ID}
+	if f.Target != nil {
+		where, args = where+` AND target_kind = ? AND target_id = ?`, append(args, f.Target.Kind, f.Target.ID)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, target_kind, target_id, password_hash IS NOT NULL, can_download,
-			created_by, created_at, expires_at, downloads, last_download_at
+	if f.CreatedBy != 0 {
+		where, args = where+` AND created_by = ?`, append(args, f.CreatedBy)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, token_sealed, target_kind, target_id, password_hash IS NOT NULL,
+			can_download, created_by, created_at, expires_at, downloads, last_download_at
 		FROM share_links
 		WHERE `+where+` AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
 		ORDER BY created_at DESC, id DESC`, append(args, s.now().Unix())...)
@@ -316,12 +331,21 @@ func (s *Service) List(ctx context.Context, t *Target) ([]Link, error) {
 	for rows.Next() {
 		var l Link
 		var (
+			sealed                             []byte
 			created                            int64
 			expires, downloads, lastDownloadAt sql.NullInt64
 		)
-		if err := rows.Scan(&l.ID, &l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CanDownload, &l.CreatedBy, &created,
-			&expires, &downloads, &lastDownloadAt); err != nil {
+		if err := rows.Scan(&l.ID, &sealed, &l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CanDownload, &l.CreatedBy,
+			&created, &expires, &downloads, &lastDownloadAt); err != nil {
 			return nil, err
+		}
+		if sealed != nil {
+			// A token that no longer opens (the key was replaced) is as
+			// good as one never kept: the link still works, it just cannot
+			// be shown again.
+			if plain, err := s.box.Open(sealed); err == nil {
+				l.Token = string(plain)
+			}
 		}
 		l.CreatedAt = time.Unix(created, 0)
 		l.ExpiresAt = unixOrNil(expires)

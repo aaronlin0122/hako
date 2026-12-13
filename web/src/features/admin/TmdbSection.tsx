@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { m } from '@/paraglide/messages';
 import { tmdbQuery } from './settingsQueries';
+import { sectionTitle } from './headings';
 
 /** The TMDB key that gives works their Traditional Chinese text. */
 export function TmdbSection() {
@@ -22,7 +23,7 @@ export function TmdbSection() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{m.tmdb_title()}</h2>
+        <h2 className={sectionTitle}>{m.tmdb_title()}</h2>
         <p className="text-subtle-foreground">
           {m.tmdb_intro()}
           <InfoTip>{m.tmdb_more()}</InfoTip>
