@@ -10,7 +10,13 @@ export function playerFullscreenAvailable(): boolean {
   return doc.fullscreenEnabled || doc.webkitFullscreenEnabled === true;
 }
 
-type WebKitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+type WebKitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitPresentationMode?: string };
+
+/** Whether the browser, not the page, is drawing the video: picture-in-picture or the iPhone's own player. */
+export function presentedByBrowser(v: HTMLVideoElement): boolean {
+  const mode = (v as WebKitVideo).webkitPresentationMode;
+  return document.pictureInPictureElement === v || mode === 'picture-in-picture' || mode === 'fullscreen';
+}
 
 /**
  * Whether the video can also be handed to the iPhone's own full-screen

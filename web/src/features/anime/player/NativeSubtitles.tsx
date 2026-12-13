@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { assCues, type PlainCue } from './assCues';
+import { presentedByBrowser } from './device';
 
 type NativeSubtitlesProps = {
   video: RefObject<HTMLVideoElement | null>;
@@ -12,17 +13,6 @@ type NativeSubtitlesProps = {
   /** Seconds to show each line later (negative: earlier). */
   delay: number;
 };
-
-type WebKitVideo = HTMLVideoElement & { webkitPresentationMode?: string };
-
-/** Whether the browser, not the page, is drawing the video: picture-in-picture or the iPhone's own player. */
-function presentedByBrowser(v: WebKitVideo): boolean {
-  return (
-    document.pictureInPictureElement === v ||
-    v.webkitPresentationMode === 'picture-in-picture' ||
-    v.webkitPresentationMode === 'fullscreen'
-  );
-}
 
 /**
  * The subtitles' dialogue as the browser's own text track, shown only where
@@ -47,7 +37,7 @@ export function NativeSubtitles({ video, base, track, label, delay }: NativeSubt
   }, [base, track]);
 
   useEffect(() => {
-    const v = video.current as WebKitVideo | null;
+    const v = video.current;
     // No track until there is something to show: the iPhone lists each one.
     if (!v || (cues.length === 0 && !textTrack.current)) return;
     // A track added by script cannot be removed, so the one is reused.

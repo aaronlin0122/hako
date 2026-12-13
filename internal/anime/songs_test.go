@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/aaronlin0122/hako/internal/audioprint"
@@ -77,8 +79,12 @@ func TestFindSongs(t *testing.T) {
 		// Only two thirds of the opening, under the story: not skipped without asking.
 		{id: 4, head: fingerprint(s.talk(5), op[:len(op)*2/3], s.talk(50)), tail: fingerprint(s.talk(25), ed, s.talk(20)),
 			tailStart: tailStart},
+		// The whole opening song, but over a finale's climax long after an
+		// opening plays: not skipped without asking.
+		{id: 5, head: fingerprint(s.talk(150), op, s.talk(5)), tail: fingerprint(s.talk(20), ed, s.talk(25)),
+			tailStart: tailStart},
 	}
-	found := findSongs(eps)
+	found := findAll(t, eps)
 
 	near := func(got *Span, start, end float64) bool {
 		return got != nil && math.Abs(got.Start-start) <= 0.5 && math.Abs(got.End-end) <= 0.5
@@ -96,6 +102,7 @@ func TestFindSongs(t *testing.T) {
 		1: {[2]float64{10, 40}, [2]float64{tailStart + 20, tailStart + 50}, true},
 		2: {[2]float64{21.5, 52}, [2]float64{tailStart + 15, tailStart + 45}, true},
 		3: {[2]float64{5, 25}, [2]float64{tailStart + 25, tailStart + 55}, false},
+		4: {[2]float64{150, 180}, [2]float64{tailStart + 20, tailStart + 50}, false},
 	} {
 		if i == 0 {
 			continue
@@ -107,6 +114,64 @@ func TestFindSongs(t *testing.T) {
 		if !near(f.ending, want.ending[0], want.ending[1]) {
 			t.Errorf("episode %d ending: %+v, want %v", i+1, f.ending, want.ending)
 		}
+	}
+}
+
+// findAll finds the songs of every episode.
+func findAll(t *testing.T, eps []printedEpisode) []foundSongs {
+	t.Helper()
+	found := make([]foundSongs, len(eps))
+	redo := make([]bool, len(eps))
+	for i := range redo {
+		redo[i] = true
+	}
+	if err := findSongs(t.Context(), eps, found, redo); err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+// TestFindSongsAgain finds the songs of some episodes again, the others
+// keeping theirs, as when one is added: the same as finding them all.
+func TestFindSongsAgain(t *testing.T) {
+	s := sound{rand.New(rand.NewPCG(9, 10))}
+	op, ed := s.song(30), s.song(30)
+	var eps []printedEpisode
+	for i, at := range []float64{10, 25, 5, 40, 15} {
+		eps = append(eps, printedEpisode{id: int64(i + 1), head: fingerprint(s.talk(at), op, s.talk(60-at)),
+			tail: fingerprint(s.talk(at), ed, s.talk(50-at)), tailStart: 1000})
+	}
+	all := findAll(t, eps)
+	found := slices.Clone(all)
+	redo := []bool{false, false, true, true, true}
+	if err := findSongs(t.Context(), eps, found, redo); err != nil {
+		t.Fatal(err)
+	}
+	for i := range all {
+		if !reflect.DeepEqual(found[i], all[i]) {
+			t.Errorf("episode %d: %+v, found with all: %+v", i+1, found[i], all[i])
+		}
+	}
+}
+
+// TestRecapIsNotAnEnding gives an episode without an ending whose last
+// scene the next episode opens with: that is not its ending.
+func TestRecapIsNotAnEnding(t *testing.T) {
+	s := sound{rand.New(rand.NewPCG(11, 12))}
+	op, ed, scene := s.song(30), s.song(30), s.talk(25)
+	eps := []printedEpisode{
+		{id: 1, head: fingerprint(s.talk(10), op, s.talk(30)), tail: fingerprint(s.talk(30), scene), tailStart: 1000},
+		{id: 2, head: fingerprint(scene, s.talk(5), op, s.talk(10)), tail: fingerprint(s.talk(10), ed, s.talk(10)),
+			tailStart: 1000},
+		{id: 3, head: fingerprint(s.talk(20), op, s.talk(20)), tail: fingerprint(s.talk(15), ed, s.talk(5)),
+			tailStart: 1000},
+	}
+	found := findAll(t, eps)
+	if found[0].ending != nil {
+		t.Errorf("episode 1 ending: %+v", found[0].ending)
+	}
+	if found[1].opening == nil || math.Abs(found[1].opening.Start-30) > 0.5 {
+		t.Errorf("episode 2 opening: %+v", found[1].opening)
 	}
 }
 

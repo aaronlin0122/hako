@@ -280,6 +280,14 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 		if _, err := tx.ExecContext(ctx, `DELETE FROM episode_media WHERE episode_id = ?`, id); err != nil {
 			return 0, err
 		}
+		// So do its fingerprints; the episodes beside it are compared again without it.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM episode_songs WHERE episode_id = ?`, id); err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE episode_songs SET pending = 1 WHERE episode_id IN
+			(SELECT id FROM episodes WHERE work_id = (SELECT work_id FROM episodes WHERE id = ?))`, id); err != nil {
+			return 0, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, err

@@ -30,11 +30,14 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
   const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
   const queryClient = useQueryClient();
   const playback = $api.useQuery('get', '/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } });
+  // Not the work itself: refetched with new progress, it would make a new
+  // source, and a new source saves, leaves and refetches again.
+  const poster = work.hasPoster ? `/api/anime/works/${work.id}/poster?v=${work.imageVersion}&size=small` : undefined;
   const source = useMemo<PlayerSource>(
     () => ({
       episode: (id) => `/api/anime/episodes/${id}`,
       fonts: '/api/anime/fonts',
-      poster: work.hasPoster ? `/api/anime/works/${work.id}/poster?v=${work.imageVersion}&size=small` : undefined,
+      poster,
       watch: (id) => ({ to: '/watch/$workId/$episodeId', params: { workId, episodeId: id } }),
       back: { to: '/works/$workId', params: { workId } },
       moment: (id, t) => `${location.origin}/watch/${workId}/${id}?t=${t}`,
@@ -42,15 +45,20 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
         void queryClient.prefetchQuery(
           $api.queryOptions('get', '/anime/episodes/{id}/playback', { params: { path: { id } } }),
         ),
+      // A save on switching episodes or leaving refreshes the list's progress
+      // and where an episode resumes, should the viewer come back to it.
       save: (id, position, duration, keepalive) =>
-        void api.PUT('/anime/episodes/{id}/progress', {
-          params: { path: { id } },
-          body: { position, duration },
-          keepalive,
-        }),
+        void api
+          .PUT('/anime/episodes/{id}/progress', { params: { path: { id } }, body: { position, duration }, keepalive })
+          .then(() => {
+            if (keepalive)
+              void queryClient.invalidateQueries(
+                $api.queryOptions('get', '/anime/works/{id}', { params: { path: { id: workId } } }),
+              );
+          }),
       leave: () => void invalidatePaths(queryClient, '/anime'),
     }),
-    [work, workId, queryClient],
+    [poster, workId, queryClient],
   );
   return <PlayerView work={work} episodeId={episodeId} startAt={startAt} playback={playback} source={source} />;
 }
@@ -121,6 +129,14 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
 
   const playing = useRef(false);
 
+  // The episode on the stage. Going to another, the player stays with the
+  // last one until the next one's playback is ready, so the one video
+  // element carries on: the iPhone's own player and picture-in-picture with it.
+  const [stage, setStage] = useState<{ id: number; playback: Playback }>();
+  if (playback.data && (stage?.id !== episodeId || stage.playback !== playback.data))
+    setStage({ id: episodeId, playback: playback.data });
+  const stageId = stage?.id ?? episodeId;
+
   // The last position seen, with its episode: when switching episodes the
   // old one is saved after the new video has already replaced it.
   const seen = useRef<{ id: number; position: number; duration: number }>(undefined);
@@ -132,14 +148,14 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
     (v: HTMLVideoElement) => {
       playing.current = !v.paused;
       if (Number.isFinite(v.duration) && v.duration > 0) {
-        seen.current = { id: episodeId, position: v.currentTime, duration: v.duration };
+        seen.current = { id: stageId, position: v.currentTime, duration: v.duration };
         if (nextId !== undefined && prefetched.current !== nextId && v.currentTime > v.duration * 0.8) {
           prefetched.current = nextId;
           source.prefetch(nextId);
         }
       }
     },
-    [episodeId, nextId, source],
+    [stageId, nextId, source],
   );
   const save = useCallback(
     (keepalive = false) => {
@@ -154,11 +170,17 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
     const timer = window.setInterval(() => {
       if (playing.current) save();
     }, SAVE_EVERY_MS);
+    // An iPhone often closes a page in the background without pagehide.
     const onHide = () => save(true);
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') save(true);
+    };
     window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onHidden);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onHidden);
       save(true);
       source.leave?.();
     };
@@ -187,25 +209,27 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
     if (!on) window.scrollTo(0, 0);
   };
 
+  const staged = work.episodes.find((e) => e.id === stageId);
   const resumeAt =
-    startAt ?? (episode && !episode.finished && episode.position > 0 ? Math.max(0, episode.position - 3) : 0);
+    (stageId === episodeId ? startAt : undefined) ??
+    (staged && !staged.finished && staged.position > 0 ? Math.max(0, staged.position - 3) : 0);
   const momentLink = () => {
     const p = seen.current;
     return source.moment(episodeId, p?.id === episodeId ? Math.floor(p.position) : 0);
   };
 
-  let stage: ReactNode;
-  if (!episode?.available) stage = <StageNote>{m.player_no_file()}</StageNote>;
-  else if (!playback.data)
-    stage = <StageNote>{playback.error ? errorMessage(playback.error) : m.common_preparing()}</StageNote>;
+  let shown: ReactNode;
+  const onStage = episode?.available && stage && !playback.error;
+  if (!episode?.available) shown = <StageNote>{m.player_no_file()}</StageNote>;
+  else if (!onStage)
+    shown = <StageNote>{playback.error ? errorMessage(playback.error) : m.common_preparing()}</StageNote>;
   else
-    stage = (
+    shown = (
       <PlayerStage
-        key={episodeId}
         workId={work.id}
-        base={source.episode(episodeId)}
+        base={source.episode(stage.id)}
         fontBase={source.fonts}
-        playback={playback.data}
+        playback={stage.playback}
         startAt={resumeAt}
         onNext={next && (() => goTo(next.id))}
         nextLabel={next && [formatEpisode(next.number), next.title].filter(Boolean).join(m.common_title_separator())}
@@ -242,12 +266,12 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
             window where the player cannot go full screen itself, between episodes too. */}
         <div
           className={
-            filled
+            filled && onStage
               ? 'fixed inset-0 z-40 flex flex-col justify-center bg-scrim pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'
               : 'md:overflow-hidden md:rounded-xl md:shadow-lift'
           }
         >
-          {stage}
+          {shown}
         </div>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 md:px-0">
           <div className="flex min-w-0 flex-col gap-1">

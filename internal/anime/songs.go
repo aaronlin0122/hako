@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math"
 	"slices"
 
@@ -34,6 +35,10 @@ const (
 	// autoSpread is how much shorter or longer than the work's usual
 	// opening one may be and still be skipped without asking.
 	autoSpread = 0.2
+	// autoShift is how much earlier or later than the work's usual opening
+	// one may start and still be skipped without asking: cold opens differ,
+	// but the opening song played over a finale's climax is not the opening.
+	autoShift = 120.0
 )
 
 // printSongs fingerprints the start and end of an episode's sound, unless
@@ -53,12 +58,19 @@ func (s *Service) printSongs(ctx context.Context, f *episodeFile, info *media.In
 		tailStart  float64
 	)
 	if stream := defaultAudio(info); stream >= 0 && info.Duration >= shortestEpisode {
-		if head, err = s.tools().AudioPrint(ctx, f.video, stream, 0, min(songWindow, info.Duration*0.45)); err != nil {
-			return err
-		}
 		tailStart = max(info.Duration-songWindow, info.Duration*0.55)
-		if tail, err = s.tools().AudioPrint(ctx, f.video, stream, tailStart, info.Duration-tailStart); err != nil {
-			return err
+		head, err = s.tools().AudioPrint(ctx, f.video, stream, 0, min(songWindow, info.Duration*0.45))
+		if err == nil {
+			tail, err = s.tools().AudioPrint(ctx, f.video, stream, tailStart, info.Duration-tailStart)
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// Sound that cannot be read leaves the episode without songs, not
+		// broken: it still plays, and is not read again until it changes.
+		if err != nil {
+			slog.Warn("episode sound not fingerprinted", "episode", f.id, "err", err)
+			head, tail = nil, nil
 		}
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO episode_songs (episode_id, file_size, file_mtime, head, tail, tail_start)
@@ -130,42 +142,72 @@ type foundSongs struct {
 	openingAuto     bool
 }
 
-// matchSongs finds the opening and ending of each of a work's episodes
-// by comparing its fingerprints with those of the episodes near it.
+// matchSongs finds the opening and ending of the work's episodes that
+// were fingerprinted since they were last compared, and of the episodes
+// near them, by comparing fingerprints with the episodes near each; the
+// others keep what was found before.
 func (s *Service) matchSongs(ctx context.Context, workID int64) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT s.episode_id, s.head, s.tail, s.tail_start, COALESCE(m.info, '')
+	rows, err := s.db.QueryContext(ctx, `SELECT s.episode_id, s.pending, s.opening_start, s.opening_end,
+			s.ending_start, s.ending_end
 		FROM episode_songs s JOIN episodes e ON e.id = s.episode_id
-		LEFT JOIN episode_media m ON m.episode_id = s.episode_id
 		WHERE e.work_id = ? AND e.path IS NOT NULL ORDER BY e.number`, workID)
 	if err != nil {
 		return err
 	}
-	var eps []printedEpisode
+	var (
+		eps     []printedEpisode
+		found   []foundSongs
+		pending []bool
+	)
 	for rows.Next() {
 		var (
-			e          printedEpisode
-			head, tail []byte
-			raw        string
+			e                                    printedEpisode
+			p                                    bool
+			openStart, openEnd, endStart, endEnd sql.NullFloat64
 		)
-		if err := rows.Scan(&e.id, &head, &tail, &e.tailStart, &raw); err != nil {
+		if err := rows.Scan(&e.id, &p, &openStart, &openEnd, &endStart, &endEnd); err != nil {
 			rows.Close()
 			return err
 		}
-		e.head, e.tail = unpackPrint(head), unpackPrint(tail)
-		var info media.Info
-		if json.Unmarshal([]byte(raw), &info) == nil {
-			for _, c := range info.Chapters {
-				e.cuts = append(e.cuts, c.Start-info.StartTime, c.End-info.StartTime)
-			}
+		var f foundSongs
+		if openStart.Valid && openEnd.Valid {
+			f.opening = &Span{Start: openStart.Float64, End: openEnd.Float64}
 		}
-		eps = append(eps, e)
+		if endStart.Valid && endEnd.Valid {
+			f.ending = &Span{Start: endStart.Float64, End: endEnd.Float64}
+		}
+		eps, found, pending = append(eps, e), append(found, f), append(pending, p)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}
 
-	found := findSongs(eps)
+	// An episode is found again when it or one it is compared with is new;
+	// its fingerprints are read when it or one it is compared with is.
+	near := func(of []bool, i int) bool {
+		for j := max(0, i-songNeighbours); j < len(of) && j <= i+songNeighbours; j++ {
+			if of[j] {
+				return true
+			}
+		}
+		return false
+	}
+	redo := make([]bool, len(eps))
+	for i := range eps {
+		redo[i] = near(pending, i)
+	}
+	for i := range eps {
+		if near(redo, i) {
+			if err := s.readPrint(ctx, &eps[i]); err != nil {
+				return err
+			}
+		}
+	}
+
+	if err := findSongs(ctx, eps, found, redo); err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -196,72 +238,132 @@ func (s *Service) matchSongs(ctx context.Context, workID int64) error {
 	return tx.Commit()
 }
 
-// findSongs finds each episode's opening, the longest stretch of its start
-// it shares with an episode near it, and its ending, the same at its end.
-// An episode whose end shares nothing with another's end may end with the
-// opening song instead, as first episodes often do.
-func findSongs(eps []printedEpisode) []foundSongs {
-	found := make([]foundSongs, len(eps))
+// readPrint reads an episode's fingerprints and the times of its chapter marks.
+func (s *Service) readPrint(ctx context.Context, e *printedEpisode) error {
+	var (
+		head, tail []byte
+		raw        string
+	)
+	if err := s.db.QueryRowContext(ctx, `SELECT s.head, s.tail, s.tail_start, COALESCE(m.info, '')
+		FROM episode_songs s LEFT JOIN episode_media m ON m.episode_id = s.episode_id
+		WHERE s.episode_id = ?`, e.id).Scan(&head, &tail, &e.tailStart, &raw); err != nil {
+		return err
+	}
+	e.head, e.tail = unpackPrint(head), unpackPrint(tail)
+	var info media.Info
+	if json.Unmarshal([]byte(raw), &info) == nil {
+		for _, c := range info.Chapters {
+			e.cuts = append(e.cuts, c.Start-info.StartTime, c.End-info.StartTime)
+		}
+	}
+	return nil
+}
+
+// findSongs finds again the songs of the episodes redo marks, in found:
+// its opening, the longest stretch of its start it shares with an episode
+// near it, and its ending, the same at its end. An episode whose end shares
+// nothing with another's end may end with the opening song instead, as
+// first episodes often do. The fingerprints of an episode not marked are
+// read only where one near it is. Whether each opening is skipped without
+// asking is decided again for all, against the work's usual opening.
+func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, redo []bool) error {
+	for i := range found {
+		if redo[i] {
+			found[i] = foundSongs{}
+		}
+	}
 	shortest, longest := audioprint.Frames(shortestSong), audioprint.Frames(longestSong)
 	longer := func(cur **Span, start, end float64) {
 		if *cur == nil || end-start > (*cur).End-(*cur).Start {
 			*cur = &Span{Start: start, End: end}
 		}
 	}
-	// compare finds what a and b share and keeps it for episodes i and j,
-	// whose prints begin at aStart and bStart.
-	compare := func(a, b []uint32, aStart, bStart float64, i, j int, song func(*foundSongs) **Span) {
+	match := func(a, b []uint32) (audioprint.Match, bool) {
 		if len(a) == 0 || len(b) == 0 {
-			return
+			return audioprint.Match{}, false
 		}
 		m, ok := audioprint.Longest(a, b, shortest)
-		if !ok || m.Len > longest {
+		return m, ok && m.Len <= longest
+	}
+	// compare finds what a and b share and keeps it for episodes i and j,
+	// whose prints begin at aStart and bStart, where they are found again.
+	compare := func(a, b []uint32, aStart, bStart float64, i, j int, song func(*foundSongs) **Span) {
+		m, ok := match(a, b)
+		if !ok {
 			return
 		}
-		s, e := m.SpanA()
-		longer(song(&found[i]), aStart+s, aStart+e)
-		if j >= 0 {
-			s, e = m.SpanB()
+		if redo[i] {
+			s, e := m.SpanA()
+			longer(song(&found[i]), aStart+s, aStart+e)
+		}
+		if redo[j] {
+			s, e := m.SpanB()
 			longer(song(&found[j]), bStart+s, bStart+e)
 		}
 	}
 	opening := func(f *foundSongs) **Span { return &f.opening }
 	ending := func(f *foundSongs) **Span { return &f.ending }
 	for i := range eps {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		for j := i + 1; j < len(eps) && j <= i+songNeighbours; j++ {
-			compare(eps[i].head, eps[j].head, 0, 0, i, j, opening)
-			compare(eps[i].tail, eps[j].tail, eps[i].tailStart, eps[j].tailStart, i, j, ending)
-		}
-	}
-	for i := range eps {
-		if found[i].ending != nil {
-			continue
-		}
-		for j := max(0, i-songNeighbours); j < len(eps) && j <= i+songNeighbours; j++ {
-			if j != i {
-				compare(eps[i].tail, eps[j].head, eps[i].tailStart, 0, i, -1, ending)
+			if redo[i] || redo[j] {
+				compare(eps[i].head, eps[j].head, 0, 0, i, j, opening)
+				compare(eps[i].tail, eps[j].tail, eps[i].tailStart, eps[j].tailStart, i, j, ending)
 			}
 		}
 	}
+	for i := range eps {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if !redo[i] || found[i].ending != nil {
+			continue
+		}
+		for j := max(0, i-songNeighbours); j < len(eps) && j <= i+songNeighbours; j++ {
+			// Only the opening of the other: a next episode's recap of how
+			// this one ended is not a song.
+			o := found[j].opening
+			if j == i || o == nil {
+				continue
+			}
+			m, ok := match(eps[i].tail, eps[j].head)
+			if !ok {
+				continue
+			}
+			bs, be := m.SpanB()
+			if min(be, o.End)-max(bs, o.Start) < (be-bs)/2 {
+				continue
+			}
+			s, e := m.SpanA()
+			longer(&found[i].ending, eps[i].tailStart+s, eps[i].tailStart+e)
+		}
+	}
 
-	var lengths []float64
+	for i := range found {
+		if redo[i] && found[i].opening != nil {
+			snap(found[i].opening, eps[i].cuts)
+		}
+		if redo[i] && found[i].ending != nil {
+			snap(found[i].ending, eps[i].cuts)
+		}
+	}
+	var lengths, starts []float64
 	for i := range found {
 		if o := found[i].opening; o != nil {
 			lengths = append(lengths, o.End-o.Start)
+			starts = append(starts, o.Start)
 		}
 	}
-	usual := median(lengths)
+	usual, usualStart := median(lengths), median(starts)
 	for i := range found {
 		f := &found[i]
-		if f.opening != nil {
-			f.openingAuto = math.Abs(f.opening.End-f.opening.Start-usual) <= usual*autoSpread
-			snap(f.opening, eps[i].cuts)
-		}
-		if f.ending != nil {
-			snap(f.ending, eps[i].cuts)
-		}
+		f.openingAuto = f.opening != nil &&
+			math.Abs(f.opening.End-f.opening.Start-usual) <= usual*autoSpread &&
+			math.Abs(f.opening.Start-usualStart) <= autoShift
 	}
-	return found
+	return nil
 }
 
 func median(xs []float64) float64 {

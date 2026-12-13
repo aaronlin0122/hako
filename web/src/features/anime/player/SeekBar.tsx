@@ -18,8 +18,8 @@ export function SeekBar({ duration, opening, ending, storyboard }: SeekBarProps)
     (t): t is number => t !== undefined && t > 0 && t < duration,
   );
   return (
-    <TimeSlider.Root className="group/slider relative flex h-4 cursor-pointer items-center">
-      <TimeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-on-scrim/20 transition-[height] group-hover/slider:h-1.5">
+    <TimeSlider.Root className="group/slider relative flex h-4 cursor-pointer items-center pointer-coarse:h-7">
+      <TimeSlider.Track className="relative h-1 w-full overflow-hidden rounded-full bg-on-scrim/20 transition-[height] group-hover/slider:h-1.5 pointer-coarse:h-1.5">
         <TimeSlider.Buffer className="absolute inset-y-0 left-0 w-(--media-slider-buffer) bg-on-scrim/30" />
         <TimeSlider.Fill className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-player-accent" />
         {/* Breaks at the ends of the opening and the ending, as between chapters. */}
@@ -31,7 +31,7 @@ export function SeekBar({ duration, opening, ending, storyboard }: SeekBarProps)
           />
         ))}
       </TimeSlider.Track>
-      <TimeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-accent opacity-0 group-hover/slider:opacity-100" />
+      <TimeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-accent opacity-0 group-hover/slider:opacity-100 pointer-coarse:opacity-100" />
       {/* What is at the pointer: the frame, when there is a storyboard, over its time. Held
           half its width from each end so the player does not clip it. */}
       <div

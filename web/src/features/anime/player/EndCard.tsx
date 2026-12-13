@@ -20,7 +20,7 @@ export function EndCard({ eyebrow, title, note, children }: EndCardProps) {
   );
 }
 
-const compact = 'max-sm:h-8 max-sm:px-3.5 max-sm:text-[13px]';
+const compact = 'max-sm:h-9 max-sm:px-3.5 max-sm:text-[13px]';
 /** The way on, filled. */
 export const endCardPrimary = `bg-player-accent text-player-bg hover:bg-player-accent/90 ${compact}`;
 /** The other choice, outlined. */

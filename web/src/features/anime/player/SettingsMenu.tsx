@@ -1,7 +1,8 @@
 import { Menu, usePlaybackRateOptions, useQualityOptions } from '@videojs/react';
-import { Settings } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '@/paraglide/messages';
+import { getLocale } from '@/paraglide/runtime';
 
 export const SUBTITLES_OFF = 'off';
 
@@ -17,7 +18,7 @@ type SettingsMenuProps = {
   audio: Choice[];
   audioValue: string;
   onAudio: (value: string) => void;
-  /** Whether openings are skipped; absent when the episode marks none. */
+  /** Whether openings are skipped; absent when this episode's opening is not one skipped by itself. */
   autoSkip?: boolean;
   onAutoSkip: (on: boolean) => void;
 };
@@ -49,7 +50,10 @@ export function SettingsMenu({
 }: SettingsMenuProps) {
   const quality = useQualityOptions();
   const hasQuality = quality?.state.availability === 'available';
-  const speed = usePlaybackRateOptions({ formatRate: (rate) => (rate === 1 ? m.player_speed_normal() : `${rate}×`) });
+  const speed = usePlaybackRateOptions({
+    formatRate: (rate) =>
+      rate === 1 ? m.player_speed_normal() : m.player_speed_rate({ rate: rate.toLocaleString(getLocale()) }),
+  });
   const subtitleChoices = [{ value: SUBTITLES_OFF, label: m.player_subtitles_off() }, ...subtitles];
 
   return (
@@ -59,7 +63,7 @@ export function SettingsMenu({
         render={
           <button
             type="button"
-            className="grid size-10 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10 max-sm:size-9"
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10 max-sm:size-9"
           />
         }
       >
@@ -150,15 +154,16 @@ function Submenu({ title, value, valueLabel, choices, onChange }: SubmenuProps) 
           <div {...props} className={itemClass}>
             <span className="flex-1">{title}</span>
             <span className="text-player-muted">{valueLabel}</span>
-            <span aria-hidden className="text-player-muted">
-              ›
-            </span>
+            <ChevronRight size={16} aria-hidden className="text-player-muted" />
           </div>
         )}
       />
       <Menu.Content className="flex flex-col">
-        <Menu.Item className={`${itemClass} mb-1 border-b border-player-line font-semibold`}>
-          <span aria-hidden>‹</span>
+        <Menu.Item
+          aria-label={m.player_settings_back()}
+          className={`${itemClass} mb-1 border-b border-player-line font-semibold`}
+        >
+          <ChevronLeft size={16} aria-hidden />
           {title}
         </Menu.Item>
         <Menu.RadioGroup value={value} onValueChange={onChange} aria-label={title} className="flex flex-col">
@@ -166,7 +171,7 @@ function Submenu({ title, value, valueLabel, choices, onChange }: SubmenuProps) 
             <Menu.RadioItem key={c.value} value={c.value} className={itemClass}>
               <span className="w-4 text-player-accent">
                 <Menu.ItemIndicator checked={c.value === value} forceMount>
-                  {c.value === value ? '✓' : ''}
+                  {c.value === value && <Check size={16} aria-hidden />}
                 </Menu.ItemIndicator>
               </span>
               <span className="flex-1">{c.label}</span>

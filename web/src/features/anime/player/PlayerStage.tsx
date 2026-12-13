@@ -2,11 +2,13 @@ import { SKIP_OPENING, skipOpening, usePlayerKeys } from './keys';
 import {
   enterSystemPlayer,
   playerFullscreenAvailable,
+  presentedByBrowser,
   systemPlayerAvailable,
   useAutoPictureInPicture,
   useLandscapeFullscreen,
 } from './device';
 import {
+  ChevronRight,
   Maximize,
   Minimize,
   Pause,
@@ -100,7 +102,7 @@ const UP_NEXT_SECONDS = 5;
 // or Tailscale, so start high and let it step down when the link is slow.
 const START_ESTIMATE = 8_000_000;
 
-const button = 'grid size-10 max-sm:size-9 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
+const button = 'grid size-10 shrink-0 max-sm:size-9 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
 /** A button over the picture, above the controls: skip the opening, or the next episode at the ending. */
 const overlayButton =
   'absolute right-4 bottom-24 h-auto rounded-md border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80 hover:text-player-fg';
@@ -141,8 +143,30 @@ export function PlayerStage({
   // Without a marked opening, a skip by a guess is offered while one may still come.
   const guessSkip = !opening && early;
   const [autoSkip, setAutoSkip] = useState(autoSkipOpening);
-  // Skipped once per episode, so a viewer who goes back to it can watch it.
-  const autoSkipped = useRef(false);
+  // Skipped once per episode, so a viewer who goes back to it can watch it;
+  // nor when the episode starts in it, resumed there or sent there by a link.
+  const autoSkipped = useRef(within(opening, startAt));
+  // The episode whose video has loaded: until the next one's has, what the
+  // element reports is still the last one's.
+  const loaded = useRef<string>(undefined);
+
+  // The one video element plays episode after episode, so the iPhone's own
+  // player and picture-in-picture carry on into the next; what belongs to
+  // one episode starts afresh with the next.
+  const [shown, setShown] = useState(base);
+  if (shown !== base) {
+    setShown(base);
+    setSubtitle(preferredSubtitle(playback.subtitles) ?? SUBTITLES_OFF);
+    setAudio(preferredAudio(playback.audio, playback.defaultAudio));
+    setError(undefined);
+    setOver(false);
+    setCountdown(undefined);
+    setInOpening(false);
+    setEarly(startAt < OPENING_WINDOW);
+    setInEnding(false);
+    seekTo.current = startAt;
+    autoSkipped.current = within(opening, startAt);
+  }
 
   useLandscapeFullscreen();
   useAutoPictureInPicture(videoRef);
@@ -177,12 +201,14 @@ export function PlayerStage({
     playsInline: true,
     className: 'size-full',
     onLoadedMetadata: (e: SyntheticEvent<HTMLVideoElement>) => {
+      loaded.current = base;
       applyPreferences(e.currentTarget);
       if (seekTo.current > 0) e.currentTarget.currentTime = seekTo.current;
       seekTo.current = 0;
       onProgress(e.currentTarget);
     },
     onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => {
+      if (loaded.current !== base) return;
       // An opening found by ear that may be part of the story only offers its button.
       if (autoSkip && opening?.auto && !autoSkipped.current && within(opening, e.currentTarget.currentTime)) {
         autoSkipped.current = true;
@@ -193,14 +219,19 @@ export function PlayerStage({
       setInEnding(within(ending, e.currentTarget.currentTime));
       onProgress(e.currentTarget);
     },
-    onPause,
+    onPause: () => {
+      if (loaded.current === base) onPause();
+    },
     onVolumeChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
     onRateChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
     onEnded: (e: SyntheticEvent<HTMLVideoElement>) => {
+      if (loaded.current !== base) return;
       onProgress(e.currentTarget);
-      if (onNext) setCountdown(UP_NEXT_SECONDS);
-      else setOver(true);
       onEnded();
+      // Where the browser draws the video, a countdown on the page goes unseen.
+      if (onNext && presentedByBrowser(e.currentTarget)) onNext();
+      else if (onNext) setCountdown(UP_NEXT_SECONDS);
+      else setOver(true);
     },
     onPlay: () => {
       setOver(false);
@@ -253,12 +284,14 @@ export function PlayerStage({
           </BufferingIndicator>
           {inOpening && (
             <Button variant="outline" onClick={() => skipOpening(videoRef.current, opening)} className={overlayButton}>
-              {m.player_skip_intro()} ›
+              {m.player_skip_intro()}
+              <ChevronRight aria-hidden />
             </Button>
           )}
           {inEnding && onNext && (
             <Button variant="outline" onClick={onNext} className={overlayButton}>
-              {m.player_next()} ›
+              {m.player_next()}
+              <ChevronRight aria-hidden />
             </Button>
           )}
           {countdown !== undefined && onNext && (
@@ -402,7 +435,7 @@ export function PlayerStage({
                     setAudio(Number(value));
                     saveAudio(playback.audio.find((a) => a.index === Number(value)));
                   }}
-                  autoSkip={opening ? autoSkip : undefined}
+                  autoSkip={opening?.auto ? autoSkip : undefined}
                   onAutoSkip={(on) => {
                     setAutoSkip(on);
                     saveAutoSkip(on);
@@ -423,9 +456,17 @@ export function PlayerStage({
                   </button>
                 )}
                 {playerFullscreenAvailable() ? (
-                  <FullscreenButton className={button} aria-label={m.player_fullscreen()}>
-                    <Maximize size={18} aria-hidden />
-                  </FullscreenButton>
+                  <FullscreenButton
+                    className={button}
+                    render={(props, state) => (
+                      <button
+                        {...props}
+                        aria-label={state.fullscreen ? m.player_exit_fullscreen() : m.player_fullscreen()}
+                      >
+                        {state.fullscreen ? <Minimize size={18} aria-hidden /> : <Maximize size={18} aria-hidden />}
+                      </button>
+                    )}
+                  />
                 ) : (
                   <button
                     type="button"
