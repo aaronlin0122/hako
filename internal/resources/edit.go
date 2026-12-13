@@ -140,18 +140,13 @@ func (s *Service) Update(ctx context.Context, u *auth.User, id int64, d Details)
 		r18 = ?, updated_at = ? WHERE id = ?`, d.Title, d.Category, d.Description, d.Note, d.R18, s.now().Unix(), id); err != nil {
 		return nil, err
 	}
-	// Nothing marked R18 stays public: its visitors were never asked their age.
-	if d.R18 {
-		if err := s.shares.MakePrivate(ctx, share.Target{Kind: share.KindResource, ID: id}); err != nil {
-			return nil, err
-		}
-	}
 	return s.byID(ctx, id)
 }
 
 // SetPublic makes a published resource public, giving it a lasting link
 // that anyone with the address opens, or private again, which stops that
-// link. Only the admin decides, and nothing marked R18 is made public.
+// link. Only the admin decides. Its visitors still say they are adults
+// before what is marked R18 opens.
 // It returns the public link, nil once private.
 func (s *Service) SetPublic(ctx context.Context, u *auth.User, id int64, public bool) (*share.Link, error) {
 	if !u.IsAdmin() {
@@ -167,9 +162,6 @@ func (s *Service) SetPublic(ctx context.Context, u *auth.User, id int64, public 
 	}
 	if !CanShare(u, r) {
 		return nil, ErrForbidden
-	}
-	if r.R18 {
-		return nil, ErrPublicR18
 	}
 	return s.shares.MakePublic(ctx, u.ID, t)
 }

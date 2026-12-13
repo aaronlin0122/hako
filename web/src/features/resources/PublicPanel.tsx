@@ -22,22 +22,20 @@ export function PublicPanel({ r }: { r: ResourceDetail }) {
     <section className="flex flex-col gap-3 rounded-2xl border border-border-soft p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">{m.resource_visibility()}</h2>
-        {!(r.r18 && !r.public) && (
-          <Pills
-            label={m.resource_visibility()}
-            options={[
-              { value: 'private', label: m.resource_private() },
-              { value: 'public', label: m.resource_public() },
-            ]}
-            value={r.public ? 'public' : 'private'}
-            onChange={(v) =>
-              !set.isPending && set.mutate({ params: { path: { id: r.id } }, body: { public: v === 'public' } })
-            }
-          />
-        )}
+        <Pills
+          label={m.resource_visibility()}
+          options={[
+            { value: 'private', label: m.resource_private() },
+            { value: 'public', label: m.resource_public() },
+          ]}
+          value={r.public ? 'public' : 'private'}
+          onChange={(v) =>
+            !set.isPending && set.mutate({ params: { path: { id: r.id } }, body: { public: v === 'public' } })
+          }
+        />
       </div>
       <p className="text-[13px] text-subtle-foreground">
-        {r.public ? m.resource_public_hint() : r.r18 ? m.resource_public_r18() : m.resource_private_hint()}
+        {r.public ? m.resource_public_hint() : m.resource_private_hint()}
       </p>
       {link && (
         <div className="flex gap-2">

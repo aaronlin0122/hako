@@ -51,7 +51,6 @@ var (
 	ErrCannotUndo         = apperr.New(apperr.Conflict, "cannot_undo")
 	ErrBadCover           = apperr.New(apperr.Invalid, "bad_cover")
 	ErrSourceNotAbsolute  = apperr.New(apperr.Invalid, "resource_source_not_absolute")
-	ErrPublicR18          = apperr.New(apperr.Conflict, "resource_public_r18")
 )
 
 // Category groups resources on the card wall.

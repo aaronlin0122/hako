@@ -282,14 +282,14 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	if len(listed) != 1 || !listed[0].Public {
 		t.Fatalf("listed: %+v", listed)
 	}
-	// Marked R18, it is private again, and cannot be made public.
+	// Marked R18, it stays public; its visitors are asked their age.
 	r18 := map[string]any{"title": "好書", "category": "book", "description": "說明", "note": "請收", "r18": true}
 	expect(t, admin.do("PUT", base, r18), http.StatusOK)
-	expect(t, stranger.do("GET", "/api/s/"+pub.PublicToken, nil), http.StatusNotFound)
-	expect(t, admin.do("PUT", base+"/public", map[string]bool{"public": true}), http.StatusConflict)
+	if !decode[struct{ R18 bool }](t, stranger.do("GET", "/api/s/"+pub.PublicToken, nil)).R18 {
+		t.Fatal("public R18 resource not marked R18 for its visitor")
+	}
 	r18["r18"] = false
 	expect(t, admin.do("PUT", base, r18), http.StatusOK)
-	pub = decode[publicState](t, admin.do("PUT", base+"/public", map[string]bool{"public": true}))
 	pub = decode[publicState](t, admin.do("PUT", base+"/public", map[string]bool{"public": false}))
 	if pub.Public || pub.PublicToken != "" {
 		t.Fatalf("made private: %+v", pub)
