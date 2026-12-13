@@ -21,6 +21,7 @@ const reasonLabel: Record<PreviewVolume['reason'], string> = {
 const formatLabel: Record<PreviewVolume['format'], string> = {
   zip: 'ZIP',
   rar: 'RAR',
+  '7z': '7Z',
   folder: m.manga_import_format_folder(),
   pdf: 'PDF',
   epub: 'EPUB',

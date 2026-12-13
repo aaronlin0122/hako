@@ -80,7 +80,7 @@ type mangaHomeOutput struct {
 // MangaVolume is a volume with the user's progress in it.
 type MangaVolume struct {
 	VolumeRef
-	Format    string `json:"format" enum:"zip,rar,folder,pdf,epub"`
+	Format    string `json:"format" enum:"zip,rar,7z,folder,pdf,epub"`
 	SizeBytes int64  `json:"sizeBytes"`
 	Pages     int    `json:"pages"`
 	View      string `json:"view" enum:"pending,ready,failed" doc:"Whether its pages are made to read online"`

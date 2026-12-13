@@ -13,7 +13,7 @@ import { m } from '@/paraglide/messages';
 const lastFolderKey = 'hako.picker.folder';
 
 /** A file the server reads as a manga volume, as comic.FormatOf does. */
-const volumeFile = /\.(zip|cbz|rar|cbr|pdf|epub)$/i;
+const volumeFile = /\.(zip|cbz|rar|cbr|7z|cb7|pdf|epub)$/i;
 
 type PathPickerProps = {
   open: boolean;

@@ -3452,7 +3452,7 @@ export interface components {
     MangaVolume: {
       finished: boolean;
       /** @enum {string} */
-      format: 'zip' | 'rar' | 'folder' | 'pdf' | 'epub';
+      format: 'zip' | 'rar' | '7z' | 'folder' | 'pdf' | 'epub';
       /** Format: int64 */
       id: number;
       /** @description The file's or folder's name */
@@ -3681,7 +3681,7 @@ export interface components {
     };
     PreviewVolume: {
       /** @enum {string} */
-      format: 'zip' | 'rar' | 'folder' | 'pdf' | 'epub';
+      format: 'zip' | 'rar' | '7z' | 'folder' | 'pdf' | 'epub';
       name: string;
       /**
        * Format: double

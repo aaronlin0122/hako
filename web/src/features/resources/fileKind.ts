@@ -5,7 +5,7 @@ const kinds: [LucideIcon, string[]][] = [
   [FileVideo, ['mp4', 'mkv', 'avi', 'mov', 'webm', 'm2ts', 'ts', 'flv', 'wmv']],
   [FileMusic, ['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'ape', 'wma']],
   [FileArchive, ['zip', '7z', 'rar', 'tar', 'gz', 'xz', 'bz2', 'zst', 'iso']],
-  [FileText, ['pdf', 'epub', 'mobi', 'azw3', 'txt', 'md', 'doc', 'docx', 'cbz', 'cbr']],
+  [FileText, ['pdf', 'epub', 'mobi', 'azw3', 'txt', 'md', 'doc', 'docx', 'cbz', 'cbr', 'cb7']],
 ];
 
 /** The icon for a file by its extension; a plain file when it is none of the kinds above. */

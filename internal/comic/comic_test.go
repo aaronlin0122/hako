@@ -105,8 +105,8 @@ func TestZip(t *testing.T) {
 	if _, err := Open(context.Background(), empty); !errors.Is(err, ErrNoPages) {
 		t.Errorf("Open(no pictures) = %v", err)
 	}
-	if _, err := Open(context.Background(), filepath.Join(dir, "vol.7z")); !errors.Is(err, ErrUnknownFormat) {
-		t.Errorf("Open(.7z) = %v", err)
+	if _, err := Open(context.Background(), filepath.Join(dir, "vol.tar")); !errors.Is(err, ErrUnknownFormat) {
+		t.Errorf("Open(.tar) = %v", err)
 	}
 }
 
@@ -142,6 +142,28 @@ func TestRar(t *testing.T) {
 	}
 	if _, err := Open(context.Background(), "testdata/locked.rar"); !errors.Is(err, ErrEncrypted) {
 		t.Errorf("Open(locked) = %v", err)
+	}
+}
+
+func TestSevenZip(t *testing.T) {
+	v, err := Open(context.Background(), "testdata/pages.7z")
+	if err != nil || v.Format != Format7z {
+		t.Fatalf("Open = %+v, %v", v, err)
+	}
+	if got := widths(t, v); !slices.Equal(got, []int{101, 102, 110}) {
+		t.Errorf("widths = %v", got)
+	}
+	// The names are locked too: nothing can be listed.
+	if _, err := Open(context.Background(), "testdata/locked.7z"); !errors.Is(err, ErrEncrypted) {
+		t.Errorf("Open(locked) = %v", err)
+	}
+	// Only the files are locked: the pages list, but cannot be read.
+	v, err = Open(context.Background(), "testdata/locked-pages.7z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Walk(context.Background(), func(int, []byte) error { return nil }); !errors.Is(err, ErrEncrypted) {
+		t.Errorf("Walk(locked pages) = %v", err)
 	}
 }
 

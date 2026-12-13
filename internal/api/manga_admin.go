@@ -42,7 +42,7 @@ type mangaPreviewInput struct {
 type PreviewVolume struct {
 	Source string  `json:"source"`
 	Name   string  `json:"name"`
-	Format string  `json:"format" enum:"zip,rar,folder,pdf,epub"`
+	Format string  `json:"format" enum:"zip,rar,7z,folder,pdf,epub"`
 	Size   int64   `json:"size"`
 	Number float64 `json:"number" doc:"Recognised volume, 0 if none"`
 	Skip   bool    `json:"skip"`

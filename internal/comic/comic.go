@@ -1,5 +1,5 @@
 // Package comic reads a volume of manga, in any of the forms it comes in
-// (a ZIP or CBZ, a RAR or CBR, a folder of pictures, a PDF of scans, an
+// (a ZIP or CBZ, a RAR or CBR, a 7z or CB7, a folder of pictures, a PDF of scans, an
 // EPUB of pictures), as its pages in reading order, and makes the smaller
 // pages the site shows.
 package comic
@@ -24,6 +24,7 @@ type Format string
 const (
 	FormatZip    Format = "zip"
 	FormatRar    Format = "rar"
+	Format7z     Format = "7z"
 	FormatFolder Format = "folder"
 	FormatPDF    Format = "pdf"
 	FormatEPUB   Format = "epub"
@@ -49,6 +50,7 @@ const (
 var formats = map[string]Format{
 	".zip": FormatZip, ".cbz": FormatZip,
 	".rar": FormatRar, ".cbr": FormatRar,
+	".7z": Format7z, ".cb7": Format7z,
 	".pdf":  FormatPDF,
 	".epub": FormatEPUB,
 }
@@ -117,6 +119,8 @@ func Open(ctx context.Context, p string) (*Volume, error) {
 		v.pages, err = zipPages(p)
 	case FormatRar:
 		v.pages, err = rarPages(p)
+	case Format7z:
+		v.pages, err = sevenZipPages(p)
 	case FormatFolder:
 		v.pages, err = folderPages(p)
 	case FormatEPUB:
@@ -151,6 +155,8 @@ func (v *Volume) Walk(ctx context.Context, fn func(i int, data []byte) error) er
 		return walkZip(ctx, v.Path, v.pages, fn)
 	case FormatRar:
 		return walkRar(ctx, v.Path, v.pages, fn)
+	case Format7z:
+		return walkSevenZip(ctx, v.Path, v.pages, fn)
 	case FormatFolder:
 		return walkFolder(ctx, v.Path, v.pages, fn)
 	case FormatPDF:
