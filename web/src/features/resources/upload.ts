@@ -26,6 +26,23 @@ export function quotaNote(
   return wanted > room ? { room } : undefined;
 }
 
+// Files picked before their resource was made, by its id, for its page to send.
+const handedOff = new Map<number, Picked[]>();
+
+/** Leaves files for the page of the resource just made to send. */
+export function handOff(resourceId: number, files: Picked[]) {
+  handedOff.set(resourceId, files);
+}
+
+/** The files left for a resource's page, if any; they stay until forgotten. */
+export function handedTo(resourceId: number): Picked[] | undefined {
+  return handedOff.get(resourceId);
+}
+
+export function forgetHandOff(resourceId: number) {
+  handedOff.delete(resourceId);
+}
+
 /** Picked files, with their folder too when a folder was picked. */
 export function picked(files: FileList): Picked[] {
   return Array.from(files)

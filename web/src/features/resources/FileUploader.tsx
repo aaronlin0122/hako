@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import { invalidatePaths } from '@/api/queries';
 import { $api, errorMessage } from '@/api/client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronUp, CircleAlert, CircleCheck, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,7 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { cn } from 'cn';
 import { formatBytes } from '@/lib/format';
-import { dropped, picked, quotaNote, uploadFile, type Picked } from './upload';
+import { dropped, forgetHandOff, handedTo, picked, quotaNote, uploadFile, type Picked } from './upload';
 import { m } from '@/paraglide/messages';
 import { baseName } from './tree';
 
@@ -33,34 +33,18 @@ type FileUploaderProps = {
 };
 
 export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps) {
-  const [items, setItems] = useState<Item[]>([]);
-  const [dragging, setDragging] = useState(false);
+  const nextKey = useRef(0);
+  // Files picked before the resource was made start at once.
+  const [items, setItems] = useState<Item[]>(() => toItems(handedTo(resourceId) ?? [], nextKey));
+  useEffect(() => forgetHandOff(resourceId), [resourceId]);
   const [skipped, setSkipped] = useState(0);
   const { data: mine } = $api.useQuery('get', '/resources/mine');
-  const filesInput = useRef<HTMLInputElement>(null);
-  const folderInput = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const busy = useRef(false);
   // Made with the page, and aborted as it goes (StrictMode mounts it twice).
   const abort = useRef<AbortController>(null);
-  const nextKey = useRef(0);
-
-  // A file dropped just outside the drop area would make the browser open it
-  // and leave the page; while the uploader is here, such a drop does nothing.
-  useEffect(() => {
-    const ignore = (e: DragEvent) => {
-      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
-    };
-    window.addEventListener('dragover', ignore);
-    window.addEventListener('drop', ignore);
-    return () => {
-      window.removeEventListener('dragover', ignore);
-      window.removeEventListener('drop', ignore);
-    };
-  }, []);
 
   useEffect(() => {
-    folderInput.current?.setAttribute('webkitdirectory', '');
     const controller = new AbortController();
     abort.current = controller;
     return () => controller.abort();
@@ -98,9 +82,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
     const have = new Set(existing.map((f) => `${f.name.toLowerCase()}\0${f.size}`));
     const fresh = files.filter((f) => !have.has(`${f.name.toLowerCase()}\0${f.file.size}`));
     setSkipped(files.length - fresh.length);
-    // In name order, as a folder lists them: the browser hands them over in its own.
-    fresh.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    const added = fresh.map((f): Item => ({ ...f, key: nextKey.current++, sent: 0, state: 'waiting' }));
+    const added = toItems(fresh, nextKey);
     setItems((list) => [...list.filter((it) => it.state !== 'done'), ...added]);
   };
 
@@ -130,50 +112,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
 
   return (
     <section className="flex flex-col gap-3">
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          void dropped(e.dataTransfer).then(add);
-        }}
-        className={cn(
-          'flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-8 text-center',
-          dragging ? 'border-foreground bg-accent' : 'border-border',
-        )}
-      >
-        <span className="text-muted-foreground">{m.upload_drop_here()}</span>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => filesInput.current?.click()}>
-            {m.upload_pick_files()}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => folderInput.current?.click()}>
-            {m.upload_pick_folder()}
-          </Button>
-        </div>
-        <input
-          ref={filesInput}
-          type="file"
-          multiple
-          hidden
-          onChange={(e) => {
-            if (e.target.files) add(picked(e.target.files));
-            e.target.value = '';
-          }}
-        />
-        <input
-          ref={folderInput}
-          type="file"
-          hidden
-          onChange={(e) => {
-            if (e.target.files) add(picked(e.target.files));
-            e.target.value = '';
-          }}
-        />
+      <DropZone onPick={add}>
         <span className="text-[13px] text-subtle-foreground">{m.upload_resume_hint()}</span>
         {quota && (
           <span role="status" className="text-[13px] text-foreground">
@@ -185,7 +124,7 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
             {m.upload_skipped({ count: skipped })}
           </span>
         )}
-      </div>
+      </DropZone>
       {items.length > 0 && (
         <UploadToast
           items={items}
@@ -208,6 +147,87 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
         </AlertDialogContent>
       </AlertDialog>
     </section>
+  );
+}
+
+/** Files to send in name order, as a folder lists them: the browser hands them over in its own. */
+function toItems(files: readonly Picked[], nextKey: { current: number }): Item[] {
+  return [...files]
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    .map((f): Item => ({ ...f, key: nextKey.current++, sent: 0, state: 'waiting' }));
+}
+
+/** Where files are dropped, or picked one by one or as a folder; what to say about them goes under the buttons. */
+export function DropZone({ onPick, children }: { onPick: (files: Picked[]) => void; children?: ReactNode }) {
+  const [dragging, setDragging] = useState(false);
+  const filesInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  useEffect(() => folderInput.current?.setAttribute('webkitdirectory', ''), []);
+
+  // A file dropped just outside the drop area would make the browser open it
+  // and leave the page; while the drop area is here, such a drop does nothing.
+  useEffect(() => {
+    const ignore = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    };
+    window.addEventListener('dragover', ignore);
+    window.addEventListener('drop', ignore);
+    return () => {
+      window.removeEventListener('dragover', ignore);
+      window.removeEventListener('drop', ignore);
+    };
+  }, []);
+
+  const choose = (list: FileList | null) => {
+    if (list) onPick(picked(list));
+  };
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        void dropped(e.dataTransfer).then(onPick);
+      }}
+      className={cn(
+        'flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-8 text-center',
+        dragging ? 'border-foreground bg-accent' : 'border-border',
+      )}
+    >
+      <span className="text-muted-foreground">{m.upload_drop_here()}</span>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" onClick={() => filesInput.current?.click()}>
+          {m.upload_pick_files()}
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => folderInput.current?.click()}>
+          {m.upload_pick_folder()}
+        </Button>
+      </div>
+      <input
+        ref={filesInput}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          choose(e.target.files);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={folderInput}
+        type="file"
+        hidden
+        onChange={(e) => {
+          choose(e.target.files);
+          e.target.value = '';
+        }}
+      />
+      {children}
+    </div>
   );
 }
 

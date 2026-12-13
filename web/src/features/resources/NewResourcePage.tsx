@@ -1,23 +1,38 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { $api, type User } from '@/api/client';
 import { BackLink } from '@/components/ui/back-link';
+import { Button } from '@/components/ui/button';
 import { invalidatePaths } from '@/api/queries';
-import { ResourceForm } from './ResourceForm';
+import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { DropZone } from './FileUploader';
+import { guessFields } from './guess';
+import { ResourceForm } from './ResourceForm';
+import { handOff, quotaNote, type Picked } from './upload';
 
 /**
- * Step 1 of adding a resource, or of sending manga for the admin to add to
- * the manga area: what it is. Files come next, on its page.
+ * Adding a resource, or sending manga for the admin to add to the manga
+ * area: its files first, whose names suggest what it is called and what
+ * kind it is, then what it is. Its page sends the files.
  */
 export function NewResourcePage({ user, manga }: { user: User; manga: boolean }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const create = $api.useMutation('post', '/resources');
   const admin = user.role === 'admin';
-  // Files go in only after this step: say first when there is no room left.
   const { data: mine } = $api.useQuery('get', '/resources/mine', {}, { enabled: !admin });
-  const full = mine !== undefined && mine.quotaBytes > 0 && mine.usedBytes >= mine.quotaBytes;
+  // undefined: not picked yet; empty: the files come later, on its page.
+  const [files, setFiles] = useState<Picked[]>();
+  const quota = quotaNote(
+    mine,
+    (files ?? []).map((f) => ({ name: f.name, size: f.file.size })),
+    [],
+  );
+  const guess = guessFields((files ?? []).map((f) => ({ name: f.name, size: f.file.size })));
+  const size = (files ?? []).reduce((n, f) => n + f.file.size, 0);
+
   return (
     <main id="main" className="mx-auto flex max-w-[640px] flex-col gap-7 px-5 pt-6 pb-24 md:pt-8">
       {manga ? (
@@ -32,20 +47,51 @@ export function NewResourcePage({ user, manga }: { user: User; manga: boolean })
         <p className="text-muted-foreground">
           {manga ? m.manga_upload_intro() : admin ? m.new_resource_intro() : m.new_resource_intro_friend()}
         </p>
-        {full && <p role="status">{m.upload_quota_full()}</p>}
+        {quota && (
+          <p role="status">
+            {quota === 'full' ? m.upload_quota_full() : m.upload_over_quota({ size: formatBytes(quota.room) })}
+          </p>
+        )}
       </div>
-      <ResourceForm
-        initial={{ title: '', category: 'software', description: '', note: '', r18: false }}
-        manga={manga}
-        withNote={!admin}
-        submitLabel={m.new_resource_next()}
-        pendingLabel={m.common_creating()}
-        onSubmit={async (fields) => {
-          const r = await create.mutateAsync({ body: { ...fields, manga: manga || undefined } });
-          await invalidatePaths(queryClient, '/resources');
-          await navigate({ to: '/resources/$id', params: { id: r.id } });
-        }}
-      />
+      {files === undefined ? (
+        <DropZone onPick={(picked) => picked.length > 0 && setFiles(picked)}>
+          <button
+            type="button"
+            onClick={() => setFiles([])}
+            className="cursor-pointer text-[13px] text-subtle-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {m.new_resource_skip_files()}
+          </button>
+        </DropZone>
+      ) : (
+        <>
+          <div className="flex items-center gap-3 rounded-xl border border-border px-4 py-3">
+            <span className="min-w-0 flex-1 text-muted-foreground">
+              {files.length > 0
+                ? m.new_resource_picked({ count: files.length, size: formatBytes(size) })
+                : m.new_resource_no_files()}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => setFiles(undefined)}>
+              {m.new_resource_repick()}
+            </Button>
+          </div>
+          <ResourceForm
+            // Picked again, the names suggest afresh.
+            key={files.length > 0 ? files[0]!.name : ''}
+            initial={{ title: guess.title, category: guess.category, description: '', note: '', r18: false }}
+            manga={manga}
+            withNote={!admin}
+            submitLabel={files.length > 0 ? m.new_resource_upload() : m.new_resource_next()}
+            pendingLabel={m.common_creating()}
+            onSubmit={async (fields) => {
+              const r = await create.mutateAsync({ body: { ...fields, manga: manga || undefined } });
+              if (files.length > 0) handOff(r.id, files);
+              await invalidatePaths(queryClient, '/resources');
+              await navigate({ to: '/resources/$id', params: { id: r.id } });
+            }}
+          />
+        </>
+      )}
     </main>
   );
 }
