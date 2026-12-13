@@ -178,6 +178,7 @@ function LiveLink({ link, readOnly }: { link: ShareLink; readOnly: boolean }) {
             link.expiresAt ? m.share_link_expires({ date: formatDate(link.expiresAt) }) : m.share_expiry_never(),
             link.hasPassword && m.share_link_has_password(),
             readOnly ? m.share_link_read_only() : shareUse(link),
+            link.tokenLost && m.share_link_old(),
           ]}
         />
       </span>

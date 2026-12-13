@@ -432,7 +432,7 @@
   "share_link_has_password": "有密碼",
   "share_link_downloads": "下載 {count} 次，最後 {when}",
   "share_link_unused": "還沒有人下載",
-  "share_link_old": "舊連結，無法再複製",
+  "share_link_old": "更新前建立的，網址無法再顯示",
   "share_link_read_only": "只能線上看",
   "common_disable": "停用",
   "activity_login": "登入",

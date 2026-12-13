@@ -85,7 +85,7 @@ export function ShareTable({ links, showCreator }: { links: ListedShareLink[]; s
                 <Facts
                   items={[
                     l.kind !== 'resource' && !l.canDownload ? m.share_link_read_only() : shareUse(l),
-                    !l.token && m.share_link_old(),
+                    l.tokenLost && m.share_link_old(),
                   ]}
                 />
               </TableCell>

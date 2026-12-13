@@ -3500,6 +3500,8 @@ export interface components {
       title: string;
       /** @description What follows /s/ in the link, for copying it again; only for its maker and the admin, and absent for a link made before tokens were kept */
       token?: string;
+      /** @description Made before links were kept: nobody can be shown it again */
+      tokenLost: boolean;
     };
     LoginCodeInputBody: {
       challenge: string;
@@ -4474,6 +4476,8 @@ export interface components {
       revocable: boolean;
       /** @description What follows /s/ in the link, for copying it again; only for its maker and the admin, and absent for a link made before tokens were kept */
       token?: string;
+      /** @description Made before links were kept: nobody can be shown it again */
+      tokenLost: boolean;
     };
     SharedResource: {
       /** @enum {string} */
