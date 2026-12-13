@@ -15,19 +15,15 @@ type NativeSubtitlesProps = {
 
 type WebKitVideo = HTMLVideoElement & { webkitPresentationMode?: string };
 
-/** Whether the browser, not the page, is drawing the video: picture-in-picture or the iPhone's full screen. */
+/** Whether the browser, not the page, is drawing the video: picture-in-picture. */
 function presentedByBrowser(v: WebKitVideo): boolean {
-  return (
-    document.pictureInPictureElement === v ||
-    v.webkitPresentationMode === 'picture-in-picture' ||
-    v.webkitPresentationMode === 'fullscreen'
-  );
+  return document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture';
 }
 
 /**
  * The subtitles' dialogue as the browser's own text track, shown only where
- * the page's subtitle layer cannot be: picture-in-picture and the iPhone's
- * full screen carry the video alone. Plain text, without the styles.
+ * the page's subtitle layer cannot be: picture-in-picture carries the video
+ * alone. Plain text, without the styles.
  */
 export function NativeSubtitles({ video, base, track, label, delay }: NativeSubtitlesProps) {
   const [cues, setCues] = useState<PlainCue[]>([]);

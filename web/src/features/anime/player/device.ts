@@ -1,5 +1,15 @@
 import { useEffect, type RefObject } from 'react';
 
+/**
+ * Whether the page can put the player itself full screen. An iPhone can
+ * only hand the video to its own player, without the page's buttons and
+ * subtitles over it: there the player fills the window instead.
+ */
+export function playerFullscreenAvailable(): boolean {
+  const doc = document as Document & { webkitFullscreenEnabled?: boolean };
+  return doc.fullscreenEnabled || doc.webkitFullscreenEnabled === true;
+}
+
 /** Turns a phone sideways while the player is full screen, where the browser allows it. */
 export function useLandscapeFullscreen() {
   useEffect(() => {

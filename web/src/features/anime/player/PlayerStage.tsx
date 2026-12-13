@@ -1,7 +1,8 @@
 import { SKIP_OPENING, skipOpening, usePlayerKeys } from './keys';
-import { useAutoPictureInPicture, useLandscapeFullscreen } from './device';
+import { playerFullscreenAvailable, useAutoPictureInPicture, useLandscapeFullscreen } from './device';
 import {
   Maximize,
+  Minimize,
   Pause,
   PictureInPicture2,
   Play,
@@ -32,6 +33,7 @@ import { Video, VideoPlayer } from '@videojs/react/video';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import type { Playback } from '@/api/client';
 import { Button } from '@/components/ui/button';
+import { cn } from 'cn';
 import { SettingsMenu, SUBTITLES_OFF } from './SettingsMenu';
 import {
   applyPreferences,
@@ -76,6 +78,9 @@ type PlayerStageProps = {
    * way on drawn with the class given, beside a button to watch it again.
    */
   finale?: { title: string; note?: string; action: (className: string) => ReactNode };
+  /** Whether the player fills the window, where it cannot go full screen itself. */
+  filled: boolean;
+  onFill: (on: boolean) => void;
 };
 
 // Openings start within the first few minutes, after a cold open at most;
@@ -107,6 +112,8 @@ export function PlayerStage({
   onPause,
   onEnded,
   finale,
+  filled,
+  onFill,
 }: PlayerStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [subtitle, setSubtitle] = useState(() => preferredSubtitle(playback.subtitles) ?? SUBTITLES_OFF);
@@ -202,7 +209,12 @@ export function PlayerStage({
         {/* The subtitles step up while the controls show, so the bar does not cover the line.
             The player takes focus for its keys when tapped; the controls showing say so, and
             the browser's own ring (blue on iOS) would only draw a line along its bottom edge. */}
-        <Container className="group/player relative aspect-video overflow-hidden bg-scrim outline-none not-data-controls-visible:cursor-none [&_.JASSUB]:transition-transform [&_.JASSUB]:duration-200 data-controls-visible:[&_.JASSUB]:-translate-y-14 pointer-coarse:data-controls-visible:[&_.JASSUB]:-translate-y-[4.5rem]">
+        <Container
+          className={cn(
+            'group/player relative aspect-video overflow-hidden bg-scrim outline-none not-data-controls-visible:cursor-none [&_.JASSUB]:transition-transform [&_.JASSUB]:duration-200 data-controls-visible:[&_.JASSUB]:-translate-y-14 pointer-coarse:data-controls-visible:[&_.JASSUB]:-translate-y-[4.5rem]',
+            filled && 'aspect-auto flex-1',
+          )}
+        >
           {playback.mode === 'hls' ? (
             <HlsJsVideo {...media} source={source}>
               {storyboard}
@@ -390,9 +402,20 @@ export function PlayerStage({
                 <PiPButton className={button} aria-label={m.player_pip()}>
                   <PictureInPicture2 size={18} aria-hidden />
                 </PiPButton>
-                <FullscreenButton className={button} aria-label={m.player_fullscreen()}>
-                  <Maximize size={18} aria-hidden />
-                </FullscreenButton>
+                {playerFullscreenAvailable() ? (
+                  <FullscreenButton className={button} aria-label={m.player_fullscreen()}>
+                    <Maximize size={18} aria-hidden />
+                  </FullscreenButton>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onFill(!filled)}
+                    aria-label={filled ? m.player_exit_fullscreen() : m.player_fullscreen()}
+                    className={button}
+                  >
+                    {filled ? <Minimize size={18} aria-hidden /> : <Maximize size={18} aria-hidden />}
+                  </button>
+                )}
               </Controls.Group>
             </Controls.Content>
           </Controls.Root>

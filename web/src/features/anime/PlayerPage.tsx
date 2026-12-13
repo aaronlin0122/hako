@@ -6,7 +6,7 @@ import { KeysTip } from './KeysTip';
 import { CopyMoment } from './CopyMoment';
 import { Summary } from '@/components/ui/summary';
 import { Link, useNavigate, type ToOptions } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { $api, api, errorMessage, type Episode, type Playback, type WorkDetail } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { cn } from 'cn';
@@ -178,6 +178,17 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   // Switching episodes keeps this page mounted: save the one being left.
   useEffect(() => () => save(true), [episodeId, save]);
 
+  // Filling the window, the page under the player must not scroll with a swipe on it.
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    if (!filled) return;
+    const root = document.documentElement;
+    root.style.overflow = 'hidden';
+    return () => {
+      root.style.overflow = '';
+    };
+  }, [filled]);
+
   const resumeAt =
     startAt ?? (episode && !episode.finished && episode.position > 0 ? Math.max(0, episode.position - 3) : 0);
   const momentLink = () => {
@@ -209,6 +220,8 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
         onEnded={() => {
           save();
         }}
+        filled={filled}
+        onFill={setFilled}
         finale={{
           title: m.player_finished({ title: work.title }),
           note: playable.length < work.total ? m.player_finished_more() : undefined,
@@ -227,8 +240,17 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
       className="mx-auto grid max-w-[1320px] grid-cols-1 gap-6 pb-16 md:px-10 md:pt-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8"
     >
       <div className="flex min-w-0 flex-col gap-5">
-        {/* Edge to edge on a phone, a framed screen on anything wider. */}
-        <div className="md:overflow-hidden md:rounded-xl md:shadow-lift">{stage}</div>
+        {/* Edge to edge on a phone, a framed screen on anything wider; filling the
+            window where the player cannot go full screen itself, between episodes too. */}
+        <div
+          className={
+            filled
+              ? 'fixed inset-0 z-40 flex flex-col justify-center bg-scrim pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'
+              : 'md:overflow-hidden md:rounded-xl md:shadow-lift'
+          }
+        >
+          {stage}
+        </div>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 md:px-0">
           <div className="flex min-w-0 flex-col gap-1">
             <Link
