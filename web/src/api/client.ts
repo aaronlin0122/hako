@@ -22,6 +22,7 @@ export type ResourceDetail = components['schemas']['ResourceDetail'];
 export type ResourceFile = components['schemas']['ResourceFile'];
 export type ReviewItem = components['schemas']['ReviewItem'];
 export type ShareLink = components['schemas']['ShareLink'];
+export type AdminShareLink = components['schemas']['AdminShareLink'];
 export type Place = components['schemas']['Place'];
 export type AudioTrack = components['schemas']['AudioTrack'];
 export type SubtitleTrack = components['schemas']['SubtitleTrack'];

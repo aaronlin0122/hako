@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   FolderInput,
   History,
+  Link2,
   LayoutDashboard,
   ListTodo,
   PackagePlus,
@@ -78,6 +79,7 @@ function useAdminPlaces(): { label?: string; places: Place[] }[] {
       label: m.admin_group_people(),
       places: [
         { to: '/admin/users', label: m.admin_tab_users(), icon: Users },
+        { to: '/admin/shares', label: m.admin_tab_shares(), icon: Link2 },
         { to: '/admin/activity', label: m.admin_tab_activity(), icon: History },
       ],
     },

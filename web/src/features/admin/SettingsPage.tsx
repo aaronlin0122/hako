@@ -12,7 +12,6 @@ import { BackupStatus } from './BackupStatus';
 import { NetworkSection } from './NetworkSection';
 import { PathPicker } from './PathPicker';
 import { SecuritySection } from './SecuritySection';
-import { SharesSection } from './SharesSection';
 import { TmdbSection } from './TmdbSection';
 import { UpdateStatus, UpdateToken } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
@@ -25,7 +24,6 @@ const sections = [
   { id: 'tmdb', label: m.tmdb_title },
   { id: 'network', label: m.network_title },
   { id: 'security', label: m.security_title },
-  { id: 'shares', label: m.settings_shares_title },
   { id: 'system', label: m.settings_system },
 ];
 
@@ -56,9 +54,6 @@ export function SettingsPage() {
       </Card>
       <Card id="security" className={panel}>
         <SecuritySection />
-      </Card>
-      <Card id="shares" className={panel}>
-        <SharesSection />
       </Card>
       <Card render={<section />} id="system" className={cn(panel, 'flex flex-col gap-2')}>
         <h2 className="text-xl font-semibold">{m.settings_system()}</h2>
