@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, File, Folder, FolderPlus, HardDrive } from 'lucide-react';
 import { $api, errorMessage, type Place } from '@/api/client';
@@ -52,6 +52,11 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
   const canTake = (e: { dir: boolean; video: boolean; name: string }) =>
     e.dir || accept === 'any' || (accept === 'video' && e.video) || (accept === 'manga' && volumeFile.test(e.name));
   const data = listing.data;
+  // A deep path does not fit: keep the folder shown, at the end, in view.
+  const crumbBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    crumbBar.current?.scrollTo({ left: crumbBar.current.scrollWidth });
+  }, [data]);
   const chosen = selected?.path ?? folder;
 
   return (
@@ -71,7 +76,11 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
           >
             {m.picker_up()}
           </Button>
-          <nav aria-label={m.picker_places()} className="flex min-w-0 flex-1 items-center overflow-x-auto">
+          <nav
+            ref={crumbBar}
+            aria-label={m.picker_places()}
+            className="flex min-w-0 flex-1 items-center overflow-x-auto"
+          >
             <Crumb label={m.picker_places()} current={!folder} onClick={() => go('')} />
             {folder &&
               data &&
@@ -195,9 +204,10 @@ function Crumb({ label, current, onClick }: { label: string; current: boolean; o
       size="sm"
       aria-current={current ? 'location' : undefined}
       onClick={onClick}
-      className={cn('h-8 shrink-0 px-2 font-normal', current ? 'text-foreground' : 'text-muted-foreground')}
+      title={label}
+      className={cn('h-8 max-w-56 shrink-0 px-2 font-normal', current ? 'text-foreground' : 'text-muted-foreground')}
     >
-      {label}
+      <span className="truncate">{label}</span>
     </Button>
   );
 }
