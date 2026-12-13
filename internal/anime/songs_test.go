@@ -65,17 +65,17 @@ func fingerprint(parts ...[]float64) []uint32 {
 
 func TestFindSongs(t *testing.T) {
 	s := sound{rand.New(rand.NewPCG(5, 6))}
-	op, ed := s.song(60), s.song(60)
+	op, ed := s.song(30), s.song(30)
 	const tailStart = 1200
 	eps := []printedEpisode{
 		// The first episode has no opening, and ends with the opening song.
-		{id: 1, head: fingerprint(s.talk(150)), tail: fingerprint(s.talk(30), op, s.talk(60)), tailStart: tailStart},
-		{id: 2, head: fingerprint(s.talk(20), op, s.talk(70)), tail: fingerprint(s.talk(40), ed, s.talk(50)), tailStart: tailStart},
+		{id: 1, head: fingerprint(s.talk(75)), tail: fingerprint(s.talk(15), op, s.talk(30)), tailStart: tailStart},
+		{id: 2, head: fingerprint(s.talk(10), op, s.talk(35)), tail: fingerprint(s.talk(20), ed, s.talk(25)), tailStart: tailStart},
 		// A chapter mark a little before the opening, where it really starts.
-		{id: 3, head: fingerprint(s.talk(45), op, s.talk(45)), tail: fingerprint(s.talk(30), ed, s.talk(60)), tailStart: tailStart,
-			cuts: []float64{0, 44.5}},
-		// Only half the opening, under the story: not skipped without asking.
-		{id: 4, head: fingerprint(s.talk(10), op[:len(op)/2], s.talk(110)), tail: fingerprint(s.talk(50), ed, s.talk(40)),
+		{id: 3, head: fingerprint(s.talk(22), op, s.talk(23)), tail: fingerprint(s.talk(15), ed, s.talk(30)), tailStart: tailStart,
+			cuts: []float64{0, 21.5}},
+		// Only two thirds of the opening, under the story: not skipped without asking.
+		{id: 4, head: fingerprint(s.talk(5), op[:len(op)*2/3], s.talk(50)), tail: fingerprint(s.talk(25), ed, s.talk(20)),
 			tailStart: tailStart},
 	}
 	found := findSongs(eps)
@@ -86,16 +86,16 @@ func TestFindSongs(t *testing.T) {
 	if found[0].opening != nil {
 		t.Errorf("episode 1 has an opening: %+v", found[0].opening)
 	}
-	if !near(found[0].ending, tailStart+30, tailStart+90) {
+	if !near(found[0].ending, tailStart+15, tailStart+45) {
 		t.Errorf("episode 1 ending: %+v", found[0].ending)
 	}
 	for i, want := range []struct {
 		opening, ending [2]float64
 		auto            bool
 	}{
-		1: {[2]float64{20, 80}, [2]float64{tailStart + 40, tailStart + 100}, true},
-		2: {[2]float64{44.5, 105}, [2]float64{tailStart + 30, tailStart + 90}, true},
-		3: {[2]float64{10, 40}, [2]float64{tailStart + 50, tailStart + 110}, false},
+		1: {[2]float64{10, 40}, [2]float64{tailStart + 20, tailStart + 50}, true},
+		2: {[2]float64{21.5, 52}, [2]float64{tailStart + 15, tailStart + 45}, true},
+		3: {[2]float64{5, 25}, [2]float64{tailStart + 25, tailStart + 55}, false},
 	} {
 		if i == 0 {
 			continue
@@ -135,9 +135,10 @@ func writeWAV(t *testing.T, path string, parts ...[]float64) {
 	}
 }
 
-// TestSongsFoundOnImport imports three six-minute episodes that share an
-// opening and an ending, each at its own time, and checks that analysis
-// finds both in each, for the player and for the admin.
+// TestSongsFoundOnImport imports three episodes, as short as are listened
+// to, that share an opening and an ending, each at its own time, and
+// checks that analysis finds both in each, for the player and for the
+// admin.
 func TestSongsFoundOnImport(t *testing.T) {
 	tools, err := media.FindTools(t.Context())
 	if err != nil {
@@ -147,18 +148,19 @@ func TestSongsFoundOnImport(t *testing.T) {
 	f.svc.UseTools(tools, nil)
 	ctx := context.Background()
 	s := sound{rand.New(rand.NewPCG(7, 8))}
-	op, ed := s.song(60), s.song(60)
-	// Where each episode's opening and ending start; each runs 360 seconds.
-	at := [][2]float64{{20, 270}, {40, 260}, {10, 280}}
+	op, ed := s.song(30), s.song(30)
+	// Where each episode's opening and ending start; each runs 301 seconds.
+	const length = 301
+	at := [][2]float64{{20, 200}, {40, 190}, {10, 230}}
 	if err := os.MkdirAll(f.src, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	var items []ImportItem
 	for i, a := range at {
 		wav := filepath.Join(t.TempDir(), "sound.wav")
-		writeWAV(t, wav, s.talk(a[0]), op, s.talk(a[1]-a[0]-60), ed, s.talk(360-a[1]-60))
+		writeWAV(t, wav, s.talk(a[0]), op, s.talk(a[1]-a[0]-30), ed, s.talk(length-a[1]-30))
 		video := filepath.Join(f.src, fmt.Sprintf("a - %02d.mkv", i+1))
-		out, err := exec.Command(tools.FFmpeg, "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x36:r=5:d=360",
+		out, err := exec.Command(tools.FFmpeg, "-v", "error", "-f", "lavfi", "-i", fmt.Sprintf("color=c=gray:s=32x18:r=1:d=%d", length),
 			"-i", wav, "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "flac", "-shortest", video).CombinedOutput()
 		if err != nil {
 			t.Fatalf("ffmpeg: %v: %s", err, out)
@@ -182,7 +184,7 @@ func TestSongsFoundOnImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	near := func(got *Span, start float64) bool {
-		return got != nil && math.Abs(got.Start-start) <= 0.6 && math.Abs(got.End-start-60) <= 0.6
+		return got != nil && math.Abs(got.Start-start) <= 0.6 && math.Abs(got.End-start-30) <= 0.6
 	}
 	for i, e := range songs {
 		if e.OpeningFrom != SongFromEar || !near(e.Opening, at[i][0]) || !e.Opening.Auto {

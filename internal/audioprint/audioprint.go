@@ -50,32 +50,20 @@ func Hashes(samples []int16) []uint32 {
 	}
 	n := (len(samples)-frameSize)/hop + 1
 	edges := bandEdges()
-	window := make([]float64, frameSize)
-	for i := range window {
-		window[i] = 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(frameSize-1))
-	}
+	sp := newSpectrum(edges[bands])
 	out := make([]uint32, n)
-	buf := make([]complex128, frameSize)
 	prev := make([]float64, bands)
 	cur := make([]float64, bands)
 	for f := range n {
-		frame := samples[f*hop : f*hop+frameSize]
-		var power float64
-		for i, s := range frame {
-			v := float64(s)
-			power += v * v
-			buf[i] = complex(v*window[i], 0)
-		}
-		fft(buf)
+		power := sp.transform(samples[f*hop : f*hop+frameSize])
 		for b := range bands {
 			var e float64
-			for k := edges[b]; k < edges[b+1]; k++ {
-				re, im := real(buf[k]), imag(buf[k])
-				e += re*re + im*im
+			for _, p := range sp.power[edges[b]:edges[b+1]] {
+				e += p
 			}
 			cur[b] = e
 		}
-		quiet := power/frameSize < quietPower
+		quiet := power < quietPower
 		if f > 0 && !quiet {
 			var h uint32
 			for b := range bands - 1 {
@@ -104,30 +92,76 @@ func bandEdges() []int {
 	return edges
 }
 
-// fft transforms x in place; its length is a power of two.
-func fft(x []complex128) {
-	n := len(x)
-	for i, j := 1, 0; i < n; i++ {
-		bit := n >> 1
-		for ; j&bit != 0; bit >>= 1 {
-			j ^= bit
-		}
-		j ^= bit
-		if i < j {
-			x[i], x[j] = x[j], x[i]
-		}
+// spectrum is the power in the low bins of a windowed frame's Fourier
+// transform. A frame is real, so it is transformed as half as many
+// complex numbers, the even samples the real parts and the odd ones the
+// imaginary parts, and the two halves are pulled apart afterwards: half
+// the work of transforming it whole.
+type spectrum struct {
+	window []float64
+	rev    []int        // where each of the half-length input lands, bits reversed
+	twist  []complex128 // e^(-2πij/half), the butterflies' factors
+	split  []complex128 // e^(-2πik/frameSize) for each bin kept
+	z      []complex128
+	// power is 4|X[k]|² for each bin k kept: the scale is the same for
+	// every bin, and the hash only compares them.
+	power []float64
+}
+
+const half = frameSize / 2
+
+func newSpectrum(bins int) *spectrum {
+	s := &spectrum{
+		window: make([]float64, frameSize),
+		rev:    make([]int, half),
+		twist:  make([]complex128, half/2),
+		split:  make([]complex128, bins),
+		z:      make([]complex128, half),
+		power:  make([]float64, bins),
 	}
-	for size := 2; size <= n; size <<= 1 {
-		step := cmplx.Exp(complex(0, -2*math.Pi/float64(size)))
-		for start := 0; start < n; start += size {
-			w := complex(1, 0)
+	for i := range s.window {
+		s.window[i] = 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(frameSize-1))
+	}
+	shift := bits.UintSize - bits.TrailingZeros(uint(half))
+	for i := range s.rev {
+		s.rev[i] = int(bits.Reverse(uint(i)) >> shift)
+	}
+	for j := range s.twist {
+		s.twist[j] = cmplx.Rect(1, -2*math.Pi*float64(j)/half)
+	}
+	for k := range s.split {
+		s.split[k] = cmplx.Rect(1, -2*math.Pi*float64(k)/frameSize)
+	}
+	return s
+}
+
+// transform fills power from frame, frameSize samples long, and returns
+// the frame's mean power per sample before the window.
+func (s *spectrum) transform(frame []int16) float64 {
+	var power float64
+	for i := range half {
+		a, b := float64(frame[2*i]), float64(frame[2*i+1])
+		power += a*a + b*b
+		s.z[s.rev[i]] = complex(a*s.window[2*i], b*s.window[2*i+1])
+	}
+	for size := 2; size <= half; size <<= 1 {
+		stride := half / size
+		for start := 0; start < half; start += size {
 			for k := range size / 2 {
-				a, b := x[start+k], x[start+k+size/2]*w
-				x[start+k], x[start+k+size/2] = a+b, a-b
-				w *= step
+				a, b := s.z[start+k], s.z[start+k+size/2]*s.twist[k*stride]
+				s.z[start+k], s.z[start+k+size/2] = a+b, a-b
 			}
 		}
 	}
+	// Z[k] = E[k] + iO[k], E and O the transforms of the even and odd
+	// samples, so 2E[k] = Z[k] + conj(Z[half-k]) and 2iO[k] = Z[k] -
+	// conj(Z[half-k]); X[k] = E[k] + e^(-2πik/frameSize)O[k].
+	for k := range s.power {
+		zk, zm := s.z[k], cmplx.Conj(s.z[(half-k)%half])
+		x := zk + zm + s.split[k]*(zk-zm)*complex(0, -1)
+		s.power[k] = real(x)*real(x) + imag(x)*imag(x)
+	}
+	return power / frameSize
 }
 
 // Match is a stretch two fingerprints share, in frames.

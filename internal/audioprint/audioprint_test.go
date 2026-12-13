@@ -63,11 +63,11 @@ func scaled(x []float64, gain float64, noise *rand.Rand, level float64) []float6
 
 func TestLongestFindsTheSharedSong(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
-	song := tune(r, 90)
+	song := tune(r, 40)
 	// The same song after a different cold open, quieter and under noise,
 	// as a second episode's opening is.
-	a := Hashes(pcm(talk(r, 60), song, talk(r, 100)))
-	b := Hashes(pcm(talk(r, 25), scaled(song, 0.6, r, 0.3), talk(r, 120)))
+	a := Hashes(pcm(talk(r, 30), song, talk(r, 30)))
+	b := Hashes(pcm(talk(r, 10), scaled(song, 0.6, r, 0.3), talk(r, 40)))
 	m, ok := Longest(a, b, Frames(15))
 	if !ok {
 		t.Fatal("no match")
@@ -75,22 +75,22 @@ func TestLongestFindsTheSharedSong(t *testing.T) {
 	aStart, aEnd := m.SpanA()
 	bStart, bEnd := m.SpanB()
 	near := func(got, want float64) bool { return math.Abs(got-want) <= 0.4 }
-	if !near(aStart, 60) || !near(aEnd, 150) || !near(bStart, 25) || !near(bEnd, 115) {
-		t.Fatalf("matched %.2f–%.2fs and %.2f–%.2fs, want 60–150 and 25–115", aStart, aEnd, bStart, bEnd)
+	if !near(aStart, 30) || !near(aEnd, 70) || !near(bStart, 10) || !near(bEnd, 50) {
+		t.Fatalf("matched %.2f–%.2fs and %.2f–%.2fs, want 30–70 and 10–50", aStart, aEnd, bStart, bEnd)
 	}
 }
 
 func TestLongestFindsNothingInUnrelatedSound(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
-	a := Hashes(pcm(talk(r, 30), tune(r, 90), talk(r, 60)))
-	b := Hashes(pcm(talk(r, 50), tune(r, 90), talk(r, 40)))
+	a := Hashes(pcm(talk(r, 15), tune(r, 40), talk(r, 25)))
+	b := Hashes(pcm(talk(r, 25), tune(r, 40), talk(r, 15)))
 	if m, ok := Longest(a, b, Frames(15)); ok {
 		t.Fatalf("matched unrelated sound: %+v", m)
 	}
 }
 
 func TestSilenceMatchesNothing(t *testing.T) {
-	quiet := make([]float64, 60*SampleRate)
+	quiet := make([]float64, 20*SampleRate)
 	a := Hashes(pcm(quiet))
 	for _, h := range a {
 		if h != Quiet {
