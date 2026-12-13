@@ -91,8 +91,12 @@ func withPreview(index []byte, p *Preview) []byte {
 	meta("property", "og:description", p.Description)
 	meta("property", "og:url", p.URL)
 	meta("property", "og:image", p.Image)
-	// The small card: covers and posters are upright, and a large card crops them.
-	meta("name", "twitter:card", "summary")
+	// The picture large, under the title, when there is one.
+	card := "summary"
+	if p.Image != "" {
+		card = "summary_large_image"
+	}
+	meta("name", "twitter:card", card)
 	b.WriteString("</head>")
 	out := bytes.Replace(index, []byte("</head>"), []byte(b.String()), 1)
 	return bytes.Replace(out, []byte("<title>"+siteName+"</title>"), []byte("<title>"+html.EscapeString(title)+"</title>"), 1)

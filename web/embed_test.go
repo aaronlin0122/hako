@@ -61,7 +61,7 @@ func TestPreviewTagsAreEscapedAndTitleReplaced(t *testing.T) {
 		`<title>A &#34;B&#34; &lt;C&gt;</title>`,
 		`<meta property="og:title" content="A &#34;B&#34; &lt;C&gt;" />`,
 		`<meta property="og:image" content="https://h/x" />`,
-		`<meta name="twitter:card" content="summary" />`,
+		`<meta name="twitter:card" content="summary_large_image" />`,
 		`<meta name="robots" content="noindex" />`,
 	} {
 		if !strings.Contains(got, want) {
@@ -73,7 +73,8 @@ func TestPreviewTagsAreEscapedAndTitleReplaced(t *testing.T) {
 	}
 
 	got = string(withPreview(index, &Preview{}))
-	if !strings.Contains(got, `<title>hako</title>`) || strings.Contains(got, "og:image") {
+	if !strings.Contains(got, `<title>hako</title>`) || strings.Contains(got, "og:image") ||
+		!strings.Contains(got, `<meta name="twitter:card" content="summary" />`) {
 		t.Errorf("bare preview: %s", got)
 	}
 }
