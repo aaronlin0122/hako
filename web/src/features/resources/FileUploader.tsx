@@ -3,6 +3,8 @@ import { useBlocker } from '@tanstack/react-router';
 import { invalidatePaths } from '@/api/queries';
 import { $api, errorMessage } from '@/api/client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronUp, CircleAlert, CircleCheck, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -18,6 +20,7 @@ import { cn } from 'cn';
 import { formatBytes } from '@/lib/format';
 import { dropped, picked, quotaNote, uploadFile, type Picked } from './upload';
 import { m } from '@/paraglide/messages';
+import { baseName } from './tree';
 
 type Item = Picked & { key: number; sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
 
@@ -95,6 +98,8 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
     const have = new Set(existing.map((f) => `${f.name.toLowerCase()}\0${f.size}`));
     const fresh = files.filter((f) => !have.has(`${f.name.toLowerCase()}\0${f.file.size}`));
     setSkipped(files.length - fresh.length);
+    // In name order, as a folder lists them: the browser hands them over in its own.
+    fresh.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const added = fresh.map((f): Item => ({ ...f, key: nextKey.current++, sent: 0, state: 'waiting' }));
     setItems((list) => [...list.filter((it) => it.state !== 'done'), ...added]);
   };
@@ -122,7 +127,6 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
         it.state === 'failed' && which(it) ? { ...it, sent: 0, state: 'waiting', error: undefined } : it,
       ),
     );
-  const failed = items.filter((it) => it.state === 'failed').length;
 
   return (
     <section className="flex flex-col gap-3">
@@ -182,61 +186,12 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
           </span>
         )}
       </div>
-      {items.length > 1 && (
-        <div className="flex items-center gap-3">
-          <p className="flex-1 text-[13px] text-muted-foreground tabular-nums">
-            {m.upload_summary({
-              done: items.filter((it) => it.state === 'done').length,
-              count: items.length,
-              sent: formatBytes(items.reduce((n, it) => n + (it.state === 'done' ? it.file.size : it.sent), 0)),
-              size: formatBytes(items.reduce((n, it) => n + it.file.size, 0)),
-            })}
-          </p>
-          {failed > 1 && (
-            <Button size="sm" variant="ghost" onClick={() => retry(() => true)}>
-              {m.upload_retry_all({ count: failed })}
-            </Button>
-          )}
-        </div>
-      )}
       {items.length > 0 && (
-        <ul className="flex flex-col">
-          {items.map((it) => (
-            <li key={it.key} className="flex flex-col gap-1.5 border-b border-border-soft py-2.5">
-              <div className="flex items-center gap-3">
-                <span className="min-w-0 flex-1 truncate">{it.name}</span>
-                <span className="text-[13px] text-subtle-foreground tabular-nums">
-                  {it.state === 'done'
-                    ? m.common_done()
-                    : it.state === 'waiting'
-                      ? m.upload_waiting({ size: formatBytes(it.file.size) })
-                      : `${formatBytes(it.sent)} / ${formatBytes(it.file.size)}`}
-                </span>
-                {it.state === 'failed' && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={m.common_action_for({ action: m.upload_retry(), name: it.name })}
-                    onClick={() => retry((x) => x.key === it.key)}
-                  >
-                    {m.upload_retry()}
-                  </Button>
-                )}
-              </div>
-              {it.state === 'sending' && (
-                <Progress
-                  aria-label={m.upload_progress({ name: it.name })}
-                  value={(it.file.size > 0 ? it.sent / it.file.size : 0) * 100}
-                />
-              )}
-              {it.error && (
-                <span role="alert" className="text-[13px] text-destructive">
-                  {it.error}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <UploadToast
+          items={items}
+          onRetry={retry}
+          onClose={() => setItems((list) => list.filter((it) => it.state === 'waiting' || it.state === 'sending'))}
+        />
       )}
       <AlertDialog open={blocker.status === 'blocked'} onOpenChange={(o) => !o && blocker.reset?.()}>
         <AlertDialogContent>
@@ -253,5 +208,148 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
         </AlertDialogContent>
       </AlertDialog>
     </section>
+  );
+}
+
+type UploadToastProps = {
+  items: Item[];
+  onRetry: (which: (it: Item) => boolean) => void;
+  /** Clears what finished or failed; only offered once nothing is being sent. */
+  onClose: () => void;
+};
+
+/**
+ * The uploads as a toast in the corner: how far along all of them are, and
+ * opened, each file with its own progress and a retry for those that failed.
+ */
+function UploadToast({ items, onRetry, onClose }: UploadToastProps) {
+  const [open, setOpen] = useState(false);
+  const done = items.filter((it) => it.state === 'done').length;
+  const failed = items.filter((it) => it.state === 'failed').length;
+  const current = items.find((it) => it.state === 'sending');
+  const sending = items.some((it) => it.state === 'waiting' || it.state === 'sending');
+  const size = items.reduce((n, it) => n + it.file.size, 0);
+  const sent = items.reduce((n, it) => n + (it.state === 'done' ? it.file.size : it.sent), 0);
+  const Icon = sending ? Upload : failed > 0 ? CircleAlert : CircleCheck;
+  const title = sending
+    ? m.upload_toast_sending({ done, count: items.length })
+    : failed > 0
+      ? m.upload_toast_failed({ count: failed })
+      : m.upload_toast_done({ count: done });
+
+  return createPortal(
+    <div
+      role="region"
+      aria-label={m.upload_toast_label()}
+      className="fixed right-4 bottom-4 z-50 flex w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg max-md:[body:has([data-slot=mobile-nav])_&]:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:[body:has([data-slot=audio-bar]:not([hidden]))_&]:bottom-24"
+    >
+      <div className="flex items-start gap-3 p-4">
+        <Icon
+          size={18}
+          aria-hidden
+          className={cn('mt-0.5 shrink-0', !sending && failed > 0 ? 'text-destructive' : 'text-muted-foreground')}
+        />
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 text-left outline-none focus-visible:underline"
+        >
+          <span className="font-medium">{title}</span>
+          <span className="truncate text-[13px] text-muted-foreground tabular-nums">
+            {current ? `${baseName(current.name)} · ` : ''}
+            {formatBytes(sent)} / {formatBytes(size)}
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-label={open ? m.upload_toast_hide() : m.upload_toast_show()}
+          title={open ? m.upload_toast_hide() : m.upload_toast_show()}
+          onClick={() => setOpen((o) => !o)}
+          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <ChevronUp size={16} className={cn('transition-transform', open && 'rotate-180')} />
+        </button>
+        {!sending && (
+          <button
+            type="button"
+            aria-label={m.common_close()}
+            title={m.common_close()}
+            onClick={onClose}
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
+      <Progress
+        aria-label={m.upload_toast_label()}
+        value={size > 0 ? (sent / size) * 100 : 0}
+        className="mx-4 mb-4 w-auto"
+      />
+      {open && (
+        <div className="flex max-h-[min(50vh,420px)] flex-col border-t border-border-soft">
+          {failed > 1 && (
+            <div className="flex justify-end border-b border-border-soft px-2 py-1">
+              <Button size="sm" variant="ghost" onClick={() => onRetry(() => true)}>
+                {m.upload_retry_all({ count: failed })}
+              </Button>
+            </div>
+          )}
+          <ul className="flex flex-col divide-y divide-border-soft overflow-y-auto overscroll-contain">
+            {items.map((it) => (
+              <UploadRow key={it.key} item={it} onRetry={() => onRetry((x) => x.key === it.key)} />
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+/** One file: its name and folder, where it stands, and its own progress while it is sent. */
+function UploadRow({ item: it, onRetry }: { item: Item; onRetry: () => void }) {
+  const cut = it.name.lastIndexOf('/');
+  return (
+    <li className="flex flex-col gap-1.5 px-4 py-2.5">
+      <div className="flex items-center gap-3">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[13px]" title={it.name}>
+            {baseName(it.name)}
+          </span>
+          {cut > 0 && <span className="truncate text-[12px] text-subtle-foreground">{it.name.slice(0, cut)}</span>}
+        </span>
+        {it.state === 'failed' ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={m.common_action_for({ action: m.upload_retry(), name: it.name })}
+            onClick={onRetry}
+          >
+            {m.upload_retry()}
+          </Button>
+        ) : (
+          <span className="shrink-0 text-[12px] text-subtle-foreground tabular-nums">
+            {it.state === 'done'
+              ? m.common_done()
+              : it.state === 'waiting'
+                ? m.upload_waiting({ size: formatBytes(it.file.size) })
+                : `${formatBytes(it.sent)} / ${formatBytes(it.file.size)}`}
+          </span>
+        )}
+      </div>
+      {it.state === 'sending' && (
+        <Progress
+          aria-label={m.upload_progress({ name: it.name })}
+          value={(it.file.size > 0 ? it.sent / it.file.size : 0) * 100}
+        />
+      )}
+      {it.error && (
+        <span role="alert" className="text-[12px] text-destructive">
+          {it.error}
+        </span>
+      )}
+    </li>
   );
 }

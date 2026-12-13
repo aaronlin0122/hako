@@ -108,6 +108,7 @@ export function AudioBar({
   return (
     <div
       role="region"
+      data-slot="audio-bar"
       aria-label={m.resource_audio_player()}
       hidden={!track}
       className="sticky bottom-4 z-20 flex flex-col gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur-xl max-md:[body:has([data-slot=mobile-nav])_&]:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:gap-3"

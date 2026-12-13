@@ -152,19 +152,19 @@ export function openLabel(f: ResourceFile): string {
 /** A file's path in a list: a button that opens it when the page can show it. */
 export function FileName({
   file,
+  label,
   onOpen,
   className,
 }: {
   file: ResourceFile;
+  /** What to call it, when not its whole path: its name inside the folder shown. */
+  label?: string;
   onOpen: (f: ResourceFile) => void;
   className?: string;
 }) {
+  const shown = label ?? <FilePath name={file.name} />;
   if (file.preview === 'none') {
-    return (
-      <span className={className}>
-        <FilePath name={file.name} />
-      </span>
-    );
+    return <span className={className}>{shown}</span>;
   }
   return (
     <button
@@ -173,7 +173,7 @@ export function FileName({
       aria-label={openLabel(file)}
       className={cn('cursor-pointer text-left hover:underline hover:underline-offset-4', className)}
     >
-      <FilePath name={file.name} />
+      {shown}
     </button>
   );
 }

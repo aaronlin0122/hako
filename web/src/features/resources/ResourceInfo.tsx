@@ -2,9 +2,10 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Pills } from '@/components/ui/pills';
-import { AudioLines, BookOpen, BookOpenText, Play } from 'lucide-react';
+import { AudioLines, BookOpen, BookOpenText, Folder as FolderIcon, Play } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from 'cn';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { ResourceFile } from '@/api/client';
 import { formatBytes, formatPercent } from '@/lib/format';
 import { linkParts } from '@/lib/text';
@@ -14,6 +15,7 @@ import { FileGrid } from './FileGrid';
 import { FileName, useFilePreview } from './FilePreview';
 import type { Album } from './AudioBar';
 import { readThrough } from './reading';
+import { baseName, fileTree, type Folder } from './tree';
 
 /** The facts next to the cover: 大小, 檔案, 分享者, 新增. */
 export function FactTable({ rows }: { rows: [string, ReactNode][] }) {
@@ -45,6 +47,99 @@ type FileListProps = {
   canDownload: boolean;
 };
 
+type RowProps = {
+  href: (f: ResourceFile) => string;
+  /** How far each text was read, by its address. */
+  through: Map<string, number>;
+  /** The file playing, if one is. */
+  playing: number | undefined;
+  onOpen: (f: ResourceFile) => void;
+  canDownload: boolean;
+  actions?: (f: ResourceFile) => ReactNode;
+};
+
+/** A folder's files and folders, each folder open or closed; one alone among its siblings starts open. */
+function FolderRows({ folder, depth, row }: { folder: Folder<ResourceFile>; depth: number; row: RowProps }) {
+  const alone = folder.folders.length === 1;
+  return (
+    <>
+      {folder.folders.map((d) => (
+        <li key={d.path}>
+          <Collapsible defaultOpen={alone}>
+            <CollapsibleTrigger
+              className="w-full gap-2 rounded-none py-3 pr-4 text-left hover:bg-accent"
+              style={{ paddingLeft: indent(depth) }}
+            >
+              <FolderIcon size={18} aria-hidden className="shrink-0 text-subtle-foreground" />
+              <span className="min-w-0 flex-1 font-medium break-all">{d.name}</span>
+              <span className="shrink-0 text-[13px] text-subtle-foreground tabular-nums">
+                {m.resource_folder_summary({ count: d.count, size: formatBytes(d.size) })}
+              </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent
+              render={<ul />}
+              className="flex flex-col divide-y divide-border-soft border-t border-border-soft"
+            >
+              <FolderRows folder={d} depth={depth + 1} row={row} />
+            </CollapsibleContent>
+          </Collapsible>
+        </li>
+      ))}
+      {folder.files.map((f) => (
+        <FileRow key={f.id} file={f} depth={depth} label={baseName(f.name)} {...row} />
+      ))}
+    </>
+  );
+}
+
+/** How far in a row at depth starts: under its folder's name, past the chevron. */
+function indent(depth: number): number {
+  return 16 + depth * 24;
+}
+
+/** A file: its icon, name, how far it was read, its size, and its download. */
+function FileRow({
+  file: f,
+  depth = 0,
+  label,
+  href,
+  through,
+  playing: now,
+  onOpen,
+  canDownload,
+  actions,
+}: RowProps & { file: ResourceFile; depth?: number; label?: string }) {
+  const far = through.get(href(f));
+  const playing = now === f.id;
+  const Icon = playing ? AudioLines : fileIcon(f.name);
+  return (
+    <li className="flex items-center gap-4 py-3 pr-4" style={{ paddingLeft: indent(depth) }}>
+      <Icon
+        size={18}
+        aria-hidden
+        className={cn('-mr-1 shrink-0', playing ? 'text-primary' : 'text-subtle-foreground')}
+      />
+      {far === undefined ? (
+        <FileName file={f} label={label} onOpen={onOpen} className="min-w-0 flex-1 break-all" />
+      ) : (
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <FileName file={f} label={label} onOpen={onOpen} className="break-all" />
+          <span className="text-[13px] text-subtle-foreground tabular-nums">
+            {m.resource_read_through({ percent: formatPercent(far) })}
+          </span>
+        </span>
+      )}
+      <span className="text-[13px] text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
+      {canDownload && (
+        <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          {m.resource_download()}
+        </a>
+      )}
+      {actions?.(f)}
+    </li>
+  );
+}
+
 /** A text's name in a button: 「卷2/第7話.txt」 reads 「第7話」. */
 function bookName(name: string): string {
   return name.slice(name.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
@@ -75,6 +170,15 @@ export function FileList({ files, href, actions, album, reading, isBook, canDown
   const shown = q ? files.filter((f) => f.name.toLowerCase().includes(q)) : files;
   // Read afresh at each render, so closing a text shows how far it got.
   const through = readThrough(files.map(href));
+  const tree = useMemo(() => fileTree(files), [files]);
+  const row: RowProps = {
+    href,
+    through,
+    playing: preview.playing,
+    onOpen: preview.open,
+    canDownload,
+    actions,
+  };
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -145,37 +249,11 @@ export function FileList({ files, href, actions, album, reading, isBook, canDown
         />
       ) : (
         <Card render={<ul />} variant="list">
-          {shown.map((f) => {
-            const far = through.get(href(f));
-            const playing = preview.playing === f.id;
-            const Icon = playing ? AudioLines : fileIcon(f.name);
-            return (
-              <li key={f.id} className="flex items-center gap-4 px-4 py-3">
-                <Icon
-                  size={18}
-                  aria-hidden
-                  className={cn('-mr-1 shrink-0', playing ? 'text-primary' : 'text-subtle-foreground')}
-                />
-                {far === undefined ? (
-                  <FileName file={f} onOpen={preview.open} className="min-w-0 flex-1 break-all" />
-                ) : (
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <FileName file={f} onOpen={preview.open} className="break-all" />
-                    <span className="text-[13px] text-subtle-foreground tabular-nums">
-                      {m.resource_read_through({ percent: formatPercent(far) })}
-                    </span>
-                  </span>
-                )}
-                <span className="text-[13px] text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
-                {canDownload && (
-                  <a href={href(f)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                    {m.resource_download()}
-                  </a>
-                )}
-                {actions?.(f)}
-              </li>
-            );
-          })}
+          {q || tree.folders.length === 0 ? (
+            shown.map((f) => <FileRow key={f.id} file={f} {...row} />)
+          ) : (
+            <FolderRows folder={tree} depth={0} row={row} />
+          )}
         </Card>
       )}
       {preview.viewers}
