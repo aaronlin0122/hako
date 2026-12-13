@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Facts } from '@/components/ui/facts';
 import { formatWhen } from '@/lib/format';
+import { pageTitle } from '@/components/ui/headings';
 import { m } from '@/paraglide/messages';
 import { deviceName } from './device';
 import { devicesQuery } from './queries';
@@ -27,7 +28,7 @@ export function DevicesSection() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex grow basis-64 flex-col gap-1">
-          <h2 className="text-xl font-semibold">{m.account_devices()}</h2>
+          <h1 className={pageTitle}>{m.account_devices()}</h1>
           <p className="text-subtle-foreground">{m.account_devices_intro()}</p>
         </div>
         {others > 0 && (

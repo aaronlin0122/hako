@@ -13,7 +13,7 @@ import { permissionParts } from '@/features/auth/permissions';
 import { InviteDialog } from './InviteDialog';
 import { UserDialog } from './UserDialog';
 import { m } from '@/paraglide/messages';
-import { pageTitle, sectionTitle } from './headings';
+import { pageTitle, sectionTitle } from '@/components/ui/headings';
 
 export function UsersPage() {
   const [inviting, setInviting] = useState(false);

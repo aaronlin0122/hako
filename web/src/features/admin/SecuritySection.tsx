@@ -8,7 +8,7 @@ import { Pills } from '@/components/ui/pills';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { lifetimesQuery, locksQuery } from './settingsQueries';
-import { sectionTitle } from './headings';
+import { sectionTitle } from '@/components/ui/headings';
 
 const friendDays = [
   { value: 7, label: m.common_days({ count: 7 }) },
@@ -37,7 +37,7 @@ export function SecuritySection() {
       <dl className="grid grid-cols-1 gap-y-1 text-muted-foreground max-md:[&>dd]:mb-3 max-md:[&>dd]:last:mb-0 max-md:[&>dt]:font-medium max-md:[&>dt]:text-foreground md:grid-cols-[120px_1fr] md:gap-y-3">
         <dt>{m.security_password()}</dt>
         <dd>
-          <Link to="/account" className="text-foreground underline underline-offset-4">
+          <Link to="/account/security" className="text-foreground underline underline-offset-4">
             {m.security_password_link()}
           </Link>
         </dd>

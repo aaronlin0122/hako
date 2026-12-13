@@ -10,7 +10,7 @@ import { cn } from 'cn';
 import { daysUntil, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { networkQuery } from './settingsQueries';
-import { sectionTitle } from './headings';
+import { sectionTitle } from '@/components/ui/headings';
 
 /** The public address friends use, its certificate and a connection test. */
 export function NetworkSection() {

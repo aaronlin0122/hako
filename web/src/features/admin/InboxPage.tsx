@@ -13,7 +13,7 @@ import { formatBytes, formatWhen } from '@/lib/format';
 import { categoryLabel } from '@/features/resources/categories';
 import type { components } from '@/api/schema.gen';
 import { m } from '@/paraglide/messages';
-import { pageTitle } from './headings';
+import { pageTitle } from '@/components/ui/headings';
 
 type Entry = components['schemas']['InboxEntry'];
 

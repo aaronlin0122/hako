@@ -19,7 +19,7 @@ import {
   type ActivityGroup,
 } from './activity';
 import { m } from '@/paraglide/messages';
-import { pageTitle } from './headings';
+import { pageTitle } from '@/components/ui/headings';
 
 const PAGE = 100;
 

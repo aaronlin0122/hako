@@ -9,7 +9,7 @@ import { ChooseWork } from './ChooseWork';
 import { ImportProgress } from './ImportProgress';
 import { keywordFromPath } from './keyword';
 import { m } from '@/paraglide/messages';
-import { pageTitle } from '../headings';
+import { pageTitle } from '@/components/ui/headings';
 
 type Step =
   | { at: 'files' }

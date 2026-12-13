@@ -11,7 +11,7 @@ import { ResourceForm, type ResourceFields } from '@/features/resources/Resource
 import { ModePicker, type Mode } from './ModePicker';
 import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
-import { pageTitle } from './headings';
+import { pageTitle } from '@/components/ui/headings';
 
 type ResourceImportPageProps = {
   /** A source to read at once, from 待整理, and the category folder it was in. */

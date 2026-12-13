@@ -108,6 +108,8 @@
   "home_empty_friend": "還沒有作品，晚點再來看看。",
   "account_title": "帳號",
   "account_who": "{name}（{username}）",
+  "account_tab_profile": "個人資料",
+  "account_tab_security": "密碼與登入方式",
   "account_name_intro": "別人在 hako 看到的名字。",
   "account_name_done": "已更新",
   "account_devices": "登入中的裝置",

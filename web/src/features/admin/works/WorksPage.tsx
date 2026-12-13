@@ -13,7 +13,7 @@ import { formatBytes, formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import { WorkDialog } from './WorkDialog';
-import { pageTitle } from '../headings';
+import { pageTitle } from '@/components/ui/headings';
 
 type WorkSort = 'added' | 'title' | 'size' | 'watched';
 

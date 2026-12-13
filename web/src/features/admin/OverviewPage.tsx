@@ -11,7 +11,7 @@ import { m } from '@/paraglide/messages';
 import { AdminMenu } from './AdminNav';
 import { AttentionList } from './AttentionList';
 import { JobRow, jobsQuery } from './TasksPage';
-import { pageTitle, sectionTitle } from './headings';
+import { pageTitle, sectionTitle } from '@/components/ui/headings';
 
 /** Where the admin lands: the library at a glance, what needs them, the usual jobs, and what runs now. */
 export function OverviewPage() {

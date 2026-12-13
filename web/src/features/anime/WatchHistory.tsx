@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Facts } from '@/components/ui/facts';
 import { Progress } from '@/components/ui/progress';
 import { formatClock, formatEpisode, formatWhen } from '@/lib/format';
+import { pageTitle } from '@/components/ui/headings';
 import { m } from '@/paraglide/messages';
 import { Poster } from './Poster';
 import { R18Image } from '@/components/ui/r18-image';
@@ -24,7 +25,7 @@ export function WatchHistory() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{m.history_title()}</h2>
+        <h1 className={pageTitle}>{m.history_title()}</h1>
         <p className="text-subtle-foreground">{m.history_intro()}</p>
       </div>
       {items.length === 0 ? (

@@ -14,7 +14,7 @@ import { m } from '@/paraglide/messages';
 import { FilePath } from '@/components/ui/file-path';
 import { FileName, useFilePreview } from '@/features/resources/FilePreview';
 import { coverURL } from '@/features/resources/Cover';
-import { pageTitle, sectionTitle } from './headings';
+import { pageTitle, sectionTitle } from '@/components/ui/headings';
 
 /** Friends' uploads waiting for the admin, and the decisions just made. */
 export function ReviewPage() {

@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Pills } from '@/components/ui/pills';
 import { kindLabel, ShareTable, type ShareKind as Kind } from '@/features/shares/ShareTable';
 import { m } from '@/paraglide/messages';
-import { pageTitle } from './headings';
+import { pageTitle } from '@/components/ui/headings';
 
 /** Every share link still working, whoever made it, to find and stop. */
 export function SharesPage() {

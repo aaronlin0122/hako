@@ -10,6 +10,7 @@ import { formatWhen } from '@/lib/format';
 import { createPasskey, passkeyError, passkeysSupported } from '@/lib/passkey';
 import { deviceName } from './device';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
+import { sectionTitle } from '@/components/ui/headings';
 import { m } from '@/paraglide/messages';
 import { passkeysQuery } from './queries';
 
@@ -24,7 +25,7 @@ export function PasskeySection() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{m.passkey_title()}</h2>
+        <h2 className={sectionTitle}>{m.passkey_title()}</h2>
         <p className="text-subtle-foreground">
           {m.passkey_intro()}
           <InfoTip>{m.passkey_more()}</InfoTip>
@@ -116,10 +117,10 @@ function AddPasskey({ site }: { site: string }) {
   );
 }
 
-/** A link to the account page at another address. */
+/** A link to the account's 密碼與登入方式 page at another address. */
 function accountLink(base: string) {
   return ({ children }: { children?: ReactNode }) => (
-    <a href={`${base}/account`} className="text-foreground underline underline-offset-4">
+    <a href={`${base}/account/security`} className="text-foreground underline underline-offset-4">
       {children}
     </a>
   );

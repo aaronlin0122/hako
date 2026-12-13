@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { ShareTable } from '@/features/shares/ShareTable';
+import { pageTitle } from '@/components/ui/headings';
 import { m } from '@/paraglide/messages';
 import { mySharesQuery } from './queries';
 
@@ -9,7 +10,7 @@ export function MyShares() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{m.my_shares_title()}</h2>
+        <h1 className={pageTitle}>{m.my_shares_title()}</h1>
         <p className="text-subtle-foreground">{m.my_shares_intro()}</p>
       </div>
       {links.length === 0 ? (

@@ -8,7 +8,7 @@ import { keywordFromPath } from '../import/keyword';
 import { ChooseBook, type Book } from './ChooseBook';
 import { ChooseVolumes } from './ChooseVolumes';
 import { m } from '@/paraglide/messages';
-import { pageTitle } from '../headings';
+import { pageTitle } from '@/components/ui/headings';
 
 type Step =
   | { at: 'files' }

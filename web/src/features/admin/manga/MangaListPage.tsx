@@ -9,7 +9,7 @@ import { Cover } from '@/features/manga/Cover';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { MangaDialog } from './MangaDialog';
-import { pageTitle } from '../headings';
+import { pageTitle } from '@/components/ui/headings';
 
 type MangaListPageProps = {
   /** A series whose dialog starts open. */

@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from 'cn';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
-import { pageTitle } from './headings';
+import { pageTitle } from '@/components/ui/headings';
 
 // While something is queued or running, look again every two seconds.
 export const jobsQuery = $api.queryOptions('get', '/admin/jobs', undefined, {

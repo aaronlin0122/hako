@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
 import { QrCode } from '@/components/ui/qr-code';
+import { sectionTitle } from '@/components/ui/headings';
 import { m } from '@/paraglide/messages';
 import { twoFactorQuery } from './queries';
 
@@ -23,7 +24,7 @@ export function TwoFactorSection() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{m.twofactor_title()}</h2>
+        <h2 className={sectionTitle}>{m.twofactor_title()}</h2>
         <p className="text-subtle-foreground">
           {m.twofactor_intro()}
           <InfoTip>{m.twofactor_more()}</InfoTip>

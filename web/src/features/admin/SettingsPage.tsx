@@ -16,7 +16,7 @@ import { TmdbSection } from './TmdbSection';
 import { UpdateStatus, UpdateToken } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
 import { ffmpegQuery } from './settingsQueries';
-import { pageTitle, sectionTitle } from './headings';
+import { pageTitle, sectionTitle } from '@/components/ui/headings';
 
 const panel = 'p-5 shadow-card md:p-6';
 

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { m } from '@/paraglide/messages';
 import { tmdbQuery } from './settingsQueries';
-import { sectionTitle } from './headings';
+import { sectionTitle } from '@/components/ui/headings';
 
 /** The TMDB key that gives works their Traditional Chinese text. */
 export function TmdbSection() {
