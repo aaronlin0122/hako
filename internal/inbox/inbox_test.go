@@ -42,6 +42,7 @@ func TestList(t *testing.T) {
 	for _, q := range []string{
 		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (1, 'aaron', 'Aaron', 'x', 'admin', 0)`,
 		`INSERT INTO works (title, folder, created_at, updated_at) VALUES ('芙莉蓮', '葬送的芙莉蓮 (2023)', 0, 0)`,
+		`INSERT INTO manga (title, folder, created_at, updated_at) VALUES ('芙莉蓮', '葬送的芙莉蓮 (2020)', 0, 0)`,
 		`INSERT INTO resources (title, category, status, folder, created_by, created_at, updated_at)
 			VALUES ('工具', 'software', 'published', '軟體/工具', 1, 0, 0)`,
 	} {
@@ -64,6 +65,8 @@ func TestList(t *testing.T) {
 	write(t, filepath.Join(st.Root, "軟體", "工具", "a.exe"), "x", old) // a resource
 	write(t, filepath.Join(st.Root, "電子書", "新書", "a.epub"), "abc", old.Add(time.Minute))
 	write(t, filepath.Join(st.Root, "其他", "雜物.zip"), "abcd", old.Add(-time.Minute))
+	write(t, filepath.Join(st.Root, "漫畫", "葬送的芙莉蓮 (2020)", "v1.cbz"), "x", old) // a series
+	write(t, filepath.Join(st.Root, "漫畫", "新漫畫 第01卷.7z"), "abcdef", old.Add(-2*time.Minute))
 
 	s := NewService(conn, lib)
 	s.now = func() time.Time { return now }
@@ -85,6 +88,7 @@ func TestList(t *testing.T) {
 		{"電子書/新書", Resource, resources.Book, 1, 3, false},
 		{"動漫/[Sub] 新番", Anime, "", 1, 5, false},
 		{"其他/雜物.zip", Resource, resources.Other, 1, 4, false},
+		{"漫畫/新漫畫 第01卷.7z", Manga, "", 1, 6, false},
 	}
 	if len(list) != len(want) {
 		t.Fatalf("got %d entries: %+v", len(list), list)

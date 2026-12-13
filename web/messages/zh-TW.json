@@ -572,7 +572,7 @@
   "tasks_retry": "重試",
   "tasks_dismiss": "移除",
   "tasks_progress": "任務進度",
-  "inbox_intro": "直接放進動漫或資源分類資料夾、還沒整理的東西。",
+  "inbox_intro": "直接放進動漫、漫畫或資源分類資料夾、還沒整理的東西。",
   "inbox_empty": "沒有要整理的東西。",
   "inbox_show_skipped": "顯示已略過的 {count} 項",
   "inbox_hide_skipped": "收起已略過的 {count} 項",

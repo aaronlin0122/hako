@@ -13,7 +13,7 @@ import (
 type InboxEntry struct {
 	Path       string    `json:"path" doc:"Relative to the library root, '/'-separated"`
 	Source     string    `json:"source" doc:"Full path, for the import"`
-	Kind       string    `json:"kind" enum:"anime,resource"`
+	Kind       string    `json:"kind" enum:"anime,manga,resource"`
 	Category   string    `json:"category,omitempty" enum:"software,book,music,other" doc:"The category folder it was put in"`
 	IsDir      bool      `json:"isDir"`
 	Files      int       `json:"files"`
@@ -44,7 +44,7 @@ func (s *server) registerInbox() {
 		OperationID: "listInbox",
 		Method:      http.MethodGet,
 		Path:        "/admin/inbox",
-		Summary:     "What was put into the anime and category folders by hand",
+		Summary:     "What was put into the anime, manga and category folders by hand",
 		Tags:        tags,
 		Middlewares: admin,
 	}, func(ctx context.Context, _ *struct{}) (*inboxOutput, error) {

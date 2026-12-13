@@ -395,7 +395,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** What was put into the anime and category folders by hand */
+    /** What was put into the anime, manga and category folders by hand */
     get: operations['listInbox'];
     put?: never;
     post?: never;
@@ -3156,7 +3156,7 @@ export interface components {
       files: number;
       isDir: boolean;
       /** @enum {string} */
-      kind: 'anime' | 'resource';
+      kind: 'anime' | 'manga' | 'resource';
       /** Format: date-time */
       modifiedAt: string;
       /** @description Relative to the library root, '/'-separated */

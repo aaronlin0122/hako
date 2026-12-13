@@ -72,7 +72,14 @@ function Row({ e }: { e: Entry }) {
   const skip = $api.useMutation('put', '/admin/inbox/skipped', {
     onSettled: () => invalidatePaths(queryClient, '/admin/inbox'),
   });
-  const where = e.category ? m.inbox_resource_in({ category: categoryLabel(e.category) }) : m.nav_anime();
+  const where = e.category
+    ? m.inbox_resource_in({ category: categoryLabel(e.category) })
+    : e.kind === 'manga'
+      ? m.nav_manga()
+      : m.nav_anime();
+  const action = { anime: m.admin_import_anime, manga: m.manga_import_title, resource: m.admin_tab_resources }[
+    e.kind
+  ]();
   const details = [
     where,
     e.isDir ? m.resource_file_count({ count: e.files }) : m.inbox_single_file(),
@@ -117,15 +124,23 @@ function Row({ e }: { e: Entry }) {
           </Button>
           {e.settling ? (
             <Button size="sm" variant="outline" disabled>
-              {e.kind === 'anime' ? m.admin_import_anime() : m.admin_tab_resources()}
+              {action}
             </Button>
+          ) : e.kind === 'manga' ? (
+            <Link
+              to="/admin/manga/import"
+              search={{ source: e.source }}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              {action}
+            </Link>
           ) : e.kind === 'anime' ? (
             <Link
               to="/admin/anime/import"
               search={{ source: e.source }}
               className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
-              {m.admin_import_anime()}
+              {action}
             </Link>
           ) : (
             <Link
@@ -133,7 +148,7 @@ function Row({ e }: { e: Entry }) {
               search={{ source: e.source, category: e.category }}
               className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
-              {m.admin_tab_resources()}
+              {action}
             </Link>
           )}
         </>

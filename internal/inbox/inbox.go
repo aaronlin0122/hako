@@ -1,6 +1,6 @@
 // Package inbox finds what was put into the library by hand: files and
-// folders dropped straight into the anime folder or a category folder that
-// are not yet a work or a resource. The admin sorts them
+// folders dropped straight into the anime or manga folder or a category
+// folder that are not yet a work, a series or a resource. The admin sorts them
 // through the usual import, which moves them into place.
 package inbox
 
@@ -34,6 +34,7 @@ type Kind string
 // Kinds of entries.
 const (
 	Anime    Kind = "anime"
+	Manga    Kind = "manga"
 	Resource Kind = "resource"
 )
 
@@ -45,7 +46,7 @@ type Entry struct {
 	Source string
 	Kind   Kind
 	// Category is the category folder a resource was put in; empty for
-	// anime.
+	// anime and manga.
 	Category   resources.Category
 	IsDir      bool
 	Files      int
@@ -80,6 +81,10 @@ func (s *Service) List(ctx context.Context) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+	series, err := s.folders(ctx, `SELECT folder FROM manga`)
+	if err != nil {
+		return nil, err
+	}
 	published, err := s.folders(ctx, `SELECT folder FROM resources`)
 	if err != nil {
 		return nil, err
@@ -101,6 +106,11 @@ func (s *Service) List(ctx context.Context) ([]Entry, error) {
 	for _, name := range names(st.AnimeDir) {
 		if !works[strings.ToLower(name)] {
 			add(path.Join(library.AnimeDir, name), Anime, "")
+		}
+	}
+	for _, name := range names(st.Dir(library.MangaDir)) {
+		if !series[strings.ToLower(name)] {
+			add(path.Join(library.MangaDir, name), Manga, "")
 		}
 	}
 	for _, c := range resources.Categories {
