@@ -147,7 +147,7 @@ func (f *fixture) runJobs(t *testing.T, id int64) *jobs.Job {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() { _ = f.runner.Run(ctx) }()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second) // long, for analysis while other tests run too
 	for time.Now().Before(deadline) {
 		j, err := f.runner.Get(context.Background(), id)
 		if err != nil {

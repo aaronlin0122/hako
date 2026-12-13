@@ -48,13 +48,18 @@ type Playback struct {
 	Fonts      []string
 	Storyboard bool
 	// Opening and Ending are the opening and ending songs, from the file's
-	// chapter marks; nil when no chapter is named as one.
+	// chapter marks, else as found by ear (see songs.go); nil when neither
+	// knows one.
 	Opening, Ending *Span
 }
 
 // Span is a stretch of an episode, in seconds on the player's clock.
 type Span struct {
 	Start, End float64
+	// Auto: the player may skip it without asking. A song found by ear
+	// that is shorter or longer than the work's others may be a part of it
+	// played over the story.
+	Auto bool
 }
 
 // The chapter names releases give the opening and ending songs.
@@ -73,7 +78,7 @@ func songOf(info *media.Info, title *regexp.Regexp) *Span {
 		if n := c.End - c.Start; n < 20 || n > 240 {
 			continue
 		}
-		return &Span{Start: c.Start - info.StartTime, End: c.End - info.StartTime}
+		return &Span{Start: c.Start - info.StartTime, End: c.End - info.StartTime, Auto: true}
 	}
 	return nil
 }
@@ -242,6 +247,18 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 	p.Duration = info.Duration
 	p.Opening = songOf(info, openingTitle)
 	p.Ending = songOf(info, endingTitle)
+	if p.Opening == nil || p.Ending == nil {
+		opening, ending, err := s.foundSongs(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+		if p.Opening == nil {
+			p.Opening = opening
+		}
+		if p.Ending == nil {
+			p.Ending = ending
+		}
+	}
 	for i, a := range info.Audio {
 		p.Audio = append(p.Audio, AudioTrack{Index: a.Index, Number: i + 1, Title: a.Title, Language: languageOf(a.Language)})
 	}

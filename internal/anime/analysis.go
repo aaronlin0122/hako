@@ -108,6 +108,11 @@ func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.P
 		}
 		progress(i+1, len(ids))
 	}
+	// Episodes are compared once all of them are fingerprinted: a work
+	// imported at once is compared once.
+	if err := s.matchPendingSongs(ctx); err != nil {
+		return err
+	}
 	if failed == 0 {
 		return nil
 	}
@@ -163,7 +168,8 @@ func (s *Service) analyzeUnlessBroken(ctx context.Context, id int64) (bool, erro
 	return true, err
 }
 
-// analyzeOne probes an episode and makes what is still missing.
+// analyzeOne probes an episode and makes what is still missing: the
+// thumbnail, the storyboard, the fonts and the fingerprints of its songs.
 func (s *Service) analyzeOne(ctx context.Context, f *episodeFile) error {
 	id := f.id
 	info, err := s.mediaInfo(ctx, f)
@@ -197,6 +203,8 @@ func (s *Service) analyzeOne(ctx context.Context, f *episodeFile) error {
 	}
 	// Subtitles and fonts are made on first play otherwise; doing it now
 	// makes that first play start sooner.
-	_, err = s.storedFonts(ctx, f, info)
-	return err
+	if _, err := s.storedFonts(ctx, f, info); err != nil {
+		return err
+	}
+	return s.printSongs(ctx, f, info)
 }

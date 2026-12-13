@@ -167,7 +167,8 @@ export function PlayerStage({
       onProgress(e.currentTarget);
     },
     onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => {
-      if (autoSkip && !autoSkipped.current && within(opening, e.currentTarget.currentTime)) {
+      // An opening found by ear that may be part of the story only offers its button.
+      if (autoSkip && opening?.auto && !autoSkipped.current && within(opening, e.currentTarget.currentTime)) {
         autoSkipped.current = true;
         e.currentTarget.currentTime = opening!.end;
       }

@@ -22,18 +22,18 @@ func TestSongOf(t *testing.T) {
 		chapters []media.Chapter
 		want     *Span
 	}{
-		{"named", 0, []media.Chapter{ch(0, 95, "Prologue"), ch(95, 185, "Opening"), ch(185, 1400, "Part A")}, &Span{95, 185}},
-		{"op number", 0, []media.Chapter{ch(0, 90, "OP1"), ch(90, 1400, "A")}, &Span{0, 90}},
-		{"japanese", 0, []media.Chapter{ch(10, 100, "オープニング")}, &Span{10, 100}},
-		{"file clock", 1.5, []media.Chapter{ch(11.5, 101.5, "Intro")}, &Span{10, 100}},
-		{"too short is a mark", 0, []media.Chapter{ch(0, 5, "OP"), ch(60, 150, "Opening Theme")}, &Span{60, 150}},
+		{"named", 0, []media.Chapter{ch(0, 95, "Prologue"), ch(95, 185, "Opening"), ch(185, 1400, "Part A")}, &Span{95, 185, true}},
+		{"op number", 0, []media.Chapter{ch(0, 90, "OP1"), ch(90, 1400, "A")}, &Span{0, 90, true}},
+		{"japanese", 0, []media.Chapter{ch(10, 100, "オープニング")}, &Span{10, 100, true}},
+		{"file clock", 1.5, []media.Chapter{ch(11.5, 101.5, "Intro")}, &Span{10, 100, true}},
+		{"too short is a mark", 0, []media.Chapter{ch(0, 5, "OP"), ch(60, 150, "Opening Theme")}, &Span{60, 150, true}},
 		{"unnamed", 0, []media.Chapter{ch(0, 90, "Chapter 01"), ch(90, 180, "Chapter 02")}, nil},
 		{"operation is not op", 0, []media.Chapter{ch(0, 90, "Operation")}, nil},
 		{"none", 0, nil, nil},
 	}
 	ending := songOf(&media.Info{Chapters: []media.Chapter{ch(0, 90, "OP"), ch(90, 1290, "Part A"),
 		ch(1290, 1380, "ED"), ch(1380, 1440, "Preview")}}, endingTitle)
-	if ending == nil || *ending != (Span{1290, 1380}) {
+	if ending == nil || *ending != (Span{1290, 1380, true}) {
 		t.Errorf("ending = %v", ending)
 	}
 	for _, c := range cases {

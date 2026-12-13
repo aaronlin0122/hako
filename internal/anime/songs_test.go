@@ -1,0 +1,202 @@
+package anime
+
+import (
+	"context"
+	"encoding/binary"
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/aaronlin0122/hako/internal/audioprint"
+	"github.com/aaronlin0122/hako/internal/jobs"
+	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/place"
+)
+
+// sound makes made-up audio for the tests, at audioprint.SampleRate.
+type sound struct{ r *rand.Rand }
+
+// song is a tune: chords with overtones over a beat.
+func (s sound) song(seconds float64) []float64 {
+	out := make([]float64, int(seconds*audioprint.SampleRate))
+	for i := 0; i < len(out); {
+		n := int((0.2 + s.r.Float64()*0.4) * audioprint.SampleRate)
+		var notes []float64
+		for range 3 {
+			notes = append(notes, 110*math.Pow(2, float64(s.r.IntN(36))/12))
+		}
+		for k := 0; k < n && i < len(out); k, i = k+1, i+1 {
+			t := float64(i) / audioprint.SampleRate
+			for _, f := range notes {
+				for h := 1.0; h <= 6; h++ {
+					out[i] += math.Sin(2*math.Pi*f*h*t) / h
+				}
+			}
+			out[i] += s.r.NormFloat64() * math.Exp(-math.Mod(t, 0.5)*30) * 2
+		}
+	}
+	return out
+}
+
+// talk is anything but a song: noise in bursts.
+func (s sound) talk(seconds float64) []float64 {
+	out := make([]float64, int(seconds*audioprint.SampleRate))
+	var lp float64
+	for i := range out {
+		lp += (s.r.NormFloat64() - lp) * 0.3
+		out[i] = lp * (1 + math.Sin(float64(i)/900)) * 2
+	}
+	return out
+}
+
+func fingerprint(parts ...[]float64) []uint32 {
+	var pcm []int16
+	for _, p := range parts {
+		for _, v := range p {
+			pcm = append(pcm, int16(max(-32000, min(32000, v*3000))))
+		}
+	}
+	return audioprint.Hashes(pcm)
+}
+
+func TestFindSongs(t *testing.T) {
+	s := sound{rand.New(rand.NewPCG(5, 6))}
+	op, ed := s.song(60), s.song(60)
+	const tailStart = 1200
+	eps := []printedEpisode{
+		// The first episode has no opening, and ends with the opening song.
+		{id: 1, head: fingerprint(s.talk(150)), tail: fingerprint(s.talk(30), op, s.talk(60)), tailStart: tailStart},
+		{id: 2, head: fingerprint(s.talk(20), op, s.talk(70)), tail: fingerprint(s.talk(40), ed, s.talk(50)), tailStart: tailStart},
+		// A chapter mark a little before the opening, where it really starts.
+		{id: 3, head: fingerprint(s.talk(45), op, s.talk(45)), tail: fingerprint(s.talk(30), ed, s.talk(60)), tailStart: tailStart,
+			cuts: []float64{0, 44.5}},
+		// Only half the opening, under the story: not skipped without asking.
+		{id: 4, head: fingerprint(s.talk(10), op[:len(op)/2], s.talk(110)), tail: fingerprint(s.talk(50), ed, s.talk(40)),
+			tailStart: tailStart},
+	}
+	found := findSongs(eps)
+
+	near := func(got *Span, start, end float64) bool {
+		return got != nil && math.Abs(got.Start-start) <= 0.5 && math.Abs(got.End-end) <= 0.5
+	}
+	if found[0].opening != nil {
+		t.Errorf("episode 1 has an opening: %+v", found[0].opening)
+	}
+	if !near(found[0].ending, tailStart+30, tailStart+90) {
+		t.Errorf("episode 1 ending: %+v", found[0].ending)
+	}
+	for i, want := range []struct {
+		opening, ending [2]float64
+		auto            bool
+	}{
+		1: {[2]float64{20, 80}, [2]float64{tailStart + 40, tailStart + 100}, true},
+		2: {[2]float64{44.5, 105}, [2]float64{tailStart + 30, tailStart + 90}, true},
+		3: {[2]float64{10, 40}, [2]float64{tailStart + 50, tailStart + 110}, false},
+	} {
+		if i == 0 {
+			continue
+		}
+		f := found[i]
+		if !near(f.opening, want.opening[0], want.opening[1]) || f.openingAuto != want.auto {
+			t.Errorf("episode %d opening: %+v auto %v, want %v auto %v", i+1, f.opening, f.openingAuto, want.opening, want.auto)
+		}
+		if !near(f.ending, want.ending[0], want.ending[1]) {
+			t.Errorf("episode %d ending: %+v, want %v", i+1, f.ending, want.ending)
+		}
+	}
+}
+
+// writeWAV writes samples, made as sound makes them, as a 16-bit mono WAV.
+func writeWAV(t *testing.T, path string, parts ...[]float64) {
+	t.Helper()
+	var pcm []byte
+	for _, p := range parts {
+		for _, v := range p {
+			pcm = binary.LittleEndian.AppendUint16(pcm, uint16(int16(max(-32000, min(32000, v*3000)))))
+		}
+	}
+	h := []byte("RIFF....WAVEfmt ")
+	h = binary.LittleEndian.AppendUint32(h, 16)
+	h = binary.LittleEndian.AppendUint16(h, 1) // PCM
+	h = binary.LittleEndian.AppendUint16(h, 1) // mono
+	h = binary.LittleEndian.AppendUint32(h, audioprint.SampleRate)
+	h = binary.LittleEndian.AppendUint32(h, audioprint.SampleRate*2)
+	h = binary.LittleEndian.AppendUint16(h, 2)
+	h = binary.LittleEndian.AppendUint16(h, 16)
+	h = append(h, "data"...)
+	h = binary.LittleEndian.AppendUint32(h, uint32(len(pcm)))
+	binary.LittleEndian.PutUint32(h[4:], uint32(len(h)-8+len(pcm)))
+	if err := os.WriteFile(path, append(h, pcm...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestSongsFoundOnImport imports three six-minute episodes that share an
+// opening and an ending, each at its own time, and checks that analysis
+// finds both in each, for the player and for the admin.
+func TestSongsFoundOnImport(t *testing.T) {
+	tools, err := media.FindTools(t.Context())
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	f := newFixture(t)
+	f.svc.UseTools(tools, nil)
+	ctx := context.Background()
+	s := sound{rand.New(rand.NewPCG(7, 8))}
+	op, ed := s.song(60), s.song(60)
+	// Where each episode's opening and ending start; each runs 360 seconds.
+	at := [][2]float64{{20, 270}, {40, 260}, {10, 280}}
+	if err := os.MkdirAll(f.src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var items []ImportItem
+	for i, a := range at {
+		wav := filepath.Join(t.TempDir(), "sound.wav")
+		writeWAV(t, wav, s.talk(a[0]), op, s.talk(a[1]-a[0]-60), ed, s.talk(360-a[1]-60))
+		video := filepath.Join(f.src, fmt.Sprintf("a - %02d.mkv", i+1))
+		out, err := exec.Command(tools.FFmpeg, "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x36:r=5:d=360",
+			"-i", wav, "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "flac", "-shortest", video).CombinedOutput()
+		if err != nil {
+			t.Fatalf("ffmpeg: %v: %s", err, out)
+		}
+		items = append(items, ImportItem{Source: video, Number: float64(i + 1)})
+	}
+	workID, jobID, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink,
+		Items: items})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := f.runJobs(t, jobID); j.Status != jobs.Done {
+		t.Fatalf("import: %+v", j)
+	}
+	if j := f.runJobs(t, jobID+1); j.Kind != analyzeJobKind || j.Status != jobs.Done {
+		t.Fatalf("analysis: %+v", j)
+	}
+
+	songs, err := f.svc.WorkSongs(ctx, workID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	near := func(got *Span, start float64) bool {
+		return got != nil && math.Abs(got.Start-start) <= 0.6 && math.Abs(got.End-start-60) <= 0.6
+	}
+	for i, e := range songs {
+		if e.OpeningFrom != SongFromEar || !near(e.Opening, at[i][0]) || !e.Opening.Auto {
+			t.Errorf("episode %d opening: %+v from %s, want %v", i+1, e.Opening, e.OpeningFrom, at[i][0])
+		}
+		if e.EndingFrom != SongFromEar || !near(e.Ending, at[i][1]) {
+			t.Errorf("episode %d ending: %+v from %s, want %v", i+1, e.Ending, e.EndingFrom, at[i][1])
+		}
+	}
+	p, err := f.svc.Playback(ctx, songs[1].EpisodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(p.Opening, at[1][0]) || !near(p.Ending, at[1][1]) {
+		t.Fatalf("playback: opening %+v, ending %+v", p.Opening, p.Ending)
+	}
+}

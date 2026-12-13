@@ -384,6 +384,11 @@ func (s *Service) Reanalyze(ctx context.Context, id int64) error {
 		WHERE episode_id IN (SELECT id FROM episodes WHERE work_id = ?)`, id); err != nil {
 		return err
 	}
+	// Its episodes are compared again, for the openings and endings.
+	if _, err := s.db.ExecContext(ctx, `UPDATE episode_songs SET pending = 1
+		WHERE episode_id IN (SELECT id FROM episodes WHERE work_id = ?)`, id); err != nil {
+		return err
+	}
 	return s.EnqueueAnalysis(ctx, id)
 }
 

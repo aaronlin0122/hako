@@ -54,14 +54,15 @@ type Playback struct {
 	Subtitles    []SubtitleTrack `json:"subtitles"`
 	Fonts        []string        `json:"fonts" doc:"Fonts attached to the video, under /api/anime/fonts/"`
 	Storyboard   bool            `json:"storyboard" doc:"Scrubbing previews are ready at storyboard/storyboard.vtt"`
-	Opening      *Span           `json:"opening,omitempty" doc:"The opening song, from the file's chapter marks"`
-	Ending       *Span           `json:"ending,omitempty" doc:"The ending song, from the file's chapter marks"`
+	Opening      *Span           `json:"opening,omitempty" doc:"The opening song, from the file's chapter marks or found by ear"`
+	Ending       *Span           `json:"ending,omitempty" doc:"The ending song, from the file's chapter marks or found by ear"`
 }
 
 // Span is a stretch of an episode, in seconds on the player's clock.
 type Span struct {
 	Start float64 `json:"start"`
 	End   float64 `json:"end"`
+	Auto  bool    `json:"auto" doc:"The player may skip it without asking; false for a song found by ear that may be part of the story"`
 }
 
 // AudioTrack is an audio stream.
@@ -127,10 +128,10 @@ func (s *server) playback(ctx context.Context, id int64) (*playbackOutput, error
 		out.Mode = "hls"
 	}
 	if p.Opening != nil {
-		out.Opening = &Span{Start: p.Opening.Start, End: p.Opening.End}
+		out.Opening = &Span{Start: p.Opening.Start, End: p.Opening.End, Auto: p.Opening.Auto}
 	}
 	if p.Ending != nil {
-		out.Ending = &Span{Start: p.Ending.Start, End: p.Ending.End}
+		out.Ending = &Span{Start: p.Ending.Start, End: p.Ending.End, Auto: p.Ending.Auto}
 	}
 	if out.Fonts == nil {
 		out.Fonts = []string{}

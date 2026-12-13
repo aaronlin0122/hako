@@ -246,6 +246,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/anime/works/{id}/songs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Each episode's opening and ending, and where each comes from */
+    get: operations['workSongs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/anime/works/{id}/title': {
     parameters: {
       query?: never;
@@ -3147,6 +3164,17 @@ export interface components {
       thumbnail: boolean;
       title: string;
     };
+    EpisodeSongs: {
+      ending: components['schemas']['SongFound'];
+      /**
+       * Format: int64
+       * @description The episode's id
+       */
+      id: number;
+      /** Format: double */
+      number: number;
+      opening: components['schemas']['SongFound'];
+    };
     ErrorDetail: {
       /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
       location?: string;
@@ -3932,7 +3960,7 @@ export interface components {
       defaultAudio: number;
       /** Format: double */
       duration: number;
-      /** @description The ending song, from the file's chapter marks */
+      /** @description The ending song, from the file's chapter marks or found by ear */
       ending?: components['schemas']['Span'];
       /** @description Fonts attached to the video, under /api/anime/fonts/ */
       fonts: string[];
@@ -3941,7 +3969,7 @@ export interface components {
        * @enum {string}
        */
       mode: 'hls' | 'direct';
-      /** @description The opening song, from the file's chapter marks */
+      /** @description The opening song, from the file's chapter marks or found by ear */
       opening?: components['schemas']['Span'];
       /** @description Scrubbing previews are ready at storyboard/storyboard.vtt */
       storyboard: boolean;
@@ -4616,7 +4644,17 @@ export interface components {
        */
       watched: number;
     };
+    SongFound: {
+      /**
+       * @description chapter: a chapter mark named for it; ear: found by comparing the work's episodes; none: neither; waiting: the episode is still to be analysed
+       * @enum {string}
+       */
+      from: 'chapter' | 'ear' | 'none' | 'waiting';
+      span?: components['schemas']['Span'];
+    };
     Span: {
+      /** @description The player may skip it without asking; false for a song found by ear that may be part of the story */
+      auto: boolean;
       /** Format: double */
       end: number;
       /** Format: double */
@@ -5467,6 +5505,37 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CreateShareOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  workSongs: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EpisodeSongs'][];
         };
       };
       /** @description Error */

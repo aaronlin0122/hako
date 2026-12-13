@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/audioprint"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/traditionalchinese"
 	"golang.org/x/text/encoding/unicode"
@@ -380,5 +381,30 @@ func TestFontFileName(t *testing.T) {
 		if got := FontFileName(Font{Index: 3, Filename: in}); got != want {
 			t.Errorf("%q → %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestAudioPrintFromAnywhere(t *testing.T) {
+	tools, _ := fixtures(t)
+	src := filepath.Join(t.TempDir(), "noise.mka")
+	out, err := exec.Command(tools.FFmpeg, "-v", "error", "-f", "lavfi", "-i", "anoisesrc=d=60:c=pink:r=44100:a=0.3:s=7",
+		"-c:a", "flac", src).CombinedOutput()
+	if err != nil {
+		t.Fatalf("ffmpeg: %v: %s", err, out)
+	}
+	whole, err := tools.AudioPrint(t.Context(), src, 0, 0, 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	part, err := tools.AudioPrint(t.Context(), src, 0, 10, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, ok := audioprint.Longest(whole, part, audioprint.Frames(15))
+	if !ok {
+		t.Fatal("the part is not found in the whole")
+	}
+	if start, end := m.SpanA(); math.Abs(start-10) > 0.3 || math.Abs(end-40) > 0.3 {
+		t.Fatalf("the part found at %.2f–%.2fs, want 10–40", start, end)
 	}
 }

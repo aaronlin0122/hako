@@ -7,6 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/share"
 )
 
@@ -85,6 +86,32 @@ type workIDInput struct {
 	ID int64 `path:"id"`
 }
 
+// EpisodeSongs are an episode's opening and ending as the player offers them.
+type EpisodeSongs struct {
+	ID      int64     `json:"id" doc:"The episode's id"`
+	Number  float64   `json:"number"`
+	Opening SongFound `json:"opening"`
+	Ending  SongFound `json:"ending"`
+}
+
+// SongFound is an opening or an ending and where it comes from.
+type SongFound struct {
+	From string `json:"from" enum:"chapter,ear,none,waiting" doc:"chapter: a chapter mark named for it; ear: found by comparing the work's episodes; none: neither; waiting: the episode is still to be analysed"`
+	Span *Span  `json:"span,omitempty"`
+}
+
+type workSongsOutput struct {
+	Body []EpisodeSongs
+}
+
+func toSongFound(span *anime.Span, from anime.SongSource) SongFound {
+	out := SongFound{From: string(from)}
+	if span != nil {
+		out.Span = &Span{Start: span.Start, End: span.End, Auto: span.Auto}
+	}
+	return out
+}
+
 type removeWorkInput struct {
 	ID          int64 `path:"id"`
 	DeleteFiles bool  `query:"deleteFiles" doc:"Also delete the work's folder; otherwise it waits to be sorted again"`
@@ -153,6 +180,26 @@ func (s *server) registerWorksAdmin() {
 		}
 		out := &matchingWorksOutput{}
 		out.Body.IDs = ids
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "workSongs",
+		Method:      http.MethodGet,
+		Path:        "/admin/anime/works/{id}/songs",
+		Summary:     "Each episode's opening and ending, and where each comes from",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *workIDInput) (*workSongsOutput, error) {
+		list, err := s.deps.Anime.WorkSongs(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &workSongsOutput{Body: make([]EpisodeSongs, 0, len(list))}
+		for _, e := range list {
+			out.Body = append(out.Body, EpisodeSongs{ID: e.EpisodeID, Number: e.Number,
+				Opening: toSongFound(e.Opening, e.OpeningFrom), Ending: toSongFound(e.Ending, e.EndingFrom)})
+		}
 		return out, nil
 	})
 
