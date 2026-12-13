@@ -178,16 +178,14 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   // Switching episodes keeps this page mounted: save the one being left.
   useEffect(() => () => save(true), [episodeId, save]);
 
-  // Filling the window, the page under the player must not scroll with a swipe on it.
+  // Filling the window, a swipe on the player still scrolls the page under
+  // it: that is what has Safari fold its own bars away. Back on the page,
+  // the player is at its top again.
   const [filled, setFilled] = useState(false);
-  useEffect(() => {
-    if (!filled) return;
-    const root = document.documentElement;
-    root.style.overflow = 'hidden';
-    return () => {
-      root.style.overflow = '';
-    };
-  }, [filled]);
+  const fill = (on: boolean) => {
+    setFilled(on);
+    if (!on) window.scrollTo(0, 0);
+  };
 
   const resumeAt =
     startAt ?? (episode && !episode.finished && episode.position > 0 ? Math.max(0, episode.position - 3) : 0);
@@ -221,7 +219,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
           save();
         }}
         filled={filled}
-        onFill={setFilled}
+        onFill={fill}
         finale={{
           title: m.player_finished({ title: work.title }),
           note: playable.length < work.total ? m.player_finished_more() : undefined,
