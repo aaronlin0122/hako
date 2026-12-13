@@ -10,6 +10,7 @@ import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { BackupStatus } from './BackupStatus';
 import { NetworkSection } from './NetworkSection';
+import { PathPicker } from './PathPicker';
 import { SecuritySection } from './SecuritySection';
 import { SharesSection } from './SharesSection';
 import { TmdbSection } from './TmdbSection';
@@ -146,6 +147,7 @@ function LibrarySection() {
   const libraryQuery = $api.queryOptions('get', '/admin/library');
   const { data: library } = useSuspenseQuery(libraryQuery);
   const [root, setRoot] = useState(library.root);
+  const [picking, setPicking] = useState(false);
   const queryClient = useQueryClient();
   const save = $api.useMutation('put', '/admin/library', {
     onSuccess: (data) => {
@@ -182,6 +184,9 @@ function LibrarySection() {
           }
           hint={library.freeBytes > 0 ? m.settings_free({ size: formatBytes(library.freeBytes) }) : undefined}
         />
+        <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setPicking(true)}>
+          {m.settings_root_pick()}
+        </Button>
         <p className="text-muted-foreground">{m.settings_root_folders({ folders: library.folders.join('、') })}</p>
         {changed && (
           <div className="flex gap-2">
@@ -194,6 +199,16 @@ function LibrarySection() {
           </div>
         )}
       </form>
+      <PathPicker
+        open={picking}
+        onClose={() => setPicking(false)}
+        onChoose={(dir) => {
+          setRoot(dir);
+          setPicking(false);
+        }}
+        accept="folder"
+        title={m.settings_root_pick_title()}
+      />
     </section>
   );
 }

@@ -22,6 +22,18 @@ func free(path string) (uint64, error) {
 	return avail, nil
 }
 
+func label(root string) string {
+	p, err := windows.UTF16PtrFromString(root)
+	if err != nil {
+		return ""
+	}
+	name := make([]uint16, windows.MAX_PATH+1)
+	if err := windows.GetVolumeInformation(p, &name[0], uint32(len(name)), nil, nil, nil, nil, 0); err != nil {
+		return ""
+	}
+	return windows.UTF16ToString(name)
+}
+
 // volumeID is the volume's GUID path, so a drive mounted in a folder counts
 // as its own volume.
 func volumeID(path string) (string, error) {

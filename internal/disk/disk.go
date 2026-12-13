@@ -4,6 +4,10 @@ package disk
 // Free returns the bytes available to hako on the volume containing path.
 func Free(path string) (uint64, error) { return free(path) }
 
+// Label returns the name a person gave the volume at root, such as 資料,
+// or "" if it has none or the system keeps none.
+func Label(root string) string { return label(root) }
+
 // SameVolume reports whether a and b, which must exist, are on the same
 // volume, so a hard link or a rename between them works.
 func SameVolume(a, b string) (bool, error) {

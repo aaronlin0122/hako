@@ -337,6 +337,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/browse/folders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Make a folder on this computer, to choose it in the browser */
+    post: operations['makeFolder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/ffmpeg': {
     parameters: {
       query?: never;
@@ -2707,6 +2724,8 @@ export interface components {
       blur: boolean;
     };
     Browse: {
+      /** @description From the top of the drive down to path */
+      crumbs: components['schemas']['Crumb'][];
       entries: components['schemas']['BrowseEntry'][];
       /** @description The folder above; empty at the top of a drive */
       parent: string;
@@ -2779,19 +2798,23 @@ export interface components {
       canDownload?: boolean;
       /** @enum {string} */
       expires: '1d' | '7d' | '30d' | 'never';
-      /** @description Empty for no password */
+      /** @description Left out for no password */
       password?: string;
     };
     CreateShareInputBody: {
       /** @enum {string} */
       expires: '1d' | '7d' | '30d' | 'never';
-      /** @description Empty for no password */
+      /** @description Left out for no password */
       password?: string;
     };
     CreateShareOutputBody: {
       link: components['schemas']['ShareLink'];
       /** @description Goes into the link /s/<token>; shown only once */
       token: string;
+    };
+    Crumb: {
+      name: string;
+      path: string;
     };
     Device: {
       /** Format: date-time */
@@ -2944,6 +2967,8 @@ export interface components {
         | 'file_missing'
         | 'file_name_clash'
         | 'files_not_imported'
+        | 'folder_exists'
+        | 'folder_name_invalid'
         | 'folder_not_found'
         | 'folder_unreadable'
         | 'https_off'
@@ -3013,6 +3038,7 @@ export interface components {
         | 'share_locked'
         | 'share_not_found'
         | 'share_password_too_long'
+        | 'share_password_too_short'
         | 'share_too_many_attempts'
         | 'share_wrong_password'
         | 'source_is_library'
@@ -3241,6 +3267,14 @@ export interface components {
       challenge?: string;
       /** @description The logged-in user; missing when a code is needed */
       user?: components['schemas']['User'];
+    };
+    MakeFolderInputBody: {
+      name: string;
+      /** @description An absolute path */
+      parent: string;
+    };
+    MakeFolderOutputBody: {
+      path: string;
     };
     MangaCard: {
       authors: string;
@@ -3552,8 +3586,17 @@ export interface components {
       uploadQuotaBytes: number;
     };
     Place: {
+      /**
+       * Format: int64
+       * @description What a drive has left
+       */
+      freeBytes?: number;
       /** @enum {string} */
-      kind: 'library' | 'drive';
+      kind: 'library' | 'drive' | 'downloads' | 'desktop' | 'documents' | 'videos';
+      /** @description A drive's name */
+      label?: string;
+      /** @description Whose folder a downloads, desktop, documents or videos place is */
+      owner?: string;
       path: string;
     };
     Playback: {
@@ -3715,6 +3758,8 @@ export interface components {
         | 'file_missing'
         | 'file_name_clash'
         | 'files_not_imported'
+        | 'folder_exists'
+        | 'folder_name_invalid'
         | 'folder_not_found'
         | 'folder_unreadable'
         | 'https_off'
@@ -3784,6 +3829,7 @@ export interface components {
         | 'share_locked'
         | 'share_not_found'
         | 'share_password_too_long'
+        | 'share_password_too_short'
         | 'share_too_many_attempts'
         | 'share_wrong_password'
         | 'source_is_library'
@@ -5187,6 +5233,39 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Browse'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  makeFolder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MakeFolderInputBody'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MakeFolderOutputBody'];
         };
       };
       /** @description Error */

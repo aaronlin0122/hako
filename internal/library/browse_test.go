@@ -52,3 +52,47 @@ func TestBrowse(t *testing.T) {
 		t.Errorf("root: %+v %v", top, err)
 	}
 }
+
+func TestCrumbs(t *testing.T) {
+	dir := t.TempDir()
+	deep := filepath.Join(dir, "動畫", "2024")
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	l, err := Browse(deep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := l.Crumbs[len(l.Crumbs)-1]
+	if last.Name != "2024" || last.Path != deep {
+		t.Fatalf("last crumb = %+v", last)
+	}
+	if up := l.Crumbs[len(l.Crumbs)-2]; up.Name != "動畫" || up.Path != filepath.Dir(deep) {
+		t.Fatalf("crumb above = %+v", up)
+	}
+	if top := l.Crumbs[0]; filepath.Dir(top.Path) != top.Path || top.Name == "" {
+		t.Fatalf("top crumb = %+v", top)
+	}
+}
+
+func TestMakeFolder(t *testing.T) {
+	dir := t.TempDir()
+	made, err := MakeFolder(dir, " 新資料夾 ")
+	if err != nil || made != filepath.Join(dir, "新資料夾") {
+		t.Fatalf("made %q %v", made, err)
+	}
+	if info, err := os.Stat(made); err != nil || !info.IsDir() {
+		t.Fatalf("not made: %v", err)
+	}
+	if _, err := MakeFolder(dir, "新資料夾"); !errors.Is(err, ErrFolderExists) {
+		t.Fatalf("again: %v", err)
+	}
+	for _, bad := range []string{"", "..", "a/b", `a\b`, "a:b", "CON", "end."} {
+		if _, err := MakeFolder(dir, bad); !errors.Is(err, ErrFolderName) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if _, err := MakeFolder(filepath.Join(dir, "missing"), "x"); !errors.Is(err, ErrFolderNotFound) {
+		t.Fatalf("missing parent: %v", err)
+	}
+}

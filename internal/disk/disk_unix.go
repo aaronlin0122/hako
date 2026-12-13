@@ -16,6 +16,8 @@ func free(path string) (uint64, error) {
 	return st.Bavail * uint64(st.Bsize), nil
 }
 
+func label(string) string { return "" }
+
 func volumeID(path string) (string, error) {
 	var st unix.Stat_t
 	if err := unix.Stat(path, &st); err != nil {
