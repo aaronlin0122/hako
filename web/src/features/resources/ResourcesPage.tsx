@@ -6,13 +6,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import { useTitle } from '@/components/ui/use-title';
 import { Link } from '@tanstack/react-router';
-import { useDeferredValue, useState, type ReactNode } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
 import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatPercent, formatWhen } from '@/lib/format';
-import { canUpload, canUse } from '@/features/auth/guard';
-import { AnimeGrid, findWorks, useAnimeWorks } from './AnimeList';
-import { findSeries, MangaGrid, useMangaSeries } from './MangaList';
+import { canUpload } from '@/features/auth/guard';
 import { categories, categoryLabel } from './categories';
 import { Cover, CoverThumb, coverURL } from './Cover';
 import { readingResources } from './reading';
@@ -23,15 +21,12 @@ import { m } from '@/paraglide/messages';
 
 export type ResourceSort = 'newest' | 'popular' | 'title';
 
-/** What the page lists: a category of resources, the anime or the manga. */
-export type ResourceKind = Category | 'anime' | 'manga';
-
 type ResourcesPageProps = {
   user: User;
-  category: ResourceKind | undefined;
+  category: Category | undefined;
   q: string;
   sort: ResourceSort;
-  onSearch: (next: { category?: ResourceKind | undefined; q?: string; sort?: ResourceSort }) => void;
+  onSearch: (next: { category?: Category | undefined; q?: string; sort?: ResourceSort }) => void;
 };
 
 const sorts: { value: ResourceSort; label: () => string }[] = [
@@ -40,64 +35,34 @@ const sorts: { value: ResourceSort; label: () => string }[] = [
   { value: 'title', label: m.resources_sort_title },
 ];
 
-/** The card wall: every published resource, by category, and the anime and manga, with a search box. */
-export function ResourcesPage({ user, category: kind, q, sort, onSearch }: ResourcesPageProps) {
+/**
+ * The card wall: every published resource, by category, with a search box.
+ * The anime and the manga have their own tabs and are not listed here.
+ */
+export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPageProps) {
   useTitle(m.nav_resources());
   const deferredQ = useDeferredValue(q);
-  // The anime and the manga, for those who may watch or read them: each
-  // their own tab, and the first parts of 全部. Anyone else asking for
-  // those tabs gets every resource.
-  const watches = canUse(user, 'anime');
-  const reads = canUse(user, 'manga');
-  const anime = kind === 'anime' && watches;
-  const manga = kind === 'manga' && reads;
-  const category = kind === 'anime' || kind === 'manga' ? undefined : kind;
-  const works = useAnimeWorks(watches);
-  const found = works && findWorks(works, deferredQ, sort);
-  const series = useMangaSeries(reads);
-  const foundSeries = series && findSeries(series, deferredQ, sort);
   const list = $api.useQuery(
     'get',
     '/resources',
     { params: { query: { category, q: deferredQ.trim() || undefined, sort } } },
-    { placeholderData: (prev) => prev, enabled: !anime && !manga },
+    { placeholderData: (prev) => prev },
   );
   const counts = list.data?.counts;
-  const total =
-    counts && (works || !watches) && (series || !reads)
-      ? counts.software + counts.book + counts.music + counts.other + (works?.length ?? 0) + (series?.length ?? 0)
-      : undefined;
-  // 全部 starts with the anime and the manga that match, a few rows of each.
-  const animeFirst = !kind && found && found.length > 0 ? found : [];
-  const mangaFirst = !kind && foundSeries && foundSeries.length > 0 ? foundSeries : [];
-  const media = (
-    <>
-      {animeFirst.length > 0 && (
-        <MediaSection title={m.nav_anime()} count={animeFirst.length} onAll={() => onSearch({ category: 'anime' })}>
-          <AnimeGrid works={animeFirst.slice(0, sectionShown)} />
-        </MediaSection>
-      )}
-      {mangaFirst.length > 0 && (
-        <MediaSection title={m.nav_manga()} count={mangaFirst.length} onAll={() => onSearch({ category: 'manga' })}>
-          <MangaGrid series={mangaFirst.slice(0, sectionShown)} />
-        </MediaSection>
-      )}
-    </>
-  );
-  const hasMedia = animeFirst.length > 0 || mangaFirst.length > 0;
+  const total = counts && counts.software + counts.book + counts.music + counts.other;
   const uploads = canUpload(user);
   // What arrived since the last visit is marked; once per mount, as storage is written.
   const [since] = useState(() => newSince());
   // Books left part way in this browser, on the unfiltered list.
   const [reading] = useState(readingResources);
-  const all = list.data && !kind && !deferredQ.trim() ? list.data.resources : [];
+  const all = list.data && !category && !deferredQ.trim() ? list.data.resources : [];
   const books = reading
     .flatMap(({ id, file, through }) =>
       all.filter((r) => r.id === id && r.category === 'book').map((r) => ({ r, file, through })),
     )
     .slice(0, readingShown);
   const resources = list.data?.resources ?? [];
-  const { shown, more } = useBatches(`${kind ?? ''}|${sort}|${deferredQ.trim()}`);
+  const { shown, more } = useBatches(`${category ?? ''}|${sort}|${deferredQ.trim()}`);
 
   return (
     <main id="main" className="mx-auto flex max-w-[1320px] flex-col gap-5 px-5 pt-6 pb-24 sm:gap-7 md:px-10 md:pt-8">
@@ -141,11 +106,9 @@ export function ResourcesPage({ user, category: kind, q, sort, onSearch }: Resou
           label={m.resource_category()}
           options={[
             { value: undefined, label: m.common_all(), count: total },
-            ...(watches ? [{ value: 'anime' as const, label: m.nav_anime(), count: works?.length }] : []),
-            ...(reads ? [{ value: 'manga' as const, label: m.nav_manga(), count: series?.length }] : []),
             ...categories.map((c) => ({ ...c, count: counts?.[c.value] })),
           ]}
-          value={kind}
+          value={category}
           onChange={(c) => onSearch({ category: c })}
           className="min-w-0 flex-1 flex-wrap"
         />
@@ -169,25 +132,7 @@ export function ResourcesPage({ user, category: kind, q, sort, onSearch }: Resou
 
       {books.length > 0 && <ReadingShelf books={books} />}
 
-      {anime ? (
-        found &&
-        (found.length === 0 ? (
-          <p className="py-16 text-center text-subtle-foreground">
-            {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_anime_empty()}
-          </p>
-        ) : (
-          <AnimeGrid works={found} />
-        ))
-      ) : manga ? (
-        foundSeries &&
-        (foundSeries.length === 0 ? (
-          <p className="py-16 text-center text-subtle-foreground">
-            {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_manga_empty()}
-          </p>
-        ) : (
-          <MangaGrid series={foundSeries} />
-        ))
-      ) : list.isError ? (
+      {list.isError ? (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-destructive">
             {m.resources_unreadable()}
@@ -197,55 +142,23 @@ export function ResourcesPage({ user, category: kind, q, sort, onSearch }: Resou
           </Button>
         </div>
       ) : list.data && list.data.resources.length === 0 ? (
-        hasMedia ? (
-          media
-        ) : (
-          <p className="py-16 text-center text-subtle-foreground">
-            {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}
-          </p>
-        )
+        <p className="py-16 text-center text-subtle-foreground">
+          {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}
+        </p>
       ) : (
-        <>
-          {media}
-          {hasMedia && resources.length > 0 && (
-            <h2 className="-mb-1 text-lg font-semibold sm:-mb-3">{m.nav_resources()}</h2>
-          )}
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
-            {resources.slice(0, shown).map((r) => (
-              <li key={r.id}>
-                <ResourceTile
-                  resource={r}
-                  isNew={since !== undefined && Date.parse(r.publishedAt ?? r.updatedAt) > since}
-                />
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:gap-5">
+          {resources.slice(0, shown).map((r) => (
+            <li key={r.id}>
+              <ResourceTile
+                resource={r}
+                isNew={since !== undefined && Date.parse(r.publishedAt ?? r.updatedAt) > since}
+              />
+            </li>
+          ))}
+        </ul>
       )}
-      {!anime && !manga && resources.length > shown && <MoreTrigger key={shown} onReach={more} />}
+      {resources.length > shown && <MoreTrigger key={shown} onReach={more} />}
     </main>
-  );
-}
-
-/** At most this many works, or series, before the resources in 全部. */
-const sectionShown = 12;
-
-type MediaSectionProps = { title: string; count: number; onAll: () => void; children: ReactNode };
-
-/** The anime or the manga in 全部: the first few, and a way to all of them. */
-function MediaSection({ title, count, onAll, children }: MediaSectionProps) {
-  return (
-    <section className="flex flex-col gap-3 sm:gap-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {count > sectionShown && (
-          <Button variant="ghost" size="sm" onClick={onAll}>
-            {m.resources_section_all({ count })}
-          </Button>
-        )}
-      </div>
-      {children}
-    </section>
   );
 }
 
