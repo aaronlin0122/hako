@@ -162,12 +162,20 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 	}
 	dir := abs(root, r.folder)
 	if toTrash {
+		uploaded, err := s.uploadedBytes(ctx, `resource_id = ?`, r.ID)
+		if err != nil {
+			return err
+		}
 		trash := abs(root, library.TrashDir+"/"+strconv.FormatInt(s.now().Unix(), 10)+"-"+strconv.FormatInt(r.ID, 10))
 		if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
 			return err
 		}
 		if err := os.Rename(dir, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return place.InUse(err)
+		}
+		// What an import already moved out is not in the trash.
+		if err := s.keepInQuota(ctx, r.CreatedBy, min(uploaded, diskSize(trash))); err != nil {
+			return err
 		}
 	} else if err := os.RemoveAll(dir); err != nil {
 		return place.InUse(err)
@@ -266,12 +274,19 @@ func (s *Service) RemoveFile(ctx context.Context, u *auth.User, id, fileID int64
 	if err != nil {
 		return err
 	}
+	uploaded, err := s.uploadedBytes(ctx, `id = ?`, fileID)
+	if err != nil {
+		return err
+	}
 	trash := abs(root, fmt.Sprintf("%s/%d-%d-file-%d/%s", library.TrashDir, s.now().Unix(), id, fileID, path.Base(f.Name)))
 	if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
 		return err
 	}
 	if err := os.Rename(p, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return place.InUse(err)
+	}
+	if err := s.keepInQuota(ctx, r.CreatedBy, uploaded); err != nil {
+		return err
 	}
 	for _, p := range []string{s.thumbPath(id, fileID), s.asIsPath(id, fileID)} {
 		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -280,6 +295,40 @@ func (s *Service) RemoveFile(ctx context.Context, u *auth.User, id, fileID int64
 	}
 	_, err = s.db.ExecContext(ctx, `DELETE FROM resource_files WHERE id = ? AND resource_id = ?`, fileID, id)
 	return err
+}
+
+// uploadedBytes sums the uploaded files among the resource files where.
+func (s *Service) uploadedBytes(ctx context.Context, where string, args ...any) (int64, error) {
+	var n int64
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size_bytes), 0) FROM resource_files
+		WHERE storage = 'upload' AND `+where, args...).Scan(&n)
+	return n, err
+}
+
+// keepInQuota counts size bytes of a user's uploads, just put in the trash,
+// against their quota until Cleanup empties the trash of them.
+func (s *Service) keepInQuota(ctx context.Context, userID, size int64) error {
+	if size <= 0 {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO upload_trash (user_id, size_bytes, deleted_at) VALUES (?, ?, ?)`,
+		userID, size, s.now().Unix())
+	return err
+}
+
+// diskSize is the size of the files in and under dir; what cannot be read
+// counts nothing.
+func diskSize(dir string) int64 {
+	var n int64
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() {
+			if info, err := d.Info(); err == nil {
+				n += info.Size()
+			}
+		}
+		return nil
+	})
+	return n
 }
 
 func (s *Service) coverPath(id int64) string {

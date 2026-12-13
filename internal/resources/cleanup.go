@@ -46,6 +46,11 @@ func (s *Service) Cleanup(ctx context.Context) error {
 	if err := s.cleanUploads(ctx, root); err != nil {
 		return err
 	}
+	// Stamped as the trash entries are, so they go together.
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM upload_trash WHERE deleted_at <= ?`,
+		now.Add(-trashTTL).Unix()); err != nil {
+		return err
+	}
 	dir := abs(root, library.TrashDir)
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {

@@ -346,13 +346,17 @@ func (s *Service) Mine(ctx context.Context, u *auth.User) ([]Resource, int64, er
 	return list, used, err
 }
 
-// UsedBytes counts what a user uploaded that is not rejected: rejected
-// uploads are deleted soon and do not hold up new ones.
+// UsedBytes counts what a user uploaded that is not rejected, and what they
+// deleted that is still in the trash: rejected uploads are deleted soon and
+// do not hold up new ones, but deleting cannot make room faster than the
+// trash empties.
 func (s *Service) UsedBytes(ctx context.Context, userID int64) (int64, error) {
 	var used int64
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(f.size_bytes), 0) FROM resource_files f
-		JOIN resources r ON r.id = f.resource_id
-		WHERE r.created_by = ? AND r.status != 'rejected' AND f.storage = 'upload'`, userID).Scan(&used)
+	err := s.db.QueryRowContext(ctx, `SELECT
+		(SELECT COALESCE(SUM(f.size_bytes), 0) FROM resource_files f
+			JOIN resources r ON r.id = f.resource_id
+			WHERE r.created_by = ? AND r.status != 'rejected' AND f.storage = 'upload')
+		+ (SELECT COALESCE(SUM(size_bytes), 0) FROM upload_trash WHERE user_id = ?)`, userID, userID).Scan(&used)
 	return used, err
 }
 

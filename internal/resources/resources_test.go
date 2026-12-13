@@ -431,3 +431,52 @@ func TestSearchPutsTitlesFirst(t *testing.T) {
 		t.Fatalf("limit 8: %+v %v", got, err)
 	}
 }
+
+// TestTrashCountsAgainstQuota checks that deleting an upload does not make
+// room for another until the trash lets it go.
+func TestTrashCountsAgainstQuota(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	used := func(want int64) {
+		t.Helper()
+		if n, err := f.s.UsedBytes(ctx, f.friend.ID); err != nil || n != want {
+			t.Fatalf("used = %d %v, want %d", n, err, want)
+		}
+	}
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "書", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.upload(t, f.friend, r.ID, "a.txt", "12345")
+	f.upload(t, f.friend, r.ID, "b.txt", "123")
+	used(8)
+	if r, err = f.s.Get(ctx, f.friend, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.RemoveFile(ctx, f.friend, r.ID, r.Files[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	used(8)
+	if err := f.s.Delete(ctx, f.friend, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	used(8)
+	if _, err := f.send(f.friend, mustCreate(t, f), "c.txt", "123"); !errors.Is(err, ErrQuotaExceeded) {
+		t.Fatalf("over quota: got %v", err)
+	}
+
+	*f.now = f.now.Add(trashTTL + time.Hour)
+	if err := f.s.Cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	used(0)
+}
+
+func mustCreate(t *testing.T, f *fixture) int64 {
+	t.Helper()
+	r, err := f.s.Create(context.Background(), f.friend, Details{Title: "又一本", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r.ID
+}
