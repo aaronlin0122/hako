@@ -158,7 +158,16 @@ function toItems(files: readonly Picked[], nextKey: { current: number }): Item[]
 }
 
 /** Where files are dropped, or picked one by one or as a folder; what to say about them goes under the buttons. */
-export function DropZone({ onPick, children }: { onPick: (files: Picked[]) => void; children?: ReactNode }) {
+export function DropZone({
+  onPick,
+  actions,
+  children,
+}: {
+  onPick: (files: Picked[]) => void;
+  /** More ways to choose, beside the two pickers. */
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
   const [dragging, setDragging] = useState(false);
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -206,6 +215,7 @@ export function DropZone({ onPick, children }: { onPick: (files: Picked[]) => vo
         <Button variant="outline" size="sm" onClick={() => folderInput.current?.click()}>
           {m.upload_pick_folder()}
         </Button>
+        {actions}
       </div>
       <input
         ref={filesInput}

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, type User } from '@/api/client';
 import { BackLink } from '@/components/ui/back-link';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { invalidatePaths } from '@/api/queries';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { PathPicker } from '@/features/admin/PathPicker';
 import { DropZone } from './FileUploader';
 import { guessFields } from './guess';
 import { ResourceForm } from './ResourceForm';
@@ -16,8 +17,8 @@ import { handOff, quotaNote, type Picked } from './upload';
  * Adding a resource, or sending manga for the admin to add to the manga
  * area: its files first, whose names suggest what it is called and what
  * kind it is, then what it is. Its page sends the files. Sent from the
- * browser they are always copied; the admin, at home, can instead add
- * files already on the server by link, copy or move.
+ * browser they are always copied; the admin, at home, can instead browse
+ * the server and add its files by link, copy or move on the import page.
  */
 export function NewResourcePage({ user, manga, onServer }: { user: User; manga: boolean; onServer: boolean }) {
   const navigate = useNavigate();
@@ -27,6 +28,7 @@ export function NewResourcePage({ user, manga, onServer }: { user: User; manga: 
   const { data: mine } = $api.useQuery('get', '/resources/mine', {}, { enabled: !admin });
   // undefined: not picked yet; empty: the files come later, on its page.
   const [files, setFiles] = useState<Picked[]>();
+  const [browsing, setBrowsing] = useState(false);
   const quota = quotaNote(
     mine,
     (files ?? []).map((f) => ({ name: f.name, size: f.file.size })),
@@ -56,7 +58,16 @@ export function NewResourcePage({ user, manga, onServer }: { user: User; manga: 
         )}
       </div>
       {files === undefined ? (
-        <DropZone onPick={(picked) => picked.length > 0 && setFiles(picked)}>
+        <DropZone
+          onPick={(picked) => picked.length > 0 && setFiles(picked)}
+          actions={
+            onServer && (
+              <Button variant="outline" size="sm" onClick={() => setBrowsing(true)}>
+                {m.picker_browse()}
+              </Button>
+            )
+          }
+        >
           <button
             type="button"
             onClick={() => setFiles([])}
@@ -94,20 +105,24 @@ export function NewResourcePage({ user, manga, onServer }: { user: User; manga: 
           />
         </>
       )}
-      <div className="-mt-4 flex flex-col gap-1 text-[13px] text-subtle-foreground">
-        <p>{m.new_resource_copies()}</p>
-        {onServer && (
-          <p>
-            {m.new_resource_on_server()}{' '}
-            <Link
-              to={manga ? '/admin/manga/import' : '/admin/resources'}
-              className="text-foreground underline underline-offset-4"
-            >
-              {m.new_resource_on_server_link()}
-            </Link>
-          </p>
-        )}
-      </div>
+      <p className="-mt-4 text-[13px] text-subtle-foreground">
+        {onServer ? m.new_resource_copies_or_browse() : m.new_resource_copies()}
+      </p>
+      {onServer && (
+        <PathPicker
+          open={browsing}
+          onClose={() => setBrowsing(false)}
+          onChoose={(source) =>
+            void navigate(
+              manga
+                ? { to: '/admin/manga/import', search: { source } }
+                : { to: '/admin/resources', search: { source } },
+            )
+          }
+          accept={manga ? 'manga' : 'any'}
+          title={manga ? m.manga_import_source_title() : m.resource_import_pick_title()}
+        />
+      )}
     </main>
   );
 }
