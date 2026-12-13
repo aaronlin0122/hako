@@ -1,28 +1,23 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { oneOf, searchOf } from '@/lib/route-params';
-import { $api } from '@/api/client';
-import { HomePage } from '@/features/anime/HomePage';
-import { canUse, startPage } from '@/features/auth/guard';
-
-const validateSearch = searchOf({ show: oneOf('unwatched', 'watching', 'done') });
+import { startPage } from '@/features/auth/guard';
+import { HomePage } from '@/features/home/HomePage';
+import { homeQueries } from '@/features/home/queries';
 
 export const Route = createFileRoute('/_app/')({
-  validateSearch,
   beforeLoad: ({ context }) => {
-    // Friends without the anime area start where they can go.
-    if (!canUse(context.user, 'anime')) throw redirect({ to: startPage(context.user) });
+    // Someone who may use none of the areas starts where they can go.
+    if (startPage(context.user) !== '/') throw redirect({ to: startPage(context.user) });
   },
-  loader: ({ context }) => context.queryClient.ensureQueryData($api.queryOptions('get', '/anime/home')),
+  loader: ({ context }) => {
+    const q = homeQueries(context.user);
+    return Promise.all([
+      q.allowed.anime && context.queryClient.ensureQueryData(q.anime),
+      q.allowed.manga && context.queryClient.ensureQueryData(q.manga),
+      q.allowed.resources && context.queryClient.ensureQueryData(q.resources),
+    ]);
+  },
   component: function Home() {
     const { user } = Route.useRouteContext();
-    const { show } = Route.useSearch();
-    const navigate = Route.useNavigate();
-    return (
-      <HomePage
-        user={user}
-        show={show}
-        onShow={(next) => void navigate({ search: { show: next }, replace: true, resetScroll: false })}
-      />
-    );
+    return <HomePage user={user} />;
   },
 });

@@ -6,6 +6,8 @@ import { m } from '@/paraglide/messages';
 
 type RowProps = {
   title: string;
+  /** Beside the title, such as a link to everything the row samples. */
+  action?: ReactNode;
   /** The gap between the row's items. */
   className: string;
   children: ReactNode;
@@ -16,7 +18,7 @@ type RowProps = {
  * the title page through it on wider screens, for a mouse without a wheel
  * that scrolls sideways; on phones a swipe does.
  */
-export function Row({ title, className, children }: RowProps) {
+export function Row({ title, action, className, children }: RowProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [ends, setEnds] = useState({ start: true, end: true });
   const measure = useCallback(() => {
@@ -44,6 +46,7 @@ export function Row({ title, className, children }: RowProps) {
     <section className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
         <h2 className="flex-1 text-lg font-semibold">{title}</h2>
+        {action}
         {!(ends.start && ends.end) && (
           <div className="flex gap-1 max-md:hidden">
             <Button

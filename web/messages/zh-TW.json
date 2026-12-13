@@ -20,6 +20,7 @@
   "passkey_unsupported": "這個瀏覽器沒辦法使用通行金鑰。",
   "nav_main": "主選單",
   "nav_skip": "跳到主要內容",
+  "nav_home": "首頁",
   "nav_anime": "動漫",
   "nav_manga": "漫畫",
   "nav_resources": "資源",
@@ -1199,5 +1200,14 @@
   "settings_backup_resources_more": "複製到備份資料夾的 resources。從 hako 刪掉的檔案會在 resources-removed 留 30 天。",
   "tmdb_more": "沒有繁中的部分用 Bangumi 的資料，簡體自動轉成繁體字。海報用 TMDB 評分最高的日文版，作品頁加上背景圖。金鑰會加密保存。",
   "security_lifetime_more": "每天有用到就重新計算。",
-  "common_more_info": "說明"
+  "common_more_info": "說明",
+  "home_resume": "繼續",
+  "home_progress": "進度",
+  "home_latest_anime": "最新動漫",
+  "home_latest_manga": "最新漫畫",
+  "home_latest_resources": "最新資源",
+  "home_see_all": "查看全部",
+  "home_nothing": "這裡還沒有東西",
+  "home_nothing_admin": "到{#link}後台{/link}加入動漫、漫畫或資源，就會出現在這裡。",
+  "home_nothing_friend": "管理員加入動漫、漫畫或資源後，就會出現在這裡。"
 }

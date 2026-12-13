@@ -197,7 +197,7 @@ function ReadingShelf({ books }: { books: { r: ResourceCard; file: number; throu
   );
 }
 
-function ResourceTile({ resource: r, isNew }: { resource: ResourceCard; isNew: boolean }) {
+export function ResourceTile({ resource: r, isNew }: { resource: ResourceCard; isNew: boolean }) {
   return (
     <Card
       render={<Link to="/resources/$id" params={{ id: r.id }} />}

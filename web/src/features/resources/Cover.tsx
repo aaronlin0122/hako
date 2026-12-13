@@ -23,7 +23,7 @@ export function Cover({ src, category, r18, className }: CoverProps) {
   const Icon = icons[category];
   const blur = useBlurR18(r18);
   return (
-    <div className={cn('@container aspect-[16/10] overflow-hidden rounded-lg bg-muted', className)}>
+    <div className={cn('@container relative aspect-[16/10] overflow-hidden rounded-lg bg-muted', className)}>
       {src ? (
         <R18Image blur={blur} src={src} alt="" loading="lazy" className="size-full object-cover" />
       ) : (
