@@ -176,6 +176,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/anime/works/{id}/public': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether this work is public, and its public link */
+    get: operations['getAnimePublic'];
+    /** Make this work public, with a lasting link anyone with the address opens, or private again */
+    put: operations['setAnimePublic'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/anime/works/{id}/r18': {
     parameters: {
       query?: never;
@@ -711,6 +729,24 @@ export interface paths {
     post?: never;
     /** Take a series out of the library */
     delete: operations['removeManga'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/manga/{id}/public': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether this series is public, and its public link */
+    get: operations['getMangaPublic'];
+    /** Make this series public, with a lasting link anyone with the address opens, or private again */
+    put: operations['setMangaPublic'];
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -2603,6 +2639,24 @@ export interface paths {
     delete: operations['revokeShare'];
     options?: never;
     head?: never;
+    /** Change a share link's expiry, password or whether it lets its visitor save the files, keeping its address */
+    patch: operations['updateShare'];
+    trace?: never;
+  };
+  '/shares/{id}/downloads': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The latest downloads made through a share link, newest first */
+    get: operations['listShareDownloads'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
     patch?: never;
     trace?: never;
   };
@@ -2680,7 +2734,8 @@ export interface components {
         | 'review_undone'
         | 'resource_deleted'
         | 'share_created'
-        | 'share_revoked';
+        | 'share_revoked'
+        | 'share_changed';
       /** @description Display name at the time, the name typed at a failed login, or empty for a guest */
       actor: string;
       /** Format: date-time */
@@ -3257,6 +3312,7 @@ export interface components {
         | 'share_not_found'
         | 'share_password_too_long'
         | 'share_password_too_short'
+        | 'share_public_fixed'
         | 'share_too_many_attempts'
         | 'share_wrong_password'
         | 'source_is_library'
@@ -3471,6 +3527,8 @@ export interface components {
        * @description Downloads made through the link (files from their start and ZIPs); absent for links made before they were counted
        */
       downloads?: number;
+      /** @description Whether the viewer may change its expiry, password or downloads; a public link changes with its series or work */
+      editable: boolean;
       /**
        * Format: date-time
        * @description Absent when it never expires
@@ -4096,6 +4154,7 @@ export interface components {
         | 'share_not_found'
         | 'share_password_too_long'
         | 'share_password_too_short'
+        | 'share_public_fixed'
         | 'share_too_many_attempts'
         | 'share_wrong_password'
         | 'source_is_library'
@@ -4145,6 +4204,13 @@ export interface components {
       duration: number;
       /** Format: double */
       position: number;
+    };
+    PublicLink: {
+      /** @description Its visitors may save the files, not only watch or read */
+      canDownload: boolean;
+      public: boolean;
+      /** @description What follows /s/ in its public link, while it is public */
+      token?: string;
     };
     ReadInputBody: {
       read: boolean;
@@ -4443,12 +4509,29 @@ export interface components {
       /** @description A TMDB API key or read access token; empty removes it */
       key: string;
     };
+    SetWorkPublicInputBody: {
+      /** @description Whether its visitors may save the files; online only when false */
+      canDownload?: boolean;
+      public: boolean;
+    };
     SetupInputBody: {
       displayName: string;
       /** @description Absolute path, e.g. D:\Library */
       libraryRoot: string;
       password: string;
       username: string;
+    };
+    ShareDownload: {
+      /** Format: date-time */
+      at: string;
+      /** @description Only for the admin from where admin pages open */
+      ip?: string;
+      /** @enum {string} */
+      origin: 'loopback' | 'lan' | 'tailscale' | 'public';
+      /** @description What was saved: a title, or a title and a file name after " / " */
+      subject: string;
+      /** @description Everything at once, as a ZIP */
+      zip: boolean;
     };
     ShareLink: {
       /** @description Whether its visitor may save the files; false: they read online only */
@@ -4460,6 +4543,8 @@ export interface components {
        * @description Downloads made through the link (files from their start and ZIPs); absent for links made before they were counted
        */
       downloads?: number;
+      /** @description Whether the viewer may change its expiry, password or downloads; a public link changes with its series or work */
+      editable: boolean;
       /**
        * Format: date-time
        * @description Absent when it never expires
@@ -4661,6 +4746,17 @@ export interface components {
       update: boolean;
       /** @description The newest release's page */
       url: string;
+    };
+    UpdateShareInputBody: {
+      /** @description Whether a link to a series or a work lets its visitor save the files; absent keeps it */
+      canDownload?: boolean;
+      /**
+       * @description A new expiry, counted from now; absent keeps the one it has
+       * @enum {string}
+       */
+      expires?: '1d' | '7d' | '30d' | 'never';
+      /** @description A new password, 4 characters or more; empty takes it away, absent keeps it */
+      password?: string;
     };
     User: {
       /** @description The user blurs the covers of what is marked R18 until they point at or tap one */
@@ -5177,6 +5273,72 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['WorkImages'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getAnimePublic: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicLink'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setAnimePublic: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetWorkPublicInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicLink'];
         };
       };
       /** @description Error */
@@ -6351,6 +6513,72 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getMangaPublic: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicLink'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setMangaPublic: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetWorkPublicInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicLink'];
+        };
       };
       /** @description Error */
       default: {
@@ -10360,6 +10588,70 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateShare: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateShareInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listShareDownloads: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShareDownload'][];
+        };
       };
       /** @description Error */
       default: {

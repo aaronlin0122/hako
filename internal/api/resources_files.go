@@ -171,27 +171,12 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, via *s
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		// A resumed download asks for a later range: count only the start.
 		if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
-			s.record(ctx, activity.Download, r.Title+" / "+f.Name)
-			s.countDownload(ctx, r, via)
+			s.recordDownload(ctx, activity.Download, r.Title+" / "+f.Name, via)
+			s.deps.Resources.CountDownload(ctx, r.ID)
 		}
 		hctx.SetHeader("Content-Disposition", attachment(name))
 		inner.Body(hctx)
 	}}, nil
-}
-
-// countDownload counts a download of r, and of the share link it came
-// through when via is not nil.
-func (s *server) countDownload(ctx context.Context, r *resources.Resource, via *share.Link) {
-	s.deps.Resources.CountDownload(ctx, r.ID)
-	s.countShareDownload(ctx, via)
-}
-
-// countShareDownload counts a download through via, if it came through a
-// share link.
-func (s *server) countShareDownload(ctx context.Context, via *share.Link) {
-	if via != nil {
-		s.deps.Shares.CountDownload(ctx, via.ID)
-	}
 }
 
 func (s *server) cover(r *resources.Resource) (*huma.StreamResponse, error) {
@@ -218,8 +203,8 @@ func (s *server) zipResource(ctx context.Context, r *resources.Resource, via *sh
 		}
 		entries = append(entries, zipEntry{path, f.Name})
 	}
-	s.record(ctx, activity.Zip, r.Title)
-	s.countDownload(ctx, r, via)
+	s.recordDownload(ctx, activity.Zip, r.Title, via)
+	s.deps.Resources.CountDownload(ctx, r.ID)
 	return streamZip(r.Title, entries), nil
 }
 

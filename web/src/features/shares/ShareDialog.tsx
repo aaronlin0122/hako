@@ -11,7 +11,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { TextField } from '@/components/ui/text-field';
 import { Pills } from '@/components/ui/pills';
 import { formatDate } from '@/lib/format';
-import { CopyLink, sharePaths, shareUse } from './ShareTable';
+import { sharePaths, shareUse } from './ShareTable';
+import { LinkActions } from './LinkActions';
+import { PublicPanel } from './PublicPanel';
 import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 
@@ -69,6 +71,8 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
     setCopied(false);
   };
 
+  const listed = (links.data ?? []).filter((l) => !(optional && l.public));
+
   const { base, homeOnly } = useLinkBase();
   const link = create.data ? `${base}/s/${create.data.token}` : '';
 
@@ -78,6 +82,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
         <DialogHeader>
           <DialogTitle>{m.share_create_title()}</DialogTitle>
         </DialogHeader>
+        {target.kind !== 'resource' && <WorkPublic kind={target.kind} id={target.id} />}
         {create.data ? (
           <>
             <p className="text-muted-foreground">
@@ -148,12 +153,13 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
             </div>
           </form>
         )}
-        {links.data && links.data.length > 0 && (
+        {/* A series' or a work's public link is in the panel above. */}
+        {listed.length > 0 && (
           <section className="flex flex-col gap-2 border-t border-border-soft pt-4">
             <h3 className="font-medium">{m.share_active()}</h3>
             <ul className="flex flex-col">
-              {links.data.map((l) => (
-                <LiveLink key={l.id} link={l} readOnly={optional && !l.canDownload} />
+              {listed.map((l) => (
+                <LiveLink key={l.id} link={l} kind={target.kind} />
               ))}
             </ul>
           </section>
@@ -163,11 +169,8 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
   );
 }
 
-function LiveLink({ link, readOnly }: { link: ShareLink; readOnly: boolean }) {
-  const queryClient = useQueryClient();
-  const revoke = $api.useMutation('delete', '/shares/{id}', {
-    onSettled: () => invalidatePaths(queryClient, ...sharePaths),
-  });
+function LiveLink({ link, kind }: { link: ShareLink; kind: Target['kind'] }) {
+  const readOnly = kind !== 'resource' && !link.canDownload;
   return (
     <li className="flex items-center gap-3 border-b border-border-soft py-2 text-muted-foreground last:border-b-0">
       <span className="flex-1">
@@ -182,17 +185,33 @@ function LiveLink({ link, readOnly }: { link: ShareLink; readOnly: boolean }) {
           ]}
         />
       </span>
-      {link.token && <CopyLink token={link.token} />}
-      {link.revocable && (
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={revoke.isPending}
-          onClick={() => revoke.mutate({ params: { path: { id: link.id } } })}
-        >
-          {m.common_disable()}
-        </Button>
-      )}
+      <LinkActions link={{ ...link, kind }} />
     </li>
+  );
+}
+
+/** Whether a series or a work is public, at the top of its share dialog (only the admin shares those). */
+function WorkPublic({ kind, id }: { kind: 'manga' | 'anime'; id: number }) {
+  const queryClient = useQueryClient();
+  const params = { params: { path: { id } } };
+  const manga = $api.useQuery('get', '/admin/manga/{id}/public', params, { enabled: kind === 'manga' });
+  const anime = $api.useQuery('get', '/admin/anime/works/{id}/public', params, { enabled: kind === 'anime' });
+  const onSuccess = () => invalidatePaths(queryClient, ...sharePaths);
+  const setManga = $api.useMutation('put', '/admin/manga/{id}/public', { onSuccess });
+  const setAnime = $api.useMutation('put', '/admin/anime/works/{id}/public', { onSuccess });
+  const state = (kind === 'manga' ? manga : anime).data;
+  const set = kind === 'manga' ? setManga : setAnime;
+  if (!state) return null;
+  return (
+    <PublicPanel
+      isPublic={state.public}
+      token={state.token}
+      canDownload={state.canDownload}
+      pending={set.isPending}
+      error={set.error}
+      onChange={(next) =>
+        set.mutate({ ...params, body: { public: next.public, canDownload: next.canDownload ?? false } })
+      }
+    />
   );
 }

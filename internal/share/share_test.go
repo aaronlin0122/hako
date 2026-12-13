@@ -202,3 +202,63 @@ func TestDeleteFor(t *testing.T) {
 		t.Fatalf("deleted: got %v", err)
 	}
 }
+
+func TestUpdateKeepsTheAddress(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	manga := Target{Kind: KindManga, ID: 3}
+	token, link, err := s.Create(ctx, 1, manga, "1d", "芝麻開門", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := s.Unlock(ctx, token, "芝麻開門", "1.2.3.4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	never, none, yes := "never", "", true
+	if err := s.Update(ctx, link.ID, Change{Expiry: &never, Password: &none, CanDownload: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(48 * time.Hour)
+	l, err := s.Open(ctx, token, "")
+	if err != nil || l.ExpiresAt != nil || l.HasPassword || !l.CanDownload {
+		t.Fatalf("changed link: %+v %v", l, err)
+	}
+	// A new password ends what browsers kept from the old one.
+	pw := "新的密碼"
+	if err := s.Update(ctx, link.ID, Change{Password: &pw}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, g); !errors.Is(err, ErrLocked) {
+		t.Fatalf("old grant after a new password: %v", err)
+	}
+	short, bad := "abc", "2d"
+	if err := s.Update(ctx, link.ID, Change{Password: &short}); !errors.Is(err, ErrPasswordTooShort) {
+		t.Fatalf("short password: %v", err)
+	}
+	if err := s.Update(ctx, link.ID, Change{Expiry: &bad}); !errors.Is(err, ErrInvalidExpiry) {
+		t.Fatalf("bad expiry: %v", err)
+	}
+
+	// A public link changes only whether its visitors save the files.
+	pub, err := s.MakePublic(ctx, 1, target, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Update(ctx, pub.ID, Change{Expiry: &never}); !errors.Is(err, ErrPublicFixed) {
+		t.Fatalf("public expiry: %v", err)
+	}
+	no := false
+	if err := s.Update(ctx, pub.ID, Change{CanDownload: &no}); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := s.MakePublic(ctx, 1, target, true); err != nil || again.ID != pub.ID || again.CanDownload {
+		t.Fatalf("public link kept: %+v %v", again, err)
+	}
+	if err := s.MakePrivate(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Update(ctx, pub.ID, Change{CanDownload: &yes}); !errors.Is(err, ErrLinkNotFound) {
+		t.Fatalf("revoked link changed: %v", err)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -27,6 +28,7 @@ type ShareLink struct {
 	Token          string     `json:"token,omitempty" doc:"What follows /s/ in the link, for copying it again; only for its maker and the admin, and absent for a link made before tokens were kept"`
 	Public         bool       `json:"public" doc:"The lasting link of a public resource; stopping it makes the resource private"`
 	TokenLost      bool       `json:"tokenLost" doc:"Made before links were kept: nobody can be shown it again"`
+	Editable       bool       `json:"editable" doc:"Whether the viewer may change its expiry, password or downloads; a public link changes with its series or work"`
 }
 
 // ListedShareLink is a live link with what it opens and who made it.
@@ -55,6 +57,7 @@ func toShareLink(ctx context.Context, l *share.Link, revocable bool) ShareLink {
 	u := currentUser(ctx)
 	if l.CreatedBy == u.ID || (u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()) {
 		out.Token = l.Token
+		out.Editable = !l.Public
 	}
 	return out
 }
@@ -98,6 +101,19 @@ type sharesOutput struct {
 	Body []ShareLink
 }
 
+// ShareDownload is one download made through a share link.
+type ShareDownload struct {
+	At      time.Time `json:"at"`
+	Zip     bool      `json:"zip" doc:"Everything at once, as a ZIP"`
+	Subject string    `json:"subject" doc:"What was saved: a title, or a title and a file name after \" / \""`
+	Origin  string    `json:"origin" enum:"loopback,lan,tailscale,public"`
+	IP      string    `json:"ip,omitempty" doc:"Only for the admin from where admin pages open"`
+}
+
+type shareDownloadsOutput struct {
+	Body []ShareDownload
+}
+
 type createShareInput struct {
 	ID   int64 `path:"id"`
 	Body struct {
@@ -124,6 +140,15 @@ type createShareOutput struct {
 
 type shareIDInput struct {
 	ID int64 `path:"id"`
+}
+
+type updateShareInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Expires     *string `json:"expires,omitempty" enum:"1d,7d,30d,never" doc:"A new expiry, counted from now; absent keeps the one it has"`
+		Password    *string `json:"password,omitempty" maxLength:"64" doc:"A new password, 4 characters or more; empty takes it away, absent keeps it"`
+		CanDownload *bool   `json:"canDownload,omitempty" doc:"Whether a link to a series or a work lets its visitor save the files; absent keeps it"`
+	}
 }
 
 const shareCookie = "hako_share"
@@ -277,6 +302,80 @@ func (s *server) registerWorkShares(kind share.Kind, path, name, what string,
 		out.Body.Token, out.Body.Link = token, toShareLink(ctx, l, true)
 		return out, nil
 	})
+
+	public := strings.TrimSuffix(path, "/shares") + "/public"
+	huma.Register(s.api, huma.Operation{
+		OperationID: "get" + name + "Public",
+		Method:      http.MethodGet,
+		Path:        public,
+		Summary:     "Whether this " + what + " is public, and its public link",
+		Tags:        []string{"admin"},
+		Middlewares: admin,
+	}, func(ctx context.Context, in *idInput) (*publicOutput, error) {
+		return s.publicState(ctx, share.Target{Kind: kind, ID: in.ID})
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "set" + name + "Public",
+		Method:      http.MethodPut,
+		Path:        public,
+		Summary:     "Make this " + what + " public, with a lasting link anyone with the address opens, or private again",
+		Tags:        []string{"admin"},
+		Middlewares: admin,
+	}, func(ctx context.Context, in *setWorkPublicInput) (*publicOutput, error) {
+		t := share.Target{Kind: kind, ID: in.ID}
+		if !in.Body.Public {
+			if err := s.deps.Shares.MakePrivate(ctx, t); err != nil {
+				return nil, toHTTP(err)
+			}
+			return s.publicState(ctx, t)
+		}
+		if title(ctx, in.ID) == "" {
+			return nil, toHTTP(missing)
+		}
+		l, err := s.deps.Shares.MakePublic(ctx, currentUser(ctx).ID, t, in.Body.CanDownload)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		// Already public, it only changes whether its visitors save the files.
+		if l.CanDownload != in.Body.CanDownload {
+			if err := s.deps.Shares.Update(ctx, l.ID, share.Change{CanDownload: &in.Body.CanDownload}); err != nil {
+				return nil, toHTTP(err)
+			}
+		}
+		return s.publicState(ctx, t)
+	})
+}
+
+// PublicLink is whether a series or a work is public, and how.
+type PublicLink struct {
+	Public      bool   `json:"public"`
+	Token       string `json:"token,omitempty" doc:"What follows /s/ in its public link, while it is public"`
+	CanDownload bool   `json:"canDownload" doc:"Its visitors may save the files, not only watch or read"`
+}
+
+type publicOutput struct {
+	Body PublicLink
+}
+
+type setWorkPublicInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Public      bool `json:"public"`
+		CanDownload bool `json:"canDownload,omitempty" doc:"Whether its visitors may save the files; online only when false"`
+	}
+}
+
+func (s *server) publicState(ctx context.Context, t share.Target) (*publicOutput, error) {
+	l, err := s.deps.Shares.Public(ctx, t)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	out := &publicOutput{}
+	if l != nil {
+		out.Body = PublicLink{Public: true, Token: l.Token, CanDownload: l.CanDownload}
+	}
+	return out, nil
 }
 
 func (s *server) registerShares() {
@@ -384,6 +483,76 @@ func (s *server) registerShares() {
 		}
 		s.record(ctx, activity.ShareRevoked, s.shareTitle(ctx, l.Target))
 		return nil, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "updateShare",
+		Method:        http.MethodPatch,
+		Path:          "/shares/{id}",
+		Summary:       "Change a share link's expiry, password or whether it lets its visitor save the files, keeping its address",
+		Tags:          tags,
+		Middlewares:   user,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *updateShareInput) (*struct{}, error) {
+		l, err := s.deps.Shares.Get(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		// Who made it changes it, and the admin from where admin pages open.
+		u := currentUser(ctx)
+		if l.CreatedBy != u.ID && !(u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()) {
+			return nil, toHTTP(share.ErrLinkNotFound)
+		}
+		c := share.Change{Expiry: in.Body.Expires, Password: in.Body.Password}
+		// A link to a resource always lets its visitor save the files.
+		if l.Target.Kind != share.KindResource {
+			c.CanDownload = in.Body.CanDownload
+		}
+		if err := s.deps.Shares.Update(ctx, l.ID, c); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.ShareChanged, s.shareTitle(ctx, l.Target))
+		return nil, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "listShareDownloads",
+		Method:      http.MethodGet,
+		Path:        "/shares/{id}/downloads",
+		Summary:     "The latest downloads made through a share link, newest first",
+		Tags:        tags,
+		Middlewares: user,
+	}, func(ctx context.Context, in *shareIDInput) (*shareDownloadsOutput, error) {
+		l, err := s.deps.Shares.Get(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		var r *resources.Resource
+		if l.Target.Kind == share.KindResource {
+			r, _ = s.sharedResource(ctx, l.Target.ID)
+		}
+		// Whoever may stop the link sees what it was used for.
+		if !mayRevoke(ctx, l, r) {
+			return nil, toHTTP(share.ErrLinkNotFound)
+		}
+		out := &shareDownloadsOutput{Body: []ShareDownload{}}
+		if s.deps.Activity == nil {
+			return out, nil
+		}
+		entries, err := s.deps.Activity.List(ctx, activity.Filter{Share: l.ID, Limit: 200})
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		u := currentUser(ctx)
+		ip := u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()
+		for _, e := range entries {
+			d := ShareDownload{At: e.At, Zip: e.Action == activity.Zip, Subject: e.Subject, Origin: e.Origin}
+			if ip {
+				d.IP = e.IP
+			}
+			out.Body = append(out.Body, d)
+		}
+		return out, nil
 	})
 
 	// What follows needs no account: the link is the permission.
@@ -516,4 +685,15 @@ func (s *server) registerShares() {
 		}
 		return s.cover(r)
 	})
+}
+
+// recordDownload logs a download or ZIP, and counts it for the share link
+// it came through when via is not nil, noting the link in the log.
+func (s *server) recordDownload(ctx context.Context, action activity.Action, subject string, via *share.Link) {
+	var d activity.Detail
+	if via != nil {
+		d.Share = via.ID
+		s.deps.Shares.CountDownload(ctx, via.ID)
+	}
+	s.recordWith(ctx, action, subject, d)
 }

@@ -14,8 +14,9 @@ import { Cover, coverURL } from './Cover';
 import { FileUploader } from './FileUploader';
 import { Description, FactTable, FileList, ZipLink } from './ResourceInfo';
 import { ResourceForm } from './ResourceForm';
-import { PublicPanel } from './PublicPanel';
+import { PublicPanel } from '@/features/shares/PublicPanel';
 import { ShareDialog } from '@/features/shares/ShareDialog';
+import { sharePaths } from '@/features/shares/ShareTable';
 import { m } from '@/paraglide/messages';
 
 const detailQuery = (id: number) => $api.queryOptions('get', '/resources/{id}', { params: { path: { id } } });
@@ -73,7 +74,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
             )}
             {r.canEdit && <DeleteButton r={r} />}
           </div>
-          {user.role === 'admin' && r.status === 'published' && !r.manga && <PublicPanel r={r} />}
+          {user.role === 'admin' && r.status === 'published' && !r.manga && <ResourcePublic r={r} />}
           <Description text={r.description} />
         </div>
       </div>
@@ -264,5 +265,22 @@ function CoverPicker({ id }: { id: number }) {
         </span>
       )}
     </div>
+  );
+}
+
+/** Whether a published resource is public, for the admin to change. */
+function ResourcePublic({ r }: { r: ResourceDetail }) {
+  const queryClient = useQueryClient();
+  const set = $api.useMutation('put', '/resources/{id}/public', {
+    onSuccess: () => invalidatePaths(queryClient, ...sharePaths),
+  });
+  return (
+    <PublicPanel
+      isPublic={r.public}
+      token={r.publicToken}
+      pending={set.isPending}
+      error={set.error}
+      onChange={(next) => set.mutate({ params: { path: { id: r.id } }, body: { public: next.public } })}
+    />
   );
 }

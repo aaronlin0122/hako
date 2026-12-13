@@ -207,6 +207,22 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	if len(links) != 1 || links[0].Downloads == nil || *links[0].Downloads != 1 || links[0].LastDownloadAt == nil {
 		t.Fatalf("link downloads: %+v", links)
 	}
+	// Who manages the link sees what was saved through it; only the admin at
+	// home sees from which address.
+	type download struct {
+		Zip     bool
+		Subject string
+		IP      string
+	}
+	logURL := fmt.Sprintf("/api/shares/%d/downloads", share.Link.ID)
+	if got := decode[[]download](t, friend.do("GET", logURL, nil)); len(got) != 1 || got[0].Zip ||
+		!strings.HasSuffix(got[0].Subject, " / "+detail.Files[0].Name) || got[0].IP != "" {
+		t.Fatalf("downloads for the friend: %+v", got)
+	}
+	if got := decode[[]download](t, admin.do("GET", logURL, nil)); len(got) != 1 || got[0].IP == "" {
+		t.Fatalf("downloads for the admin: %+v", got)
+	}
+	expect(t, viewer.do("GET", logURL, nil), http.StatusNotFound)
 
 	expect(t, viewer.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNotFound)
 	// The admin stops other people's links only from where admin pages open.

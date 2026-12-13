@@ -267,8 +267,7 @@ func (s *server) downloadEpisode(ctx context.Context, id int64, via *share.Link)
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		// A resumed download asks for a later range: count only the start.
 		if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
-			s.record(ctx, activity.Download, title+" / "+name)
-			s.countShareDownload(ctx, via)
+			s.recordDownload(ctx, activity.Download, title+" / "+name, via)
 		}
 		hctx.SetHeader("Content-Disposition", attachment(name))
 		inner.Body(hctx)
@@ -286,8 +285,7 @@ func (s *server) zipWork(ctx context.Context, id int64, via *share.Link) (*huma.
 	for _, f := range files {
 		entries = append(entries, zipEntry{f.Path, f.Name})
 	}
-	s.record(ctx, activity.Zip, title)
-	s.countShareDownload(ctx, via)
+	s.recordDownload(ctx, activity.Zip, title, via)
 	return streamZip(title, entries), nil
 }
 

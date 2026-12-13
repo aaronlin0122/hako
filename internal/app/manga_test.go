@@ -187,13 +187,44 @@ func TestMangaImportReadDownload(t *testing.T) {
 		t.Fatal("the shared download is not the volume's file")
 	}
 	expect(t, guest.do("GET", full+"/manga/zip", nil), http.StatusOK)
+	// Public, a series reads online for anyone with the address; saving its
+	// files is the admin's choice, changed without changing the address.
+	publicURL := fmt.Sprintf("/api/admin/manga/%d/public", started.MangaID)
+	type publicLink struct {
+		Public      bool
+		Token       string
+		CanDownload bool
+	}
+	expect(t, friend.do("PUT", publicURL, map[string]bool{"public": true}), http.StatusForbidden)
+	pub := decode[publicLink](t, admin.do("PUT", publicURL, map[string]bool{"public": true}))
+	if !pub.Public || pub.Token == "" || pub.CanDownload {
+		t.Fatalf("public: %+v", pub)
+	}
+	pubVolume := fmt.Sprintf("/api/s/%s/manga/volumes/%d", pub.Token, d.Volumes[0].ID)
+	expect(t, guest.do("GET", pubVolume+"/pages/1", nil), http.StatusOK)
+	expect(t, guest.do("GET", pubVolume+"/download", nil), http.StatusForbidden)
+	if again := decode[publicLink](t, admin.do("PUT", publicURL, map[string]bool{"public": true, "canDownload": true})); again.Token != pub.Token || !again.CanDownload {
+		t.Fatalf("download allowed: %+v", again)
+	}
+	expect(t, guest.do("GET", pubVolume+"/download", nil), http.StatusOK)
+	if off := decode[publicLink](t, admin.do("PUT", publicURL, map[string]bool{"public": false})); off.Public {
+		t.Fatalf("private: %+v", off)
+	}
+	expect(t, guest.do("GET", pubVolume+"/pages/1", nil), http.StatusNotFound)
 	links := decode[[]struct {
+		ID          int64
 		CanDownload bool
 		Downloads   *int
 	}](t, admin.do("GET", shares, nil))
 	if len(links) != 2 || links[0].CanDownload != true || links[0].Downloads == nil || *links[0].Downloads != 2 {
 		t.Fatalf("links: %+v", links)
 	}
+	// Changed, a link keeps its address: the read-only one now saves files too.
+	edit := fmt.Sprintf("/api/shares/%d", links[1].ID)
+	expect(t, friend.do("PATCH", edit, map[string]any{"canDownload": true}), http.StatusNotFound)
+	expect(t, admin.do("PATCH", edit, map[string]any{"canDownload": true, "expires": "1d"}), http.StatusNoContent)
+	expect(t, guest.do("GET", shared+"/download", nil), http.StatusOK)
+	expect(t, admin.do("PATCH", edit, map[string]any{"password": "abc"}), http.StatusUnprocessableEntity)
 	all := decode[[]struct {
 		Kind     string
 		TargetID int64

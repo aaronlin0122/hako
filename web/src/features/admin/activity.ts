@@ -47,6 +47,7 @@ export const actionLabel: Record<Entry['action'], string> = {
   resource_deleted: m.activity_resource_deleted(),
   share_created: m.activity_share_created(),
   share_revoked: m.activity_share_revoked(),
+  share_changed: m.activity_share_changed(),
 };
 
 /** Entries that are worth a second look. */

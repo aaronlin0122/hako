@@ -163,7 +163,7 @@ func (s *Service) SetPublic(ctx context.Context, u *auth.User, id int64, public 
 	if !CanShare(u, r) {
 		return nil, ErrForbidden
 	}
-	return s.shares.MakePublic(ctx, u.ID, t)
+	return s.shares.MakePublic(ctx, u.ID, t, true)
 }
 
 // Delete takes a resource away. Its folder goes to the trash under the

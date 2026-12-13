@@ -22,6 +22,11 @@ func client(ctx context.Context, userAgent string) auth.Client {
 // record adds an access log entry for the logged-in user, or for a guest
 // when nobody is logged in.
 func (s *server) record(ctx context.Context, action activity.Action, subject string) {
+	s.recordWith(ctx, action, subject, activity.Detail{})
+}
+
+// recordWith adds an access log entry for the viewer, with detail.
+func (s *server) recordWith(ctx context.Context, action activity.Action, subject string, detail activity.Detail) {
 	var (
 		id    int64
 		actor string
@@ -29,7 +34,7 @@ func (s *server) record(ctx context.Context, action activity.Action, subject str
 	if u := currentUser(ctx); u != nil {
 		id, actor = u.ID, u.DisplayName
 	}
-	s.recordAs(ctx, id, actor, action, subject, activity.Detail{})
+	s.recordAs(ctx, id, actor, action, subject, detail)
 }
 
 // recordAs adds an access log entry for a given account, for requests made

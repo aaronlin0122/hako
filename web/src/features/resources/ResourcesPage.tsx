@@ -215,6 +215,11 @@ export function ResourceTile({ resource: r, isNew }: { resource: ResourceCard; i
       <div className="flex min-w-0 flex-col gap-1 p-3 sm:p-4">
         <span className="line-clamp-2 font-semibold">
           {isNew && <Badge className="mr-1.5 align-[2px]">{m.resources_new()}</Badge>}
+          {r.public && (
+            <Badge variant="outline" className="mr-1.5 align-[2px]">
+              {m.resource_public()}
+            </Badge>
+          )}
           {r.title}
         </span>
         <span className="text-[13px] text-subtle-foreground">

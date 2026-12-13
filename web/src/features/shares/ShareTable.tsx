@@ -1,9 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { useState } from 'react';
-import { $api, errorMessage, type ListedShareLink, type ShareLink } from '@/api/client';
-import { invalidatePaths } from '@/api/queries';
+import { type ListedShareLink, type ShareLink } from '@/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,6 +11,7 @@ import { useLinkBase } from '@/features/shell/links';
 import { copyText } from '@/lib/clipboard';
 import { formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { LinkActions } from './LinkActions';
 
 export type ShareKind = ListedShareLink['kind'];
 
@@ -20,7 +19,7 @@ export function kindLabel(kind: ShareKind): string {
   return { anime: m.nav_anime, manga: m.nav_manga, resource: m.nav_resources }[kind]();
 }
 
-/** Every path whose answer lists share links, to refresh once one is made or stopped. */
+/** Every path whose answer lists share links, to refresh once one is made, changed or stopped. */
 export const sharePaths = ['/resources', '/admin/manga', '/admin/anime', '/admin/shares', '/shares/mine'] as const;
 
 /**
@@ -28,10 +27,6 @@ export const sharePaths = ['/resources', '/admin/manga', '/admin/anime', '/admin
  * the admin, with who made each; one's own on the account page.
  */
 export function ShareTable({ links, showCreator }: { links: ListedShareLink[]; showCreator: boolean }) {
-  const queryClient = useQueryClient();
-  const revoke = $api.useMutation('delete', '/shares/{id}', {
-    onSettled: () => invalidatePaths(queryClient, ...sharePaths),
-  });
   return (
     <Card className="overflow-hidden">
       <Table className="max-md:block md:min-w-[720px] md:[&_td]:px-4 md:[&_th]:px-4">
@@ -90,28 +85,12 @@ export function ShareTable({ links, showCreator }: { links: ListedShareLink[]; s
                 />
               </TableCell>
               <TableCell className="py-3.5 max-md:col-start-2 max-md:row-start-1">
-                <div className="flex justify-end gap-2">
-                  {l.token && <CopyLink token={l.token} title={l.title} />}
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    disabled={revoke.isPending && revoke.variables.params.path.id === l.id}
-                    aria-label={m.common_action_for({ action: m.common_disable(), name: l.title })}
-                    onClick={() => revoke.mutate({ params: { path: { id: l.id } } })}
-                  >
-                    {m.common_disable()}
-                  </Button>
-                </div>
+                <LinkActions link={l} title={l.title} />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      {revoke.isError && (
-        <p role="alert" className="p-4 text-destructive">
-          {errorMessage(revoke.error)}
-        </p>
-      )}
     </Card>
   );
 }

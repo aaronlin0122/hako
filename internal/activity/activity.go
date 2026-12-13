@@ -59,6 +59,7 @@ const (
 	ResourceDeleted   Action = "resource_deleted"
 	ShareCreated      Action = "share_created"
 	ShareRevoked      Action = "share_revoked"
+	ShareChanged      Action = "share_changed"
 )
 
 // Group is a set of actions the log can be filtered by.
@@ -77,7 +78,7 @@ var groups = map[Group][]Action{
 		TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRenewed, PasskeyAdded, PasskeyRemoved},
 	GroupMedia: {Watch, Download, Zip},
 	GroupResources: {ResourceSubmitted, ResourceApproved, ResourceRejected, ReviewUndone, ResourceDeleted,
-		ShareCreated, ShareRevoked},
+		ShareCreated, ShareRevoked, ShareChanged},
 }
 
 // Actions lists every action, in the order of the groups above.
@@ -122,6 +123,8 @@ type Detail struct {
 	Episode    string `json:"episode,omitempty"`
 	FriendDays int    `json:"friendDays,omitempty"`
 	AdminDays  int    `json:"adminDays,omitempty"`
+	// Share is the share link a download came through.
+	Share int64 `json:"share,omitempty"`
 }
 
 // Service writes and reads the log.
@@ -156,6 +159,8 @@ type Filter struct {
 	UserID int64
 	// Group "" means every action.
 	Group Group
+	// Share, when not 0, keeps only what came through that share link.
+	Share int64
 	// Before is the ID to page back from; 0 starts at the newest entry.
 	Before int64
 	Limit  int
@@ -175,6 +180,9 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Entry, error) {
 		for _, a := range actions {
 			args = append(args, a)
 		}
+	}
+	if f.Share > 0 {
+		where, args = append(where, "json_extract(NULLIF(detail, ''), '$.share') = ?"), append(args, f.Share)
 	}
 	if f.Before > 0 {
 		where, args = append(where, "id < ?"), append(args, f.Before)

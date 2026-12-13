@@ -12,6 +12,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -33,6 +34,7 @@ var (
 	ErrPasswordTooShort = apperr.New(apperr.Invalid, "share_password_too_short")
 	ErrInvalidExpiry    = apperr.New(apperr.Invalid, "share_invalid_expiry")
 	ErrLinkNotFound     = apperr.New(apperr.NotFound, "share_not_found")
+	ErrPublicFixed      = apperr.New(apperr.Conflict, "share_public_fixed")
 	errUnknownKind      = errors.New("unknown share target kind")
 )
 
@@ -182,13 +184,78 @@ func (s *Service) insert(ctx context.Context, l *Link, d time.Duration, pwHash s
 	return l, nil
 }
 
+// Change is what Update changes of a link; nil fields stay as they are.
+type Change struct {
+	// Expiry is a key of Expiries, counted from now.
+	Expiry *string
+	// Password replaces the link's password; "" takes it away.
+	Password    *string
+	CanDownload *bool
+}
+
+// Update changes a live link in place, so its address stays. A new
+// password also ends what browsers kept from the old one. A public link
+// only changes whether its visitors may save the files.
+func (s *Service) Update(ctx context.Context, id int64, c Change) error {
+	var public bool
+	err := s.db.QueryRowContext(ctx, `SELECT public FROM share_links
+		WHERE id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`, id, s.now().Unix()).Scan(&public)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrLinkNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if public && (c.Expiry != nil || c.Password != nil) {
+		return ErrPublicFixed
+	}
+	set, args := []string{}, []any{}
+	if c.Expiry != nil {
+		d, ok := Expiries[*c.Expiry]
+		if !ok {
+			return ErrInvalidExpiry
+		}
+		var expires sql.NullInt64
+		if d > 0 {
+			expires = sql.NullInt64{Int64: s.now().Add(d).Unix(), Valid: true}
+		}
+		set, args = append(set, "expires_at = ?"), append(args, expires)
+	}
+	if c.Password != nil {
+		var pwHash sql.NullString
+		switch n := utf8.RuneCountInString(*c.Password); {
+		case n > MaxPassword:
+			return ErrPasswordTooLong
+		case n > 0 && n < MinPassword:
+			return ErrPasswordTooShort
+		case n > 0:
+			h, err := secret.HashPassword(ctx, *c.Password)
+			if err != nil {
+				return err
+			}
+			pwHash = sql.NullString{String: h, Valid: true}
+		}
+		set, args = append(set, "password_hash = ?"), append(args, pwHash)
+	}
+	if c.CanDownload != nil {
+		set, args = append(set, "can_download = ?"), append(args, *c.CanDownload)
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE share_links SET `+strings.Join(set, ", ")+` WHERE id = ?`, append(args, id)...)
+	return err
+}
+
 // MakePublic gives t its public link, one that never expires and needs no
-// password, made by createdBy; t keeps the one it has.
-func (s *Service) MakePublic(ctx context.Context, createdBy int64, t Target) (*Link, error) {
+// password, made by createdBy, that lets its visitors save the files if
+// canDownload; t keeps the one it has.
+func (s *Service) MakePublic(ctx context.Context, createdBy int64, t Target, canDownload bool) (*Link, error) {
 	if l, err := s.Public(ctx, t); l != nil || err != nil {
 		return l, err
 	}
-	return s.insert(ctx, &Link{Target: t, CanDownload: true, CreatedBy: createdBy, Public: true}, 0, sql.NullString{})
+	return s.insert(ctx, &Link{Target: t, CanDownload: canDownload, CreatedBy: createdBy, Public: true}, 0,
+		sql.NullString{})
 }
 
 // Public returns t's public link, nil when t is private.
@@ -408,9 +475,9 @@ func (s *Service) Get(ctx context.Context, id int64) (*Link, error) {
 	l := &Link{ID: id}
 	var created int64
 	err := s.db.QueryRowContext(ctx, `SELECT target_kind, target_id, password_hash IS NOT NULL, can_download, created_by,
-			created_at
+			created_at, public
 		FROM share_links WHERE id = ?`, id).Scan(&l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CanDownload,
-		&l.CreatedBy, &created)
+		&l.CreatedBy, &created, &l.Public)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrLinkNotFound
 	}
