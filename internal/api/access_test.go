@@ -26,6 +26,9 @@ var publicOps = map[string]bool{
 	"getPasswordReset": true, "resetPassword": true,
 	"openShare": true, "unlockShare": true, "shareFile": true, "shareZip": true, "shareCover": true,
 	"shareMangaVolume": true, "shareMangaPage": true, "shareMangaDownload": true, "shareMangaZip": true,
+	"shareAnimePlayback": true, "shareAnimeVideo": true, "shareAnimeHLSMaster": true, "shareAnimeHLSPlaylist": true, "shareAnimeHLSSegment": true,
+	"shareAnimeSubtitle": true, "shareAnimeFont": true, "shareAnimeThumbnail": true, "shareAnimeStoryboard": true,
+	"shareAnimeBackdrop": true, "shareAnimeDownload": true, "shareAnimeZip": true,
 }
 
 // TestAccessRules sends every operation the requests it must refuse, before

@@ -37,7 +37,7 @@ export function SeriesPage({ mangaId, canEdit }: SeriesPageProps) {
           canEdit && (
             <>
               <button type="button" onClick={() => setSharing(true)} className={quietAction}>
-                {m.manga_share()}
+                {m.common_share()}
               </button>
               <Link to="/admin/manga" search={{ manage: s.id }} className={quietAction}>
                 {m.works_manage()}

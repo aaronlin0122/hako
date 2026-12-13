@@ -5,9 +5,9 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { KeysTip } from './KeysTip';
 import { CopyMoment } from './CopyMoment';
 import { Summary } from '@/components/ui/summary';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { $api, api, errorMessage, type Episode } from '@/api/client';
+import { Link, useNavigate, type ToOptions } from '@tanstack/react-router';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { $api, api, errorMessage, type Episode, type Playback, type WorkDetail } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { cn } from 'cn';
 import { formatEpisode } from '@/lib/format';
@@ -25,13 +25,70 @@ type PlayerPageProps = {
 
 const SAVE_EVERY_MS = 10_000;
 
+/** An episode a member watches, keeping their place. */
+export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
+  const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
+  const queryClient = useQueryClient();
+  const playback = $api.useQuery('get', '/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } });
+  const source = useMemo<PlayerSource>(
+    () => ({
+      episode: (id) => `/api/anime/episodes/${id}`,
+      fonts: '/api/anime/fonts',
+      poster: work.hasPoster ? `/api/anime/works/${work.id}/poster?v=${work.imageVersion}&size=small` : undefined,
+      watch: (id) => ({ to: '/watch/$workId/$episodeId', params: { workId, episodeId: id } }),
+      back: { to: '/works/$workId', params: { workId } },
+      moment: (id, t) => `${location.origin}/watch/${workId}/${id}?t=${t}`,
+      prefetch: (id) =>
+        void queryClient.prefetchQuery(
+          $api.queryOptions('get', '/anime/episodes/{id}/playback', { params: { path: { id } } }),
+        ),
+      save: (id, position, duration, keepalive) =>
+        void api.PUT('/anime/episodes/{id}/progress', {
+          params: { path: { id } },
+          body: { position, duration },
+          keepalive,
+        }),
+      leave: () => void invalidatePaths(queryClient, '/anime'),
+    }),
+    [work, workId, queryClient],
+  );
+  return <PlayerView work={work} episodeId={episodeId} startAt={startAt} playback={playback} source={source} />;
+}
+
+/** Where an episode's files come from, and where the player leads. */
+export type PlayerSource = {
+  /** Where an episode's files are. */
+  episode: (id: number) => string;
+  /** Where the fonts attached to the videos are. */
+  fonts: string;
+  /** The work's poster, small, for the phone's lock screen. */
+  poster?: string;
+  watch: (id: number) => ToOptions;
+  /** The work. */
+  back: ToOptions;
+  /** A link to second t of an episode, for a friend to land on the same scene. */
+  moment: (id: number, t: number) => string;
+  /** Asks for an episode's playback ahead of time. */
+  prefetch: (id: number) => void;
+  /** Records how far the viewer got, when the player may. */
+  save?: (id: number, position: number, duration: number, keepalive: boolean) => void;
+  /** Called on leaving the player. */
+  leave?: () => void;
+};
+
+type PlayerViewProps = {
+  work: WorkDetail;
+  episodeId: number;
+  startAt?: number;
+  playback: { data?: Playback; error: unknown };
+  source: PlayerSource;
+};
+
 /**
  * The episode playing, what it is, and the episodes to go to: beside the
  * video on a wide screen, under it on a narrow one.
  */
-export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
-  const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
-  const queryClient = useQueryClient();
+export function PlayerView({ work, episodeId, startAt, playback, source }: PlayerViewProps) {
   const navigate = useNavigate();
   const episode = work.episodes.find((e) => e.id === episodeId);
   useTitle(episode && formatEpisode(episode.number), work.title);
@@ -39,7 +96,7 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
   const at = playable.findIndex((e) => e.id === episodeId);
   const next = playable[at + 1];
   const previous = at > 0 ? playable[at - 1] : undefined;
-  const goTo = (id: number) => void navigate({ to: '/watch/$workId/$episodeId', params: { workId, episodeId: id } });
+  const goTo = useCallback((id: number) => void navigate(source.watch(id)), [navigate, source]);
 
   // The phone's lock screen and a headset's buttons show and skip episodes.
   const previousId = previous?.id;
@@ -50,14 +107,9 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
     session.metadata = new MediaMetadata({
       title: [formatEpisode(episode.number), episode.title].filter(Boolean).join(m.common_title_separator()),
       artist: work.title,
-      artwork: work.hasPoster
-        ? [{ src: `/api/anime/works/${work.id}/poster?v=${work.imageVersion}&size=small`, sizes: '400x600' }]
-        : [],
+      artwork: source.poster ? [{ src: source.poster, sizes: '400x600' }] : [],
     });
-    const to = (id: number | undefined) =>
-      id === undefined
-        ? null
-        : () => void navigate({ to: '/watch/$workId/$episodeId', params: { workId: work.id, episodeId: id } });
+    const to = (id: number | undefined) => (id === undefined ? null : () => goTo(id));
     session.setActionHandler('previoustrack', to(previousId));
     session.setActionHandler('nexttrack', to(followingId));
     return () => {
@@ -65,9 +117,8 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
       session.setActionHandler('previoustrack', null);
       session.setActionHandler('nexttrack', null);
     };
-  }, [episode, work, previousId, followingId, navigate]);
+  }, [episode, work, previousId, followingId, goTo, source]);
 
-  const playback = $api.useQuery('get', '/anime/episodes/{id}/playback', { params: { path: { id: episodeId } } });
   const playing = useRef(false);
 
   // The last position seen, with its episode: when switching episodes the
@@ -84,23 +135,19 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
         seen.current = { id: episodeId, position: v.currentTime, duration: v.duration };
         if (nextId !== undefined && prefetched.current !== nextId && v.currentTime > v.duration * 0.8) {
           prefetched.current = nextId;
-          void queryClient.prefetchQuery(
-            $api.queryOptions('get', '/anime/episodes/{id}/playback', { params: { path: { id: nextId } } }),
-          );
+          source.prefetch(nextId);
         }
       }
     },
-    [episodeId, nextId, queryClient],
+    [episodeId, nextId, source],
   );
-  const save = useCallback((keepalive = false) => {
-    const p = seen.current;
-    if (!p) return;
-    void api.PUT('/anime/episodes/{id}/progress', {
-      params: { path: { id: p.id } },
-      body: { position: p.position, duration: p.duration },
-      keepalive,
-    });
-  }, []);
+  const save = useCallback(
+    (keepalive = false) => {
+      const p = seen.current;
+      if (p) source.save?.(p.id, p.position, p.duration, keepalive);
+    },
+    [source],
+  );
 
   // Save while playing, when leaving the page, and when leaving the route.
   useEffect(() => {
@@ -113,9 +160,9 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
       window.clearInterval(timer);
       window.removeEventListener('pagehide', onHide);
       save(true);
-      void invalidatePaths(queryClient, '/anime');
+      source.leave?.();
     };
-  }, [save, queryClient]);
+  }, [save, source]);
 
   // On a wide screen the list scrolls beside the video: keep the episode
   // playing in view.
@@ -133,11 +180,9 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
 
   const resumeAt =
     startAt ?? (episode && !episode.finished && episode.position > 0 ? Math.max(0, episode.position - 3) : 0);
-  // A link to the second on screen, for a friend to land on the same scene.
   const momentLink = () => {
     const p = seen.current;
-    const t = p?.id === episodeId ? Math.floor(p.position) : 0;
-    return `${location.origin}/watch/${workId}/${episodeId}?t=${t}`;
+    return source.moment(episodeId, p?.id === episodeId ? Math.floor(p.position) : 0);
   };
 
   let stage: ReactNode;
@@ -148,8 +193,9 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
     stage = (
       <PlayerStage
         key={episodeId}
-        workId={workId}
-        episodeId={episodeId}
+        workId={work.id}
+        base={source.episode(episodeId)}
+        fontBase={source.fonts}
         playback={playback.data}
         startAt={resumeAt}
         onNext={next && (() => goTo(next.id))}
@@ -167,7 +213,7 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
           title: m.player_finished({ title: work.title }),
           note: playable.length < work.total ? m.player_finished_more() : undefined,
           action: (className) => (
-            <Link to="/works/$workId" params={{ workId }} className={cn(buttonVariants(), className)}>
+            <Link {...source.back} className={cn(buttonVariants(), className)}>
               {m.player_back_to_work()}
             </Link>
           ),
@@ -186,8 +232,7 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 md:px-0">
           <div className="flex min-w-0 flex-col gap-1">
             <Link
-              to="/works/$workId"
-              params={{ workId }}
+              {...source.back}
               className="self-start text-[13px] font-medium text-subtle-foreground hover:text-foreground"
             >
               {work.title}
@@ -232,7 +277,13 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
           className="relative -mx-1 flex flex-col gap-1 px-1 lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto"
         >
           {playable.map((e) => (
-            <EpisodeRow key={e.id} episode={e} workId={workId} current={e.id === episodeId} />
+            <EpisodeRow
+              key={e.id}
+              episode={e}
+              to={source.watch(e.id)}
+              thumbnail={`${source.episode(e.id)}/thumbnail`}
+              current={e.id === episodeId}
+            />
           ))}
         </div>
       </section>
@@ -249,15 +300,14 @@ function StageNote({ children }: { children: ReactNode }) {
   );
 }
 
-type EpisodeRowProps = { episode: Episode; workId: number; current: boolean };
+type EpisodeRowProps = { episode: Episode; to: ToOptions; thumbnail: string; current: boolean };
 
 /** One episode in the list: its still, its number and title, how far along. */
-function EpisodeRow({ episode: e, workId, current }: EpisodeRowProps) {
+function EpisodeRow({ episode: e, to, thumbnail, current }: EpisodeRowProps) {
   const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
   return (
     <Link
-      to="/watch/$workId/$episodeId"
-      params={{ workId, episodeId: e.id }}
+      {...to}
       aria-current={current ? 'page' : undefined}
       className={cn(
         'flex items-center gap-3 rounded-lg p-1.5 transition-colors',
@@ -271,7 +321,7 @@ function EpisodeRow({ episode: e, workId, current }: EpisodeRowProps) {
         )}
       >
         {e.thumbnail ? (
-          <img src={`/api/anime/episodes/${e.id}/thumbnail`} alt="" loading="lazy" className="size-full object-cover" />
+          <img src={thumbnail} alt="" loading="lazy" className="size-full object-cover" />
         ) : (
           <span className="grid size-full place-items-center text-lg font-bold text-subtle-foreground tabular-nums">
             {number}

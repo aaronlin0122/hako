@@ -3,7 +3,8 @@ import { assCues, type PlainCue } from './assCues';
 
 type NativeSubtitlesProps = {
   video: RefObject<HTMLVideoElement | null>;
-  episodeId: number;
+  /** Where the episode's files are. */
+  base: string;
   /** Subtitle track id, or null for none. */
   track: string | null;
   /** Its name in the browser's own subtitle menu. */
@@ -28,7 +29,7 @@ function presentedByBrowser(v: WebKitVideo): boolean {
  * the page's subtitle layer cannot be: picture-in-picture and the iPhone's
  * full screen carry the video alone. Plain text, without the styles.
  */
-export function NativeSubtitles({ video, episodeId, track, label, delay }: NativeSubtitlesProps) {
+export function NativeSubtitles({ video, base, track, label, delay }: NativeSubtitlesProps) {
   const [cues, setCues] = useState<PlainCue[]>([]);
   const textTrack = useRef<TextTrack>(null);
 
@@ -36,14 +37,14 @@ export function NativeSubtitles({ video, episodeId, track, label, delay }: Nativ
     setCues([]);
     if (!track) return;
     const ctl = new AbortController();
-    fetch(`/api/anime/episodes/${episodeId}/subtitles/${encodeURIComponent(track)}`, { signal: ctl.signal })
+    fetch(`${base}/subtitles/${encodeURIComponent(track)}`, { signal: ctl.signal })
       .then((r) => (r.ok ? r.text() : ''))
       .then((text) => setCues(assCues(text)))
       .catch(() => {
         // Gone or cancelled: the page's own layer still shows them.
       });
     return () => ctl.abort();
-  }, [episodeId, track]);
+  }, [base, track]);
 
   useEffect(() => {
     const v = video.current as WebKitVideo | null;

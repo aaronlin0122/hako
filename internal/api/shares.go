@@ -29,8 +29,8 @@ type ShareLink struct {
 // AdminShareLink is a live link with what it opens and who made it.
 type AdminShareLink struct {
 	ShareLink
-	Kind      string `json:"kind" enum:"resource,manga" doc:"What it opens: a resource or a manga series"`
-	TargetID  int64  `json:"targetId" doc:"The resource's or the series' id"`
+	Kind      string `json:"kind" enum:"resource,manga,anime" doc:"What it opens: a resource, a manga series or an anime work"`
+	TargetID  int64  `json:"targetId" doc:"The resource's, the series' or the work's id"`
 	Title     string `json:"title"`
 	CreatedBy string `json:"createdBy" doc:"Display name of who made it; empty if the account is gone"`
 	Paused    bool   `json:"paused" doc:"Its maker's account is disabled: the link opens nothing until the account is enabled again"`
@@ -79,6 +79,15 @@ type createShareInput struct {
 	}
 }
 
+type createWorkShareInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Expires     string `json:"expires" enum:"1d,7d,30d,never"`
+		Password    string `json:"password,omitempty" minLength:"4" maxLength:"64" doc:"Left out for no password"`
+		CanDownload bool   `json:"canDownload,omitempty" doc:"Let the visitor save the files too, not only read or watch online"`
+	}
+}
+
 type createShareOutput struct {
 	Body struct {
 		Token string    `json:"token" doc:"Goes into the link /s/<token>; shown only once"`
@@ -113,6 +122,7 @@ type openShareOutput struct {
 		ExpiresAt *time.Time      `json:"expiresAt,omitempty"`
 		Resource  *SharedResource `json:"resource,omitempty" doc:"What a link to a resource opens; absent while locked"`
 		Manga     *MangaDetail    `json:"manga,omitempty" doc:"What a link to a manga series opens, without anyone's progress; absent while locked"`
+		Anime     *WorkDetail     `json:"anime,omitempty" doc:"What a link to an anime work opens, without anyone's progress; absent while locked"`
 	}
 }
 
@@ -169,8 +179,11 @@ func (s *server) openShare(ctx context.Context, in *shareTokenInput) (*share.Lin
 
 // shareTitle names what t opens, for the access log; empty when it is gone.
 func (s *server) shareTitle(ctx context.Context, t share.Target) string {
-	if t.Kind == share.KindManga {
+	switch t.Kind {
+	case share.KindManga:
 		return s.mangaTitle(ctx, t.ID)
+	case share.KindAnime:
+		return s.animeTitle(ctx, t.ID)
 	}
 	return s.resourceTitle(ctx, t.ID)
 }
@@ -185,6 +198,57 @@ func (s *server) sharedResource(ctx context.Context, id int64) (*resources.Resou
 		return nil, resources.ErrForbidden
 	}
 	return r, nil
+}
+
+// registerWorkShares lets the admin list and make share links to a manga
+// series or an anime work, named what in the summaries; title names one for
+// the access log, empty when it is gone, and missing is the error then.
+func (s *server) registerWorkShares(kind share.Kind, path, name, what string,
+	title func(context.Context, int64) string, missing error) {
+	admin := huma.Middlewares{s.requireAdmin}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "list" + name + "Shares",
+		Method:      http.MethodGet,
+		Path:        path,
+		Summary:     "Live share links to a " + what,
+		Tags:        []string{"admin"},
+		Middlewares: admin,
+	}, func(ctx context.Context, in *idInput) (*sharesOutput, error) {
+		links, err := s.deps.Shares.List(ctx, &share.Target{Kind: kind, ID: in.ID})
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &sharesOutput{Body: make([]ShareLink, 0, len(links))}
+		for i := range links {
+			out.Body = append(out.Body, toShareLink(&links[i], true))
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "create" + name + "Share",
+		Method:        http.MethodPost,
+		Path:          path,
+		Summary:       "Make a share link that opens this " + what + " without an account",
+		Tags:          []string{"admin"},
+		Middlewares:   admin,
+		DefaultStatus: http.StatusCreated,
+	}, func(ctx context.Context, in *createWorkShareInput) (*createShareOutput, error) {
+		t := title(ctx, in.ID)
+		if t == "" {
+			return nil, toHTTP(missing)
+		}
+		token, l, err := s.deps.Shares.Create(ctx, currentUser(ctx).ID, share.Target{Kind: kind, ID: in.ID},
+			in.Body.Expires, in.Body.Password, in.Body.CanDownload)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		s.record(ctx, activity.ShareCreated, t)
+		out := &createShareOutput{}
+		out.Body.Token, out.Body.Link = token, toShareLink(l, true)
+		return out, nil
+	})
 }
 
 func (s *server) registerShares() {
@@ -309,6 +373,15 @@ func (s *server) registerShares() {
 			return nil, toHTTP(err)
 		}
 		out.Body.ExpiresAt = l.ExpiresAt
+		if l.Target.Kind == share.KindAnime {
+			w, err := s.sharedWork(ctx, l)
+			if err != nil {
+				return nil, toHTTP(err)
+			}
+			detail := toWorkDetail(w, l.CanDownload)
+			out.Body.R18, out.Body.Anime = w.R18, &detail
+			return out, nil
+		}
 		if l.Target.Kind == share.KindManga {
 			d, err := s.sharedSeries(ctx, l)
 			if err != nil {
@@ -383,10 +456,17 @@ func (s *server) registerShares() {
 		OperationID: "shareCover",
 		Method:      http.MethodGet,
 		Path:        "/s/{token}/cover",
-		Summary:     "The cover of the resource or series through a share link",
+		Summary:     "The cover of the resource or series, or the work's poster, through a share link",
 		Tags:        public,
 		Responses:   binaryResponse("image/jpeg"),
 	}, func(ctx context.Context, in *shareTokenInput) (*huma.StreamResponse, error) {
+		if l, err := s.openLink(ctx, in, share.KindAnime); err == nil {
+			path, err := s.deps.Anime.PosterFile(ctx, l.Target.ID)
+			if err != nil {
+				return nil, toHTTP(err)
+			}
+			return serveFile(path, "image/jpeg", "private, no-cache"), nil
+		}
 		if l, err := s.openLink(ctx, in, share.KindManga); err == nil {
 			path, err := s.deps.Manga.CoverFile(ctx, l.Target.ID)
 			if err != nil {

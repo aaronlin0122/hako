@@ -55,7 +55,10 @@ import { within } from './span';
 
 type PlayerStageProps = {
   workId: number;
-  episodeId: number;
+  /** Where the episode's files are: its video, stream, subtitles and previews. */
+  base: string;
+  /** Where the fonts attached to its video are. */
+  fontBase: string;
   playback: Playback;
   /** Where to start, in seconds. */
   startAt: number;
@@ -93,7 +96,8 @@ const overlayButton =
 /** The video with its subtitles and controls. Mount one per episode. */
 export function PlayerStage({
   workId,
-  episodeId,
+  base,
+  fontBase,
   playback,
   startAt,
   onNext,
@@ -144,7 +148,6 @@ export function PlayerStage({
     return () => window.clearTimeout(timer);
   }, [countdown]);
 
-  const base = `/api/anime/episodes/${episodeId}`;
   const source = useMemo(
     () => ({
       src: `${base}/hls/master.m3u8?audio=${audio}`,
@@ -210,14 +213,15 @@ export function PlayerStage({
           )}
           <SubtitleLayer
             video={videoRef}
-            episodeId={episodeId}
+            base={base}
+            fontBase={fontBase}
             track={subtitle === SUBTITLES_OFF ? null : subtitle}
             fonts={playback.fonts}
             delay={subtitleDelay}
           />
           <NativeSubtitles
             video={videoRef}
-            episodeId={episodeId}
+            base={base}
             track={subtitle === SUBTITLES_OFF ? null : subtitle}
             label={subtitleTrack ? subtitleLabel(subtitleTrack) : ''}
             delay={subtitleDelay}

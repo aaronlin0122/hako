@@ -4,7 +4,10 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 type SubtitleLayerProps = {
   video: RefObject<HTMLVideoElement | null>;
-  episodeId: number;
+  /** Where the episode's files are. */
+  base: string;
+  /** Where the fonts attached to its video are. */
+  fontBase: string;
   /** Subtitle track id, or null for none. */
   track: string | null;
   /** File names of the fonts attached to the video. */
@@ -19,7 +22,7 @@ type SubtitleLayerProps = {
  * to the video: libass falls back to it for a font that is missing, and for
  * characters a font lacks, such as Chinese in a Latin-only font.
  */
-export function SubtitleLayer({ video, episodeId, track, fonts, delay }: SubtitleLayerProps) {
+export function SubtitleLayer({ video, base, fontBase, track, fonts, delay }: SubtitleLayerProps) {
   const renderer = useRef<JASSUB>(null);
   // Read when a renderer starts, so a track change keeps the delay.
   const delayNow = useRef(delay);
@@ -28,12 +31,11 @@ export function SubtitleLayer({ video, episodeId, track, fonts, delay }: Subtitl
   useEffect(() => {
     const el = video.current;
     if (!el || !track) return;
-    const base = `/api/anime/episodes/${episodeId}`;
     const r = new JASSUB({
       video: el,
       timeOffset: -delayNow.current,
       subUrl: `${base}/subtitles/${encodeURIComponent(track)}`,
-      fonts: [new URL(fallbackFont, location.href).href, ...fonts.map((f) => `/api/anime/fonts/${f}`)],
+      fonts: [new URL(fallbackFont, location.href).href, ...fonts.map((f) => `${fontBase}/${f}`)],
       // libass matches the font's legacy family name (name ID 1), which for
       // this weight carries the weight in it.
       defaultFont: 'Noto Sans TC Medium',
@@ -44,7 +46,7 @@ export function SubtitleLayer({ video, episodeId, track, fonts, delay }: Subtitl
       renderer.current = null;
       void r.destroy();
     };
-  }, [video, episodeId, track, fonts]);
+  }, [video, base, fontBase, track, fonts]);
 
   // libass draws the line due at video time + offset. A paused video
   // draws no new frames, so the change is drawn once by hand.

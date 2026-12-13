@@ -45,6 +45,8 @@ const (
 	KindResource Kind = "resource"
 	// KindManga opens one manga series.
 	KindManga Kind = "manga"
+	// KindAnime opens one anime work.
+	KindAnime Kind = "anime"
 )
 
 // Target is the thing a link opens.
@@ -117,7 +119,7 @@ func NewService(db *sql.DB) *Service {
 // optional password (none, or MinPassword to MaxPassword characters), that lets its visitor save the files if canDownload.
 // The token goes into the URL and is not kept.
 func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry, password string, canDownload bool) (string, *Link, error) {
-	if t.Kind != KindResource && t.Kind != KindManga {
+	if t.Kind != KindResource && t.Kind != KindManga && t.Kind != KindAnime {
 		return "", nil, errUnknownKind
 	}
 	d, ok := Expiries[expiry]

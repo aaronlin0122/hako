@@ -13,6 +13,7 @@ export type ShelfWork = components['schemas']['ShelfWork'];
 export type ContinueItem = components['schemas']['ContinueItem'];
 export type HistoryItem = components['schemas']['HistoryItem'];
 export type Episode = components['schemas']['Episode'];
+export type WorkDetail = components['schemas']['WorkDetail'];
 export type BangumiSubject = components['schemas']['BangumiSubject'];
 export type PreviewFile = components['schemas']['PreviewFile'];
 export type Playback = components['schemas']['Playback'];

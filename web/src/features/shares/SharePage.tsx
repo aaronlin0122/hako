@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { SharedResource } from '@/features/resources/SharedResource';
 import { SharedSeries } from '@/features/manga/SharedSeries';
+import { SharedWork } from '@/features/anime/SharedWork';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { m } from '@/paraglide/messages';
 import { useAdult } from './adult';
@@ -18,10 +19,11 @@ export function SharePage({ token }: { token: string }) {
 
   if (share.isPending) return <Shell>{null}</Shell>;
   if (share.isError) return <Unusable />;
-  const { resource, manga } = share.data;
-  if (share.data.locked || (!resource && !manga)) return <Unlock token={token} />;
+  const { resource, manga, anime } = share.data;
+  if (share.data.locked || (!resource && !manga && !anime)) return <Unlock token={token} />;
   if (share.data.r18 && !adult) return <AgeCheck onConfirm={confirmAdult} />;
   if (manga) return <SharedSeries token={token} series={manga} expiresAt={share.data.expiresAt} />;
+  if (anime) return <SharedWork token={token} work={anime} expiresAt={share.data.expiresAt} />;
   return (
     <Shell>
       <SharedResource token={token} resource={resource!} expiresAt={share.data.expiresAt} />

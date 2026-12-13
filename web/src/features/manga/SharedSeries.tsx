@@ -37,7 +37,7 @@ export function SharedSeries({ token, series, expiresAt }: SharedSeriesProps) {
         note={
           <p className="text-[13px] text-subtle-foreground">
             {[
-              !series.canDownload && m.manga_shared_read_only(),
+              !series.canDownload && m.share_read_only_note(),
               expiresAt && m.share_expires({ date: formatDate(expiresAt) }),
             ]
               .filter(Boolean)

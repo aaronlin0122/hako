@@ -7,20 +7,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/share"
 )
-
-type createMangaShareInput struct {
-	ID   int64 `path:"id"`
-	Body struct {
-		Expires     string `json:"expires" enum:"1d,7d,30d,never"`
-		Password    string `json:"password,omitempty" minLength:"4" maxLength:"64" doc:"Left out for no password"`
-		CanDownload bool   `json:"canDownload,omitempty" doc:"Let the visitor save the files too, not only read online"`
-	}
-}
 
 type shareVolumeInput struct {
 	Token    string `path:"token" maxLength:"64"`
@@ -71,50 +61,8 @@ func (s *server) sharedVolume(ctx context.Context, token, cookie string, volumeI
 }
 
 func (s *server) registerMangaShares() {
-	admin := huma.Middlewares{s.requireAdmin}
-
-	huma.Register(s.api, huma.Operation{
-		OperationID: "listMangaShares",
-		Method:      http.MethodGet,
-		Path:        "/admin/manga/{id}/shares",
-		Summary:     "Live share links to a series",
-		Tags:        []string{"admin"},
-		Middlewares: admin,
-	}, func(ctx context.Context, in *idInput) (*sharesOutput, error) {
-		links, err := s.deps.Shares.List(ctx, &share.Target{Kind: share.KindManga, ID: in.ID})
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		out := &sharesOutput{Body: make([]ShareLink, 0, len(links))}
-		for i := range links {
-			out.Body = append(out.Body, toShareLink(&links[i], true))
-		}
-		return out, nil
-	})
-
-	huma.Register(s.api, huma.Operation{
-		OperationID:   "createMangaShare",
-		Method:        http.MethodPost,
-		Path:          "/admin/manga/{id}/shares",
-		Summary:       "Make a share link that opens this series without an account",
-		Tags:          []string{"admin"},
-		Middlewares:   admin,
-		DefaultStatus: http.StatusCreated,
-	}, func(ctx context.Context, in *createMangaShareInput) (*createShareOutput, error) {
-		title := s.mangaTitle(ctx, in.ID)
-		if title == "" {
-			return nil, toHTTP(manga.ErrSeriesNotFound)
-		}
-		token, l, err := s.deps.Shares.Create(ctx, currentUser(ctx).ID, share.Target{Kind: share.KindManga, ID: in.ID},
-			in.Body.Expires, in.Body.Password, in.Body.CanDownload)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		s.record(ctx, activity.ShareCreated, title)
-		out := &createShareOutput{}
-		out.Body.Token, out.Body.Link = token, toShareLink(l, true)
-		return out, nil
-	})
+	s.registerWorkShares(share.KindManga, "/admin/manga/{id}/shares", "Manga", "series", s.mangaTitle,
+		manga.ErrSeriesNotFound)
 
 	// What follows needs no account: the link is the permission.
 	public := []string{"public"}

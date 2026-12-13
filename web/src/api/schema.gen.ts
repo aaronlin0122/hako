@@ -210,6 +210,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/anime/works/{id}/shares': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Live share links to a work */
+    get: operations['listAnimeShares'];
+    put?: never;
+    /** Make a share link that opens this work without an account */
+    post: operations['createAnimeShare'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/anime/works/{id}/title': {
     parameters: {
       query?: never;
@@ -2163,6 +2181,210 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/s/{token}/anime/backdrop': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The work's backdrop image through a share link */
+    get: operations['shareAnimeBackdrop'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/episodes/{id}/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Save an episode's video file through a share link that allows it */
+    get: operations['shareAnimeDownload'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/episodes/{id}/hls/master.m3u8': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** HLS master playlist through a share link */
+    get: operations['shareAnimeHLSMaster'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/episodes/{id}/hls/{variant}/index.m3u8': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One rendition's segments through a share link */
+    get: operations['shareAnimeHLSPlaylist'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/episodes/{id}/hls/{variant}/{segment}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One MPEG-TS segment through a share link */
+    get: operations['shareAnimeHLSSegment'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/episodes/{id}/playback': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How to play an episode through a share link */
+    get: operations['shareAnimePlayback'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/episodes/{id}/storyboard/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Scrubbing previews through a share link */
+    get: operations['shareAnimeStoryboard'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/episodes/{id}/subtitles/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A subtitle as UTF-8 ASS through a share link */
+    get: operations['shareAnimeSubtitle'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/episodes/{id}/thumbnail': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A still from the episode through a share link */
+    get: operations['shareAnimeThumbnail'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/episodes/{id}/video': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The episode's video file to play through a share link, with Range support */
+    get: operations['shareAnimeVideo'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/fonts/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A font attached to a video, through a share link to an anime work */
+    get: operations['shareAnimeFont'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/s/{token}/anime/zip': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every episode of the work with its subtitle files in one ZIP, through a share link that allows it */
+    get: operations['shareAnimeZip'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/s/{token}/cover': {
     parameters: {
       query?: never;
@@ -2170,7 +2392,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** The cover of the resource or series through a share link */
+    /** The cover of the resource or series, or the work's poster, through a share link */
     get: operations['shareCover'];
     put?: never;
     post?: never;
@@ -2493,10 +2715,10 @@ export interface components {
       /** Format: int64 */
       id: number;
       /**
-       * @description What it opens: a resource or a manga series
+       * @description What it opens: a resource, a manga series or an anime work
        * @enum {string}
        */
-      kind: 'resource' | 'manga';
+      kind: 'resource' | 'manga' | 'anime';
       /** Format: date-time */
       lastDownloadAt?: string;
       /** @description Its maker's account is disabled: the link opens nothing until the account is enabled again */
@@ -2505,7 +2727,7 @@ export interface components {
       revocable: boolean;
       /**
        * Format: int64
-       * @description The resource's or the series' id
+       * @description The resource's, the series' or the work's id
        */
       targetId: number;
       title: string;
@@ -2793,14 +3015,6 @@ export interface components {
       /** @description Goes into the invite link; shown only once */
       token: string;
     };
-    CreateMangaShareInputBody: {
-      /** @description Let the visitor save the files too, not only read online */
-      canDownload?: boolean;
-      /** @enum {string} */
-      expires: '1d' | '7d' | '30d' | 'never';
-      /** @description Left out for no password */
-      password?: string;
-    };
     CreateShareInputBody: {
       /** @enum {string} */
       expires: '1d' | '7d' | '30d' | 'never';
@@ -2811,6 +3025,14 @@ export interface components {
       link: components['schemas']['ShareLink'];
       /** @description Goes into the link /s/<token>; shown only once */
       token: string;
+    };
+    CreateWorkShareInputBody: {
+      /** @description Let the visitor save the files too, not only read or watch online */
+      canDownload?: boolean;
+      /** @enum {string} */
+      expires: '1d' | '7d' | '30d' | 'never';
+      /** @description Left out for no password */
+      password?: string;
     };
     Crumb: {
       name: string;
@@ -3513,6 +3735,8 @@ export interface components {
       resolveError: string;
     };
     OpenShareOutputBody: {
+      /** @description What a link to an anime work opens, without anyone's progress; absent while locked */
+      anime?: components['schemas']['WorkDetail'];
       /** Format: date-time */
       expiresAt?: string;
       /** @description A password is needed first */
@@ -4968,6 +5192,72 @@ export interface operations {
       };
     };
   };
+  listAnimeShares: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShareLink'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createAnimeShare: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateWorkShareInputBody'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreateShareOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   renameWork: {
     parameters: {
       query?: never;
@@ -6084,7 +6374,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['CreateMangaShareInputBody'];
+        'application/json': components['schemas']['CreateWorkShareInputBody'];
       };
     };
     responses: {
@@ -9149,6 +9439,425 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OpenShareOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeBackdrop: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeDownload: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeHLSMaster: {
+    parameters: {
+      query?: {
+        /** @description Audio stream index; -1 for the default */
+        audio?: number;
+      };
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/vnd.apple.mpegurl': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeHLSPlaylist: {
+    parameters: {
+      query?: {
+        audio?: number;
+      };
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        id: number;
+        variant: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/vnd.apple.mpegurl': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeHLSSegment: {
+    parameters: {
+      query?: {
+        audio?: number;
+      };
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        id: number;
+        variant: string;
+        /** @description <n>.ts */
+        segment: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'video/mp2t': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimePlayback: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Playback'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeStoryboard: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        id: number;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeSubtitle: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        id: number;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/x-ssa': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeThumbnail: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeVideo: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'video/mp4': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeFont: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'font/ttf': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  shareAnimeZip: {
+    parameters: {
+      query?: never;
+      header?: {
+        Cookie?: string;
+      };
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/zip': unknown;
         };
       };
       /** @description Error */

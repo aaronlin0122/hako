@@ -23,8 +23,8 @@ const expiryOptions: readonly { value: Expiry; label: string }[] = [
   { value: 'never', label: m.share_expiry_never() },
 ];
 
-/** What a link opens: a resource, or a manga series (only the admin shares those). */
-type Target = { kind: 'resource' | 'manga'; id: number };
+/** What a link opens: a resource, or a manga series or anime work (only the admin shares those). */
+type Target = { kind: 'resource' | 'manga' | 'anime'; id: number };
 
 type ShareDialogProps = { target: Target; title: string; open: boolean; onClose: () => void };
 
@@ -34,7 +34,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
   const [password, setPassword] = useState('');
   // As the server counts: code points (Go runes), not UTF-16 units.
   const tooShort = password !== '' && Array.from(password).length < 4;
-  // A resource is shared to download; a series to read, and to save only if asked.
+  // A resource is shared to download; a series or a work to read or watch, and to save only if asked.
   const [canDownload, setCanDownload] = useState(false);
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
@@ -45,13 +45,19 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
   const mangaLinks = $api.useQuery('get', '/admin/manga/{id}/shares', params, {
     enabled: open && target.kind === 'manga',
   });
-  const links = target.kind === 'manga' ? mangaLinks : resourceLinks;
+  const animeLinks = $api.useQuery('get', '/admin/anime/works/{id}/shares', params, {
+    enabled: open && target.kind === 'anime',
+  });
+  const links = { resource: resourceLinks, manga: mangaLinks, anime: animeLinks }[target.kind];
 
-  const onSuccess = () => invalidatePaths(queryClient, '/resources', '/admin/manga', '/admin/shares');
+  const onSuccess = () => invalidatePaths(queryClient, '/resources', '/admin/manga', '/admin/anime', '/admin/shares');
   const shareResource = $api.useMutation('post', '/resources/{id}/shares', { onSuccess });
   const shareManga = $api.useMutation('post', '/admin/manga/{id}/shares', { onSuccess });
-  const create = target.kind === 'manga' ? shareManga : shareResource;
-  const readOnly = target.kind === 'manga' && !(create.data?.link.canDownload ?? canDownload);
+  const shareAnime = $api.useMutation('post', '/admin/anime/works/{id}/shares', { onSuccess });
+  const create = { resource: shareResource, manga: shareManga, anime: shareAnime }[target.kind];
+  // Only a resource is always shared to download.
+  const optional = target.kind !== 'resource';
+  const readOnly = optional && !(create.data?.link.canDownload ?? canDownload);
 
   const close = () => {
     onClose();
@@ -100,6 +106,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
               e.preventDefault();
               const body = { expires, password: password || undefined };
               if (target.kind === 'manga') shareManga.mutate({ ...params, body: { ...body, canDownload } });
+              else if (target.kind === 'anime') shareAnime.mutate({ ...params, body: { ...body, canDownload } });
               else shareResource.mutate({ ...params, body });
             }}
           >
@@ -116,7 +123,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
               onValueChange={setPassword}
               hint={m.share_password_hint()}
             />
-            {target.kind === 'manga' && (
+            {optional && (
               <div className="flex flex-col gap-1">
                 <Label className="cursor-pointer gap-2.5 font-normal">
                   <Checkbox checked={canDownload} onCheckedChange={setCanDownload} />
@@ -145,7 +152,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
             <h3 className="font-medium">{m.share_active()}</h3>
             <ul className="flex flex-col">
               {links.data.map((l) => (
-                <LiveLink key={l.id} link={l} readOnly={target.kind === 'manga' && !l.canDownload} />
+                <LiveLink key={l.id} link={l} readOnly={optional && !l.canDownload} />
               ))}
             </ul>
           </section>
@@ -158,7 +165,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
 function LiveLink({ link, readOnly }: { link: ShareLink; readOnly: boolean }) {
   const queryClient = useQueryClient();
   const revoke = $api.useMutation('delete', '/shares/{id}', {
-    onSettled: () => invalidatePaths(queryClient, '/resources', '/admin/manga', '/admin/shares'),
+    onSettled: () => invalidatePaths(queryClient, '/resources', '/admin/manga', '/admin/anime', '/admin/shares'),
   });
   return (
     <li className="flex items-center gap-3 border-b border-border-soft py-2 text-muted-foreground last:border-b-0">

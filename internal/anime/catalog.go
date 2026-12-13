@@ -582,6 +582,16 @@ func (s *Service) EpisodeOf(ctx context.Context, episodeID int64) (title, number
 	return title, strconv.FormatFloat(n, 'f', -1, 64), err
 }
 
+// WorkOf returns the id of the work an episode belongs to.
+func (s *Service) WorkOf(ctx context.Context, episodeID int64) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT work_id FROM episodes WHERE id = ?`, episodeID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrEpisodeNotFound
+	}
+	return id, err
+}
+
 // EpisodeFile returns the absolute path of an episode's video, checking
 // that it is still there.
 func (s *Service) EpisodeFile(ctx context.Context, episodeID int64) (string, error) {

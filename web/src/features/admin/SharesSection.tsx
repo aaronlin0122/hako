@@ -18,7 +18,7 @@ export function SharesSection() {
   const [all, setAll] = useState(false);
   const queryClient = useQueryClient();
   const revoke = $api.useMutation('delete', '/shares/{id}', {
-    onSettled: () => invalidatePaths(queryClient, '/admin/shares', '/resources', '/admin/manga'),
+    onSettled: () => invalidatePaths(queryClient, '/admin/shares', '/resources', '/admin/manga', '/admin/anime'),
   });
   return (
     <section className="flex flex-col gap-3">
@@ -40,6 +40,14 @@ export function SharesSection() {
                     >
                       {l.title || m.settings_shares_no_title()}
                     </Link>
+                  ) : l.kind === 'anime' ? (
+                    <Link
+                      to="/works/$workId"
+                      params={{ workId: l.targetId }}
+                      className="truncate font-medium hover:text-foreground"
+                    >
+                      {l.title || m.settings_shares_no_title()}
+                    </Link>
                   ) : (
                     <Link
                       to="/resources/$id"
@@ -56,7 +64,7 @@ export function SharesSection() {
                         l.expiresAt ? m.share_link_expires({ date: formatDate(l.expiresAt) }) : m.share_expiry_never(),
                         l.hasPassword && m.share_link_has_password(),
                         l.paused && m.settings_shares_paused(),
-                        l.kind === 'manga' && !l.canDownload ? m.share_link_read_only() : shareUse(l),
+                        l.kind !== 'resource' && !l.canDownload ? m.share_link_read_only() : shareUse(l),
                       ]}
                     />
                   </span>

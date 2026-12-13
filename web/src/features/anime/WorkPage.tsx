@@ -1,10 +1,10 @@
 import { Facts } from '@/components/ui/facts';
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link, useRouter, type ToOptions } from '@tanstack/react-router';
 import { useTitle } from '@/components/ui/use-title';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { useEffect, useState } from 'react';
-import { $api, type Episode } from '@/api/client';
+import { useEffect, useState, type ReactNode } from 'react';
+import { $api, type Episode, type WorkDetail } from '@/api/client';
+import { ShareDialog } from '@/features/shares/ShareDialog';
 import { Check, Download, Play } from 'lucide-react';
 import { Pills } from '@/components/ui/pills';
 import { Progress } from '@/components/ui/progress';
@@ -23,20 +23,98 @@ import { resolution } from './resolution';
 
 type WorkPageProps = { workId: number; canEdit: boolean };
 
-/** The work under its backdrop, then its episodes as cards. */
+/** A work as a member sees it, with their progress; the admin manages and shares it from here. */
 export function WorkPage({ workId, canEdit }: WorkPageProps) {
   const { data: work } = $api.useSuspenseQuery('get', '/anime/works/{id}', { params: { path: { id: workId } } });
-  useTitle(work.title);
   // The player is the heaviest code; fetch it while the page is read, so play starts at once.
   const router = useRouter();
   useEffect(() => {
     void router.loadRouteChunk(router.routesById['/_app/watch/$workId/$episodeId']);
   }, [router]);
+  const [choosing, setChoosing] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  return (
+    <>
+      <WorkView
+        work={work}
+        backdrop={`/api/anime/works/${work.id}/backdrop?v=${work.imageVersion}`}
+        thumbnail={(id) => `/api/anime/episodes/${id}/thumbnail`}
+        watch={(id, t) => ({ to: '/watch/$workId/$episodeId', params: { workId, episodeId: id }, search: { t } })}
+        zip={`/api/anime/works/${work.id}/zip`}
+        menu={(e, first, className) => (
+          <EpisodeMenu episode={e} first={first} canDownload={work.canDownload} className={className} />
+        )}
+        actions={
+          canEdit && (
+            <span className="flex">
+              <button type="button" onClick={() => setSharing(true)} className={quietAction}>
+                {m.common_share()}
+              </button>
+              <Link to="/admin/anime" search={{ manage: workId }} className={quietAction}>
+                {m.works_manage()}
+              </Link>
+              <button type="button" onClick={() => setChoosing(true)} className={quietAction}>
+                {m.work_images_open()}
+              </button>
+            </span>
+          )
+        }
+      />
+      {canEdit && (
+        <>
+          <ImagesDialog workId={work.id} open={choosing} onClose={() => setChoosing(false)} />
+          <ShareDialog
+            target={{ kind: 'anime', id: work.id }}
+            title={work.title}
+            open={sharing}
+            onClose={() => setSharing(false)}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+const quietAction =
+  'cursor-pointer rounded-full px-4 py-2.5 text-[13px] text-subtle-foreground transition hover:bg-accent hover:text-foreground';
+
+/** Where an episode card's menu sits: shown on hover, on focus, and always on touch screens. */
+const menuPlace =
+  'absolute top-2 left-2 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100';
+
+type WorkViewProps = {
+  work: WorkDetail;
+  backdrop: string;
+  /** The poster, when it does not come from the work's own address. */
+  poster?: string;
+  thumbnail: (episodeId: number) => string;
+  /** Where an episode plays; from second t, or where the viewer left off. */
+  watch: (episodeId: number, t?: number) => ToOptions;
+  zip: string;
+  /** Beside an episode card, drawn with the class given: a menu, or nothing. */
+  menu: (episode: Episode, first: boolean, className: string) => ReactNode;
+  /** Beside the play buttons. */
+  actions?: ReactNode;
+  /** Under the play buttons. */
+  note?: ReactNode;
+};
+
+/** The work under its backdrop, then its episodes as cards. */
+export function WorkView({
+  work,
+  backdrop,
+  poster: posterSrc,
+  thumbnail,
+  watch,
+  zip,
+  menu,
+  actions,
+  note,
+}: WorkViewProps) {
+  useTitle(work.title);
   const total = Math.max(work.total, work.episodes.length);
   const finished = work.episodes.filter((e) => e.finished).length;
   const first = work.episodes.find((e) => e.available);
-  const params = (e: { id: number }) => ({ workId: work.id, episodeId: e.id });
-  const [choosing, setChoosing] = useState(false);
   // A long series shows its episodes a hundred at a time, from the hundred with the next one.
   const ranges = episodeRanges(work.episodes);
   const nextAt = work.next ? work.episodes.findIndex((e) => e.id === work.next?.id) : -1;
@@ -49,18 +127,14 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
     hasPoster: work.hasPoster,
     version: work.imageVersion,
     r18: work.r18,
+    src: posterSrc,
   };
 
   return (
     <div className="relative isolate">
       <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[300px] overflow-hidden md:h-[440px]">
         {work.hasBackdrop ? (
-          <R18Image
-            blur={blur}
-            src={`/api/anime/works/${work.id}/backdrop?v=${work.imageVersion}`}
-            alt=""
-            className="size-full object-cover"
-          />
+          <R18Image blur={blur} src={backdrop} alt="" className="size-full object-cover" />
         ) : (
           <div className="size-full scale-125 opacity-60 blur-3xl saturate-150">
             <Poster {...poster} title="" className="size-full rounded-none" />
@@ -95,8 +169,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
             <div className="flex flex-wrap items-center gap-2.5">
               {work.next && (
                 <Link
-                  to="/watch/$workId/$episodeId"
-                  params={params(work.next)}
+                  {...watch(work.next.id)}
                   className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition hover:opacity-90"
                 >
                   <Play size={16} fill="currentColor" />
@@ -105,9 +178,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
               )}
               {work.resume && first && (
                 <Link
-                  to="/watch/$workId/$episodeId"
-                  params={params(first)}
-                  search={{ t: 0 }}
+                  {...watch(first.id, 0)}
                   className="rounded-full border border-border bg-background/60 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-accent"
                 >
                   {m.anime_from_start()}
@@ -115,7 +186,7 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
               )}
               {work.canDownload && work.episodes.some((e) => e.available) && (
                 <a
-                  href={`/api/anime/works/${work.id}/zip`}
+                  href={zip}
                   download
                   className="flex items-center gap-2 rounded-full border border-border bg-background/60 px-5 py-2.5 font-medium backdrop-blur transition hover:bg-accent"
                 >
@@ -123,25 +194,9 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                   {m.anime_download_all()}
                 </a>
               )}
-              {canEdit && (
-                <span className="flex">
-                  <Link
-                    to="/admin/anime"
-                    search={{ manage: workId }}
-                    className="rounded-full px-4 py-2.5 text-[13px] text-subtle-foreground transition hover:bg-accent hover:text-foreground"
-                  >
-                    {m.works_manage()}
-                  </Link>
-                  <Button
-                    variant="ghost"
-                    onClick={() => setChoosing(true)}
-                    className="text-[13px] text-subtle-foreground"
-                  >
-                    {m.work_images_open()}
-                  </Button>
-                </span>
-              )}
+              {actions}
             </div>
+            {note}
             {finished > 0 && (
               <div className="flex items-center gap-3">
                 <Progress
@@ -179,15 +234,15 @@ export function WorkPage({ workId, canEdit }: WorkPageProps) {
                 episode={e}
                 first={e.id === first?.id}
                 current={e.id === work.next?.id && work.resume}
-                params={params(e)}
+                to={watch(e.id)}
+                thumbnail={thumbnail(e.id)}
                 blur={blur}
-                canDownload={work.canDownload}
+                menu={menu}
               />
             ))}
           </div>
         </section>
       </main>
-      {canEdit && <ImagesDialog workId={work.id} open={choosing} onClose={() => setChoosing(false)} />}
     </div>
   );
 }
@@ -219,13 +274,14 @@ type EpisodeCardProps = {
   /** The first episode with a file: nothing comes before it to mark. */
   first: boolean;
   current: boolean;
-  params: { workId: number; episodeId: number };
+  to: ToOptions;
+  thumbnail: string;
   /** Whether its still is blurred, the work marked R18. */
   blur: boolean;
-  canDownload: boolean;
+  menu: WorkViewProps['menu'];
 };
 
-function EpisodeCard({ episode: e, first, current, params, blur, canDownload }: EpisodeCardProps) {
+function EpisodeCard({ episode: e, first, current, to, thumbnail, blur, menu }: EpisodeCardProps) {
   const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
   const airs = upcomingDay(e.airDate);
   const info = e.available
@@ -252,13 +308,7 @@ function EpisodeCard({ episode: e, first, current, params, blur, canDownload }: 
         )}
       >
         {e.thumbnail ? (
-          <R18Image
-            blur={blur}
-            src={`/api/anime/episodes/${e.id}/thumbnail`}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover"
-          />
+          <R18Image blur={blur} src={thumbnail} alt="" loading="lazy" className="size-full object-cover" />
         ) : (
           <span className="grid size-full place-items-center text-[34px] font-bold text-subtle-foreground tabular-nums">
             {number}
@@ -309,15 +359,10 @@ function EpisodeCard({ episode: e, first, current, params, blur, canDownload }: 
   // not allowed. It shows on hover, on focus, and always on touch screens.
   return (
     <div className="group relative">
-      <Link to="/watch/$workId/$episodeId" params={params} className="flex flex-col gap-2.5">
+      <Link {...to} className="flex flex-col gap-2.5">
         {body}
       </Link>
-      <EpisodeMenu
-        episode={e}
-        first={first}
-        canDownload={canDownload}
-        className="absolute top-2 left-2 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100"
-      />
+      {menu(e, first, menuPlace)}
     </div>
   );
 }

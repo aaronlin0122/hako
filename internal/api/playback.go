@@ -114,6 +114,105 @@ type fontInput struct {
 	Name string `path:"name" maxLength:"80"`
 }
 
+// playback tells the player how to play episode id.
+func (s *server) playback(ctx context.Context, id int64) (*playbackOutput, error) {
+	p, err := s.deps.Anime.Playback(ctx, id)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	out := Playback{Mode: "direct", Duration: p.Duration, DefaultAudio: p.DefaultAudio, Storyboard: p.Storyboard,
+		Audio: make([]AudioTrack, 0, len(p.Audio)), Subtitles: make([]SubtitleTrack, 0, len(p.Subtitles)),
+		Fonts: p.Fonts}
+	if p.HLS {
+		out.Mode = "hls"
+	}
+	if p.Opening != nil {
+		out.Opening = &Span{Start: p.Opening.Start, End: p.Opening.End}
+	}
+	if p.Ending != nil {
+		out.Ending = &Span{Start: p.Ending.Start, End: p.Ending.End}
+	}
+	if out.Fonts == nil {
+		out.Fonts = []string{}
+	}
+	for _, a := range p.Audio {
+		out.Audio = append(out.Audio, AudioTrack{Index: a.Index, Number: a.Number, Title: a.Title, Language: a.Language})
+	}
+	for _, t := range p.Subtitles {
+		out.Subtitles = append(out.Subtitles, SubtitleTrack{ID: t.ID, Number: t.Number, Title: t.Title,
+			Language: t.Language, Script: t.Script, Converted: t.Converted, Default: t.Default})
+	}
+	return &playbackOutput{Body: out}, nil
+}
+
+const playlistType = "application/vnd.apple.mpegurl"
+
+func (s *server) hlsMaster(ctx context.Context, id int64, audio int) (*huma.StreamResponse, error) {
+	pl, err := s.deps.Anime.HLSMaster(ctx, id, audio)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return serveText(pl, playlistType), nil
+}
+
+func (s *server) hlsPlaylist(ctx context.Context, id int64, variant string, audio int) (*huma.StreamResponse, error) {
+	pl, err := s.deps.Anime.HLSPlaylist(ctx, id, variant, audio)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return serveText(pl, playlistType), nil
+}
+
+func (s *server) hlsSegment(ctx context.Context, id int64, variant, segment string, audio int) (*huma.StreamResponse, error) {
+	n, _ := strconv.Atoi(strings.TrimSuffix(segment, ".ts"))
+	path, err := s.deps.Anime.HLSSegment(ctx, id, variant, audio, n)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return serveFile(path, "video/mp2t", "private, max-age=600"), nil
+}
+
+func (s *server) subtitle(ctx context.Context, id int64, name string) (*huma.StreamResponse, error) {
+	path, err := s.deps.Anime.SubtitleFile(ctx, id, name)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return serveGzipped(path, "text/x-ssa; charset=utf-8", "private, no-cache"), nil
+}
+
+func (s *server) font(name string) (*huma.StreamResponse, error) {
+	path, err := s.deps.Anime.FontFile(name)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	// The name is the content's hash: it never changes.
+	const cache = "private, max-age=31536000, immutable"
+	// WOFF fonts are compressed already.
+	if strings.HasSuffix(name, ".woff") || strings.HasSuffix(name, ".woff2") {
+		return serveFile(path, "application/octet-stream", cache), nil
+	}
+	return serveGzipped(path, "application/octet-stream", cache), nil
+}
+
+func (s *server) thumbnail(ctx context.Context, id int64) (*huma.StreamResponse, error) {
+	path, err := s.deps.Anime.ThumbnailFile(ctx, id)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return serveFile(path, "image/jpeg", "private, no-cache"), nil
+}
+
+func (s *server) storyboard(ctx context.Context, id int64, name string) (*huma.StreamResponse, error) {
+	path, err := s.deps.Anime.StoryboardFile(ctx, id, name)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	if strings.HasSuffix(name, ".vtt") {
+		return serveGzipped(path, "text/vtt; charset=utf-8", "private, no-cache"), nil
+	}
+	return serveFile(path, "image/jpeg", "private, no-cache"), nil
+}
+
 func (s *server) registerPlayback() {
 	watcher := huma.Middlewares{s.requireWatcher}
 	tags := []string{"anime"}
@@ -126,9 +225,9 @@ func (s *server) registerPlayback() {
 		Tags:        tags,
 		Middlewares: watcher,
 	}, func(ctx context.Context, in *idInput) (*playbackOutput, error) {
-		p, err := s.deps.Anime.Playback(ctx, in.ID)
+		out, err := s.playback(ctx, in.ID)
 		if err != nil {
-			return nil, toHTTP(err)
+			return nil, err
 		}
 		u := currentUser(ctx)
 		// The sitting is marked only once the watch can be logged, so a
@@ -136,32 +235,9 @@ func (s *server) registerPlayback() {
 		if title, number, err := s.deps.Anime.EpisodeOf(ctx, in.ID); err == nil && s.watches.first(u.ID, in.ID, time.Now()) {
 			s.recordAs(ctx, u.ID, u.DisplayName, activity.Watch, title, activity.Detail{Episode: number})
 		}
-		out := Playback{Mode: "direct", Duration: p.Duration, DefaultAudio: p.DefaultAudio, Storyboard: p.Storyboard,
-			Audio: make([]AudioTrack, 0, len(p.Audio)), Subtitles: make([]SubtitleTrack, 0, len(p.Subtitles)),
-			Fonts: p.Fonts}
-		if p.HLS {
-			out.Mode = "hls"
-		}
-		if p.Opening != nil {
-			out.Opening = &Span{Start: p.Opening.Start, End: p.Opening.End}
-		}
-		if p.Ending != nil {
-			out.Ending = &Span{Start: p.Ending.Start, End: p.Ending.End}
-		}
-		if out.Fonts == nil {
-			out.Fonts = []string{}
-		}
-		for _, a := range p.Audio {
-			out.Audio = append(out.Audio, AudioTrack{Index: a.Index, Number: a.Number, Title: a.Title, Language: a.Language})
-		}
-		for _, t := range p.Subtitles {
-			out.Subtitles = append(out.Subtitles, SubtitleTrack{ID: t.ID, Number: t.Number, Title: t.Title,
-				Language: t.Language, Script: t.Script, Converted: t.Converted, Default: t.Default})
-		}
-		return &playbackOutput{Body: out}, nil
+		return out, nil
 	})
 
-	const playlistType = "application/vnd.apple.mpegurl"
 	huma.Register(s.api, huma.Operation{
 		OperationID: "animeHLSMaster",
 		Method:      http.MethodGet,
@@ -171,11 +247,7 @@ func (s *server) registerPlayback() {
 		Middlewares: watcher,
 		Responses:   binaryResponse(playlistType),
 	}, func(ctx context.Context, in *hlsInput) (*huma.StreamResponse, error) {
-		pl, err := s.deps.Anime.HLSMaster(ctx, in.ID, in.Audio)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		return serveText(pl, playlistType), nil
+		return s.hlsMaster(ctx, in.ID, in.Audio)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -187,11 +259,7 @@ func (s *server) registerPlayback() {
 		Middlewares: watcher,
 		Responses:   binaryResponse(playlistType),
 	}, func(ctx context.Context, in *hlsVariantInput) (*huma.StreamResponse, error) {
-		pl, err := s.deps.Anime.HLSPlaylist(ctx, in.ID, in.Variant, in.Audio)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		return serveText(pl, playlistType), nil
+		return s.hlsPlaylist(ctx, in.ID, in.Variant, in.Audio)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -203,12 +271,7 @@ func (s *server) registerPlayback() {
 		Middlewares: watcher,
 		Responses:   binaryResponse("video/mp2t"),
 	}, func(ctx context.Context, in *hlsSegmentInput) (*huma.StreamResponse, error) {
-		n, _ := strconv.Atoi(strings.TrimSuffix(in.Segment, ".ts"))
-		path, err := s.deps.Anime.HLSSegment(ctx, in.ID, in.Variant, in.Audio, n)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		return serveFile(path, "video/mp2t", "private, max-age=600"), nil
+		return s.hlsSegment(ctx, in.ID, in.Variant, in.Segment, in.Audio)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -220,11 +283,7 @@ func (s *server) registerPlayback() {
 		Middlewares: watcher,
 		Responses:   binaryResponse("text/x-ssa"),
 	}, func(ctx context.Context, in *episodeFileInput) (*huma.StreamResponse, error) {
-		path, err := s.deps.Anime.SubtitleFile(ctx, in.ID, in.Name)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		return serveGzipped(path, "text/x-ssa; charset=utf-8", "private, no-cache"), nil
+		return s.subtitle(ctx, in.ID, in.Name)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -235,18 +294,8 @@ func (s *server) registerPlayback() {
 		Tags:        tags,
 		Middlewares: watcher,
 		Responses:   binaryResponse("font/ttf"),
-	}, func(ctx context.Context, in *fontInput) (*huma.StreamResponse, error) {
-		path, err := s.deps.Anime.FontFile(in.Name)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		// The name is the content's hash: it never changes.
-		const cache = "private, max-age=31536000, immutable"
-		// WOFF fonts are compressed already.
-		if strings.HasSuffix(in.Name, ".woff") || strings.HasSuffix(in.Name, ".woff2") {
-			return serveFile(path, "application/octet-stream", cache), nil
-		}
-		return serveGzipped(path, "application/octet-stream", cache), nil
+	}, func(_ context.Context, in *fontInput) (*huma.StreamResponse, error) {
+		return s.font(in.Name)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -258,11 +307,7 @@ func (s *server) registerPlayback() {
 		Middlewares: watcher,
 		Responses:   binaryResponse("image/jpeg"),
 	}, func(ctx context.Context, in *idInput) (*huma.StreamResponse, error) {
-		path, err := s.deps.Anime.ThumbnailFile(ctx, in.ID)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		return serveFile(path, "image/jpeg", "private, no-cache"), nil
+		return s.thumbnail(ctx, in.ID)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -274,14 +319,7 @@ func (s *server) registerPlayback() {
 		Middlewares: watcher,
 		Responses:   binaryResponse("image/jpeg"),
 	}, func(ctx context.Context, in *episodeFileInput) (*huma.StreamResponse, error) {
-		path, err := s.deps.Anime.StoryboardFile(ctx, in.ID, in.Name)
-		if err != nil {
-			return nil, toHTTP(err)
-		}
-		if strings.HasSuffix(in.Name, ".vtt") {
-			return serveGzipped(path, "text/vtt; charset=utf-8", "private, no-cache"), nil
-		}
-		return serveFile(path, "image/jpeg", "private, no-cache"), nil
+		return s.storyboard(ctx, in.ID, in.Name)
 	})
 }
 
