@@ -2070,6 +2070,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/resources/{id}/public': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Make a published resource public, with a lasting link anyone with the address opens, or private again */
+    put: operations['setResourcePublic'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/resources/{id}/shares': {
     parameters: {
       query?: never;
@@ -3230,6 +3247,7 @@ export interface components {
         | 'resource_file_not_found'
         | 'resource_forbidden'
         | 'resource_not_found'
+        | 'resource_public_r18'
         | 'resource_source_not_absolute'
         | 'segment_out_of_range'
         | 'session_not_found'
@@ -3471,6 +3489,8 @@ export interface components {
       lastDownloadAt?: string;
       /** @description Its maker's account is disabled: the link opens nothing until the account is enabled again */
       paused: boolean;
+      /** @description The lasting link of a public resource; stopping it makes the resource private */
+      public: boolean;
       /** @description Whether the viewer may stop the link */
       revocable: boolean;
       /**
@@ -4065,6 +4085,7 @@ export interface components {
         | 'resource_file_not_found'
         | 'resource_forbidden'
         | 'resource_not_found'
+        | 'resource_public_r18'
         | 'resource_source_not_absolute'
         | 'segment_out_of_range'
         | 'session_not_found'
@@ -4190,6 +4211,8 @@ export interface components {
       matchedFile?: string;
       /** @description The uploader's note to the admin */
       note: string;
+      /** @description Anyone with its public link opens it, no account needed */
+      public: boolean;
       /** Format: date-time */
       publishedAt?: string;
       r18: boolean;
@@ -4233,6 +4256,10 @@ export interface components {
       matchedFile?: string;
       /** @description The uploader's note to the admin */
       note: string;
+      /** @description Anyone with its public link opens it, no account needed */
+      public: boolean;
+      /** @description What follows /s/ in its public link; only for the admin, and only while it is public */
+      publicToken?: string;
       /** Format: date-time */
       publishedAt?: string;
       r18: boolean;
@@ -4361,6 +4388,8 @@ export interface components {
       matchedFile?: string;
       /** @description The uploader's note to the admin */
       note: string;
+      /** @description Anyone with its public link opens it, no account needed */
+      public: boolean;
       /** Format: date-time */
       publishedAt?: string;
       r18: boolean;
@@ -4407,6 +4436,9 @@ export interface components {
       /** @description Host name only, no scheme or path; empty turns the public address off */
       host: string;
     };
+    SetPublicInputBody: {
+      public: boolean;
+    };
     SetTMDBInputBody: {
       /** @description A TMDB API key or read access token; empty removes it */
       key: string;
@@ -4438,6 +4470,8 @@ export interface components {
       id: number;
       /** Format: date-time */
       lastDownloadAt?: string;
+      /** @description The lasting link of a public resource; stopping it makes the resource private */
+      public: boolean;
       /** @description Whether the viewer may stop the link */
       revocable: boolean;
       /** @description What follows /s/ in the link, for copying it again; only for its maker and the admin, and absent for a link made before tokens were kept */
@@ -9167,6 +9201,41 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setResourcePublic: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetPublicInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceDetail'];
+        };
       };
       /** @description Error */
       default: {

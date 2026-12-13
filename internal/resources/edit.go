@@ -140,7 +140,38 @@ func (s *Service) Update(ctx context.Context, u *auth.User, id int64, d Details)
 		r18 = ?, updated_at = ? WHERE id = ?`, d.Title, d.Category, d.Description, d.Note, d.R18, s.now().Unix(), id); err != nil {
 		return nil, err
 	}
+	// Nothing marked R18 stays public: its visitors were never asked their age.
+	if d.R18 {
+		if err := s.shares.MakePrivate(ctx, share.Target{Kind: share.KindResource, ID: id}); err != nil {
+			return nil, err
+		}
+	}
 	return s.byID(ctx, id)
+}
+
+// SetPublic makes a published resource public, giving it a lasting link
+// that anyone with the address opens, or private again, which stops that
+// link. Only the admin decides, and nothing marked R18 is made public.
+// It returns the public link, nil once private.
+func (s *Service) SetPublic(ctx context.Context, u *auth.User, id int64, public bool) (*share.Link, error) {
+	if !u.IsAdmin() {
+		return nil, ErrForbidden
+	}
+	r, err := s.byID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	t := share.Target{Kind: share.KindResource, ID: r.ID}
+	if !public {
+		return nil, s.shares.MakePrivate(ctx, t)
+	}
+	if !CanShare(u, r) {
+		return nil, ErrForbidden
+	}
+	if r.R18 {
+		return nil, ErrPublicR18
+	}
+	return s.shares.MakePublic(ctx, u.ID, t)
 }
 
 // Delete takes a resource away. Its folder goes to the trash under the

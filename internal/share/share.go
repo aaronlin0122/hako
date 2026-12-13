@@ -81,6 +81,8 @@ type Link struct {
 	// counted; and when the last one was.
 	Downloads      *int
 	LastDownloadAt *time.Time
+	// Public marks the one lasting link of something made public.
+	Public bool
 }
 
 // Wrong passwords allowed in attemptWindow: per link and address (an IPv6
@@ -145,9 +147,20 @@ func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry,
 		}
 		pwHash = sql.NullString{String: h, Valid: true}
 	}
-	token, hash, err := secret.NewToken()
+	l, err := s.insert(ctx, &Link{Target: t, HasPassword: pwHash.Valid, CanDownload: canDownload, CreatedBy: createdBy},
+		d, pwHash)
 	if err != nil {
 		return "", nil, err
+	}
+	return l.Token, l, nil
+}
+
+// insert stores l, filling in its id, token and dates; d > 0 makes it
+// expire then.
+func (s *Service) insert(ctx context.Context, l *Link, d time.Duration, pwHash sql.NullString) (*Link, error) {
+	token, hash, err := secret.NewToken()
+	if err != nil {
+		return nil, err
 	}
 	now := s.now()
 	var expires sql.NullInt64
@@ -155,17 +168,48 @@ func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry,
 		expires = sql.NullInt64{Int64: now.Add(d).Unix(), Valid: true}
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO share_links
-		(token_hash, token_sealed, target_kind, target_id, password_hash, created_by, created_at, expires_at, can_download)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, hash, s.box.Seal([]byte(token)), t.Kind, t.ID, pwHash, createdBy,
-		now.Unix(), expires, canDownload)
+		(token_hash, token_sealed, target_kind, target_id, password_hash, created_by, created_at, expires_at,
+			can_download, public)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, hash, s.box.Seal([]byte(token)), l.Target.Kind, l.Target.ID, pwHash,
+		l.CreatedBy, now.Unix(), expires, l.CanDownload, l.Public)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-	id, _ := res.LastInsertId()
-	l := &Link{ID: id, Token: token, Target: t, HasPassword: pwHash.Valid, CanDownload: canDownload, CreatedBy: createdBy,
-		CreatedAt: time.Unix(now.Unix(), 0)}
+	l.ID, _ = res.LastInsertId()
+	l.Token = token
+	l.CreatedAt = time.Unix(now.Unix(), 0)
 	l.ExpiresAt = unixOrNil(expires)
-	return token, l, nil
+	return l, nil
+}
+
+// MakePublic gives t its public link, one that never expires and needs no
+// password, made by createdBy; t keeps the one it has.
+func (s *Service) MakePublic(ctx context.Context, createdBy int64, t Target) (*Link, error) {
+	if l, err := s.Public(ctx, t); l != nil || err != nil {
+		return l, err
+	}
+	return s.insert(ctx, &Link{Target: t, CanDownload: true, CreatedBy: createdBy, Public: true}, 0, sql.NullString{})
+}
+
+// Public returns t's public link, nil when t is private.
+func (s *Service) Public(ctx context.Context, t Target) (*Link, error) {
+	links, err := s.List(ctx, Filter{Target: &t})
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range links {
+		if l.Public {
+			return &l, nil
+		}
+	}
+	return nil, nil
+}
+
+// MakePrivate revokes t's public link, if it has one.
+func (s *Service) MakePrivate(ctx context.Context, t Target) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE share_links SET revoked_at = ?
+		WHERE target_kind = ? AND target_id = ? AND public = 1 AND revoked_at IS NULL`, s.now().Unix(), t.Kind, t.ID)
+	return err
 }
 
 type row struct {
@@ -319,7 +363,7 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Link, error) {
 		where, args = where+` AND created_by = ?`, append(args, f.CreatedBy)
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, token_sealed, target_kind, target_id, password_hash IS NOT NULL,
-			can_download, created_by, created_at, expires_at, downloads, last_download_at
+			can_download, created_by, created_at, expires_at, downloads, last_download_at, public
 		FROM share_links
 		WHERE `+where+` AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
 		ORDER BY created_at DESC, id DESC`, append(args, s.now().Unix())...)
@@ -336,7 +380,7 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Link, error) {
 			expires, downloads, lastDownloadAt sql.NullInt64
 		)
 		if err := rows.Scan(&l.ID, &sealed, &l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CanDownload, &l.CreatedBy,
-			&created, &expires, &downloads, &lastDownloadAt); err != nil {
+			&created, &expires, &downloads, &lastDownloadAt, &l.Public); err != nil {
 			return nil, err
 		}
 		if sealed != nil {

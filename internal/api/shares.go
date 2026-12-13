@@ -25,6 +25,7 @@ type ShareLink struct {
 	LastDownloadAt *time.Time `json:"lastDownloadAt,omitempty"`
 	Revocable      bool       `json:"revocable" doc:"Whether the viewer may stop the link"`
 	Token          string     `json:"token,omitempty" doc:"What follows /s/ in the link, for copying it again; only for its maker and the admin, and absent for a link made before tokens were kept"`
+	Public         bool       `json:"public" doc:"The lasting link of a public resource; stopping it makes the resource private"`
 }
 
 // ListedShareLink is a live link with what it opens and who made it.
@@ -44,7 +45,7 @@ type listedSharesOutput struct {
 func toShareLink(ctx context.Context, l *share.Link, revocable bool) ShareLink {
 	out := ShareLink{
 		ID: l.ID, HasPassword: l.HasPassword, CanDownload: l.CanDownload, CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt,
-		Downloads: l.Downloads, LastDownloadAt: l.LastDownloadAt, Revocable: revocable,
+		Downloads: l.Downloads, LastDownloadAt: l.LastDownloadAt, Revocable: revocable, Public: l.Public,
 	}
 	// The link itself goes back to who made it, and to the admin at home;
 	// whoever else may stop it (the uploader of what it opens) need not

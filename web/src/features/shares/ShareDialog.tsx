@@ -173,6 +173,7 @@ function LiveLink({ link, readOnly }: { link: ShareLink; readOnly: boolean }) {
       <span className="flex-1">
         <Facts
           items={[
+            link.public && m.share_link_public(),
             m.share_link_created({ date: formatDate(link.createdAt) }),
             link.expiresAt ? m.share_link_expires({ date: formatDate(link.expiresAt) }) : m.share_expiry_never(),
             link.hasPassword && m.share_link_has_password(),

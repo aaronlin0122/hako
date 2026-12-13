@@ -58,6 +58,7 @@ export function ShareTable({ links, showCreator }: { links: ListedShareLink[]; s
                   <Target link={l} />
                   <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-subtle-foreground">
                     <Badge variant="secondary">{kindLabel(l.kind)}</Badge>
+                    {l.public && <Badge>{m.share_link_public()}</Badge>}
                     {m.share_link_created({ date: formatDate(l.createdAt) })}
                   </span>
                 </div>

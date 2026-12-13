@@ -259,6 +259,42 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	}
 	expect(t, stranger.do("GET", "/api/s/nonsense", nil), http.StatusNotFound)
 
+	// Only the admin makes a resource public: it gets one lasting link.
+	if w = friend.do("PUT", base+"/public", map[string]bool{"public": true}); w.Code == http.StatusOK {
+		t.Fatal("a friend made a resource public")
+	}
+	type publicState struct {
+		Public      bool
+		PublicToken string
+	}
+	pub := decode[publicState](t, admin.do("PUT", base+"/public", map[string]bool{"public": true}))
+	if !pub.Public || pub.PublicToken == "" {
+		t.Fatalf("made public: %+v", pub)
+	}
+	if again := decode[publicState](t, admin.do("PUT", base+"/public", map[string]bool{"public": true})); again.PublicToken != pub.PublicToken {
+		t.Fatal("making it public again changed its link")
+	}
+	if seen := decode[publicState](t, friend.do("GET", base, nil)); !seen.Public || seen.PublicToken != "" {
+		t.Fatalf("friend sees: %+v", seen)
+	}
+	expect(t, (&client{t: t, h: h, remote: public}).do("GET", "/api/s/"+pub.PublicToken, nil), http.StatusOK)
+	listed := decode[[]struct{ Public bool }](t, admin.do("GET", "/api/admin/shares", nil))
+	if len(listed) != 1 || !listed[0].Public {
+		t.Fatalf("listed: %+v", listed)
+	}
+	// Marked R18, it is private again, and cannot be made public.
+	r18 := map[string]any{"title": "好書", "category": "book", "description": "說明", "note": "請收", "r18": true}
+	expect(t, admin.do("PUT", base, r18), http.StatusOK)
+	expect(t, stranger.do("GET", "/api/s/"+pub.PublicToken, nil), http.StatusNotFound)
+	expect(t, admin.do("PUT", base+"/public", map[string]bool{"public": true}), http.StatusConflict)
+	r18["r18"] = false
+	expect(t, admin.do("PUT", base, r18), http.StatusOK)
+	pub = decode[publicState](t, admin.do("PUT", base+"/public", map[string]bool{"public": true}))
+	pub = decode[publicState](t, admin.do("PUT", base+"/public", map[string]bool{"public": false}))
+	if pub.Public || pub.PublicToken != "" {
+		t.Fatalf("made private: %+v", pub)
+	}
+
 	// Let only browse, ken sees the files on the page but cannot have them.
 	var kenID int64
 	for _, u := range users {

@@ -14,6 +14,7 @@ import { Cover, coverURL } from './Cover';
 import { FileUploader } from './FileUploader';
 import { Description, FactTable, FileList, ZipLink } from './ResourceInfo';
 import { ResourceForm } from './ResourceForm';
+import { PublicPanel } from './PublicPanel';
 import { ShareDialog } from '@/features/shares/ShareDialog';
 import { m } from '@/paraglide/messages';
 
@@ -72,6 +73,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
             )}
             {r.canEdit && <DeleteButton r={r} />}
           </div>
+          {user.role === 'admin' && r.status === 'published' && !r.manga && <PublicPanel r={r} />}
           <Description text={r.description} />
         </div>
       </div>

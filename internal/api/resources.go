@@ -8,8 +8,8 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/activity"
-	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/resources"
+	"github.com/aaronlin0122/hako/internal/share"
 )
 
 // ResourceCard is a resource on the card wall or in a list.
@@ -32,6 +32,7 @@ type ResourceCard struct {
 	MatchedFile  string     `json:"matchedFile,omitempty" doc:"The file whose name a search matched, when its title and description did not"`
 	R18          bool       `json:"r18"`
 	Manga        bool       `json:"manga" doc:"A friend's manga upload: the admin imports it into the manga library rather than publishing it"`
+	Public       bool       `json:"public" doc:"Anyone with its public link opens it, no account needed"`
 }
 
 // ResourceFile is one file of a resource.
@@ -57,6 +58,7 @@ type ResourceDetail struct {
 	CanEditFiles bool           `json:"canEditFiles"`
 	CanShare     bool           `json:"canShare"`
 	CanDownload  bool           `json:"canDownload" doc:"The viewer may download the files, not only see them on the page"`
+	PublicToken  string         `json:"publicToken,omitempty" doc:"What follows /s/ in its public link; only for the admin, and only while it is public"`
 }
 
 func toResourceCard(r *resources.Resource) ResourceCard {
@@ -64,7 +66,7 @@ func toResourceCard(r *resources.Resource) ResourceCard {
 		ID: r.ID, Title: r.Title, Category: string(r.Category), Status: string(r.Status), HasCover: r.HasCover,
 		SizeBytes: r.SizeBytes, FileCount: r.FileCount, Downloads: r.Downloads, CreatorName: r.CreatorName, Note: r.Note,
 		RejectReason: r.RejectReason, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, PublishedAt: r.PublishedAt,
-		ReviewedAt: r.ReviewedAt, MatchedFile: r.MatchedFile, R18: r.R18, Manga: r.Manga,
+		ReviewedAt: r.ReviewedAt, MatchedFile: r.MatchedFile, R18: r.R18, Manga: r.Manga, Public: r.Public,
 	}
 }
 
@@ -76,15 +78,26 @@ func toResourceFiles(files []resources.File) []ResourceFile {
 	return out
 }
 
-func toResourceDetail(u *auth.User, r *resources.Resource) ResourceDetail {
+func (s *server) resourceDetail(ctx context.Context, r *resources.Resource) (*resourceOutput, error) {
+	u := currentUser(ctx)
 	edit := u.IsAdmin() || (u.ID == r.CreatedBy && r.Status != resources.Published)
-	return ResourceDetail{
+	out := &resourceOutput{Body: ResourceDetail{
 		ResourceCard: toResourceCard(r), Description: r.Description, Files: toResourceFiles(r.Files),
 		CanEdit:      edit,
 		CanEditFiles: edit && (r.Status == resources.Draft || (u.IsAdmin() && r.Status == resources.Published)),
 		CanShare:     resources.CanShare(u, r),
 		CanDownload:  resources.CanDownload(u, r),
+	}}
+	if r.Public && u.IsAdmin() {
+		l, err := s.deps.Shares.Public(ctx, share.Target{Kind: share.KindResource, ID: r.ID})
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		if l != nil {
+			out.Body.PublicToken = l.Token
+		}
 	}
+	return out, nil
 }
 
 func toResourceCards(list []resources.Resource) []ResourceCard {
@@ -217,7 +230,7 @@ func (s *server) registerResources() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return &resourceOutput{Body: toResourceDetail(u, r)}, nil
+		return s.resourceDetail(ctx, r)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -233,7 +246,7 @@ func (s *server) registerResources() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return &resourceOutput{Body: toResourceDetail(u, r)}, nil
+		return s.resourceDetail(ctx, r)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -252,7 +265,7 @@ func (s *server) registerResources() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return &resourceOutput{Body: toResourceDetail(u, r)}, nil
+		return s.resourceDetail(ctx, r)
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -289,6 +302,32 @@ func (s *server) registerResources() {
 			return nil, toHTTP(err)
 		}
 		s.record(ctx, activity.ResourceSubmitted, r.Title)
-		return &resourceOutput{Body: toResourceDetail(u, r)}, nil
+		return s.resourceDetail(ctx, r)
 	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "setResourcePublic",
+		Method:      http.MethodPut,
+		Path:        "/resources/{id}/public",
+		Summary:     "Make a published resource public, with a lasting link anyone with the address opens, or private again",
+		Tags:        tags,
+		Middlewares: huma.Middlewares{s.requireAdmin},
+	}, func(ctx context.Context, in *setPublicInput) (*resourceOutput, error) {
+		u := currentUser(ctx)
+		if _, err := s.deps.Resources.SetPublic(ctx, u, in.ID, in.Body.Public); err != nil {
+			return nil, toHTTP(err)
+		}
+		r, err := s.deps.Resources.Get(ctx, u, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		return s.resourceDetail(ctx, r)
+	})
+}
+
+type setPublicInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Public bool `json:"public"`
+	}
 }
