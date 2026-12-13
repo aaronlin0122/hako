@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"embed"
+	"html"
 	"io/fs"
 	"net/http"
 	"path"
@@ -19,11 +20,20 @@ import (
 //go:embed all:dist
 var dist embed.FS
 
+// Preview is what a chat app shows for a link to a page: a title, a line
+// or two and a picture, as absolute addresses. An empty Title shows the
+// site's name alone.
+type Preview struct {
+	Title, Description, Image, URL string
+}
+
 // Handler serves static files and falls back to index.html for client-side
 // routes. Hashed files under /assets are cached for a year, and gzipped for
 // browsers that take it: friends load them over Tailscale. index.html is
-// revalidated on every load so new versions show up at once.
-func Handler() http.Handler {
+// revalidated on every load so new versions show up at once. preview gives
+// the page a link preview, and keeps it out of search engines; nil for a
+// page without one.
+func Handler(preview func(*http.Request) *Preview) http.Handler {
 	root, _ := fs.Sub(dist, "dist")
 	files := http.FileServerFS(root)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -50,10 +60,42 @@ func Handler() http.Handler {
 			http.Error(w, "前端尚未建置：請先在 web/ 執行 vp build", http.StatusServiceUnavailable)
 			return
 		}
+		if p := preview(r); p != nil {
+			index = withPreview(index, p)
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Write(index)
 	})
+}
+
+const siteName = "hako"
+
+// withPreview puts p's Open Graph tags into index's head, and its title in
+// place of the site's.
+func withPreview(index []byte, p *Preview) []byte {
+	title := p.Title
+	if title == "" {
+		title = siteName
+	}
+	var b strings.Builder
+	meta := func(attr, key, value string) {
+		if value != "" {
+			b.WriteString(`<meta ` + attr + `="` + key + `" content="` + html.EscapeString(value) + `" />`)
+		}
+	}
+	meta("name", "robots", "noindex")
+	meta("property", "og:site_name", siteName)
+	meta("property", "og:type", "website")
+	meta("property", "og:title", title)
+	meta("property", "og:description", p.Description)
+	meta("property", "og:url", p.URL)
+	meta("property", "og:image", p.Image)
+	// The small card: covers and posters are upright, and a large card crops them.
+	meta("name", "twitter:card", "summary")
+	b.WriteString("</head>")
+	out := bytes.Replace(index, []byte("</head>"), []byte(b.String()), 1)
+	return bytes.Replace(out, []byte("<title>"+siteName+"</title>"), []byte("<title>"+html.EscapeString(title)+"</title>"), 1)
 }
 
 // compressible are the kinds of asset worth gzipping, with their types:

@@ -10,10 +10,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aaronlin0122/hako/internal/api"
+	"github.com/aaronlin0122/hako/web"
 )
 
 func TestResourceUploadReviewShare(t *testing.T) {
-	h := newHandler(t, nil)
+	deps := newDeps(t, nil)
+	h := Handler(deps)
+	preview := func(path string) *web.Preview {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.Host = "hako.example.com"
+		return api.Previews(deps)(r)
+	}
 	admin := setupAdmin(t, h)
 	friend := inviteFriend(t, h, admin, "mei", false)
 	viewer := inviteFriend(t, h, admin, "ken", false)
@@ -155,6 +164,13 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		Token string
 		Link  struct{ ID int64 }
 	}](t, w)
+	// A chat app shows nothing of a link behind a password.
+	if p := preview("/s/" + share.Token); p == nil || p.Title != "" || p.Image != "" || p.URL != "http://hako.example.com/s/"+share.Token {
+		t.Fatalf("locked preview: %+v", p)
+	}
+	if preview("/resources") != nil {
+		t.Fatal("preview for a page that is not a share link")
+	}
 	stranger := &client{t: t, h: h, remote: public}
 	w = stranger.do("GET", "/api/s/"+share.Token, nil)
 	expect(t, w, http.StatusOK)
@@ -216,7 +232,23 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	// The uploader stops a link the admin made to their resource.
 	w = admin.do("POST", base+"/shares", map[string]any{"expires": "7d"})
 	expect(t, w, http.StatusCreated)
-	adminLink := decode[struct{ Link struct{ ID int64 } }](t, w).Link.ID
+	made := decode[struct {
+		Token string
+		Link  struct{ ID int64 }
+	}](t, w)
+	adminLink := made.Link.ID
+	// Without a password, a chat app shows what it opens.
+	if p := preview("/s/" + made.Token + "/anything"); p == nil || p.Title != "好書" || p.Description != "說明" {
+		t.Fatalf("open preview: %+v", p)
+	}
+	// Who made the link, beside who uploaded it.
+	opened := decode[struct {
+		SharedBy string
+		Resource struct{ CreatorName string }
+	}](t, stranger.do("GET", "/api/s/"+made.Token, nil))
+	if opened.SharedBy != "Aaron" || opened.Resource.CreatorName == "Aaron" {
+		t.Fatalf("shared by: %+v", opened)
+	}
 	expect(t, viewer.do("DELETE", fmt.Sprintf("/api/shares/%d", adminLink), nil), http.StatusNotFound)
 	expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", adminLink), nil), http.StatusNoContent)
 	expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", share.Link.ID), nil), http.StatusNoContent)

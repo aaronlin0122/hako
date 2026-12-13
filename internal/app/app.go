@@ -48,7 +48,7 @@ func Handler(deps api.Deps) http.Handler {
 	mux := http.NewServeMux()
 	api.New(mux, deps)
 	mux.Handle(api.Prefix+"/", http.NotFoundHandler()) // unknown API paths are not client routes
-	mux.Handle("/", web.Handler())
+	mux.Handle("/", web.Handler(api.Previews(deps)))
 	return httpsFromInternet(deps.Public, securityHeaders(sameOrigin(mux)))
 }
 

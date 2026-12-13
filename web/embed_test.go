@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path"
+	"strings"
 	"testing"
 )
 
@@ -28,7 +29,7 @@ func TestAssetsAreGzippedForBrowsersThatTakeIt(t *testing.T) {
 			req.Header.Set("Accept-Encoding", encoding)
 		}
 		rec := httptest.NewRecorder()
-		Handler().ServeHTTP(rec, req)
+		Handler(func(*http.Request) *Preview { return nil }).ServeHTTP(rec, req)
 		return rec.Result()
 	}
 
@@ -50,5 +51,29 @@ func TestAssetsAreGzippedForBrowsersThatTakeIt(t *testing.T) {
 	body, _ := io.ReadAll(res.Body)
 	if res.Header.Get("Content-Encoding") != "" || !bytes.Equal(body, raw) {
 		t.Fatalf("plain: %v, %d bytes", res.Header, len(body))
+	}
+}
+
+func TestPreviewTagsAreEscapedAndTitleReplaced(t *testing.T) {
+	index := []byte("<html><head><title>hako</title></head><body></body></html>")
+	got := string(withPreview(index, &Preview{Title: `A "B" <C>`, Image: "https://h/x", URL: "https://h/s/t"}))
+	for _, want := range []string{
+		`<title>A &#34;B&#34; &lt;C&gt;</title>`,
+		`<meta property="og:title" content="A &#34;B&#34; &lt;C&gt;" />`,
+		`<meta property="og:image" content="https://h/x" />`,
+		`<meta name="twitter:card" content="summary" />`,
+		`<meta name="robots" content="noindex" />`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "og:description") {
+		t.Errorf("empty description written: %s", got)
+	}
+
+	got = string(withPreview(index, &Preview{}))
+	if !strings.Contains(got, `<title>hako</title>`) || strings.Contains(got, "og:image") {
+		t.Errorf("bare preview: %s", got)
 	}
 }

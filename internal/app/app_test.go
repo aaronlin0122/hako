@@ -103,6 +103,12 @@ func expect(t *testing.T, w *httptest.ResponseRecorder, status int) {
 // a PC without ffmpeg.
 func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 	t.Helper()
+	return Handler(newDeps(t, tools))
+}
+
+// newDeps opens every service on a fresh database in a temporary folder.
+func newDeps(t *testing.T, tools *media.Tools) api.Deps {
+	t.Helper()
 	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -139,7 +145,7 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 	}
 	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 		CoverDir: filepath.Join(cache, "covers")})
-	return Handler(api.Deps{
+	return api.Deps{
 		Auth:     auth.NewService(conn, box),
 		Activity: activity.NewService(conn),
 		Library:  lib,
@@ -155,7 +161,7 @@ func newHandler(t *testing.T, tools *media.Tools) http.Handler {
 		Backup:    backup.New(backup.Options{DB: conn, DataDir: cache, CertDir: filepath.Join(cache, "certs")}),
 		Presence:  presence.New(),
 		Version:   "test",
-	})
+	}
 }
 
 const pw = "correct horse battery"
