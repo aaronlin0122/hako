@@ -1,5 +1,11 @@
 import { SKIP_OPENING, skipOpening, usePlayerKeys } from './keys';
-import { playerFullscreenAvailable, useAutoPictureInPicture, useLandscapeFullscreen } from './device';
+import {
+  enterSystemPlayer,
+  playerFullscreenAvailable,
+  systemPlayerAvailable,
+  useAutoPictureInPicture,
+  useLandscapeFullscreen,
+} from './device';
 import {
   Maximize,
   Minimize,
@@ -9,6 +15,7 @@ import {
   RotateCcw,
   SkipBack,
   SkipForward,
+  TvMinimalPlay,
   Volume1,
   Volume2,
   VolumeX,
@@ -93,7 +100,7 @@ const UP_NEXT_SECONDS = 5;
 // or Tailscale, so start high and let it step down when the link is slow.
 const START_ESTIMATE = 8_000_000;
 
-const button = 'grid size-10 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
+const button = 'grid size-10 max-sm:size-9 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
 /** A button over the picture, above the controls: skip the opening, or the next episode at the ending. */
 const overlayButton =
   'absolute right-4 bottom-24 h-auto rounded-md border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80 hover:text-player-fg';
@@ -131,6 +138,8 @@ export function PlayerStage({
   const [inOpening, setInOpening] = useState(false);
   const [early, setEarly] = useState(startAt < OPENING_WINDOW);
   const [inEnding, setInEnding] = useState(false);
+  // Without a marked opening, a skip by a guess is offered while one may still come.
+  const guessSkip = !opening && early;
   const [autoSkip, setAutoSkip] = useState(autoSkipOpening);
   // Skipped once per episode, so a viewer who goes back to it can watch it.
   const autoSkipped = useRef(false);
@@ -297,7 +306,7 @@ export function PlayerStage({
                 ending={ending}
                 storyboard={Boolean(playback.storyboard)}
               />
-              <Controls.Group className="flex items-center gap-1.5">
+              <Controls.Group className="flex items-center gap-1.5 max-sm:gap-1">
                 {/* A phone has the previous episode under the video instead. */}
                 {onPrevious && (
                   <button
@@ -351,10 +360,11 @@ export function PlayerStage({
                     <VolumeSlider.Thumb className="absolute left-(--media-slider-fill) size-3 -translate-x-1/2 rounded-full bg-player-fg" />
                   </VolumeSlider.Root>
                 </div>
-                {/* The narrowest phones have room for where it is, not how long. */}
+                {/* The narrowest phones have room for where it is, not how long; nor
+                    other phones while the guessed skip takes the room. */}
                 <span className="ml-1 whitespace-nowrap tabular-nums">
                   <Time.Value type="current" />
-                  <span className="max-[380px]:hidden">
+                  <span className={cn('max-[380px]:hidden', guessSkip && 'max-sm:hidden')}>
                     {' / '}
                     <Time.Value type="duration" />
                   </span>
@@ -362,7 +372,7 @@ export function PlayerStage({
                 <span className="flex-1" />
                 {/* With the opening marked, the button over the picture skips it.
                     Without, a guess is offered only while an opening may still come. */}
-                {!opening && early && (
+                {guessSkip && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -402,6 +412,16 @@ export function PlayerStage({
                 <PiPButton className={button} aria-label={m.player_pip()}>
                   <PictureInPicture2 size={18} aria-hidden />
                 </PiPButton>
+                {systemPlayerAvailable() && (
+                  <button
+                    type="button"
+                    onClick={() => enterSystemPlayer(videoRef.current)}
+                    aria-label={m.player_system_fullscreen()}
+                    className={button}
+                  >
+                    <TvMinimalPlay size={18} aria-hidden />
+                  </button>
+                )}
                 {playerFullscreenAvailable() ? (
                   <FullscreenButton className={button} aria-label={m.player_fullscreen()}>
                     <Maximize size={18} aria-hidden />

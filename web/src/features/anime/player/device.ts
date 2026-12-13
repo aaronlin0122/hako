@@ -10,6 +10,22 @@ export function playerFullscreenAvailable(): boolean {
   return doc.fullscreenEnabled || doc.webkitFullscreenEnabled === true;
 }
 
+type WebKitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+
+/**
+ * Whether the video can also be handed to the iPhone's own full-screen
+ * player, for those who prefer it to the page's: offered only where the
+ * page cannot go full screen itself.
+ */
+export function systemPlayerAvailable(): boolean {
+  return !playerFullscreenAvailable() && 'webkitEnterFullscreen' in HTMLVideoElement.prototype;
+}
+
+/** Hands the video to the iPhone's own full-screen player. */
+export function enterSystemPlayer(video: HTMLVideoElement | null) {
+  (video as WebKitVideo | null)?.webkitEnterFullscreen?.();
+}
+
 /** Turns a phone sideways while the player is full screen, where the browser allows it. */
 export function useLandscapeFullscreen() {
   useEffect(() => {

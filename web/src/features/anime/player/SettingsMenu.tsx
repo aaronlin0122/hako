@@ -59,7 +59,7 @@ export function SettingsMenu({
         render={
           <button
             type="button"
-            className="grid size-10 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10"
+            className="grid size-10 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10 max-sm:size-9"
           />
         }
       >
