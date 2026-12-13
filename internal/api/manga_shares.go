@@ -17,7 +17,7 @@ type createMangaShareInput struct {
 	ID   int64 `path:"id"`
 	Body struct {
 		Expires     string `json:"expires" enum:"1d,7d,30d,never"`
-		Password    string `json:"password,omitempty" maxLength:"64" doc:"Empty for no password"`
+		Password    string `json:"password,omitempty" minLength:"4" maxLength:"64" doc:"Left out for no password"`
 		CanDownload bool   `json:"canDownload,omitempty" doc:"Let the visitor save the files too, not only read online"`
 	}
 }

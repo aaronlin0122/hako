@@ -25,14 +25,15 @@ import (
 var (
 	// ErrInvalid covers unknown, expired and revoked links alike, so a
 	// visitor learns nothing about links that are not theirs.
-	ErrInvalid         = apperr.New(apperr.NotFound, "share_invalid")
-	ErrLocked          = apperr.New(apperr.Forbidden, "share_locked")
-	ErrWrongPassword   = apperr.New(apperr.Forbidden, "share_wrong_password")
-	ErrTooManyAttempts = apperr.New(apperr.TooMany, "share_too_many_attempts")
-	ErrPasswordTooLong = apperr.New(apperr.Invalid, "share_password_too_long")
-	ErrInvalidExpiry   = apperr.New(apperr.Invalid, "share_invalid_expiry")
-	ErrLinkNotFound    = apperr.New(apperr.NotFound, "share_not_found")
-	errUnknownKind     = errors.New("unknown share target kind")
+	ErrInvalid          = apperr.New(apperr.NotFound, "share_invalid")
+	ErrLocked           = apperr.New(apperr.Forbidden, "share_locked")
+	ErrWrongPassword    = apperr.New(apperr.Forbidden, "share_wrong_password")
+	ErrTooManyAttempts  = apperr.New(apperr.TooMany, "share_too_many_attempts")
+	ErrPasswordTooLong  = apperr.New(apperr.Invalid, "share_password_too_long")
+	ErrPasswordTooShort = apperr.New(apperr.Invalid, "share_password_too_short")
+	ErrInvalidExpiry    = apperr.New(apperr.Invalid, "share_invalid_expiry")
+	ErrLinkNotFound     = apperr.New(apperr.NotFound, "share_not_found")
+	errUnknownKind      = errors.New("unknown share target kind")
 )
 
 // Kind is what sort of thing a link opens.
@@ -80,6 +81,12 @@ type Link struct {
 // Wrong passwords allowed in attemptWindow: per link and address (an IPv6
 // address by its /64, what one home or server gets), and per link from all
 // addresses together.
+// A link's password, if it has one, is this many characters long.
+const (
+	MinPassword = 4
+	MaxPassword = 64
+)
+
 const (
 	maxAttempts     = 5
 	maxLinkAttempts = 30
@@ -107,7 +114,7 @@ func NewService(db *sql.DB) *Service {
 }
 
 // Create makes a link to t that lasts expiry (a key of Expiries), with an
-// optional password, that lets its visitor save the files if canDownload.
+// optional password (none, or MinPassword to MaxPassword characters), that lets its visitor save the files if canDownload.
 // The token goes into the URL and is not kept.
 func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry, password string, canDownload bool) (string, *Link, error) {
 	if t.Kind != KindResource && t.Kind != KindManga {
@@ -117,8 +124,11 @@ func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry,
 	if !ok {
 		return "", nil, ErrInvalidExpiry
 	}
-	if utf8.RuneCountInString(password) > 64 {
+	switch n := utf8.RuneCountInString(password); {
+	case n > MaxPassword:
 		return "", nil, ErrPasswordTooLong
+	case n > 0 && n < MinPassword:
+		return "", nil, ErrPasswordTooShort
 	}
 	var pwHash sql.NullString
 	if password != "" {

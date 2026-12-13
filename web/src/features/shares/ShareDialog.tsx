@@ -32,6 +32,8 @@ type ShareDialogProps = { target: Target; title: string; open: boolean; onClose:
 export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) {
   const [expires, setExpires] = useState<Expiry>('7d');
   const [password, setPassword] = useState('');
+  // As the server counts: code points (Go runes), not UTF-16 units.
+  const tooShort = password !== '' && Array.from(password).length < 4;
   // A resource is shared to download; a series to read, and to save only if asked.
   const [canDownload, setCanDownload] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -132,7 +134,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
               <Button variant="outline" onClick={close}>
                 {m.common_cancel()}
               </Button>
-              <Button type="submit" disabled={create.isPending}>
+              <Button type="submit" disabled={create.isPending || tooShort}>
                 {create.isPending ? m.common_creating() : m.share_create()}
               </Button>
             </div>

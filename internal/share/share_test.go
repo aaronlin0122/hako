@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -84,6 +85,15 @@ func TestLinkExpiresAndRevokes(t *testing.T) {
 func TestPasswordGrant(t *testing.T) {
 	s, now := newTestService(t)
 	ctx := context.Background()
+	if _, _, err := s.Create(ctx, 1, target, "7d", "abc", true); !errors.Is(err, ErrPasswordTooShort) {
+		t.Fatalf("3 characters: got %v", err)
+	}
+	if _, _, err := s.Create(ctx, 1, target, "7d", strings.Repeat("密", 65), true); !errors.Is(err, ErrPasswordTooLong) {
+		t.Fatalf("65 characters: got %v", err)
+	}
+	if _, _, err := s.Create(ctx, 1, target, "7d", "密碼四字", true); err != nil {
+		t.Fatalf("4 characters: %v", err)
+	}
 	token, _, err := s.Create(ctx, 1, target, "7d", "secret", true)
 	if err != nil {
 		t.Fatal(err)
