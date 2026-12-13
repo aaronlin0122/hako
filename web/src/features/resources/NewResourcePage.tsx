@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, type User } from '@/api/client';
 import { BackLink } from '@/components/ui/back-link';
@@ -15,9 +15,11 @@ import { handOff, quotaNote, type Picked } from './upload';
 /**
  * Adding a resource, or sending manga for the admin to add to the manga
  * area: its files first, whose names suggest what it is called and what
- * kind it is, then what it is. Its page sends the files.
+ * kind it is, then what it is. Its page sends the files. Sent from the
+ * browser they are always copied; the admin, at home, can instead add
+ * files already on the server by link, copy or move.
  */
-export function NewResourcePage({ user, manga }: { user: User; manga: boolean }) {
+export function NewResourcePage({ user, manga, onServer }: { user: User; manga: boolean; onServer: boolean }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const create = $api.useMutation('post', '/resources');
@@ -92,6 +94,20 @@ export function NewResourcePage({ user, manga }: { user: User; manga: boolean })
           />
         </>
       )}
+      <div className="-mt-4 flex flex-col gap-1 text-[13px] text-subtle-foreground">
+        <p>{m.new_resource_copies()}</p>
+        {onServer && (
+          <p>
+            {m.new_resource_on_server()}{' '}
+            <Link
+              to={manga ? '/admin/manga/import' : '/admin/resources'}
+              className="text-foreground underline underline-offset-4"
+            >
+              {m.new_resource_on_server_link()}
+            </Link>
+          </p>
+        )}
+      </div>
     </main>
   );
 }

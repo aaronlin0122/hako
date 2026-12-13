@@ -12,8 +12,15 @@ export const Route = createFileRoute('/_app/resources/new')({
     if (!canUpload(context.user)) throw redirect({ to: '/resources' });
   },
   component: function NewResource() {
-    const { user } = Route.useRouteContext();
+    const { user, origin } = Route.useRouteContext();
     const { manga } = Route.useSearch();
-    return <NewResourcePage key={manga} user={user} manga={manga === '1'} />;
+    return (
+      <NewResourcePage
+        key={manga}
+        user={user}
+        manga={manga === '1'}
+        onServer={user.role === 'admin' && origin !== 'public'}
+      />
+    );
   },
 });
