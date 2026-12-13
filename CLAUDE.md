@@ -1,6 +1,6 @@
 # hako
 
-A home media server that runs as a Windows service on one always-on PC: an anime library for friends to watch, and a resource area for downloads, uploads (with admin approval) and share links. The design document and UI sketches live outside the repo; this file holds the rules for the code.
+A personal server that runs as a Windows service. The design document and UI sketches live outside the repo; this file holds the rules for the code.
 
 ## Layout
 
