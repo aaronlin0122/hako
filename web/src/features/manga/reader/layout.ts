@@ -1,6 +1,6 @@
 /** How pages are shown: one at a time, two side by side as a printed book opens, or in one long column. */
 export type Layout = 'single' | 'double' | 'scroll';
-/** Which way pages turn: right to left as Japanese manga reads, or left to right. */
+/** Which way pages turn: left to right, or right to left as Japanese manga reads. */
 export type Direction = 'rtl' | 'ltr';
 
 type Size = { w: number; h: number };
@@ -37,8 +37,10 @@ export function spreadOf(groups: number[][], page: number): number {
 
 export type Settings = { direction: Direction; layout: Layout | 'auto' };
 
-const KEY = 'hako.reader';
-const defaults: Settings = { direction: 'rtl', layout: 'auto' };
+// Named anew when the default direction became left to right, so a
+// direction saved only alongside another setting does not stay.
+const KEY = 'hako.manga-reader';
+const defaults: Settings = { direction: 'ltr', layout: 'auto' };
 
 /** The reader's settings, kept in this browser. */
 export function loadSettings(): Settings {
@@ -47,7 +49,7 @@ export function loadSettings(): Settings {
     if (typeof v !== 'object' || v === null) return defaults;
     const s = v as Partial<Record<keyof Settings, unknown>>;
     return {
-      direction: s.direction === 'ltr' ? 'ltr' : 'rtl',
+      direction: s.direction === 'rtl' ? 'rtl' : 'ltr',
       layout: s.layout === 'single' || s.layout === 'double' || s.layout === 'scroll' ? s.layout : 'auto',
     };
   } catch {

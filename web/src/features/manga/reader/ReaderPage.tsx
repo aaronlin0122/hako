@@ -127,6 +127,8 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   const [page, setPage] = useState(() => (v.finished ? 0 : Math.min(v.page, last)));
   const [ended, setEnded] = useState(false);
   const [bars, setBars] = useState(true);
+  // A mouse near the top or bottom edge shows the bars while it stays there.
+  const [peek, setPeek] = useState(false);
   const [panel, setPanel] = useState(false);
   const at = spreadOf(groups, page);
   const shown = groups[at] ?? [];
@@ -223,7 +225,14 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   const end = <EndCard reader={v} back={source.back} onNext={v.next ? () => openVolume(v.next!.id) : undefined} />;
 
   return (
-    <div className="fixed inset-0 z-40 bg-player-bg text-player-fg select-none">
+    <div
+      className="fixed inset-0 z-40 bg-player-bg text-player-fg select-none"
+      onPointerMove={(e) => {
+        if (e.pointerType !== 'mouse') return;
+        setPeek(e.clientY < EDGE || e.clientY > window.innerHeight - EDGE);
+      }}
+      onPointerLeave={() => setPeek(false)}
+    >
       {layout === 'scroll' ? (
         <div
           ref={scroller}
@@ -256,6 +265,7 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
           shown={shown}
           direction={settings.direction}
           src={src}
+          first={at === 0 && !ended}
           onTurn={turn}
           onBars={() => {
             setBars((b) => !b);
@@ -266,7 +276,7 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
         </Pages>
       )}
 
-      {bars && (
+      {(bars || peek) && (
         <>
           <div className="absolute inset-x-0 top-0 flex items-center gap-2 bg-player-bg/85 px-3 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 backdrop-blur md:px-5">
             <Link
@@ -297,7 +307,11 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
               aria-label={m.manga_reader_settings()}
               title={m.manga_reader_settings()}
               aria-expanded={panel}
-              onClick={() => setPanel((p) => !p)}
+              onClick={() => {
+                // Opened from bars the mouse showed, they stay while it is used.
+                setBars(true);
+                setPanel((p) => !p);
+              }}
               className={cn(barButton, panel && 'bg-on-scrim/15')}
             >
               <Settings2 size={20} />
@@ -341,6 +355,9 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   );
 }
 
+/** How near the top or bottom edge, in pixels, a mouse shows the bars: a little more than they are tall. */
+const EDGE = 80;
+
 const barButton =
   'grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-player-fg transition hover:bg-on-scrim/10 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent';
 
@@ -349,6 +366,8 @@ type PagesProps = {
   shown: number[];
   direction: Direction;
   src: (page: number) => string;
+  /** The cover is shown: with nothing before it, a tap anywhere turns forward. */
+  first: boolean;
   onTurn: (step: -1 | 0 | 1) => void;
   onBars: () => void;
   children: ReactNode;
@@ -356,10 +375,11 @@ type PagesProps = {
 
 /**
  * A page or two, as large as the screen allows. A tap on the outer thirds
- * turns the page and one in the middle shows the bars; on a phone a swipe
+ * turns the page and one in the middle shows the bars, except on the cover,
+ * where any tap opens the book; on a phone a swipe
  * turns it too, unless the page is pinched larger.
  */
-function Pages({ shown, direction, src, onTurn, onBars, children }: PagesProps) {
+function Pages({ shown, direction, src, first, onTurn, onBars, children }: PagesProps) {
   // Read right to left, the first of two pages is on the right.
   const ordered = direction === 'rtl' ? [...shown].reverse() : shown;
   const down = useRef<{ id: number; x: number; y: number }>(undefined);
@@ -384,6 +404,10 @@ function Pages({ shown, direction, src, onTurn, onBars, children }: PagesProps) 
           return;
         }
         if (Math.hypot(dx, dy) > 10) return;
+        if (first) {
+          onTurn(1);
+          return;
+        }
         const step = tapStep(e.clientX / window.innerWidth, direction);
         if (step === 0) onBars();
         else onTurn(step);
@@ -439,8 +463,8 @@ function SettingsPanel({ settings, onChange }: { settings: Settings; onChange: (
         label={m.manga_reader_direction()}
         value={settings.direction}
         options={[
-          { value: 'rtl', label: m.manga_reader_rtl() },
           { value: 'ltr', label: m.manga_reader_ltr() },
+          { value: 'rtl', label: m.manga_reader_rtl() },
         ]}
         onChange={(direction) => onChange({ direction })}
       />
