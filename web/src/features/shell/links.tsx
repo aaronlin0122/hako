@@ -18,7 +18,7 @@ export function useLinkBase(): { base: string; homeOnly: boolean } {
 }
 
 /**
- * A link made for someone else, shown once: the address to copy, a QR code
+ * A link made for someone else: the address to copy, a QR code
  * a phone at hand opens with its camera, and whether it only opens at home.
  */
 export function LinkBox({ link, label, homeOnly }: { link: string; label: string; homeOnly: boolean }) {
