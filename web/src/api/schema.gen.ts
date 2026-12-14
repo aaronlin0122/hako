@@ -4711,10 +4711,10 @@ export interface components {
     };
     SongFound: {
       /**
-       * @description chapter: a chapter mark named for it; ear: found by comparing the work's episodes; none: neither; waiting: the episode is still to be analysed
+       * @description chapter: a chapter mark named for it; ear: found by comparing the work's episodes; none: neither; waiting: the episode is still to be analysed; unreadable: its file could not be analysed
        * @enum {string}
        */
-      from: 'chapter' | 'ear' | 'none' | 'waiting';
+      from: 'chapter' | 'ear' | 'none' | 'waiting' | 'unreadable';
       span?: components['schemas']['Span'];
     };
     Span: {

@@ -6,9 +6,10 @@ import { BackLink } from '@/components/ui/back-link';
 import { useTitle } from '@/components/ui/use-title';
 import { Card } from '@/components/ui/card';
 import { $api, type ResourceCard, type User } from '@/api/client';
-import { canUse, startPage } from '@/features/auth/guard';
+import { canUpload, canUse, startPage } from '@/features/auth/guard';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { kindLabel } from './categories';
 import { CoverThumb, coverURL } from './Cover';
@@ -40,7 +41,14 @@ export function MinePage({ user }: { user: User }) {
       ) : (
         startPage(user) === '/' && <BackLink to="/">{m.nav_home()}</BackLink>
       )}
-      <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
+        {canUpload(user) && (
+          <Link to="/resources/new" className={buttonVariants()}>
+            {user.role === 'admin' ? m.new_resource_admin() : m.new_resource_friend()}
+          </Link>
+        )}
+      </div>
       {(data.quotaBytes > 0 || data.usedBytes > 0) && (
         <Card className="flex flex-col gap-2 p-4 shadow-card">
           <div className="flex justify-between text-muted-foreground">

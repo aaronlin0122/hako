@@ -1121,7 +1121,7 @@
   "anime_season_other": "其他",
   "manga_empty_title": "還沒有漫畫",
   "manga_empty_admin": "到{#link}後台的漫畫匯入{/link}加入第一部。",
-  "manga_empty_friend": "還沒有漫畫，晚點再來看看。",
+  "manga_empty_friend": "晚點再來看看。",
   "manga_continue": "繼續閱讀",
   "manga_continue_hide": "從繼續閱讀移除",
   "manga_continue_hide_hint": "閱讀紀錄會保留，再讀這部時會回來",
@@ -1310,5 +1310,6 @@
   "network_cert_problem_failed": "原因不明，稍後會自動再試",
   "common_copy_failed": "複製失敗",
   "review_undo_confirm": "確定復原？",
-  "review_undo_links": "復原後，這個資源的分享連結會停用，再次核准也不會回來。"
+  "review_undo_links": "復原後，這個資源的分享連結會停用，再次核准也不會回來。",
+  "works_song_unreadable": "讀不到檔案"
 }

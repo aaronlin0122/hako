@@ -75,10 +75,29 @@ func TestAnalysisSkipsBrokenFiles(t *testing.T) {
 	if failedAt() == 0 {
 		t.Fatal("failure not recorded")
 	}
+	// The admin's list of openings says why there is none.
+	var workID int64
+	if err := f.db.QueryRow(`SELECT id FROM works`).Scan(&workID); err != nil {
+		t.Fatal(err)
+	}
+	if songs, err := f.svc.WorkSongs(ctx, workID); err != nil || len(songs) != 1 ||
+		songs[0].OpeningFrom != SongUnreadable {
+		t.Fatalf("songs of a broken file: %+v %v", songs, err)
+	}
 	_, _ = f.db.Exec(`UPDATE analysis_failures SET failed_at = 0`)
 	analyze()
 	if failedAt() != 0 {
 		t.Fatal("an unchanged broken file was read again")
+	}
+	// Retrying the failed job reads it again, unchanged or not.
+	j := analyze()
+	_, _ = f.db.Exec(`UPDATE analysis_failures SET failed_at = 0`)
+	if err := f.runner.Retry(ctx, j.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.runJobs(t, j.ID)
+	if failedAt() == 0 {
+		t.Fatal("a retried job skipped the file that failed before")
 	}
 	later := time.Now().Add(time.Minute)
 	if err := os.Chtimes(video, later, later); err != nil {

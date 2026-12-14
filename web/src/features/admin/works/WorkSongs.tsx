@@ -11,11 +11,21 @@ const fromLabel: Record<Song['from'], () => string> = {
   ear: m.works_song_from_ear,
   none: m.works_song_none,
   waiting: m.works_song_waiting,
+  unreadable: m.works_song_unreadable,
 };
 
 /** How many of a work's episodes have an opening and an ending the player offers to skip, and where each came from. */
 export function WorkSongs({ work: w }: { work: AdminWork }) {
-  const { data } = $api.useQuery('get', '/admin/anime/works/{id}/songs', { params: { path: { id: w.id } } });
+  // Looked at again while episodes wait, so the list follows the analysis.
+  const { data } = $api.useQuery(
+    'get',
+    '/admin/anime/works/{id}/songs',
+    { params: { path: { id: w.id } } },
+    {
+      refetchInterval: (q) =>
+        q.state.data?.some((e) => e.opening.from === 'waiting' || e.ending.from === 'waiting') ? 5000 : false,
+    },
+  );
   if (!data || data.length === 0) return null;
   const openings = data.filter((e) => e.opening.span).length;
   const endings = data.filter((e) => e.ending.span).length;

@@ -482,10 +482,11 @@ func (s *Service) foundSongs(ctx context.Context, f *episodeFile) (opening, endi
 type SongSource string
 
 const (
-	SongFromChapter SongSource = "chapter" // a chapter mark named for it
-	SongFromEar     SongSource = "ear"     // found by comparing episodes
-	SongNone        SongSource = "none"    // neither knows one
-	SongWaiting     SongSource = "waiting" // the episode is still to be analysed or compared
+	SongFromChapter SongSource = "chapter"    // a chapter mark named for it
+	SongFromEar     SongSource = "ear"        // found by comparing episodes
+	SongNone        SongSource = "none"       // neither knows one
+	SongWaiting     SongSource = "waiting"    // the episode is still to be analysed or compared
+	SongUnreadable  SongSource = "unreadable" // the file could not be analysed, and will not be until it changes
 )
 
 // EpisodeSongs are an episode's opening and ending, and where each comes from.
@@ -508,7 +509,8 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, COALESCE(m.info, ''),
 			s.episode_id IS NOT NULL AND s.file_size = m.file_size AND s.file_mtime = m.file_mtime AND s.pending = 0,
-			s.opening_start, s.opening_end, COALESCE(s.opening_auto, 0), s.ending_start, s.ending_end
+			s.opening_start, s.opening_end, COALESCE(s.opening_auto, 0), s.ending_start, s.ending_end,
+			EXISTS (SELECT 1 FROM analysis_failures f WHERE f.episode_id = e.id)
 		FROM episodes e
 		LEFT JOIN episode_media m ON m.episode_id = e.id
 		LEFT JOIN episode_songs s ON s.episode_id = e.id
@@ -524,10 +526,10 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 			raw                                  string
 			compared                             sql.NullBool
 			openStart, openEnd, endStart, endEnd sql.NullFloat64
-			auto                                 bool
+			auto, failed                         bool
 		)
 		if err := rows.Scan(&e.EpisodeID, &e.Number, &raw, &compared, &openStart, &openEnd, &auto,
-			&endStart, &endEnd); err != nil {
+			&endStart, &endEnd, &failed); err != nil {
 			return nil, err
 		}
 		var info media.Info
@@ -538,6 +540,8 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 			switch {
 			case chapter != nil:
 				return chapter, SongFromChapter
+			case raw == "" && failed:
+				return nil, SongUnreadable
 			case raw == "" || !compared.Bool:
 				return nil, SongWaiting
 			case start.Valid && end.Valid:
