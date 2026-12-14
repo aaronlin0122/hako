@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test';
-import { dropped, hidden, quotaNote } from './upload';
+import { dropped, hidden, quotaNote, sample } from './upload';
 
 describe('hidden', () => {
   test('finds hidden files and folders anywhere in a path', () => {
@@ -113,5 +113,18 @@ describe('quotaNote', () => {
     expect(quotaNote(fullQuota, [], [])).toBe('full');
     expect(quotaNote(fullQuota, [{ name: 'a', size: 1 }], [])).toBe('full');
     expect(quotaNote(fullQuota, [{ name: 'a', size: 10 }], [{ name: 'a', size: 10 }])).toBeUndefined();
+  });
+});
+
+describe('sample', () => {
+  test('tells files of the same size apart by their ends, not their middle', async () => {
+    const big = (head: string, middle: string, tail: string) =>
+      new Blob([head.repeat(70 << 10), middle.repeat(10), tail.repeat(70 << 10)]);
+    const one = await sample(big('a', 'm', 'z'));
+    expect(one).toMatch(/^[0-9a-f]{16}$/);
+    expect(await sample(big('a', 'n', 'z'))).toBe(one);
+    expect(await sample(big('b', 'm', 'z'))).not.toBe(one);
+    expect(await sample(big('a', 'm', 'y'))).not.toBe(one);
+    expect(await sample(new Blob(['small']))).not.toBe(await sample(new Blob(['smalL'])));
   });
 });

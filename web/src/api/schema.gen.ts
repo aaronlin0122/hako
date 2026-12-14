@@ -4669,13 +4669,10 @@ export interface components {
       start: number;
     };
     StartUploadInputBody: {
-      /**
-       * Format: int64
-       * @description The file's last-modified time in milliseconds, as the browser gives it: an upload is taken up again only by the same file
-       */
-      modified?: number;
       /** @description Path inside the resource, '/'-separated */
       name: string;
+      /** @description A fingerprint of the file's first and last bytes: an upload is taken up again only by the same file */
+      sample?: string;
       /** Format: int64 */
       size: number;
     };

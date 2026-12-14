@@ -105,6 +105,32 @@ const maxTries = 10;
 
 type Upload = { id: number; name: string; received: number; file?: ResourceFile | null };
 
+/** How much of each end of a file its sample reads. */
+const sampleEnd = 64 << 10;
+
+/**
+ * A fingerprint of a file's first and last bytes, for the server to take an
+ * upload up again only for the same file: another of the same name and size
+ * starts over. Its bytes, not its modified time, which an iPhone sets anew
+ * each time a photo or video is picked. Not a secure hash: crypto.subtle
+ * needs HTTPS, and the home network serves plain HTTP.
+ */
+export async function sample(file: Blob): Promise<string> {
+  const head = new Uint8Array(await file.slice(0, sampleEnd).arrayBuffer());
+  const tail = new Uint8Array(await file.slice(Math.max(sampleEnd, file.size - sampleEnd)).arrayBuffer());
+  // Two 32-bit FNV-1a hashes with different seeds, over both ends.
+  let a = 0x811c9dc5;
+  let b = 0x01000193 ^ file.size;
+  for (const bytes of [head, tail]) {
+    for (const byte of bytes) {
+      a = Math.imul(a ^ byte, 0x01000193);
+      b = Math.imul(b ^ byte, 0x5bd1e995);
+    }
+  }
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0');
+  return hex(a) + hex(b);
+}
+
 /** A piece that failed in a way sending it again might fix. */
 class Dropped extends Error {}
 
@@ -123,7 +149,7 @@ export async function uploadFile(
   const id = { path: { id: resourceId } };
   const { data, error } = await api.POST('/resources/{id}/uploads', {
     params: id,
-    body: { name, size: file.size, modified: file.lastModified },
+    body: { name, size: file.size, sample: await sample(file) },
     signal,
   });
   if (error) throw new Error(errorMessage(error));
