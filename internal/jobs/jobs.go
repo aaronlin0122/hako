@@ -27,7 +27,14 @@ const (
 var (
 	ErrNotFound  = apperr.New(apperr.NotFound, "job_not_found")
 	ErrNotFailed = apperr.New(apperr.Conflict, "job_not_failed")
+	// ErrCrashed fails a job hako stopped without warning in maxCrashes
+	// times: it may be what brought hako down.
+	ErrCrashed = apperr.New(apperr.Internal, "job_crashed")
 )
+
+// maxCrashes is how many times a job is run again after hako stopped
+// without warning while it ran.
+const maxCrashes = 3
 
 // keepDone is how long finished jobs stay listed; failed ones stay until
 // retried or dismissed.
@@ -148,7 +155,7 @@ func (r *Runner) Retry(ctx context.Context, id int64) error {
 		}
 	}
 	res, err := r.db.ExecContext(ctx, `UPDATE jobs SET status = ?, error = '', done_units = 0, total_units = 0,
-		created_at = ?, started_at = NULL, finished_at = NULL WHERE id = ? AND status = ?`,
+		crashes = 0, created_at = ?, started_at = NULL, finished_at = NULL WHERE id = ? AND status = ?`,
 		Queued, time.Now().Unix(), id, Failed)
 	if err != nil {
 		return err
@@ -208,11 +215,17 @@ func (r *Runner) Idle(ctx context.Context, kind, field string, id int64) error {
 	return nil
 }
 
-// Recover queues again the jobs a stop or a crash left running. Call it at
-// start, before Run and before anything enqueues, so a job that is already
-// waiting is seen as waiting.
+// Recover queues again the jobs a crash left running; a stop queues its
+// job itself. A job found running maxCrashes times fails instead. Call it
+// at start, before Run and before anything enqueues, so a job that is
+// already waiting is seen as waiting.
 func (r *Runner) Recover(ctx context.Context) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE jobs SET status = ? WHERE status = ?`, Queued, Running)
+	_, err := r.db.ExecContext(ctx, `UPDATE jobs SET crashes = crashes + 1,
+		status = CASE WHEN crashes + 1 >= ? THEN ? ELSE ? END,
+		error = CASE WHEN crashes + 1 >= ? THEN ? ELSE '' END,
+		finished_at = CASE WHEN crashes + 1 >= ? THEN ? END
+		WHERE status = ?`,
+		maxCrashes, Failed, Queued, maxCrashes, apperr.Encode(ErrCrashed), maxCrashes, time.Now().Unix(), Running)
 	return err
 }
 
@@ -276,7 +289,13 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 	}
 	err := r.call(ctx, job, progress)
 	if ctx.Err() != nil {
-		return // stopping: leave it running so the next start picks it up again
+		// Stopping: the next start runs it again. Left running, it would
+		// count as cut short by a crash.
+		if _, err := r.db.ExecContext(context.WithoutCancel(ctx), `UPDATE jobs SET status = ? WHERE id = ?`,
+			Queued, job.ID); err != nil {
+			slog.Error("jobs: requeue", "job", job.ID, "err", err)
+		}
+		return
 	}
 	status, msg := Done, ""
 	if err != nil {

@@ -100,7 +100,7 @@ func TestRestartRunsInterruptedJobAgain(t *testing.T) {
 	<-started
 	cancel()
 	<-stopped
-	if j, _ := r.Get(context.Background(), id); j.Status != Running {
+	if j, _ := r.Get(context.Background(), id); j.Status != Queued {
 		t.Fatalf("after stop: %s", j.Status)
 	}
 
@@ -256,5 +256,42 @@ func TestJobIDsAreNotReused(t *testing.T) {
 	next, err := r.Enqueue(ctx, "broken", "", nil)
 	if err != nil || next == first {
 		t.Fatalf("new job id %d after dismissing %d: %v", next, first, err)
+	}
+}
+
+func TestJobThatKeepsCrashingFails(t *testing.T) {
+	r := newRunner(t)
+	r.Handle("crash", func(context.Context, *Job, Progress) error { return nil })
+	ctx := context.Background()
+	id, _ := r.Enqueue(ctx, "crash", "當機", nil)
+	crash := func() {
+		t.Helper()
+		// What a crash leaves: the job marked running, nothing after.
+		if _, err := r.db.Exec(`UPDATE jobs SET status = ? WHERE id = ?`, Running, id); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Recover(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range maxCrashes - 1 {
+		crash()
+		if j, _ := r.Get(ctx, id); j.Status != Queued {
+			t.Fatalf("after a crash: %s", j.Status)
+		}
+	}
+	crash()
+	j, _ := r.Get(ctx, id)
+	if j.Status != Failed || j.Error == nil || j.Error.Code != ErrCrashed.Code || j.FinishedAt == nil {
+		t.Fatalf("after %d crashes: %+v", maxCrashes, j)
+	}
+
+	// Retried, it has its tries back.
+	if err := r.Retry(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	crash()
+	if j, _ := r.Get(ctx, id); j.Status != Queued {
+		t.Fatalf("retried, then a crash: %s", j.Status)
 	}
 }

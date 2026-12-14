@@ -1049,6 +1049,7 @@
   "error_tmdb_unavailable": "連不上 TMDB，請稍後再試",
   "error_job_not_found": "找不到這個背景任務",
   "error_job_not_failed": "只有失敗的任務能重試或移除",
+  "error_job_crashed": "hako 在跑這個任務時意外關閉了好幾次，已先停下。可以按重試再跑一次；若又關閉，請看紀錄檔。",
   "error_import_busy": "還在匯入，完成後再試一次。",
   "error_library_not_set": "還沒設定媒體庫位置",
   "error_library_root_not_absolute": "請填完整路徑，例如 D:\\Library",
