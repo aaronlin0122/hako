@@ -72,7 +72,7 @@ func (s *server) registerFFmpeg() {
 		if s.deps.FFmpeg == nil {
 			return nil, toHTTP(errFFmpegNotManaged)
 		}
-		if err := s.deps.FFmpeg.Update(ctx); err != nil {
+		if err := s.deps.FFmpeg.Update(); err != nil {
 			return nil, toHTTP(err)
 		}
 		return &ffmpegOutput{Body: s.ffmpeg()}, nil

@@ -94,6 +94,8 @@ type Manager struct {
 	mu     sync.Mutex
 	status Status
 	busy   bool
+	// updates hands Run an update begin started, with the state before it.
+	updates chan string
 }
 
 type state struct {
@@ -112,7 +114,7 @@ func New(opts Options) *Manager {
 	if opts.Client == nil {
 		opts.Client = &http.Client{Timeout: 30 * time.Minute}
 	}
-	m := &Manager{opts: opts}
+	m := &Manager{opts: opts, updates: make(chan string, 1)}
 	m.status.State = Missing
 	if m.installed() {
 		m.status.State = Ready
@@ -139,10 +141,8 @@ func (m *Manager) Run(ctx context.Context) {
 		case errors.Is(err, ErrSeriesGone):
 			// Asking every hour will not bring it back.
 			slog.Warn("ffmpeg check failed", "err", err)
-			select {
-			case <-ctx.Done():
+			if !m.wait(ctx, checkEvery) {
 				return
-			case <-time.After(checkEvery):
 			}
 			continue
 		case err != nil && ctx.Err() == nil:
@@ -155,26 +155,39 @@ func (m *Manager) Run(ctx context.Context) {
 				next = retryAfter
 			}
 		}
-		select {
-		case <-ctx.Done():
+		if !m.wait(ctx, next) {
 			return
-		case <-time.After(next):
 		}
 	}
 }
 
-// Update installs the newest build in the background.
-// The status says downloading once it returns.
-func (m *Manager) Update(ctx context.Context) error {
+// wait sleeps for d, doing the updates asked for meanwhile, and reports
+// false once ctx ends.
+func (m *Manager) wait(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-timer.C:
+			return true
+		case previous := <-m.updates:
+			if err := m.fetch(ctx, previous); err != nil && ctx.Err() == nil {
+				slog.Warn("ffmpeg update failed", "err", err)
+			}
+		}
+	}
+}
+
+// Update has Run install the newest build: within Run, a stop cuts it
+// short and waits for it. The status says downloading once it returns.
+func (m *Manager) Update() error {
 	previous, ok := m.begin()
 	if !ok {
 		return ErrBusy
 	}
-	go func() {
-		if err := m.fetch(context.WithoutCancel(ctx), previous); err != nil {
-			slog.Warn("ffmpeg update failed", "err", err)
-		}
-	}()
+	m.updates <- previous // begin lets one through at a time
 	return nil
 }
 

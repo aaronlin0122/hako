@@ -118,7 +118,7 @@ func TestInstallsWhenMissingThenOffersUpdates(t *testing.T) {
 	if !m.Status().Update {
 		t.Fatal("new build not offered")
 	}
-	if err := m.Update(ctx); err != nil {
+	if err := m.Update(); err != nil {
 		t.Fatal(err)
 	}
 	if st := m.Status(); st.State != Downloading && st.Version != "n9.1-2-gbbbbbbb" {
@@ -198,7 +198,8 @@ func TestSeriesGone(t *testing.T) {
 	if st := m.Status(); st.Error != ErrSeriesGone {
 		t.Fatalf("status after check: %+v", st)
 	}
-	if err := m.Update(t.Context()); err != nil {
+	go m.Run(t.Context())
+	if err := m.Update(); err != nil {
 		t.Fatal(err)
 	}
 	st := waitFor(t, m, func(s Status) bool { return s.State == Failed })
