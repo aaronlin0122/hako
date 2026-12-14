@@ -1122,6 +1122,8 @@
   "manga_empty_admin": "到{#link}後台的漫畫匯入{/link}加入第一部。",
   "manga_empty_friend": "還沒有漫畫，晚點再來看看。",
   "manga_continue": "繼續閱讀",
+  "manga_continue_hide": "從繼續閱讀移除",
+  "manga_continue_hide_hint": "閱讀紀錄會保留，再讀這部時會回來",
   "manga_shelf": "全部漫畫",
   "manga_series_count": "{count} 部",
   "manga_volume": "第 {number} 卷",

@@ -302,6 +302,18 @@ func (s *server) registerManga() {
 	})
 
 	huma.Register(s.api, huma.Operation{
+		OperationID:   "hideFromContinueReading",
+		Method:        http.MethodPost,
+		Path:          "/manga/series/{id}/hide-from-continue",
+		Summary:       "Take a series out of continue reading until it is read again",
+		Tags:          tags,
+		Middlewares:   reader,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *idInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Manga.HideFromContinue(ctx, currentUser(ctx).ID, in.ID))
+	})
+
+	huma.Register(s.api, huma.Operation{
 		OperationID:   "setVolumeRead",
 		Method:        http.MethodPut,
 		Path:          "/manga/volumes/{id}/read",

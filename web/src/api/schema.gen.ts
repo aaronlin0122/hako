@@ -1913,6 +1913,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/manga/series/{id}/hide-from-continue': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Take a series out of continue reading until it is read again */
+    post: operations['hideFromContinueReading'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/manga/series/{id}/zip': {
     parameters: {
       query?: never;
@@ -8934,6 +8951,35 @@ export interface operations {
         content: {
           'image/jpeg': unknown;
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  hideFromContinueReading: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

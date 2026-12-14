@@ -3,9 +3,11 @@ package manga
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/aaronlin0122/hako/internal/db"
 )
@@ -132,5 +134,39 @@ func TestMarkReadLeavesNoPlace(t *testing.T) {
 	}
 	if len(h.Continue) != 1 || h.Continue[0].Volume.ID != 102 {
 		t.Errorf("continue = %+v, want volume 102", h.Continue)
+	}
+}
+
+func TestHideFromContinue(t *testing.T) {
+	ctx := context.Background()
+	s := progressDB(t)
+	addSeries(t, s.db, 1, 2, 10)
+	setProgress(t, s.db, 101, 4, false, 1000)
+	if err := s.HideFromContinue(ctx, 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	h, err := s.Home(ctx, 1, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.Continue) != 0 {
+		t.Errorf("after hiding, continue = %+v, want none", h.Continue)
+	}
+	if len(h.Series) != 1 {
+		t.Errorf("hiding took the series off the shelf: %+v", h.Series)
+	}
+	// Reading again brings it back.
+	time.Sleep(2 * time.Millisecond)
+	if err := s.SaveProgress(ctx, 1, 101, 5, false); err != nil {
+		t.Fatal(err)
+	}
+	if h, err = s.Home(ctx, 1, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.Continue) != 1 || h.Continue[0].Page != 5 {
+		t.Errorf("after reading again, continue = %+v, want volume 101 at page 5", h.Continue)
+	}
+	if err := s.HideFromContinue(ctx, 1, 99); !errors.Is(err, ErrSeriesNotFound) {
+		t.Errorf("hiding a missing series: %v", err)
 	}
 }

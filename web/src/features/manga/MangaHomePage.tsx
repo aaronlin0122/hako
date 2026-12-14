@@ -1,10 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { cn } from 'cn';
 import { pageFrame } from '@/components/ui/page';
-import { Upload } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
+import { Upload, X } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { canUpload } from '@/features/auth/guard';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
-import { $api, type ReadingItem, type User } from '@/api/client';
+import { $api, errorMessage, type ReadingItem, type User } from '@/api/client';
+import { invalidatePaths } from '@/api/queries';
 import { Progress } from '@/components/ui/progress';
 import { Row } from '@/components/ui/row';
 import { useTitle } from '@/components/ui/use-title';
@@ -89,15 +92,51 @@ export function MangaHomePage({ user }: { user: User }) {
 
 /** A volume to go on with: the series' cover beside where the reader stopped. */
 function ReadingCard({ item }: { item: ReadingItem }) {
+  // The remove button sits beside the link, not in it.
+  return (
+    <div className="group relative shrink-0 snap-start">
+      <ReadingLink item={item} />
+      <HideButton seriesId={item.series.id} />
+    </div>
+  );
+}
+
+/** Takes a series out of continue reading until it is read again. */
+function HideButton({ seriesId }: { seriesId: number }) {
+  const queryClient = useQueryClient();
+  const hide = $api.useMutation('post', '/manga/series/{id}/hide-from-continue', {
+    onSuccess: () => invalidatePaths(queryClient, '/manga'),
+  });
+  // No toast to report a failure in: the button says so by turning red.
+  const failed = hide.isError ? errorMessage(hide.error) : undefined;
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={failed ?? m.manga_continue_hide()}
+      title={failed ?? m.manga_continue_hide_hint()}
+      disabled={hide.isPending}
+      onClick={() => hide.mutate({ params: { path: { id: seriesId } } })}
+      className={cn(
+        'absolute top-2 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100',
+        failed && 'text-destructive hover:text-destructive',
+      )}
+    >
+      <X size={14} />
+    </Button>
+  );
+}
+
+function ReadingLink({ item }: { item: ReadingItem }) {
   return (
     <Link
       to="/read/$volumeId"
       params={{ volumeId: item.volume.id }}
-      className="group flex w-[280px] shrink-0 snap-start gap-3.5 rounded-xl border border-border-soft bg-card p-3 shadow-card transition hover:shadow-lift"
+      className="group flex w-[280px] gap-3.5 rounded-xl border border-border-soft bg-card p-3 shadow-card transition hover:shadow-lift"
     >
       <Cover series={item.series} className="w-[72px] shrink-0 rounded-md" />
       <span className="flex min-w-0 flex-1 flex-col gap-1 py-1">
-        <span className="line-clamp-2 leading-snug font-semibold">{item.series.title}</span>
+        <span className="line-clamp-2 pr-6 leading-snug font-semibold">{item.series.title}</span>
         <span className="text-[13px] text-muted-foreground">{volumeLabel(item.volume)}</span>
         <span className="mt-auto text-[12px] text-subtle-foreground">{pageLabel(item.page, item.pages)}</span>
         {item.page > 0 && (

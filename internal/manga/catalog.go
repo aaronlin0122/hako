@@ -218,9 +218,10 @@ func (s *Service) Home(ctx context.Context, userID int64, r18 bool) (*Home, erro
 		EXISTS (SELECT 1 FROM manga_progress p JOIN manga_volumes v ON v.id = p.volume_id
 			WHERE v.manga_id = m.id AND p.user_id = ?),
 		(SELECT MAX(p.updated_at) FROM manga_progress p JOIN manga_volumes v ON v.id = p.volume_id
-			WHERE v.manga_id = m.id AND p.user_id = ?)
+			WHERE v.manga_id = m.id AND p.user_id = ?),
+		(SELECT hidden_at FROM manga_continue_hidden h WHERE h.manga_id = m.id AND h.user_id = ?)
 		FROM manga m WHERE `+readable+` AND `+shown+` ORDER BY m.updated_at DESC, m.id DESC`,
-		userID, userID, userID, r18)
+		userID, userID, userID, userID, r18)
 	if err != nil {
 		return nil, err
 	}
@@ -233,13 +234,14 @@ func (s *Service) Home(ctx context.Context, userID int64, r18 bool) (*Home, erro
 	var read []recent
 	for rows.Next() {
 		var it ShelfItem
-		var last sql.NullInt64
+		var last, hidden sql.NullInt64
 		if err := rows.Scan(&it.ID, &it.Title, &it.Authors, &it.HasCover, &it.CoverAt, &it.Volumes, &it.R18,
-			&it.Read, &it.Started, &last); err != nil {
+			&it.Read, &it.Started, &last, &hidden); err != nil {
 			return nil, err
 		}
 		h.Series = append(h.Series, it)
-		if last.Valid {
+		// Taken out and not read since.
+		if last.Valid && (!hidden.Valid || last.Int64 > hidden.Int64) {
 			read = append(read, recent{it.Card, last.Int64})
 		}
 	}
@@ -267,6 +269,23 @@ func (s *Service) Home(ctx context.Context, userID int64, r18 bool) (*Home, erro
 
 // continueMax is how many series 繼續閱讀 shows.
 const continueMax = 12
+
+// HideFromContinue takes a series out of the user's continue reading until
+// they read it again. Their progress stays.
+func (s *Service) HideFromContinue(ctx context.Context, userID, mangaID int64) error {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM manga WHERE id = ?)`, mangaID).
+		Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrSeriesNotFound
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO manga_continue_hidden (user_id, manga_id, hidden_at) VALUES (?, ?, ?)
+		ON CONFLICT (user_id, manga_id) DO UPDATE SET hidden_at = excluded.hidden_at`,
+		userID, mangaID, time.Now().UnixMilli())
+	return err
+}
 
 // Series returns a series with all its volumes and userID's progress.
 func (s *Service) Series(ctx context.Context, id, userID int64) (*Detail, error) {
