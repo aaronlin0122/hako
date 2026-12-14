@@ -14,7 +14,7 @@ type Network struct {
 	ListenError *Failure   `json:"listenError,omitempty" doc:"Why the HTTPS port is not open; absent when it is"`
 	CertExpires *time.Time `json:"certExpires,omitempty"`
 	CertIssuer  string     `json:"certIssuer"`
-	LastError   string     `json:"lastError" doc:"The latest failure to get a certificate"`
+	LastError   string     `json:"lastError,omitempty" enum:"rate_limited,unreachable,timeout,failed" doc:"Why the latest attempt to get a certificate failed; absent when none did"`
 	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
 }
 
@@ -31,9 +31,9 @@ type setNetworkInput struct {
 // NetworkCheck is what a connection test found.
 type NetworkCheck struct {
 	Addresses    []string `json:"addresses" doc:"What the host name resolves to"`
-	ResolveError string   `json:"resolveError"`
+	ResolveError string   `json:"resolveError,omitempty" enum:"not_found,timeout,failed" doc:"Why the name did not resolve; absent when it did"`
 	Reached      bool     `json:"reached" doc:"A TLS connection with a valid certificate succeeded from this computer"`
-	ConnectError string   `json:"connectError"`
+	ConnectError string   `json:"connectError,omitempty" enum:"refused,timeout,certificate,failed" doc:"Why the connection failed; absent when it was made or not tried"`
 }
 
 type networkCheckOutput struct {

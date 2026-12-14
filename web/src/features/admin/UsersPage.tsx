@@ -8,7 +8,7 @@ import { useArmed } from '@/lib/use-armed';
 import { $api, errorMessage, type AdminUser, type Invite } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
-import { daysUntil, formatBytes, formatWhen } from '@/lib/format';
+import { formatBytes, formatWhen } from '@/lib/format';
 import { initial } from '@/lib/text';
 import { permissionParts } from '@/features/auth/permissions';
 import { InviteDialog } from './InviteDialog';
@@ -157,7 +157,7 @@ function UserTable() {
                     {u.disabled
                       ? m.users_enable()
                       : confirmDisable === u.id
-                        ? m.users_confirm_disable()
+                        ? m.common_confirm_disable()
                         : m.common_disable()}
                   </Button>
                 )}
@@ -200,7 +200,7 @@ function PendingInvite({ invite }: { invite: Invite }) {
   return (
     <li className="flex items-center gap-4 px-4 py-3">
       <span className="flex-1">{invite.note || m.users_no_note()}</span>
-      <span className="text-subtle-foreground">{m.users_invite_expires({ days: daysUntil(invite.expiresAt) })}</span>
+      <span className="text-subtle-foreground">{m.users_invite_expires({ when: formatWhen(invite.expiresAt) })}</span>
       <Button
         size="sm"
         variant="destructive"
@@ -211,6 +211,11 @@ function PendingInvite({ invite }: { invite: Invite }) {
       >
         {confirming ? m.users_confirm_revoke() : m.users_revoke()}
       </Button>
+      {revoke.isError && (
+        <span role="alert" className="text-[13px] text-destructive">
+          {errorMessage(revoke.error)}
+        </span>
+      )}
     </li>
   );
 }

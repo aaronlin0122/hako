@@ -25,13 +25,17 @@ type PathPickerProps = {
    */
   accept: 'video' | 'manga' | 'any' | 'folder';
   title: string;
+  /** Why the last choice was refused, for a choice taken while the picker stays open. */
+  error?: unknown;
+  /** A choice is being taken: no other until it is done. */
+  busy?: boolean;
 };
 
 /**
  * A dialog that browses this computer's folders, for choosing what to import or where to keep things.
  * As in Windows, a click selects and a double click opens; the arrow at a folder's end opens it too.
  */
-export function PathPicker({ open, onClose, onChoose, accept, title }: PathPickerProps) {
+export function PathPicker({ open, onClose, onChoose, accept, title, error, busy }: PathPickerProps) {
   // Opens where the last choice was made: downloads tend to land in one place.
   const [folder, setFolder] = useState(() => localStorage.getItem(lastFolderKey) ?? '');
   const [typed, setTyped] = useState('');
@@ -173,6 +177,7 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
           )}
         </div>
 
+        {error != null && <p className="text-[13px] text-destructive">{errorMessage(error)}</p>}
         {/* On a phone the chosen path takes a line of its own and wraps: cut
             short, it would not say what was picked. */}
         <div className="flex flex-wrap items-center gap-2">
@@ -187,7 +192,7 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
           <Button variant="ghost" onClick={onClose}>
             {m.common_cancel()}
           </Button>
-          <Button disabled={!chosen || !data} onClick={() => choose(chosen)}>
+          <Button disabled={!chosen || !data || busy} onClick={() => choose(chosen)}>
             {selected && !selected.dir ? m.picker_choose_file() : m.picker_choose_folder()}
           </Button>
         </div>

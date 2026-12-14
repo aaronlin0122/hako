@@ -18,6 +18,7 @@ import { Pills } from '@/components/ui/pills';
 import { TextField } from '@/components/ui/text-field';
 import { originLabel } from '@/features/admin/activity';
 import { formatDate, formatWhen } from '@/lib/format';
+import { useArmed } from '@/lib/use-armed';
 import { m } from '@/paraglide/messages';
 import { CopyLink, sharePaths } from './ShareTable';
 
@@ -37,6 +38,8 @@ export function LinkActions({ link, title }: { link: Actionable; title?: string 
     onSettled: () => invalidatePaths(queryClient, ...sharePaths),
   });
   const [open, setOpen] = useState<'edit' | 'log' | null>(null);
+  // Stopping a link cannot be undone: the first tap asks, the menu stays open.
+  const [confirming, setConfirming] = useArmed<true>();
   const named = (action: string) => (title ? m.common_action_for({ action, name: title }) : action);
   return (
     <div className="flex shrink-0 items-center justify-end gap-2">
@@ -57,9 +60,12 @@ export function LinkActions({ link, title }: { link: Actionable; title?: string 
               <DropdownMenuItem
                 className="text-destructive"
                 disabled={revoke.isPending}
-                onClick={() => revoke.mutate({ params: { path: { id: link.id } } })}
+                closeOnClick={!!confirming}
+                onClick={() =>
+                  confirming ? revoke.mutate({ params: { path: { id: link.id } } }) : setConfirming(true)
+                }
               >
-                {m.common_disable()}
+                {confirming ? m.common_confirm_disable() : m.common_disable()}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>

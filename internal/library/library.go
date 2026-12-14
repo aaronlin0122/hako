@@ -41,6 +41,9 @@ var Folders = append([]string{AnimeDir, MangaDir}, ResourceDirs...)
 // Errors of the library root and of import sources.
 var (
 	ErrRootNotAbsolute = apperr.New(apperr.Invalid, "library_root_not_absolute")
+	// ErrRootUnwritable: the folder cannot be made there, as on a drive that
+	// is not plugged in.
+	ErrRootUnwritable  = apperr.New(apperr.Invalid, "library_root_unwritable")
 	ErrSourceIsLibrary = apperr.New(apperr.Invalid, "source_is_library")
 	// ErrSourceHoldsLibrary is a source the library sits inside, e.g. the
 	// whole drive: importing from it would take hako's own files.
@@ -112,14 +115,14 @@ func (s *Service) SetRoot(ctx context.Context, root string) (Status, error) {
 	}
 	root = filepath.Clean(root)
 	if err := os.MkdirAll(root, 0o755); err != nil {
-		return Status{}, err
+		return Status{}, errors.Join(ErrRootUnwritable, err)
 	}
 	if err := s.arrange(ctx, root); err != nil {
 		slog.Warn("library not fully arranged", "err", err)
 	}
 	for _, name := range Folders {
 		if err := os.MkdirAll(filepath.Join(root, name), 0o755); err != nil {
-			return Status{}, err
+			return Status{}, errors.Join(ErrRootUnwritable, err)
 		}
 	}
 	_, err := s.db.ExecContext(ctx,

@@ -102,8 +102,15 @@ function Lifetimes() {
   const queryClient = useQueryClient();
   const save = $api.useMutation('put', '/admin/session-lifetimes', {
     onSuccess: (next) => queryClient.setQueryData(lifetimesQuery.queryKey, next),
+    onError: () => queryClient.invalidateQueries({ queryKey: lifetimesQuery.queryKey }),
   });
-  const pick = (patch: Partial<typeof data>) => save.mutate({ body: { ...data, ...patch } });
+  // Shown at once, so a second pick before the first is saved builds on it
+  // instead of sending the first one's old value back.
+  const pick = (patch: Partial<typeof data>) => {
+    const body = { ...data, ...patch };
+    queryClient.setQueryData(lifetimesQuery.queryKey, body);
+    save.mutate({ body });
+  };
 
   return (
     <div className="flex flex-col gap-3">

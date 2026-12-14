@@ -26,6 +26,14 @@ func TestSetRoot(t *testing.T) {
 	if _, err := s.SetRoot(ctx, "relative/path"); !errors.Is(err, ErrRootNotAbsolute) {
 		t.Fatalf("relative root: %v", err)
 	}
+	// Under a file, as under a drive that is not there, no folder can be made.
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetRoot(ctx, filepath.Join(file, "Library")); !errors.Is(err, ErrRootUnwritable) {
+		t.Fatalf("root under a file: %v", err)
+	}
 
 	root := filepath.Join(t.TempDir(), "Library")
 	st, err = s.SetRoot(ctx, root+string(filepath.Separator))

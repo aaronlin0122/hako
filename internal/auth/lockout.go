@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
@@ -80,7 +81,13 @@ type lockKey struct {
 
 func lockKeys(c Client, username string) []lockKey {
 	if len(username) > 64 {
-		username = username[:64]
+		// Cut at a character's start: half a character would not survive
+		// JSON, and the lock could then not be lifted by its listed name.
+		n := 64
+		for n > 0 && !utf8.RuneStart(username[n]) {
+			n--
+		}
+		username = username[:n]
 	}
 	return []lockKey{{"ip:" + netpolicy.AddressKey(c.IP), maxAddressLock}, {"user:" + username, maxAccountLock}}
 }

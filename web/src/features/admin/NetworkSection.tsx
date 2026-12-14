@@ -49,7 +49,10 @@ export function NetworkSection() {
           mono
           placeholder={m.network_host_placeholder()}
           value={host}
-          onValueChange={setHost}
+          onValueChange={(v) => {
+            setHost(v);
+            save.reset();
+          }}
           error={save.isError ? errorMessage(save.error) : undefined}
           hint={m.network_host_hint()}
         />
@@ -62,7 +65,13 @@ export function NetworkSection() {
                   ? m.network_turn_off()
                   : m.common_save()}
             </Button>
-            <Button variant="outline" onClick={() => setHost(network.host)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setHost(network.host);
+                save.reset();
+              }}
+            >
               {m.common_revert()}
             </Button>
           </div>
@@ -96,7 +105,7 @@ export function NetworkSection() {
             <ul className="flex flex-col gap-1.5 rounded-lg bg-muted px-4 py-3 text-muted-foreground">
               <li>
                 {test.data.resolveError
-                  ? m.network_not_found({ host: network.host, error: test.data.resolveError })
+                  ? m.network_not_found({ host: network.host, reason: resolveReason[test.data.resolveError]() })
                   : m.network_points_to({
                       host: network.host,
                       addresses: test.data.addresses.join(m.list_separator()),
@@ -104,7 +113,9 @@ export function NetworkSection() {
               </li>
               {!test.data.resolveError && (
                 <li className={test.data.reached ? 'text-success' : 'text-destructive'}>
-                  {test.data.reached ? m.network_reached() : m.network_unreachable({ error: test.data.connectError })}
+                  {test.data.reached
+                    ? m.network_reached()
+                    : m.network_unreachable({ reason: connectReason[test.data.connectError ?? 'failed']() })}
                 </li>
               )}
               {!test.data.reached && !test.data.resolveError && (
@@ -119,6 +130,27 @@ export function NetworkSection() {
 }
 
 type Network = components['schemas']['Network'];
+type Check = components['schemas']['NetworkCheck'];
+
+const resolveReason: Record<NonNullable<Check['resolveError']>, () => string> = {
+  not_found: m.network_resolve_not_found,
+  timeout: m.network_resolve_timeout,
+  failed: m.network_resolve_failed,
+};
+
+const connectReason: Record<NonNullable<Check['connectError']>, () => string> = {
+  refused: m.network_connect_refused,
+  timeout: m.network_connect_timeout,
+  certificate: m.network_connect_certificate,
+  failed: m.network_connect_failed,
+};
+
+const certReason: Record<NonNullable<Network['lastError']>, () => string> = {
+  rate_limited: m.network_cert_rate_limited,
+  unreachable: m.network_cert_unreachable,
+  timeout: m.network_cert_timeout,
+  failed: m.network_cert_problem_failed,
+};
 
 function CertStatus({ network }: { network: Network }) {
   if (!network.host) return <span className="text-muted-foreground">{m.network_no_host()}</span>;
@@ -140,7 +172,7 @@ function CertStatus({ network }: { network: Network }) {
       <span className="text-destructive">
         {m.network_cert_failed({
           when: network.lastErrorAt ? formatWhen(network.lastErrorAt) : '',
-          error: network.lastError,
+          reason: certReason[network.lastError](),
         })}
       </span>
     );

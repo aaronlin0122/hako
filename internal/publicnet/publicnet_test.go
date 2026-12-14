@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"math/big"
 	"net"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/db"
+	"golang.org/x/crypto/acme"
 )
 
 func newTestService(t *testing.T) (*Service, string) {
@@ -143,5 +145,30 @@ func writeCachedCert(t *testing.T, dir, host string, notAfter time.Time) {
 	data = append(data, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
 	if err := os.WriteFile(filepath.Join(dir, host), data, 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProblems(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	_, err = net.Dial("tcp", addr)
+	if got := connectProblem(err); got != "refused" {
+		t.Errorf("closed port: %s (%v)", got, err)
+	}
+	if got := resolveProblem(&net.DNSError{IsNotFound: true}); got != "not_found" {
+		t.Errorf("no such name: %s", got)
+	}
+	if got := certProblem(&acme.Error{ProblemType: "urn:ietf:params:acme:error:rateLimited"}); got != "rate_limited" {
+		t.Errorf("rate limit: %s", got)
+	}
+	if got := certProblem(fmt.Errorf("x: %w", &acme.AuthorizationError{})); got != "unreachable" {
+		t.Errorf("authorization: %s", got)
+	}
+	if got := certProblem(errors.New("other")); got != "failed" {
+		t.Errorf("other: %s", got)
 	}
 }

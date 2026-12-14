@@ -216,10 +216,11 @@ func (s *server) registerAdmin() {
 		Middlewares:   admin,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *inviteIDInput) (*struct{}, error) {
-		if err := s.deps.Auth.RevokeInvite(ctx, in.ID); err != nil {
+		note, err := s.deps.Auth.RevokeInvite(ctx, in.ID)
+		if err != nil {
 			return nil, toHTTP(err)
 		}
-		s.record(ctx, activity.InviteRevoked, "")
+		s.record(ctx, activity.InviteRevoked, note)
 		return nil, nil
 	})
 

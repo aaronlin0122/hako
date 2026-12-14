@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
+import { useArmed } from '@/lib/use-armed';
 import { m } from '@/paraglide/messages';
 import { tmdbQuery } from './settingsQueries';
 import { sectionTitle } from '@/components/ui/headings';
@@ -12,6 +13,8 @@ import { sectionTitle } from '@/components/ui/headings';
 export function TmdbSection() {
   const { data: tmdb } = useSuspenseQuery(tmdbQuery);
   const [key, setKey] = useState('');
+  // A removed key has to be found and typed again: the first tap asks.
+  const [confirming, setConfirming] = useArmed<true>();
   const queryClient = useQueryClient();
   const save = $api.useMutation('put', '/admin/tmdb', {
     onSuccess: (data) => {
@@ -44,9 +47,10 @@ export function TmdbSection() {
             variant="outline"
             size="sm"
             disabled={save.isPending}
-            onClick={() => save.mutate({ body: { key: '' } })}
+            onClick={() => (confirming ? save.mutate({ body: { key: '' } }) : setConfirming(true))}
+            onBlur={() => setConfirming(undefined)}
           >
-            {m.tmdb_remove()}
+            {confirming ? m.common_confirm_remove() : m.tmdb_remove()}
           </Button>
           {save.isError && (
             <span role="alert" className="text-[13px] text-destructive">

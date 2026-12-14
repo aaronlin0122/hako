@@ -3332,6 +3332,7 @@ export interface components {
         | 'job_not_found'
         | 'library_not_set'
         | 'library_root_not_absolute'
+        | 'library_root_unwritable'
         | 'library_unreachable'
         | 'login_locked'
         | 'manga_not_found'
@@ -3888,8 +3889,11 @@ export interface components {
       certIssuer: string;
       /** @description The public host name, e.g. the router's DDNS name; empty while none is set */
       host: string;
-      /** @description The latest failure to get a certificate */
-      lastError: string;
+      /**
+       * @description Why the latest attempt to get a certificate failed; absent when none did
+       * @enum {string}
+       */
+      lastError?: 'rate_limited' | 'unreachable' | 'timeout' | 'failed';
       /** Format: date-time */
       lastErrorAt?: string;
       /** @description Why the HTTPS port is not open; absent when it is */
@@ -3898,10 +3902,18 @@ export interface components {
     NetworkCheck: {
       /** @description What the host name resolves to */
       addresses: string[];
-      connectError: string;
+      /**
+       * @description Why the connection failed; absent when it was made or not tried
+       * @enum {string}
+       */
+      connectError?: 'refused' | 'timeout' | 'certificate' | 'failed';
       /** @description A TLS connection with a valid certificate succeeded from this computer */
       reached: boolean;
-      resolveError: string;
+      /**
+       * @description Why the name did not resolve; absent when it did
+       * @enum {string}
+       */
+      resolveError?: 'not_found' | 'timeout' | 'failed';
     };
     OpenShareOutputBody: {
       /** @description What a link to an anime work opens, without anyone's progress; absent while locked */
@@ -4183,6 +4195,7 @@ export interface components {
         | 'job_not_found'
         | 'library_not_set'
         | 'library_root_not_absolute'
+        | 'library_root_unwritable'
         | 'library_unreachable'
         | 'login_locked'
         | 'manga_not_found'

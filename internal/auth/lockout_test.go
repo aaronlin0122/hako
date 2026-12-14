@@ -3,9 +3,11 @@ package auth
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestLoginLockout(t *testing.T) {
@@ -255,5 +257,14 @@ func TestLoginLockoutAtOnce(t *testing.T) {
 	}
 	if wrong != freeFailures-1 || failures != freeFailures {
 		t.Errorf("%d told how many are left, %d counted; want %d and %d", wrong, failures, freeFailures-1, freeFailures)
+	}
+}
+
+func TestLockKeyWholeCharacters(t *testing.T) {
+	// 22 three-byte characters: 66 bytes, so the cut at 64 falls inside one.
+	name := strings.Repeat("學", 22)
+	key := lockKeys(Client{IP: "203.0.113.9"}, name)[1].key
+	if !utf8.ValidString(key) || key != "user:"+strings.Repeat("學", 21) {
+		t.Fatalf("key = %q", key)
 	}
 }

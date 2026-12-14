@@ -161,9 +161,12 @@ func TestInvites(t *testing.T) {
 	}
 
 	// Revoked and expired invites are both invalid.
-	t2, inv2, _ := s.CreateInvite(ctx, admin.ID, "", perms)
-	if err := s.RevokeInvite(ctx, inv2.ID); err != nil {
-		t.Fatal(err)
+	t2, inv2, _ := s.CreateInvite(ctx, admin.ID, "for Mika", perms)
+	if note, err := s.RevokeInvite(ctx, inv2.ID); err != nil || note != "for Mika" {
+		t.Fatalf("revoke = %q, %v", note, err)
+	}
+	if note, err := s.RevokeInvite(ctx, inv2.ID); err != nil || note != "" {
+		t.Fatalf("revoke again = %q, %v", note, err)
 	}
 	if _, err := s.LookupInvite(ctx, t2); !errors.Is(err, ErrInviteInvalid) {
 		t.Fatalf("revoked invite: %v", err)

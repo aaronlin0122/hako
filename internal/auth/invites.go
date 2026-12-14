@@ -70,12 +70,16 @@ func (s *Service) PendingInvites(ctx context.Context) ([]Invite, error) {
 	return out, rows.Err()
 }
 
-// RevokeInvite makes a pending invite unusable.
-func (s *Service) RevokeInvite(ctx context.Context, id int64) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE invites SET revoked_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL`,
-		s.now().Unix(), id)
-	return err
+// RevokeInvite makes a pending invite unusable and returns its note; nothing
+// happens to one already used or revoked.
+func (s *Service) RevokeInvite(ctx context.Context, id int64) (note string, err error) {
+	err = s.db.QueryRowContext(ctx,
+		`UPDATE invites SET revoked_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL RETURNING note`,
+		s.now().Unix(), id).Scan(&note)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return note, err
 }
 
 // LookupInvite returns a usable invite by its link token, or ErrInviteInvalid.

@@ -21,9 +21,33 @@ function onLoginLost(err: unknown) {
   void router.navigate({ to: '/login', search: { redirect: router.state.location.href }, replace: true });
 }
 
+/*
+ * The admin may change what a friend may do while their page is open. Ask
+ * again who is logged in when the server refuses something and when the page
+ * comes back into view, and load the routes again when the answer changed:
+ * they read the user once, as they load.
+ */
+async function recheckUser() {
+  if (!router.state.matches.some((match) => match.routeId === '/_app')) return;
+  const before = queryClient.getQueryData(meQuery.queryKey);
+  await queryClient.refetchQueries({ queryKey: meQuery.queryKey });
+  // Unchanged data keeps the same object.
+  if (queryClient.getQueryData(meQuery.queryKey) !== before) void router.invalidate();
+}
+
+document.addEventListener('visibilitychange', () => {
+  const at = queryClient.getQueryState(meQuery.queryKey)?.dataUpdatedAt ?? 0;
+  if (document.visibilityState === 'visible' && Date.now() - at > 60_000) void recheckUser();
+});
+
+function onError(err: unknown) {
+  if (errorStatus(err) === 403) void recheckUser();
+  else onLoginLost(err);
+}
+
 const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: onLoginLost }),
-  mutationCache: new MutationCache({ onError: onLoginLost }),
+  queryCache: new QueryCache({ onError }),
+  mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
       // A 4xx will not change by asking again.

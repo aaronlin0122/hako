@@ -82,7 +82,14 @@ export function BackupStatus() {
               {run.isPending || b.running ? m.settings_backup_running() : m.settings_backup_now()}
             </Button>
           )}
-          <Button variant={b.dir ? 'outline' : 'default'} size="sm" onClick={() => setPicking(true)}>
+          <Button
+            variant={b.dir ? 'outline' : 'default'}
+            size="sm"
+            onClick={() => {
+              setDir.reset();
+              setPicking(true);
+            }}
+          >
             {b.dir ? m.settings_backup_change() : m.settings_backup_choose()}
           </Button>
           {b.dir && (
@@ -110,10 +117,10 @@ export function BackupStatus() {
           <CollapsibleContent>
             <ul className="mt-2 flex flex-col">
               {b.copies.map((c) => (
-                <li key={c.name} className="flex items-center gap-3 py-0.5 tabular-nums">
-                  <span className="w-36">{formatWhen(c.at)}</span>
-                  <span className="w-20">{kindLabel[c.kind]()}</span>
-                  <span className="w-20">{formatBytes(c.size)}</span>
+                <li key={c.name} className="flex flex-wrap items-center gap-x-3 py-0.5 tabular-nums">
+                  <span className="sm:w-36">{formatWhen(c.at)}</span>
+                  <span className="sm:w-20">{kindLabel[c.kind]()}</span>
+                  <span className="sm:w-20">{formatBytes(c.size)}</span>
                   <Button size="sm" variant="ghost" onClick={() => setRestoring(c)}>
                     {m.settings_backup_restore()}
                   </Button>
@@ -126,10 +133,15 @@ export function BackupStatus() {
       {restoring && <RestoreDialog copy={restoring} onClose={() => setRestoring(undefined)} />}
       <PathPicker
         open={picking}
-        onClose={() => setPicking(false)}
+        onClose={() => {
+          setPicking(false);
+          setDir.reset();
+        }}
         onChoose={(dir) => setDir.mutate({ body: { dir } })}
         accept="folder"
         title={m.settings_backup_pick_title()}
+        error={setDir.error}
+        busy={setDir.isPending}
       />
     </div>
   );

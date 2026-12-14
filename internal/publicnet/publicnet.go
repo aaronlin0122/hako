@@ -15,9 +15,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
@@ -117,7 +119,7 @@ func (s *Service) TLSConfig() *tls.Config {
 			// are not a certificate problem.
 			if err != nil && hello.ServerName != "" && hello.ServerName == s.Host() {
 				s.mu.Lock()
-				s.lastErr, s.lastErrAt = err.Error(), time.Now()
+				s.lastErr, s.lastErrAt = certProblem(err), time.Now()
 				s.mu.Unlock()
 			}
 			return cert, err
@@ -164,7 +166,8 @@ type Status struct {
 	// CertExpires is when the certificate in use ends; zero without one.
 	CertExpires time.Time
 	CertIssuer  string
-	// LastError is the latest failure to get a certificate.
+	// LastError is why the latest attempt to get a certificate failed, as
+	// certProblem names it; "" when none did.
 	LastError   string
 	LastErrorAt time.Time
 }
@@ -235,17 +238,75 @@ func (s *Service) Test(ctx context.Context) Check {
 	defer cancel()
 	addrs, err := net.DefaultResolver.LookupHost(ctx, host)
 	if err != nil {
-		c.ResolveError = err.Error()
+		c.ResolveError = resolveProblem(err)
 		return c
 	}
 	c.Addresses = addrs
 	d := tls.Dialer{Config: &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}}
 	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, "443"))
 	if err != nil {
-		c.ConnectError = err.Error()
+		c.ConnectError = connectProblem(err)
 		return c
 	}
 	conn.Close()
 	c.Reached = true
 	return c
+}
+
+// certProblem names why a certificate could not be had: rate_limited (Let's
+// Encrypt allows only so many tries), unreachable (it could not reach this
+// computer on port 443 by the name), timeout, or failed.
+func certProblem(err error) string {
+	var authz *acme.AuthorizationError
+	if errors.As(err, &authz) {
+		return "unreachable"
+	}
+	var ae *acme.Error
+	if errors.As(err, &ae) {
+		switch {
+		case strings.HasSuffix(ae.ProblemType, ":rateLimited"):
+			return "rate_limited"
+		case strings.HasSuffix(ae.ProblemType, ":connection"), strings.HasSuffix(ae.ProblemType, ":unauthorized"),
+			strings.HasSuffix(ae.ProblemType, ":dns"), strings.HasSuffix(ae.ProblemType, ":tls"):
+			return "unreachable"
+		}
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded) {
+		return "timeout"
+	}
+	return "failed"
+}
+
+// resolveProblem names why a host name did not resolve: not_found, timeout,
+// or failed.
+func resolveProblem(err error) string {
+	var dns *net.DNSError
+	switch {
+	case errors.As(err, &dns) && dns.IsNotFound:
+		return "not_found"
+	case errors.As(err, &dns) && dns.IsTimeout, errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	}
+	return "failed"
+}
+
+// wsaeConnRefused is Windows' "connection refused", which syscall.ECONNREFUSED
+// does not match there.
+const wsaeConnRefused = syscall.Errno(10061)
+
+// connectProblem names why an HTTPS connection failed: refused (nothing
+// listens there), timeout, certificate (it is not valid for the name), or
+// failed.
+func connectProblem(err error) string {
+	var cert *tls.CertificateVerificationError
+	var timeout interface{ Timeout() bool }
+	switch {
+	case errors.As(err, &cert):
+		return "certificate"
+	case errors.Is(err, syscall.ECONNREFUSED), errors.Is(err, wsaeConnRefused):
+		return "refused"
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &timeout) && timeout.Timeout():
+		return "timeout"
+	}
+	return "failed"
 }

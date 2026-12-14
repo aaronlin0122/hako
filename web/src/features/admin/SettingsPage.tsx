@@ -174,7 +174,10 @@ function LibrarySection() {
           label={m.settings_root()}
           mono
           value={root}
-          onValueChange={setRoot}
+          onValueChange={(v) => {
+            setRoot(v);
+            save.reset();
+          }}
           error={
             save.isError
               ? errorMessage(save.error)
@@ -193,7 +196,13 @@ function LibrarySection() {
             <Button type="submit" disabled={save.isPending}>
               {save.isPending ? m.common_saving() : m.common_save()}
             </Button>
-            <Button variant="outline" onClick={() => setRoot(library.root)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRoot(library.root);
+                save.reset();
+              }}
+            >
               {m.common_revert()}
             </Button>
           </div>
@@ -204,6 +213,7 @@ function LibrarySection() {
         onClose={() => setPicking(false)}
         onChoose={(dir) => {
           setRoot(dir);
+          save.reset();
           setPicking(false);
         }}
         accept="folder"

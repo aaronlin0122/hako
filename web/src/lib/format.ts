@@ -37,14 +37,16 @@ export function formatDate(iso: string): string {
   return dateFmt.format(new Date(iso));
 }
 
-/** "今天 14:20", "昨天 23:05", or "12月7日 09:12". */
+/** "今天 14:20", "昨天 23:05", or "12月7日 09:12"; a time to come reads the same way. */
 export function formatWhen(iso: string, now = new Date()): string {
   const d = new Date(iso);
   const time = formatTime(iso);
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const day = 24 * 60 * 60 * 1000;
-  if (d.getTime() >= startOfToday) return m.format_today({ time });
-  if (d.getTime() >= startOfToday - day) return m.format_yesterday({ time });
+  const t = d.getTime();
+  if (t >= startOfToday + day) return dateTimeFmt.format(d);
+  if (t >= startOfToday) return m.format_today({ time });
+  if (t >= startOfToday - day) return m.format_yesterday({ time });
   return dateTimeFmt.format(d);
 }
 

@@ -27,6 +27,10 @@ describe('formatWhen', () => {
     expect(formatWhen(new Date(2026, 11, 7, 23, 5).toISOString(), now)).toBe('昨天 23:05');
     expect(formatWhen(new Date(2026, 11, 5, 9, 12).toISOString(), now)).toContain('12月5日');
   });
+  it('reads a time to come the same way', () => {
+    expect(formatWhen(new Date(2026, 11, 8, 18, 0).toISOString(), now)).toBe('今天 18:00');
+    expect(formatWhen(new Date(2026, 11, 12, 9, 0).toISOString(), now)).toContain('12月12日');
+  });
 });
 
 describe('formatDay', () => {
