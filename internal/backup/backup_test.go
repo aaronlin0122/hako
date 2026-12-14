@@ -30,8 +30,11 @@ func newFixture(t *testing.T) *fixture {
 	os.WriteFile(filepath.Join(data, secretFile), []byte("key"), 0o600)
 	os.MkdirAll(filepath.Join(data, "certs"), 0o700)
 	os.WriteFile(filepath.Join(data, "certs", "example.com"), []byte("cert"), 0o600)
+	os.MkdirAll(filepath.Join(data, "covers"), 0o700)
+	os.WriteFile(filepath.Join(data, "covers", "1.jpg"), []byte("cover"), 0o600)
 	f := &fixture{conn: conn, data: data, now: time.Date(2026, 12, 11, 4, 0, 0, 0, time.Local)}
-	f.svc = New(Options{DB: conn, DataDir: data, CertDir: filepath.Join(data, "certs"), Now: func() time.Time { return f.now }})
+	f.svc = New(Options{DB: conn, DataDir: data, CertDir: filepath.Join(data, "certs"), CoverDir: filepath.Join(data, "covers"),
+		Now: func() time.Time { return f.now }})
 	return f
 }
 
@@ -63,6 +66,9 @@ func TestSnapshot(t *testing.T) {
 	copyDir := filepath.Join(dir, DatabaseDir, c.Name)
 	if b, _ := os.ReadFile(filepath.Join(copyDir, secretFile)); string(b) != "key" {
 		t.Errorf("secret.key = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(copyDir, "covers", "1.jpg")); string(b) != "cover" {
+		t.Errorf("cover in copy = %q", b)
 	}
 	if b, _ := os.ReadFile(filepath.Join(copyDir, "certs", "example.com")); string(b) != "cert" {
 		t.Errorf("certificate = %q", b)

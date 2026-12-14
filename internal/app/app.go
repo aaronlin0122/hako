@@ -65,7 +65,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, logFile), nil)))
 
 	// A restore the admin chose replaces the database before it is opened.
-	restored, restoreErr := backup.ApplyPending(cfg.DataDir, cfg.CertDir())
+	restored, restoreErr := backup.ApplyPending(cfg.DataDir, cfg.CertDir(), cfg.CoverDir())
 	if restoreErr != nil {
 		slog.Error("backup not restored", "err", restoreErr)
 	}
@@ -76,7 +76,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	defer conn.Close()
 	lib := library.NewService(conn)
-	backups := backup.New(backup.Options{DB: conn, DataDir: cfg.DataDir, CertDir: cfg.CertDir(),
+	backups := backup.New(backup.Options{DB: conn, DataDir: cfg.DataDir, CertDir: cfg.CertDir(), CoverDir: cfg.CoverDir(),
 		Library: func(ctx context.Context) string {
 			st, _ := lib.Status(ctx)
 			return st.Root

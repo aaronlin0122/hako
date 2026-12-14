@@ -46,7 +46,20 @@ const (
 	dbFile     = "hako.db"
 	secretFile = "secret.key"
 	certsDir   = "certs"
+	coversDir  = "covers"
 )
+
+// tree is a folder of hako's data that a copy holds beside the database.
+type tree struct {
+	live string // where hako keeps it
+	name string // its name in a copy
+}
+
+// trees are the folders a copy holds: the HTTPS certificates, and the
+// resource covers people uploaded, which nothing else could bring back.
+func trees(certDir, coverDir string) []tree {
+	return []tree{{certDir, certsDir}, {coverDir, coversDir}}
+}
 
 // Errors a person can act on.
 var (
@@ -118,8 +131,9 @@ type Status struct {
 // Options configure a Service.
 type Options struct {
 	DB *sql.DB
-	// DataDir holds secret.key; CertDir the HTTPS certificates.
-	DataDir, CertDir string
+	// DataDir holds secret.key; CertDir the HTTPS certificates; CoverDir
+	// the resource covers.
+	DataDir, CertDir, CoverDir string
 	// Library returns the library root, for the same-disk warning; empty
 	// when none is set.
 	Library func(ctx context.Context) string
@@ -353,8 +367,10 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 	if err := copyFile(ctx, filepath.Join(s.opts.DataDir, secretFile), filepath.Join(tmp, secretFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Copy{}, errors.Join(ErrFailed, err)
 	}
-	if err := copyTree(ctx, s.opts.CertDir, filepath.Join(tmp, certsDir)); err != nil {
-		return Copy{}, errors.Join(ErrFailed, err)
+	for _, t := range trees(s.opts.CertDir, s.opts.CoverDir) {
+		if err := copyTree(ctx, t.live, filepath.Join(tmp, t.name)); err != nil {
+			return Copy{}, errors.Join(ErrFailed, err)
+		}
 	}
 	if err := os.Rename(tmp, filepath.Join(root, name)); err != nil {
 		return Copy{}, errors.Join(ErrFailed, err)

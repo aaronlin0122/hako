@@ -99,10 +99,11 @@ func (s *Service) CancelPending() error {
 }
 
 // ApplyPending puts the recorded copy in place of the database, the secret
-// key and the certificates, which are moved aside first. It runs before the
-// database is opened. It returns nil, nil when nothing was recorded. When
-// it fails, the files are put back as they were.
-func ApplyPending(dataDir, certDir string) (*Restored, error) {
+// key, the certificates and the covers, which are moved aside first. It runs
+// before the database is opened. It returns nil, nil when nothing was
+// recorded. When it fails, the files are put back as they were.
+func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
+	folders := trees(certDir, coverDir)
 	path := filepath.Join(dataDir, pendingFile)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -126,7 +127,7 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 	}()
 	// Should this copy not come in, hako must not start on a new, empty
 	// database while the live one waits aside.
-	if err := takeBack(dataDir, certDir); err != nil {
+	if err := takeBack(dataDir, folders); err != nil {
 		keep = true
 		return nil, errors.Join(ErrRestoreFailed, err)
 	}
@@ -151,8 +152,10 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 			err = nil
 		}
 	}
-	if err == nil {
-		err = copyTree(ctx, filepath.Join(p.From, certsDir), filepath.Join(stage, certsDir))
+	for _, t := range folders {
+		if err == nil {
+			err = copyTree(ctx, filepath.Join(p.From, t.name), filepath.Join(stage, t.name))
+		}
 	}
 	if err != nil {
 		return nil, errors.Join(ErrRestoreFailed, err)
@@ -164,15 +167,18 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 		return nil, errors.Join(ErrRestoreFailed, err)
 	}
 	// What a restore replaces: the database with its journal, and the key
-	// and the certificates where the copy has them (a copy without a key
-	// must not cost the secrets sealed with the live one).
+	// and each folder where the copy has them (a copy without a key must not
+	// cost the secrets sealed with the live one, and one made before copies
+	// held covers must not cost the covers).
 	// The live journal goes whatever the copy holds: it belongs to the old database.
 	type item struct{ live, kept, staged string }
 	var items []item
 	for _, name := range []string{dbFile, dbFile + "-wal", dbFile + "-shm", secretFile} {
 		items = append(items, item{filepath.Join(dataDir, name), filepath.Join(aside, name), filepath.Join(stage, name)})
 	}
-	items = append(items, item{certDir, filepath.Join(aside, certsDir), filepath.Join(stage, certsDir)})
+	for _, t := range folders {
+		items = append(items, item{t.live, filepath.Join(aside, t.name), filepath.Join(stage, t.name)})
+	}
 	journal := func(it item) bool { return strings.HasSuffix(it.live, "-wal") || strings.HasSuffix(it.live, "-shm") }
 
 	var moved, placed []item
@@ -219,7 +225,7 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 // takeBack puts back what a restore cut short had moved aside: with no
 // database in its place, the newest folder of replaced files holds the live
 // one. Only what is missing goes back.
-func takeBack(dataDir, certDir string) error {
+func takeBack(dataDir string, folders []tree) error {
 	if exists(filepath.Join(dataDir, dbFile)) {
 		return nil
 	}
@@ -241,7 +247,9 @@ func takeBack(dataDir, certDir string) error {
 		for _, name := range []string{dbFile, dbFile + "-wal", dbFile + "-shm", secretFile} {
 			back(filepath.Join(aside, name), filepath.Join(dataDir, name))
 		}
-		back(filepath.Join(aside, certsDir), certDir)
+		for _, t := range folders {
+			back(filepath.Join(aside, t.name), t.live)
+		}
 		slog.Warn("restore: put back the files an unfinished restore moved aside", "from", aside)
 		return errors.Join(errs...)
 	}

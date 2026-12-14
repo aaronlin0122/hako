@@ -15,7 +15,7 @@ import (
 func TestRestore(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	certDir := filepath.Join(f.data, "certs")
+	certDir, coverDir := filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")
 	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
@@ -28,6 +28,8 @@ func TestRestore(t *testing.T) {
 	f.conn.Exec(`UPDATE settings SET value = 'new' WHERE key = 'marker'`)
 	os.WriteFile(filepath.Join(f.data, secretFile), []byte("new key"), 0o600)
 	os.WriteFile(filepath.Join(certDir, "example.com"), []byte("new cert"), 0o600)
+	os.WriteFile(filepath.Join(coverDir, "1.jpg"), []byte("new cover"), 0o600)
+	os.WriteFile(filepath.Join(coverDir, "2.jpg"), []byte("later cover"), 0o600)
 
 	if err := f.svc.ScheduleRestore(ctx, "../../etc"); !errors.Is(err, ErrNoSuchCopy) {
 		t.Fatalf("a name that is no copy: %v", err)
@@ -47,14 +49,14 @@ func TestRestore(t *testing.T) {
 
 	// The next start: the database is closed before it is replaced.
 	f.conn.Close()
-	r, err := ApplyPending(f.data, certDir)
+	r, err := ApplyPending(f.data, certDir, coverDir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r == nil || r.Name != c.Name || !strings.HasPrefix(filepath.Base(r.Aside), asidePrefix) {
 		t.Fatalf("restored = %+v", r)
 	}
-	if r2, err := ApplyPending(f.data, certDir); r2 != nil || err != nil {
+	if r2, err := ApplyPending(f.data, certDir, coverDir); r2 != nil || err != nil {
 		t.Fatalf("applied twice: %v, %v", r2, err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != "key" {
@@ -62,6 +64,12 @@ func TestRestore(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(certDir, "example.com")); string(b) != "cert" {
 		t.Errorf("certificate = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(coverDir, "1.jpg")); string(b) != "cover" {
+		t.Errorf("cover = %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(coverDir, "2.jpg")); err == nil {
+		t.Error("a cover added after the copy is still in place")
 	}
 	if b, _ := os.ReadFile(filepath.Join(r.Aside, secretFile)); string(b) != "new key" {
 		t.Errorf("kept secret.key = %q", b)
@@ -102,7 +110,7 @@ func TestRestoreRefusesBrokenCopy(t *testing.T) {
 	if err := SchedulePending(ctx, f.data, from, "x"); !errors.Is(err, ErrCheckFailed) {
 		t.Fatalf("broken copy: %v", err)
 	}
-	if r, err := ApplyPending(f.data, filepath.Join(f.data, "certs")); r != nil || err != nil {
+	if r, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")); r != nil || err != nil {
 		t.Fatalf("nothing pending: %v, %v", r, err)
 	}
 }
@@ -120,7 +128,7 @@ func TestRestorePutsBackOnFailure(t *testing.T) {
 	// The copy goes before the next start.
 	os.RemoveAll(from)
 	f.conn.Close()
-	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs")); !errors.Is(err, ErrRestoreFailed) {
+	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")); !errors.Is(err, ErrRestoreFailed) {
 		t.Fatalf("missing copy: %v", err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != "key" {
@@ -157,7 +165,7 @@ func TestRestoreAfterACrash(t *testing.T) {
 	os.MkdirAll(filepath.Join(f.data, stagingDir), 0o700)
 	os.WriteFile(filepath.Join(f.data, stagingDir, dbFile), []byte("half"), 0o600)
 
-	if r, err := ApplyPending(f.data, filepath.Join(f.data, "certs")); err != nil || r == nil {
+	if r, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")); err != nil || r == nil {
 		t.Fatalf("restore after a crash = %v, %v", r, err)
 	}
 	if err := check(ctx, filepath.Join(f.data, dbFile)); err != nil {
@@ -198,7 +206,7 @@ func TestRestoreCutShortAndCopyGone(t *testing.T) {
 	os.Remove(filepath.Join(f.data, dbFile+"-wal"))
 	os.Remove(filepath.Join(f.data, dbFile+"-shm"))
 
-	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs")); err == nil {
+	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")); err == nil {
 		t.Fatal("a copy that is gone was restored")
 	}
 	for _, name := range []string{dbFile, secretFile} {
@@ -217,12 +225,13 @@ func TestRestoreCutShortAndCopyGone(t *testing.T) {
 	}
 }
 
-// A copy without a secret key or certificates restores the database and
-// leaves the live key and certificates in place; nothing is left staged.
+// A copy without a secret key, certificates or covers (one made before
+// copies held them) restores the database and leaves the live key,
+// certificates and covers in place; nothing is left staged.
 func TestRestoreKeepsWhatTheCopyLacks(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	certDir := filepath.Join(f.data, "certs")
+	certDir, coverDir := filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")
 	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
@@ -234,8 +243,10 @@ func TestRestoreKeepsWhatTheCopyLacks(t *testing.T) {
 	if err := os.Remove(filepath.Join(from, secretFile)); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.RemoveAll(filepath.Join(from, certsDir)); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{certsDir, coversDir} {
+		if err := os.RemoveAll(filepath.Join(from, dir)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	os.WriteFile(filepath.Join(f.data, secretFile), []byte("live key"), 0o600)
 	os.WriteFile(filepath.Join(certDir, "example.com"), []byte("live cert"), 0o600)
@@ -243,7 +254,7 @@ func TestRestoreKeepsWhatTheCopyLacks(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.conn.Close()
-	if _, err := ApplyPending(f.data, certDir); err != nil {
+	if _, err := ApplyPending(f.data, certDir, coverDir); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != "live key" {
@@ -251,6 +262,9 @@ func TestRestoreKeepsWhatTheCopyLacks(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(certDir, "example.com")); string(b) != "live cert" {
 		t.Errorf("certificate = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(coverDir, "1.jpg")); string(b) != "cover" {
+		t.Errorf("cover = %q", b)
 	}
 	if exists(filepath.Join(f.data, stagingDir)) {
 		t.Error("staging folder left behind")

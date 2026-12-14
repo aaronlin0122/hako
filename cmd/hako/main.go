@@ -250,7 +250,7 @@ func restoreCmd(args []string) error {
 	if err := backup.SchedulePending(context.Background(), cfg.DataDir, from, filepath.Base(from)); err != nil {
 		return fmt.Errorf("這份備份不能用：%w", err)
 	}
-	r, err := backup.ApplyPending(cfg.DataDir, cfg.CertDir())
+	r, err := backup.ApplyPending(cfg.DataDir, cfg.CertDir(), cfg.CoverDir())
 	if err != nil {
 		return fmt.Errorf("沒有還原（hako 還在執行嗎？請先用 hako service stop 停掉服務）：%w", err)
 	}
