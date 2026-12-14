@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -35,6 +36,7 @@ var (
 	ErrSourceNotAbsolute = apperr.New(apperr.Invalid, "manga_source_not_absolute")
 	ErrNoVolumes         = apperr.New(apperr.Invalid, "no_volumes")
 	ErrTitleRequired     = apperr.New(apperr.Invalid, "manga_title_required")
+	ErrRarParts          = apperr.New(apperr.Invalid, "manga_rar_parts")
 	// ErrVolumesFailed ends an import job in which some volumes were not
 	// placed.
 	ErrVolumesFailed = apperr.New(apperr.Internal, "volumes_not_imported")
@@ -44,7 +46,30 @@ var (
 const (
 	reasonDuplicate   = "duplicate"    // another volume has the same number
 	reasonAlreadyHave = "already_have" // the series has this volume
+	reasonRarParts    = "rar_parts"    // one of a RAR split into parts
 )
+
+// rarPartName is a part of a RAR split in several: name.part1.rar, …
+var rarPartName = regexp.MustCompile(`(?i)\.part\d+\.(rar|cbr)$`)
+
+// rarParts says whether p is a part of a RAR split in several, either as
+// name.partN.rar or the older name.rar with name.r00 after it. Such a
+// volume lives in several files, which an import does not place together.
+func rarParts(p string) bool {
+	if rarPartName.MatchString(filepath.Base(p)) {
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(p)) {
+	case ".rar", ".cbr":
+		base := strings.TrimSuffix(p, filepath.Ext(p))
+		for _, next := range []string{".r00", ".R00"} {
+			if _, err := os.Stat(base + next); err == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // PreviewVolume is one volume found at the source and what would happen
 // to it.
@@ -253,6 +278,8 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 			pv.Number = n
 		}
 		switch {
+		case rarParts(v.path):
+			pv.Skip, pv.Reason = true, reasonRarParts
 		case pv.Number > 0 && have[pv.Number], slices.Contains(taken, pv.Target):
 			pv.Skip, pv.Reason = true, reasonAlreadyHave
 		case pv.Number > 0 && seen[pv.Number]:
@@ -408,6 +435,9 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (mangaID, 
 		}
 		if _, ok := comic.FormatOf(it.Source); !ok {
 			return 0, 0, ErrNoVolumes
+		}
+		if rarParts(it.Source) {
+			return 0, 0, ErrRarParts
 		}
 	}
 	md, err := s.lookUp(ctx, req.SubjectID, req.Title)

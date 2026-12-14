@@ -16,6 +16,7 @@ import { m } from '@/paraglide/messages';
 const reasonLabel: Record<PreviewVolume['reason'], string> = {
   duplicate: m.manga_import_reason_duplicate(),
   already_have: m.manga_import_reason_already_have(),
+  rar_parts: m.manga_import_reason_rar_parts(),
   '': '',
 };
 

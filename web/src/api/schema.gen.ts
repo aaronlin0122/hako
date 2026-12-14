@@ -3299,6 +3299,7 @@ export interface components {
         | 'library_unreachable'
         | 'login_locked'
         | 'manga_not_found'
+        | 'manga_rar_parts'
         | 'manga_source_not_absolute'
         | 'manga_title_required'
         | 'manga_upload'
@@ -4049,7 +4050,7 @@ export interface components {
        * @description Why it is skipped
        * @enum {string}
        */
-      reason: 'duplicate' | 'already_have' | '';
+      reason: 'duplicate' | 'already_have' | 'rar_parts' | '';
       /** Format: int64 */
       size: number;
       skip: boolean;
@@ -4146,6 +4147,7 @@ export interface components {
         | 'library_unreachable'
         | 'login_locked'
         | 'manga_not_found'
+        | 'manga_rar_parts'
         | 'manga_source_not_absolute'
         | 'manga_title_required'
         | 'manga_upload'

@@ -1,6 +1,10 @@
 package manga
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestParseVolume(t *testing.T) {
 	for name, want := range map[string]float64{
@@ -33,5 +37,21 @@ func TestFolderName(t *testing.T) {
 	}
 	if got := FolderName("A/B: C", ""); got == "" || got == "A/B: C" {
 		t.Error(got)
+	}
+}
+
+func TestRarParts(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"Vol 03.part1.rar", "Vol 03.part2.rar", "Old 01.rar", "Old 01.r00", "Whole 02.rar"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, want := range map[string]bool{
+		"Vol 03.part1.rar": true, "Vol 03.part2.rar": true, "Old 01.rar": true, "Whole 02.rar": false,
+	} {
+		if got := rarParts(filepath.Join(dir, name)); got != want {
+			t.Errorf("rarParts(%q) = %v, want %v", name, got, want)
+		}
 	}
 }

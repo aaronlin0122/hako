@@ -46,7 +46,7 @@ type PreviewVolume struct {
 	Size   int64   `json:"size"`
 	Number float64 `json:"number" doc:"Recognised volume, 0 if none"`
 	Skip   bool    `json:"skip"`
-	Reason string  `json:"reason" enum:"duplicate,already_have," doc:"Why it is skipped"`
+	Reason string  `json:"reason" enum:"duplicate,already_have,rar_parts," doc:"Why it is skipped"`
 	Target string  `json:"target" doc:"Path it would get under the manga folder"`
 }
 
