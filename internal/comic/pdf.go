@@ -23,6 +23,26 @@ func pdfConfig() *model.Configuration {
 	return conf
 }
 
+// maxPDF is the largest PDF read: pdfcpu holds the whole file in memory
+// to find its pictures. Scans bigger than this come as ZIP or CBZ.
+const maxPDF = 1 << 30
+
+// openPDF opens a PDF small enough to read.
+func openPDF(p string) (*os.File, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, ErrUnreadable
+	}
+	if fi, err := f.Stat(); err != nil || fi.Size() > maxPDF {
+		f.Close()
+		if err != nil {
+			return nil, ErrUnreadable
+		}
+		return nil, ErrPDFTooLarge
+	}
+	return f, nil
+}
+
 // pdfPages counts a PDF's pages.
 func pdfPages(ctx context.Context, p string) (n int, err error) {
 	defer func() {
@@ -30,9 +50,9 @@ func pdfPages(ctx context.Context, p string) (n int, err error) {
 			n, err = 0, ErrUnreadable
 		}
 	}()
-	f, err := os.Open(p)
+	f, err := openPDF(p)
 	if err != nil {
-		return 0, ErrUnreadable
+		return 0, err
 	}
 	defer f.Close()
 	n, err = api.PageCount(ctx, f, pdfConfig())
@@ -67,9 +87,9 @@ func walkPDF(ctx context.Context, p string, fn func(int, []byte) error) (err err
 			err = ErrUnreadable
 		}
 	}()
-	f, err := os.Open(p)
+	f, err := openPDF(p)
 	if err != nil {
-		return ErrUnreadable
+		return err
 	}
 	defer f.Close()
 	page, size := 0, 0

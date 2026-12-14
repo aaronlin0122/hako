@@ -983,6 +983,7 @@
   "error_comic_no_pages": "這本裡面沒有圖片",
   "error_comic_not_pictures": "這本大多是文字，不是漫畫",
   "error_comic_page_too_large": "有一頁的圖片太大，讀不出來",
+  "error_comic_pdf_too_large": "PDF 超過 1 GB，太大了沒辦法讀，請改成 ZIP 或 CBZ",
   "error_comic_unknown_format": "不是能讀的漫畫格式",
   "error_comic_unreadable": "檔案壞了或格式不對，讀不出來",
   "error_manga_not_found": "找不到這部漫畫",

@@ -237,6 +237,14 @@ func TestPDF(t *testing.T) {
 	if _, err := Open(context.Background(), p); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("Open(broken) = %v", err)
 	}
+	// Too big to hold in memory, it is not read at all (a sparse file
+	// takes no room on disk).
+	if err := os.Truncate(p, maxPDF+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(context.Background(), p); !errors.Is(err, ErrPDFTooLarge) {
+		t.Errorf("Open(huge) = %v", err)
+	}
 }
 
 func TestBuildView(t *testing.T) {

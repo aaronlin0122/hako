@@ -37,6 +37,7 @@ var (
 	ErrNotPictures   = apperr.New(apperr.Invalid, "comic_not_pictures")
 	ErrUnreadable    = apperr.New(apperr.Invalid, "comic_unreadable")
 	ErrPageTooLarge  = apperr.New(apperr.TooLarge, "comic_page_too_large")
+	ErrPDFTooLarge   = apperr.New(apperr.TooLarge, "comic_pdf_too_large")
 )
 
 // Limits on what a volume may hold: a page's file, and the number of pages.
