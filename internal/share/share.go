@@ -11,7 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
-	"slices"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -94,13 +94,17 @@ const (
 	MaxPassword = 64
 )
 
-// Wrong passwords allowed in attemptWindow: per link and address (an IPv6
-// address by its /64, what one home or server gets), and per link from all
-// addresses together.
+// Wrong passwords lock the address that sends them, never the link: a
+// friend with the password still gets in while a stranger guesses. Each
+// address (an IPv6 address by its /64, what one home or server gets) has
+// freeAttempts tries per link; then it waits firstLock before the next,
+// twice as long after each further wrong one, up to maxLock. Its record is
+// forgotten a day after its last wrong password, or once it gets it right.
 const (
-	maxAttempts     = 5
-	maxLinkAttempts = 30
-	attemptWindow   = 10 * time.Minute
+	freeAttempts  = 5
+	firstLock     = time.Minute
+	maxLock       = time.Hour
+	failureMemory = 24 * time.Hour
 )
 
 // Service stores share links.
@@ -110,18 +114,25 @@ type Service struct {
 	now func() time.Time
 
 	mu       sync.Mutex
-	failures map[failureKey][]time.Time
+	failures map[failureKey]*failures
 }
 
-// failureKey is a link and an address, or a link alone with ip "".
+// failureKey is a link and an address.
 type failureKey struct {
 	link int64
 	ip   string
 }
 
+// failures are the wrong passwords from one address for one link.
+type failures struct {
+	n     int
+	last  time.Time
+	until time.Time // locked until then
+}
+
 // NewService returns a Service using db, keeping tokens sealed with box.
 func NewService(db *sql.DB, box *secret.Box) *Service {
-	return &Service{db: db, box: box, now: time.Now, failures: map[failureKey][]time.Time{}}
+	return &Service{db: db, box: box, now: time.Now, failures: map[failureKey]*failures{}}
 }
 
 // Create makes a link to t that lasts expiry (a key of Expiries), with an
@@ -349,14 +360,15 @@ func (s *Service) Unlock(ctx context.Context, token, password, ip string) (strin
 	if !r.HasPassword {
 		return "", nil
 	}
-	keys := []failureKey{{r.ID, netpolicy.AddressKey(ip)}, {r.ID, ""}}
-	at, ok := s.reserve(keys)
-	if !ok {
-		return "", ErrTooManyAttempts
+	key := failureKey{r.ID, netpolicy.AddressKey(ip)}
+	if until, ok := s.reserve(key); !ok {
+		return "", ErrTooManyAttempts.With("minutes", max(1, int(math.Ceil(until.Sub(s.now()).Minutes()))))
 	}
-	ok, err = secret.VerifyPassword(ctx, password, r.passwordHash)
-	if err != nil || ok {
-		s.release(keys, at)
+	// A guess that could not be checked (the request was cut short) still
+	// counts: one cut short on purpose must not clear the address's record.
+	ok, err := secret.VerifyPassword(ctx, password, r.passwordHash)
+	if ok {
+		s.release(key)
 	}
 	if err != nil {
 		return "", err
@@ -367,51 +379,41 @@ func (s *Service) Unlock(ctx context.Context, token, password, ip string) (strin
 	return grant(token, r.passwordHash), nil
 }
 
-// reserve counts a wrong password for each key before the password is
-// checked, so guesses sent together all count; release takes it back when
-// it was right. False when a key has had its share.
-func (s *Service) reserve(keys []failureKey) (time.Time, bool) {
+// reserve counts a wrong password for key before the password is checked,
+// so guesses sent together all count; release forgets them when it was
+// right. False, with when the lock ends, while key is locked.
+func (s *Service) reserve(key failureKey) (time.Time, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	cutoff := now.Add(-attemptWindow)
-	// Old failures go, from every key: an address that never comes back
+	// Old records go, from every key: an address that never comes back
 	// would otherwise stay for good.
-	for k, ts := range s.failures {
-		kept := slices.DeleteFunc(ts, func(t time.Time) bool { return !t.After(cutoff) })
-		if len(kept) == 0 {
+	for k, f := range s.failures {
+		if now.Sub(f.last) > failureMemory && !now.Before(f.until) {
 			delete(s.failures, k)
-		} else {
-			s.failures[k] = kept
 		}
 	}
-	for _, k := range keys {
-		limit := maxAttempts
-		if k.ip == "" {
-			limit = maxLinkAttempts
-		}
-		if len(s.failures[k]) >= limit {
-			return now, false
-		}
+	f := s.failures[key]
+	if f == nil {
+		f = &failures{}
+		s.failures[key] = f
 	}
-	for _, k := range keys {
-		s.failures[k] = append(s.failures[k], now)
+	if now.Before(f.until) {
+		return f.until, false
 	}
-	return now, true
+	f.n++
+	f.last = now
+	if f.n >= freeAttempts {
+		f.until = now.Add(min(firstLock<<min(f.n-freeAttempts, 16), maxLock))
+	}
+	return time.Time{}, true
 }
 
-func (s *Service) release(keys []failureKey, at time.Time) {
+// release forgets key's wrong passwords: the right one came.
+func (s *Service) release(key failureKey) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, k := range keys {
-		ts := s.failures[k]
-		if i := slices.Index(ts, at); i >= 0 {
-			s.failures[k] = slices.Delete(ts, i, i+1)
-		}
-		if len(s.failures[k]) == 0 {
-			delete(s.failures, k)
-		}
-	}
+	delete(s.failures, key)
 }
 
 // Filter narrows List: to links to Target, made by CreatedBy, or both; the

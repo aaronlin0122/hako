@@ -128,49 +128,60 @@ func TestPasswordGrant(t *testing.T) {
 		t.Fatalf("grant reused on another link: got %v", err)
 	}
 
-	for range maxAttempts {
+	for range freeAttempts {
 		_, _ = s.Unlock(ctx, token, "nope", "5.6.7.8")
 	}
 	if _, err := s.Unlock(ctx, token, "secret", "5.6.7.8"); !errors.Is(err, ErrTooManyAttempts) {
-		t.Fatalf("after %d failures: got %v", maxAttempts, err)
+		t.Fatalf("after %d failures: got %v", freeAttempts, err)
 	}
+	// The link stays open to everyone else.
 	if _, err := s.Unlock(ctx, token, "secret", "9.9.9.9"); err != nil {
 		t.Fatalf("other address: %v", err)
 	}
-	*now = now.Add(attemptWindow + time.Second)
+	*now = now.Add(firstLock + time.Second)
+	if _, err := s.Unlock(ctx, token, "nope", "5.6.7.8"); !errors.Is(err, ErrWrongPassword) {
+		t.Fatalf("after the first lock: got %v", err)
+	}
+	// Each further wrong one locks for twice as long.
+	*now = now.Add(firstLock + time.Second)
+	if _, err := s.Unlock(ctx, token, "secret", "5.6.7.8"); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("second lock over too soon: got %v", err)
+	}
+	*now = now.Add(firstLock)
 	if _, err := s.Unlock(ctx, token, "secret", "5.6.7.8"); err != nil {
-		t.Fatalf("after the window: %v", err)
+		t.Fatalf("after the second lock: %v", err)
+	}
+	// The right password cleared the record.
+	if _, err := s.Unlock(ctx, token, "nope", "5.6.7.8"); !errors.Is(err, ErrWrongPassword) {
+		t.Fatalf("record not cleared: got %v", err)
 	}
 
 	// One IPv6 /64 is one address.
-	for i := range maxAttempts {
+	for i := range freeAttempts {
 		_, _ = s.Unlock(ctx, token, "nope", fmt.Sprintf("2001:db8::%x", i+1))
 	}
 	if _, err := s.Unlock(ctx, token, "secret", "2001:db8::ff"); !errors.Is(err, ErrTooManyAttempts) {
 		t.Fatalf("another address in the same /64: got %v", err)
 	}
-	// Guesses sent together each count, and the link as a whole has a limit.
-	*now = now.Add(attemptWindow + time.Second)
+	// Guesses sent together each count; many addresses at once lock only
+	// themselves.
 	var wg sync.WaitGroup
-	for i := range maxLinkAttempts + 10 {
-		wg.Go(func() { _, _ = s.Unlock(ctx, token, "nope", fmt.Sprintf("10.0.%d.%d", i/maxAttempts, i)) })
+	for i := range 3 * freeAttempts {
+		wg.Go(func() { _, _ = s.Unlock(ctx, token, "nope", fmt.Sprintf("10.0.0.%d", i%3)) })
 	}
 	wg.Wait()
-	if _, err := s.Unlock(ctx, token, "secret", "192.0.2.1"); !errors.Is(err, ErrTooManyAttempts) {
-		t.Fatalf("after %d failures on the link: got %v", maxLinkAttempts, err)
+	if _, err := s.Unlock(ctx, token, "secret", "10.0.0.2"); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("guesses sent together: got %v", err)
 	}
-	if n := len(s.failures[failureKey{s.mustID(t, token), ""}]); n != maxLinkAttempts {
-		t.Errorf("%d failures counted on the link, want %d", n, maxLinkAttempts)
+	if _, err := s.Unlock(ctx, token, "secret", "192.0.2.1"); err != nil {
+		t.Fatalf("link locked for everyone: %v", err)
 	}
-}
-
-func (s *Service) mustID(t *testing.T, token string) int64 {
-	t.Helper()
-	r, err := s.byToken(context.Background(), token)
-	if err != nil {
-		t.Fatal(err)
+	// A day after its last wrong password, an address is forgotten.
+	*now = now.Add(failureMemory + maxLock)
+	_, _ = s.Unlock(ctx, token, "secret", "203.0.113.1")
+	if len(s.failures) != 0 {
+		t.Errorf("%d records kept after a day", len(s.failures))
 	}
-	return r.ID
 }
 
 func TestDisabledMaker(t *testing.T) {
