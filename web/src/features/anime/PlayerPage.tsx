@@ -268,7 +268,9 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   const stagePrevious = stageAt > 0 ? playable[stageAt - 1] : stageAt < 0 ? previous : undefined;
 
   let shown: ReactNode;
-  if (!episode?.available) shown = <StageNote>{m.player_no_file()}</StageNote>;
+  // Not an episode of this work at all: an address typed or cut short.
+  if (!episode) shown = <StageNote>{m.error_episode_not_found()}</StageNote>;
+  else if (!episode.available) shown = <StageNote>{m.player_no_file()}</StageNote>;
   else if (!onStage) shown = <StageNote>{lost ? errorMessage(playback.error) : m.common_preparing()}</StageNote>;
   else
     shown = (
