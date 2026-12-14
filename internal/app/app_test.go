@@ -77,13 +77,16 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 	}
 	w := httptest.NewRecorder()
 	c.h.ServeHTTP(w, r)
+	// The session cookie: hako_session, or __Host-hako_session over HTTPS.
 	for _, ck := range w.Result().Cookies() {
-		if ck.Name == "hako_session" {
-			if ck.MaxAge < 0 {
-				c.cookie = ""
-			} else {
-				c.cookie = ck.Name + "=" + ck.Value
-			}
+		if strings.TrimPrefix(ck.Name, "__Host-") != "hako_session" {
+			continue
+		}
+		switch {
+		case ck.MaxAge >= 0:
+			c.cookie = ck.Name + "=" + ck.Value
+		case strings.HasPrefix(c.cookie, ck.Name+"="):
+			c.cookie = ""
 		}
 	}
 	return w

@@ -42,9 +42,9 @@ func TestTwoFactorLogin(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `"available":false`) {
 		t.Fatalf("friend status: %s", w.Body.String())
 	}
-	expect(t, mei.do("POST", "/api/auth/two-factor/setup", nil), http.StatusForbidden)
+	expect(t, mei.do("POST", "/api/auth/two-factor/setup", map[string]string{"password": pw}), http.StatusForbidden)
 
-	w = admin.do("POST", "/api/auth/two-factor/setup", nil)
+	w = admin.do("POST", "/api/auth/two-factor/setup", map[string]string{"password": pw})
 	expect(t, w, http.StatusOK)
 	var setup struct{ Key, URI string }
 	json.Unmarshal(w.Body.Bytes(), &setup)
