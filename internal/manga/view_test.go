@@ -8,13 +8,14 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 )
 
-// Pages hako kept crashing on making are not queued again at start; one
-// left pending by a lost job is.
+// Pages hako kept crashing on making are failed at start, not queued
+// again; one left pending by a lost job is queued.
 func TestRecheckLeavesCrashedViews(t *testing.T) {
 	s := progressDB(t)
 	s.viewDir = t.TempDir()
 	s.jobs = jobs.New(s.db)
 	s.jobs.Handle(viewJobKind, func(context.Context, *jobs.Job, jobs.Progress) error { return nil })
+	s.jobs.OnRetry(viewJobKind, s.retryView)
 	addSeries(t, s.db, 1, 2, 10)
 	if _, err := s.db.Exec(`UPDATE manga_volumes SET view = 'pending'`); err != nil {
 		t.Fatal(err)
@@ -41,5 +42,24 @@ func TestRecheckLeavesCrashedViews(t *testing.T) {
 	}
 	if len(queued) != 1 || queued[0] != 102 {
 		t.Fatalf("queued %v, want only volume 102", queued)
+	}
+	var view, why string
+	if err := s.db.QueryRow(`SELECT view, view_error FROM manga_volumes WHERE id = 101`).Scan(&view, &why); err != nil {
+		t.Fatal(err)
+	}
+	if view != "failed" || why != jobs.ErrCrashed.Code {
+		t.Fatalf("crashed volume: %s %q", view, why)
+	}
+
+	// Retried, it is being made again.
+	var jobID int64
+	if err := s.db.QueryRow(`SELECT id FROM jobs WHERE status = ?`, jobs.Failed).Scan(&jobID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.jobs.Retry(t.Context(), jobID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.QueryRow(`SELECT view FROM manga_volumes WHERE id = 101`).Scan(&view); err != nil || view != "pending" {
+		t.Fatalf("retried volume: %s %v", view, err)
 	}
 }

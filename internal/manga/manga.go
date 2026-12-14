@@ -71,6 +71,7 @@ func NewService(db *sql.DB, opts Options) *Service {
 		coverDir: opts.CoverDir, viewDir: opts.ViewDir}
 	s.jobs.Handle(importJobKind, s.runImport)
 	s.jobs.Handle(viewJobKind, s.runView)
+	s.jobs.OnRetry(viewJobKind, s.retryView)
 	return s
 }
 

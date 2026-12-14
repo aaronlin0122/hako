@@ -147,8 +147,15 @@ func (s *Service) writeCover(ctx context.Context, mangaID int64, data []byte) {
 
 // Recheck queues the pages again of each volume whose made pages are gone,
 // as after restoring a backup on another computer, and of each left
-// pending by a job that was lost.
+// pending by a job that was lost. One whose job hako kept crashing on is
+// failed instead: queued again, it would only crash hako again.
 func (s *Service) Recheck(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE manga_volumes SET view = 'failed', view_error = ?
+		WHERE view = 'pending' AND id IN (SELECT json_extract(payload, '$.volumeId') FROM jobs
+			WHERE kind = ? AND status = ? AND json_extract(error, '$.code') IS ?)`,
+		jobs.ErrCrashed.Code, viewJobKind, jobs.Failed, jobs.ErrCrashed.Code); err != nil {
+		return err
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, view FROM manga_volumes WHERE view != 'failed'`)
 	if err != nil {
 		return err
@@ -169,12 +176,12 @@ func (s *Service) Recheck(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	held, err := s.heldViews(ctx)
+	queued, err := s.queuedViews(ctx)
 	if err != nil {
 		return err
 	}
 	for _, id := range redo {
-		if held[id] {
+		if queued[id] {
 			continue
 		}
 		if err := s.Rebuild(ctx, id); err != nil {
@@ -184,13 +191,22 @@ func (s *Service) Recheck(ctx context.Context) error {
 	return nil
 }
 
-// heldViews are the volumes whose pages a job waits to make or is making,
-// or crashed hako making: queued again, it would only crash it again, so
-// it waits for the admin to retry or remove that job.
-func (s *Service) heldViews(ctx context.Context) (map[int64]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT payload FROM jobs WHERE kind = ?
-		AND (status IN (?, ?) OR status = ? AND json_extract(error, '$.code') IS ?)`,
-		viewJobKind, jobs.Queued, jobs.Running, jobs.Failed, jobs.ErrCrashed.Code)
+// retryView shows a volume whose failed job is tried again as being made,
+// not as unreadable, while it waits and runs.
+func (s *Service) retryView(ctx context.Context, job *jobs.Job) error {
+	var p viewPayload
+	if err := json.Unmarshal(job.Payload, &p); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE manga_volumes SET view = 'pending', view_error = ''
+		WHERE id = ? AND view = 'failed'`, p.VolumeID)
+	return err
+}
+
+// queuedViews are the volumes whose pages a job waits to make or is making.
+func (s *Service) queuedViews(ctx context.Context) (map[int64]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT payload FROM jobs WHERE kind = ? AND status IN (?, ?)`,
+		viewJobKind, jobs.Queued, jobs.Running)
 	if err != nil {
 		return nil, err
 	}
