@@ -253,6 +253,45 @@ func TestBeforeUpdate(t *testing.T) {
 	}
 }
 
+// An update copy waits for the copy being made; others do not.
+func TestUpdateCopyWaits(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.mu.Lock()
+	f.svc.running = true
+	f.svc.mu.Unlock()
+	if _, err := f.svc.Snapshot(ctx, Manual); !errors.Is(err, ErrBusy) {
+		t.Fatalf("manual copy while busy: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := f.svc.Snapshot(ctx, Update)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("update copy did not wait: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	f.svc.mu.Lock()
+	f.svc.running = false
+	f.svc.mu.Unlock()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	f.svc.mu.Lock()
+	f.svc.running = true
+	f.svc.mu.Unlock()
+	stopped, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	if _, err := f.svc.Snapshot(stopped, Update); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("stopped while waiting: %v", err)
+	}
+}
+
 // A copy in a folder whose name SQLite would otherwise decode or cut short.
 func TestCheckOddFolder(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "50% off?#")

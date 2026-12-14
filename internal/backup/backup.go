@@ -318,16 +318,26 @@ func (s *Service) untilNext() time.Duration {
 }
 
 // Snapshot makes a copy now, checks it and thins out the older ones. With
-// no folder chosen it returns ErrNoDir.
+// no folder chosen it returns ErrNoDir. While another copy is being made it
+// returns ErrBusy, except that an update copy waits for it: the update
+// would otherwise fail because of the daily copy.
 func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error) {
 	dir := s.Dir(ctx)
 	if dir == "" {
 		return Copy{}, ErrNoDir
 	}
 	s.mu.Lock()
-	if s.running {
+	for s.running {
 		s.mu.Unlock()
-		return Copy{}, ErrBusy
+		if kind != Update {
+			return Copy{}, ErrBusy
+		}
+		select {
+		case <-ctx.Done():
+			return Copy{}, ctx.Err()
+		case <-time.After(busyPoll):
+		}
+		s.mu.Lock()
 	}
 	s.running = true
 	s.mu.Unlock()
@@ -387,6 +397,10 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 	s.prune(root)
 	return c, nil
 }
+
+// busyPoll is how often an update copy looks whether the copy in its way
+// is done.
+const busyPoll = time.Second
 
 // recentUpdate is how new an update copy must be to count as the one made
 // for the update being started.
