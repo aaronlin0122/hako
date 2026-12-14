@@ -449,18 +449,16 @@ func (s *Service) cleanUploads(ctx context.Context, root string) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	var errs []error
 	for _, id := range stale {
 		if err := s.dropUpload(ctx, root, id); err != nil {
-			return err
+			errs = append(errs, err)
 		}
 	}
 
 	entries, err := os.ReadDir(abs(root, partialFolder))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		errs = append(errs, err)
 	}
 	for _, e := range entries {
 		id, err := strconv.ParseInt(e.Name(), 10, 64)
@@ -472,11 +470,11 @@ func (s *Service) cleanUploads(ctx context.Context, root string) error {
 		}
 		if n == 0 && !s.isWriting(id) {
 			if err := os.Remove(abs(root, partialFolder+"/"+e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return err
+				errs = append(errs, err)
 			}
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 func (s *Service) isWriting(id int64) bool {

@@ -22,42 +22,40 @@ const (
 
 // Cleanup deletes drafts nobody added to for two days, uploads rejected a
 // week ago, unfinished uploads nobody sent to for a day and trash older than
-// 30 days.
+// 30 days. What cannot go now (a file open in another program, say) is
+// left for the next time; the rest still goes.
 func (s *Service) Cleanup(ctx context.Context) error {
 	now := s.now()
 	stale, err := s.query(ctx, `WHERE (r.status = 'draft' AND r.updated_at < ?)
 		OR (r.status = 'rejected' AND r.reviewed_at < ?)`, now.Add(-draftTTL).Unix(), now.Add(-rejectedTTL).Unix())
+	var errs []error
 	if err != nil {
-		return err
+		errs = append(errs, err)
 	}
 	for i := range stale {
 		if err := s.remove(ctx, &stale[i], false); err != nil {
-			return err
+			errs = append(errs, err)
 		}
 	}
 
 	root, err := s.root(ctx)
 	if errors.Is(err, library.ErrNotSet) {
-		return nil
+		return errors.Join(errs...)
 	}
 	if err != nil {
-		return err
+		return errors.Join(append(errs, err)...)
 	}
 	if err := s.cleanUploads(ctx, root); err != nil {
-		return err
+		errs = append(errs, err)
 	}
 	// Stamped as the trash entries are, so they go together.
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM upload_trash WHERE deleted_at <= ?`,
 		now.Add(-trashTTL).Unix()); err != nil {
-		return err
+		errs = append(errs, err)
 	}
-	dir := abs(root, library.TrashDir)
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
+	entries, err := os.ReadDir(abs(root, library.TrashDir))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		errs = append(errs, err)
 	}
 	for _, e := range entries {
 		// Named <unix time deleted>-<what>, from resources and anime alike.
@@ -67,10 +65,10 @@ func (s *Service) Cleanup(ctx context.Context) error {
 			continue
 		}
 		if err := os.RemoveAll(abs(root, library.TrashDir+"/"+e.Name())); err != nil {
-			return err
+			errs = append(errs, err)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // RunCleanup calls Cleanup now and then every hour until ctx ends.

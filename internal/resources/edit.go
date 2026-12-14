@@ -196,9 +196,12 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 		if err := os.Rename(dir, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return place.InUse(err)
 		}
-		// What an import already moved out is not in the trash.
-		if err := s.keepInQuota(ctx, r.CreatedBy, min(uploaded, diskSize(trash))); err != nil {
-			return err
+		// What an import already moved out is not in the trash. A rejected
+		// upload stopped counting when it was turned down.
+		if r.Status != Rejected {
+			if err := s.keepInQuota(ctx, r.CreatedBy, min(uploaded, diskSize(trash))); err != nil {
+				return err
+			}
 		}
 	} else if err := os.RemoveAll(dir); err != nil {
 		return place.InUse(err)

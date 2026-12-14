@@ -475,6 +475,22 @@ func TestTrashCountsAgainstQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	used(0)
+
+	// A rejected upload stopped counting when it was turned down; deleting
+	// it does not count it again.
+	id := mustCreate(t, f)
+	f.upload(t, f.friend, id, "d.txt", "1234")
+	if _, err := f.s.Submit(ctx, f.friend, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Reject(ctx, f.admin, id, ""); err != nil {
+		t.Fatal(err)
+	}
+	used(0)
+	if err := f.s.Delete(ctx, f.friend, id); err != nil {
+		t.Fatal(err)
+	}
+	used(0)
 }
 
 func mustCreate(t *testing.T, f *fixture) int64 {
