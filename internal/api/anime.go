@@ -285,11 +285,7 @@ func (s *server) zipWork(ctx context.Context, id int64, via *share.Link) (*huma.
 	for _, f := range files {
 		entries = append(entries, zipEntry{f.Path, f.Name})
 	}
-	z, err := streamZip(title, entries)
-	if err == nil {
-		s.recordDownload(ctx, activity.Zip, title, via)
-	}
-	return z, err
+	return streamZip(title, entries, func() { s.recordDownload(ctx, activity.Zip, title, via) })
 }
 
 func (s *server) registerAnime() {

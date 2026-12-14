@@ -152,16 +152,18 @@ func (s *Service) Undo(ctx context.Context, id int64) error {
 		}
 		return s.moveFolder(ctx, root, r, r.folder, back)
 	}
-	if err := s.shares.DeleteFor(ctx, share.Target{Kind: share.KindResource, ID: r.ID}); err != nil {
-		return err
-	}
 	s.moveMu.Lock()
 	defer s.moveMu.Unlock()
 	root, err := s.root(ctx)
 	if err != nil {
 		return err
 	}
-	return s.moveFolder(ctx, root, r, stagingFolder(r.ID), back)
+	// Links go only once it has: a move that fails (a file in use) leaves it
+	// published, links and all.
+	if err := s.moveFolder(ctx, root, r, stagingFolder(r.ID), back); err != nil {
+		return err
+	}
+	return s.shares.DeleteFor(ctx, share.Target{Kind: share.KindResource, ID: r.ID})
 }
 
 // CountPending returns how many uploads wait for the admin's review.

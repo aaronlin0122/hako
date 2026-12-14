@@ -286,3 +286,36 @@ func TestUploadNamesFoldCase(t *testing.T) {
 		t.Fatalf("replacing: %+v %v", up, err)
 	}
 }
+
+// An upload under way counts as used until it is in, and submitting the
+// resource lets go of the ones that can no longer arrive.
+func TestSubmitDropsUploads(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "送出", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.txt", 1, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "b.bin", 4, ""); err != nil {
+		t.Fatal(err)
+	}
+	if used, err := f.s.UsedBytes(ctx, f.friend.ID); err != nil || used != 5 {
+		t.Fatalf("used = %d %v, want 5", used, err)
+	}
+	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.txt", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.WriteChunk(ctx, f.friend, r.ID, up.ID, 0, 1, strings.NewReader("a")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Submit(ctx, f.friend, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if used, err := f.s.UsedBytes(ctx, f.friend.ID); err != nil || used != 1 {
+		t.Fatalf("after submitting, used = %d %v, want 1", used, err)
+	}
+}

@@ -198,13 +198,10 @@ func (s *server) zipResource(ctx context.Context, r *resources.Resource, via *sh
 		}
 		entries = append(entries, zipEntry{path, f.Name})
 	}
-	z, err := streamZip(r.Title, entries)
-	if err != nil {
-		return nil, err
-	}
-	s.recordDownload(ctx, activity.Zip, r.Title, via)
-	s.deps.Resources.CountDownload(ctx, r.ID)
-	return z, nil
+	return streamZip(r.Title, entries, func() {
+		s.recordDownload(ctx, activity.Zip, r.Title, via)
+		s.deps.Resources.CountDownload(ctx, r.ID)
+	})
 }
 
 // zipEntry is a file on this computer and its name in a ZIP.
@@ -213,8 +210,9 @@ type zipEntry struct{ path, name string }
 // streamZip sends entries as one ZIP saved as title.zip, stored without
 // compression: videos and most resources are already compressed, and it
 // keeps the download as fast as the disk. A file that is gone fails it
-// before anything is sent.
-func streamZip(title string, entries []zipEntry) (*huma.StreamResponse, error) {
+// before anything is sent. started is called as a GET begins to send it;
+// a HEAD gets the headers alone and is not counted.
+func streamZip(title string, entries []zipEntry, started func()) (*huma.StreamResponse, error) {
 	for _, e := range entries {
 		if _, err := os.Stat(e.path); err != nil {
 			slog.Warn("zip download refused", "zip", title, "file", e.name, "err", err)
@@ -226,6 +224,10 @@ func streamZip(title string, entries []zipEntry) (*huma.StreamResponse, error) {
 		hctx.SetHeader("Content-Disposition", attachment(title+".zip"))
 		hctx.SetHeader("Cache-Control", "private, no-cache")
 		hctx.SetStatus(http.StatusOK)
+		if hctx.Method() != http.MethodGet {
+			return
+		}
+		started()
 		zw := zip.NewWriter(hctx.BodyWriter())
 		for _, e := range entries {
 			if err := addToZip(zw, e.path, e.name); err != nil {

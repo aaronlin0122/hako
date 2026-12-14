@@ -261,8 +261,10 @@ func cleanName(name string) (string, error) {
 		}
 		// What is left once control characters go may start with a dot too.
 		p = place.SafeName(p)
-		// Windows takes 255 UTF-16 units a name.
-		if strings.HasPrefix(p, ".") || len(utf16.Encode([]rune(p))) > 255 {
+		// Windows takes 255 UTF-16 units a name. A name like a copy still
+		// being written would be cleaned up as one.
+		if strings.HasPrefix(p, ".") || len(utf16.Encode([]rune(p))) > 255 ||
+			strings.HasSuffix(strings.ToLower(p), place.PartSuffix) {
 			return "", ErrInvalidFileName
 		}
 		parts[i] = p
@@ -496,6 +498,10 @@ func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource
 		return nil, ErrNoFiles
 	}
 	s.coverFromPictures(ctx, id)
+	// Files still on their way can no longer arrive: let go of their room.
+	if err := s.dropUploads(ctx, id); err != nil {
+		return nil, err
+	}
 	if u.IsAdmin() && !r.Manga {
 		err = s.publish(ctx, r, nil)
 	} else {

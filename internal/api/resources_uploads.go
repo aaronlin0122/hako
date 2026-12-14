@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -23,12 +26,43 @@ type streamInput struct {
 }
 
 func (in *streamInput) Resolve(ctx huma.Context) []error {
-	r, _ := humago.Unwrap(ctx)
+	r, w := humago.Unwrap(ctx)
 	in.body, in.size = r.Body, r.ContentLength
 	if in.size < 0 {
 		return []error{&huma.ErrorDetail{Location: "header.Content-Length", Message: "the body's length is required"}}
 	}
+	// A phone put away mid-send can leave the connection open with nothing
+	// coming, and the upload busy, until TCP gives up minutes later.
+	stalled := &stallReader{r: r.Body, rc: http.NewResponseController(w)}
+	if stalled.renew() == nil {
+		in.body = stalled
+	}
 	return nil
+}
+
+// stallWait is how long a body may send nothing before it counts as cut off.
+const stallWait = time.Minute
+
+// stallReader ends a body that stops coming as one cut off, keeping the
+// read deadline stallWait ahead while bytes arrive.
+type stallReader struct {
+	r  io.Reader
+	rc *http.ResponseController
+}
+
+func (s *stallReader) renew() error {
+	return s.rc.SetReadDeadline(time.Now().Add(stallWait))
+}
+
+func (s *stallReader) Read(p []byte) (int, error) {
+	n, err := s.r.Read(p)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return n, io.ErrUnexpectedEOF
+	}
+	if n > 0 {
+		_ = s.renew()
+	}
+	return n, err
 }
 
 // binaryBody documents a raw request body.

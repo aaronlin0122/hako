@@ -399,11 +399,7 @@ func (s *server) downloadVolume(ctx context.Context, id int64, via *share.Link) 
 			s.recordDownload(ctx, activity.Download, title+" / "+f.Name, via)
 		}), nil
 	}
-	z, err := streamZip(name, savedEntries(files))
-	if err == nil {
-		s.recordDownload(ctx, activity.Zip, title+" / "+name, via)
-	}
-	return z, err
+	return streamZip(name, savedEntries(files), func() { s.recordDownload(ctx, activity.Zip, title+" / "+name, via) })
 }
 
 // zipSeries sends every volume of a series as one ZIP; via is the share
@@ -413,11 +409,7 @@ func (s *server) zipSeries(ctx context.Context, id int64, via *share.Link) (*hum
 	if err != nil {
 		return nil, toHTTP(err)
 	}
-	z, err := streamZip(title, savedEntries(files))
-	if err == nil {
-		s.recordDownload(ctx, activity.Zip, title, via)
-	}
-	return z, err
+	return streamZip(title, savedEntries(files), func() { s.recordDownload(ctx, activity.Zip, title, via) })
 }
 
 func savedEntries(files []manga.SavedFile) []zipEntry {

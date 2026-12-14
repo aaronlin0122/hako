@@ -147,14 +147,18 @@ export async function uploadFile(
   signal: AbortSignal,
 ): Promise<ResourceFile> {
   const id = { path: { id: resourceId } };
-  const { data, error } = await api.POST('/resources/{id}/uploads', {
-    params: id,
-    body: { name, size: file.size, sample: await sample(file) },
-    signal,
-  });
-  if (error) throw new Error(errorMessage(error));
-  let up: Upload = data;
+  const body = { name, size: file.size, sample: await sample(file) };
   let tries = 0;
+  let { data, error } = await api.POST('/resources/{id}/uploads', { params: id, body, signal });
+  // A piece of it is still on its way from before, on a connection that
+  // dropped: the server lets go of it within a minute.
+  while (error?.code === 'upload_busy' && ++tries < maxTries) {
+    await wait(backoff[Math.min(tries, backoff.length) - 1]!, signal);
+    ({ data, error } = await api.POST('/resources/{id}/uploads', { params: id, body, signal }));
+  }
+  if (error) throw new Error(errorMessage(error));
+  let up: Upload = data!;
+  tries = 0;
   while (!up.file) {
     signal.throwIfAborted();
     onProgress(up.received);

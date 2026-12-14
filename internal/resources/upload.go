@@ -225,25 +225,27 @@ func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id
 }
 
 // checkRoom refuses an upload that would go over the user's quota, counting
-// uploads still under way, or fill the disk. grow is how much the resource
-// grows by.
+// uploads still under way, or fill the disk with what they all have still
+// to send. grow is how much the resource grows by.
 func (s *Service) checkRoom(ctx context.Context, u *auth.User, root string, id int64, name string, grow int64) error {
+	// The upload of the name being started again counts as grow alone.
+	var own, coming int64
+	if err := s.db.QueryRowContext(ctx, `SELECT
+		COALESCE(SUM(CASE WHEN user_id = ? AND resource_id = ? AND fold(name) = fold(?) THEN size_bytes END), 0),
+		COALESCE(SUM(CASE WHEN NOT (resource_id = ? AND fold(name) = fold(?)) THEN size_bytes - received_bytes END), 0)
+		FROM uploads`, u.ID, id, name, id, name).Scan(&own, &coming); err != nil {
+		return err
+	}
 	if !u.IsAdmin() && u.UploadQuotaBytes > 0 {
 		used, err := s.UsedBytes(ctx, u.ID)
 		if err != nil {
 			return err
 		}
-		var coming int64
-		if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size_bytes), 0) FROM uploads
-			WHERE user_id = ? AND NOT (resource_id = ? AND fold(name) = fold(?))`, u.ID, id, name).
-			Scan(&coming); err != nil {
-			return err
-		}
-		if used+coming+grow > u.UploadQuotaBytes {
+		if used-own+grow > u.UploadQuotaBytes {
 			return ErrQuotaExceeded
 		}
 	}
-	if free, err := disk.Free(root); err == nil && grow > 0 && uint64(grow)+spaceReserve > free {
+	if free, err := disk.Free(root); err == nil && grow > 0 && uint64(grow+coming)+spaceReserve > free {
 		return place.ErrNotEnoughSpace
 	}
 	return nil
@@ -274,6 +276,10 @@ func (s *Service) ownUpload(ctx context.Context, u *auth.User, id, uploadID int6
 func (s *Service) WriteChunk(ctx context.Context, u *auth.User, id, uploadID, offset, length int64, body io.Reader) (*Upload, error) {
 	if length > MaxChunk {
 		return nil, ErrChunkTooBig
+	}
+	// Only its owner may hold it busy.
+	if _, _, err := s.ownUpload(ctx, u, id, uploadID); err != nil {
+		return nil, err
 	}
 	if !s.claimUpload(uploadID) {
 		return nil, ErrUploadBusy
@@ -350,6 +356,8 @@ func (s *Service) WriteChunk(ctx context.Context, u *auth.User, id, uploadID, of
 
 // finishUpload moves a complete upload into the resource's folder.
 func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, up *Upload) (*Upload, error) {
+	// A file moved into place is recorded even if the request goes meanwhile.
+	ctx = context.WithoutCancel(ctx)
 	var id int64
 	if err := s.db.QueryRowContext(ctx, `SELECT resource_id FROM uploads WHERE id = ?`, up.ID).Scan(&id); err != nil {
 		return nil, err
@@ -410,6 +418,43 @@ func (s *Service) dropUpload(ctx context.Context, root string, uploadID int64) e
 	}
 	if err := os.Remove(partialPath(root, uploadID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
+	}
+	return nil
+}
+
+// dropUploads drops the uploads into a resource that no request is writing
+// to; one that is fails once it is in, as the resource takes no more files.
+func (s *Service) dropUploads(ctx context.Context, id int64) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM uploads WHERE resource_id = ?`, id)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var up int64
+		if err := rows.Scan(&up); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, up)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(ids) == 0 {
+		return err
+	}
+	root, err := s.root(ctx)
+	if err != nil {
+		return err
+	}
+	for _, up := range ids {
+		if !s.claimUpload(up) {
+			continue
+		}
+		err := s.dropUpload(ctx, root, up)
+		s.releaseUpload(up)
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }
