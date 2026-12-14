@@ -6,6 +6,7 @@ import { ChevronRight, X } from 'lucide-react';
 import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import type { User } from '@/api/client';
+import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Row } from '@/components/ui/row';
 import { useTitle } from '@/components/ui/use-title';
@@ -19,7 +20,7 @@ import { SeriesTile } from '@/features/manga/SeriesTile';
 import { pageLabel, volumeLabel } from '@/features/manga/volume';
 import { categoryLabel } from '@/features/resources/categories';
 import { CoverThumb, coverURL } from '@/features/resources/Cover';
-import { readingResources } from '@/features/resources/reading';
+import { hideReading, readingResources } from '@/features/resources/reading';
 import { ResourceTile } from '@/features/resources/ResourcesPage';
 import { formatPercent } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -40,7 +41,7 @@ export function HomePage({ user }: { user: User }) {
   const manga = useQuery({ ...q.manga, enabled: q.allowed.manga }).data;
   const resources = useQuery({ ...q.resources, enabled: q.allowed.resources }).data?.resources;
   // Books left part way in this browser; read once, as the resources page does.
-  const [reading] = useState(readingResources);
+  const [reading, setReading] = useState(readingResources);
   const books = resources
     ? reading.flatMap(({ id, file, through }) =>
         resources.filter((r) => r.id === id && r.category === 'book').map((r) => ({ r, file, through })),
@@ -101,6 +102,21 @@ export function HomePage({ user }: { user: User }) {
         title={r.title}
         detail={through === undefined ? '' : m.resource_read_through({ percent: formatPercent(through) })}
         progress={through ?? 0}
+        hide={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={m.resource_continue_hide()}
+            title={m.resource_continue_hide()}
+            onClick={() => {
+              hideReading(r.id);
+              setReading(readingResources());
+            }}
+            className={hideCorner}
+          >
+            <X size={14} />
+          </Button>
+        }
       />
     )),
   ];

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vite-plus/test';
 import {
+  hideReading,
   keepPicturePlace,
   keepReadingPlace,
   keepTextSize,
@@ -39,6 +40,16 @@ describe('reading places', () => {
       { id: 3, file: 10, through: undefined },
       { id: 7, file: 20, through: undefined },
     ]);
+  });
+
+  test('hides a resource from continue reading until it is read on', () => {
+    keepReadingPlace('/api/resources/3/files/9', { char: 5, parts: 1 });
+    keepReadingPlace('/api/resources/7/files/20', { char: 5, parts: 1 });
+    hideReading(3);
+    expect(readingResources()).toEqual([{ id: 7, file: 20, through: undefined }]);
+    expect(readingPlace('/api/resources/3/files/9')).toEqual({ char: 5, parts: 1 });
+    keepReadingPlace('/api/resources/3/files/9', { char: 80, parts: 1 });
+    expect(readingResources().map((r) => r.id)).toEqual([3, 7]);
   });
 
   test('keeps how far through a file is', () => {

@@ -69,18 +69,47 @@ const resourceFile = /^\/api\/resources\/(\d+)\/files\/(\d+)$/;
 /** A resource with a text left part way: which, and how far through it is. */
 export type Reading = { id: number; file: number; through: number | undefined };
 
+const HIDDEN_KEY = 'hako.reading-hidden';
+
+/** Places taken out of continue reading, as file and character: reading on moves the place, and brings it back. */
+function hiddenPlaces(): [file: string, char: number][] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]');
+    return Array.isArray(v)
+      ? (v as unknown[]).filter(
+          (h): h is [string, number] => Array.isArray(h) && typeof h[0] === 'string' && count(h[1], 0),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 /** The resources with a text left part way, the one read last first. */
 export function readingResources(): Reading[] {
   const seen = new Set<number>();
   const found: Reading[] = [];
-  for (const [f, , , through] of places().reverse()) {
+  const hidden = hiddenPlaces();
+  for (const [f, char, , through] of places().reverse()) {
     const m = resourceFile.exec(f);
     const id = Number(m?.[1]);
     if (!m || seen.has(id)) continue;
     seen.add(id);
+    if (hidden.some(([hf, hc]) => hf === f && hc === char)) continue;
     found.push({ id, file: Number(m[2]), through: fraction(through) });
   }
   return found;
+}
+
+/** Takes a resource out of continue reading, keeping where it was left, until it is read on. */
+export function hideReading(id: number) {
+  const ofIt = places().filter(([f]) => Number(resourceFile.exec(f)?.[1]) === id);
+  const rest = hiddenPlaces().filter(([f]) => !ofIt.some(([g]) => g === f));
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify([...rest, ...ofIt.map(([f, char]) => [f, char])].slice(-KEPT)));
+  } catch {
+    // Not kept: it stays in the row.
+  }
 }
 
 const SIZE_KEY = 'hako.text-size';
