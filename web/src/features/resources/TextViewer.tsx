@@ -115,11 +115,17 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
 
   // Where the text goes once it is shown: the chapter picked, or the place reading stopped.
   const goTo = useRef<Chapter>(undefined);
+  // The place, when the part it is in failed to load: gone to once that part is in.
+  const behind = useRef<number>(undefined);
+  const partsIn = useRef(0);
+  partsIn.current = pages?.length ?? 0;
   const show = useCallback(
     (el: HTMLDivElement | null) => {
       box.current = el;
       if (!el || !url) return;
-      const at = goTo.current?.at ?? readingPlace(url)?.char;
+      const left = readingPlace(url);
+      behind.current = !goTo.current && left && partsIn.current < left.parts ? left.char : undefined;
+      const at = goTo.current?.at ?? left?.char;
       goTo.current = undefined;
       el.scrollTop = at === undefined ? 0 : top(el, at);
       // The keys (Page Down, space, arrows) scroll the text, not the page behind.
@@ -130,6 +136,13 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
     },
     [url, save],
   );
+
+  useEffect(() => {
+    const el = box.current;
+    if (behind.current === undefined || !el || !url || (pages?.length ?? 0) < (readingPlace(url)?.parts ?? 1)) return;
+    el.scrollTop = top(el, behind.current);
+    behind.current = undefined;
+  }, [pages, url]);
 
   const onScroll = (el: HTMLDivElement) => {
     // The next part comes before the end of this one is reached.
