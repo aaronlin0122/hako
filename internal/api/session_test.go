@@ -1,8 +1,18 @@
 package api
 
 import (
+	"context"
+	"crypto/tls"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/secret"
 )
 
 func TestSessionTokens(t *testing.T) {
@@ -34,5 +44,53 @@ func TestSessionCookieOverHTTPS(t *testing.T) {
 	}
 	if got := clearedSessionCookies(true); len(got) != 2 || got[0].Name != hostSessionCookie || got[1].Name != sessionCookie {
 		t.Errorf("logging out over HTTPS clears %v", got)
+	}
+}
+
+// Over HTTPS a session from before the host-only cookie keeps working and
+// moves into it; a planted cookie ahead of it does not hide it.
+func TestSessionCookieMoves(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	box, err := secret.OpenBox(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	accounts := auth.NewService(conn, box)
+	admin, err := accounts.Setup(ctx, "admin", "Admin", "correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := accounts.StartSession(ctx, admin.ID, auth.Client{IP: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	New(mux, Deps{Auth: accounts, Version: "test"})
+
+	req := httptest.NewRequest(http.MethodGet, Prefix+"/auth/sessions", nil)
+	req.RemoteAddr = "127.0.0.1:50000"
+	req.TLS = &tls.ConnectionState{}
+	req.Header.Set("Cookie", "hako_session=planted; hako_session="+token)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	set := rec.Result().Cookies()
+	var moved, cleared bool
+	for _, c := range set {
+		moved = moved || c.Name == hostSessionCookie && c.Value == token && c.Secure
+		cleared = cleared || c.Name == sessionCookie && c.MaxAge < 0
+	}
+	if !moved || !cleared {
+		t.Errorf("cookies set: %v", set)
+	}
+	if !strings.Contains(rec.Body.String(), `"current":true`) {
+		t.Errorf("this device is not marked: %s", rec.Body)
 	}
 }
