@@ -102,8 +102,14 @@ func Place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)
 		_, err := copyFile(ctx, src, dst, srcInfo.Size(), copied)
 		return StorageCopy, err
 	case ModeMove:
-		if err := rename(src, dst); err == nil {
+		err := rename(src, dst)
+		if err == nil {
 			return StorageMove, nil
+		}
+		// Open in another program, or still being written: copying it would
+		// leave two copies, or a cut-short one, in the library.
+		if !otherVolume(err) {
+			return "", InUse(err)
 		}
 		// Another volume: copy, check, then delete the source.
 		sum, err := copyFile(ctx, src, dst, srcInfo.Size(), copied)

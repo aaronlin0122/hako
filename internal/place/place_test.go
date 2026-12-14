@@ -79,7 +79,7 @@ func TestPlace(t *testing.T) {
 	})
 
 	t.Run("move across volumes copies, checks and deletes", func(t *testing.T) {
-		rename = func(string, string) error { return &os.LinkError{Op: "rename", Err: os.ErrInvalid} }
+		rename = func(string, string) error { return &os.LinkError{Op: "rename", Err: crossDevice} }
 		defer func() { rename = os.Rename }()
 		src, dst := filepath.Join(dir, "g.mp4"), filepath.Join(dir, "lib", "g.mp4")
 		writeFile(t, src, "video-g")
@@ -92,6 +92,22 @@ func TestPlace(t *testing.T) {
 		}
 		if readFile(t, dst) != "video-g" {
 			t.Fatal("moved content wrong")
+		}
+	})
+
+	t.Run("a move refused on the same volume is not copied", func(t *testing.T) {
+		rename = func(string, string) error { return &os.LinkError{Op: "rename", Err: os.ErrPermission} }
+		defer func() { rename = os.Rename }()
+		src, dst := filepath.Join(dir, "h.mp4"), filepath.Join(dir, "lib", "h.mp4")
+		writeFile(t, src, "video-h")
+		if _, err := Place(ctx, src, dst, ModeMove, nil); err == nil {
+			t.Fatal("moved a file the system refused to move")
+		}
+		if _, err := os.Stat(dst); !os.IsNotExist(err) {
+			t.Fatal("copied instead")
+		}
+		if readFile(t, src) != "video-h" {
+			t.Fatal("source touched")
 		}
 	})
 
