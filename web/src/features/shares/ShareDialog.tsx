@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { copyText } from '@/lib/clipboard';
+import { copyLabel, useCopy } from '@/lib/clipboard';
 import { useState } from 'react';
 import { $api, errorMessage, type ShareLink } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -39,7 +39,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
   const tooShort = password !== '' && Array.from(password).length < 4;
   // A resource is shared to download; a series or a work to read or watch, and to save only if asked.
   const [canDownload, setCanDownload] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const copied = useCopy();
   const queryClient = useQueryClient();
   const params = { params: { path: { id: target.id } } };
   const resourceLinks = $api.useQuery('get', '/resources/{id}/shares', params, {
@@ -68,7 +68,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
     setExpires('7d');
     setPassword('');
     setCanDownload(false);
-    setCopied(false);
+    copied.reset();
   };
 
   const listed = (links.data ?? []).filter((l) => !(optional && l.public));
@@ -98,10 +98,10 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
               </Button>
               <Button
                 onClick={() => {
-                  void copyText(link).then(() => setCopied(true));
+                  copied.copy(link);
                 }}
               >
-                {copied ? m.common_copied() : m.common_copy_link()}
+                {copyLabel(copied.state, m.common_copy_link())}
               </Button>
             </div>
           </>

@@ -38,7 +38,7 @@ export function AppHeader({ user }: { user: User }) {
   return (
     <header className="sticky top-0 z-30 border-b border-border-soft bg-background/80 backdrop-blur-xl">
       <div className={cn(pageFrame, 'flex h-16 items-center gap-6')}>
-        <Link to={startPage(user)}>
+        <Link to={startPage(user)} className="flex items-center pointer-coarse:min-h-tap">
           <Logo />
         </Link>
         <nav aria-label={m.nav_main()} className="hidden flex-1 gap-1 md:flex">

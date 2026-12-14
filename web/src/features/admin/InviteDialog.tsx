@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { copyText } from '@/lib/clipboard';
+import { copyLabel, useCopy } from '@/lib/clipboard';
 import { useState } from 'react';
 import { $api, errorMessage, type Permissions } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -27,7 +27,7 @@ const newFriend: Permissions = {
 export function InviteDialog({ open, onClose }: InviteDialogProps) {
   const [note, setNote] = useState('');
   const [permissions, setPermissions] = useState(newFriend);
-  const [copied, setCopied] = useState(false);
+  const copied = useCopy();
   const queryClient = useQueryClient();
 
   const create = $api.useMutation('post', '/admin/invites', {
@@ -39,16 +39,11 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
     create.reset();
     setNote('');
     setPermissions(newFriend);
-    setCopied(false);
+    copied.reset();
   };
 
   const { base, reach } = useLinkBase();
   const link = create.data ? `${base}/invite/${create.data.token}` : '';
-
-  const copy = async () => {
-    await copyText(link);
-    setCopied(true);
-  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
@@ -64,7 +59,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
               <Button variant="outline" onClick={close}>
                 {m.common_done()}
               </Button>
-              <Button onClick={() => void copy()}>{copied ? m.common_copied() : m.common_copy_link()}</Button>
+              <Button onClick={() => copied.copy(link)}>{copyLabel(copied.state, m.common_copy_link())}</Button>
             </div>
           </>
         ) : (

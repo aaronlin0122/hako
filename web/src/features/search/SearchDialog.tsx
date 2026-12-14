@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { useDeferredValue, useEffect, useState, useSyncExternalStore } from 'react';
@@ -63,29 +63,31 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
   const result = useQuery({
     ...$api.queryOptions('get', '/search', { params: { query: { q: deferred } } }),
     enabled: open && deferred !== '',
-    placeholderData: keepPreviousData,
   });
+  // No previous term's answer while this one loads: its hits under the new
+  // term would open the wrong thing on Enter.
+  const found = result.data;
   const hits: Hit[] =
     deferred === ''
       ? recent
-      : !result.data
+      : !found
         ? []
         : [
-            ...result.data.works.map((w) => ({
+            ...found.works.map((w) => ({
               kind: 'work' as const,
               id: w.id,
               title: w.title,
               sub: m.search_work_episodes({ count: w.available }),
               poster: { hasPoster: w.hasPoster, version: w.imageVersion, r18: w.r18 },
             })),
-            ...result.data.manga.map((s) => ({
+            ...found.manga.map((s) => ({
               kind: 'manga' as const,
               id: s.id,
               title: s.title,
               sub: [m.nav_manga(), s.authors].filter(Boolean).join(m.common_title_separator()),
               cover: { hasCover: s.hasCover, version: s.imageVersion, r18: s.r18 },
             })),
-            ...result.data.resources.map((r) => ({
+            ...found.resources.map((r) => ({
               kind: 'resource' as const,
               id: r.id,
               title: r.title,
@@ -160,7 +162,9 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               <p role="alert" className="px-3 py-6 text-center text-destructive">
                 {m.search_failed()}
               </p>
-            ) : result.data && hits.length === 0 ? (
+            ) : !found ? (
+              <p className="px-3 py-6 text-center text-subtle-foreground">{m.common_loading()}</p>
+            ) : hits.length === 0 ? (
               <p className="px-3 py-6 text-center text-subtle-foreground">{m.search_none({ query: deferred })}</p>
             ) : null}
             <Autocomplete.List aria-label={m.search_title()} className="flex flex-col gap-0.5 empty:hidden">

@@ -159,7 +159,7 @@ export function WorkView({
                     work.season && seasonLabel(work.season),
                     episodeSummary(work),
                     nextAiring(work.episodes),
-                    work.originalTitle,
+                    work.originalTitle !== work.title && work.originalTitle,
                   ]}
                 />
               </span>

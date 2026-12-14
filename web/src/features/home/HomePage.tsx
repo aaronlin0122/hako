@@ -175,7 +175,7 @@ function SeeAll({ to }: { to: '/anime' | '/manga' | '/resources' }) {
   return (
     <Link
       to={to}
-      className="flex items-center gap-0.5 text-[14px] text-subtle-foreground transition-colors hover:text-foreground"
+      className="flex items-center gap-0.5 text-[14px] text-subtle-foreground transition-colors hover:text-foreground pointer-coarse:min-h-tap"
     >
       {m.home_see_all()}
       <ChevronRight size={16} aria-hidden />

@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { useState } from 'react';
 import { type ListedShareLink, type ShareLink } from '@/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,7 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Facts } from '@/components/ui/facts';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLinkBase } from '@/features/shell/links';
-import { copyText } from '@/lib/clipboard';
+import { copyLabel, useCopy } from '@/lib/clipboard';
 import { formatDate, formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { LinkActions } from './LinkActions';
@@ -98,20 +97,15 @@ export function ShareTable({ links, showCreator }: { links: ListedShareLink[]; s
 /** Copies a link made earlier, so it need not be made again to send it on. */
 export function CopyLink({ token, title }: { token: string; title?: string }) {
   const { base } = useLinkBase();
-  const [copied, setCopied] = useState(false);
+  const copied = useCopy();
   return (
     <Button
       size="sm"
       variant="outline"
       aria-label={title ? m.common_action_for({ action: m.common_copy_link(), name: title }) : undefined}
-      onClick={() => {
-        void copyText(`${base}/s/${token}`).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
-        });
-      }}
+      onClick={() => copied.copy(`${base}/s/${token}`)}
     >
-      {copied ? m.common_copied() : m.common_copy_link()}
+      {copyLabel(copied.state, m.common_copy_link())}
     </Button>
   );
 }

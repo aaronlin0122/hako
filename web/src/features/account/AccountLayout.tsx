@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Outlet, useMatchRoute, useNavigate } from '@tanstack/react-router';
 import { History, KeyRound, Link2, MonitorSmartphone, UserRound, LogOut } from 'lucide-react';
-import { Suspense, useState } from 'react';
-import { api, type User } from '@/api/client';
+import { Suspense } from 'react';
+import { $api, errorMessage, type User } from '@/api/client';
 import { BackLink } from '@/components/ui/back-link';
 import { Button } from '@/components/ui/button';
 import { pageFrame } from '@/components/ui/page';
@@ -91,26 +91,28 @@ export function AccountMenu({ user }: { user: User }) {
   );
 }
 
-/** Signs this device out. */
+/** Signs this device out; a failure says so, and nothing is forgotten until it worked. */
 function LogoutButton({ className }: { className?: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
+  const logout = $api.useMutation('post', '/auth/logout', {
+    onSuccess: async () => {
+      queryClient.clear();
+      forgetRecentHits();
+      await navigate({ to: '/login' });
+    },
+  });
   return (
-    <Button
-      variant="outline"
-      className={className}
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        await api.POST('/auth/logout');
-        queryClient.clear();
-        forgetRecentHits();
-        await navigate({ to: '/login' });
-      }}
-    >
-      <LogOut />
-      {m.nav_logout()}
-    </Button>
+    <>
+      <Button variant="outline" className={className} disabled={logout.isPending} onClick={() => logout.mutate({})}>
+        <LogOut />
+        {m.nav_logout()}
+      </Button>
+      {logout.isError && (
+        <p role="alert" className={cn('text-[13px] text-destructive', className)}>
+          {errorMessage(logout.error)}
+        </p>
+      )}
+    </>
   );
 }

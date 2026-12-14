@@ -34,7 +34,10 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
 
   return (
     <main id="main" className={cn(pageFrame, 'flex flex-col gap-8 pt-6 pb-24 md:pt-8')}>
-      {r.manga ? (
+      {/* A draft or one waiting for review is listed only among the uploader's own. */}
+      {r.status !== 'published' && user.role !== 'admin' ? (
+        <BackLink to="/resources/mine">{m.mine_title()}</BackLink>
+      ) : r.manga ? (
         <BackLink to="/manga">{m.nav_manga()}</BackLink>
       ) : canUse(user, 'resources') ? (
         <BackLink to="/resources">{m.back_to_resources()}</BackLink>

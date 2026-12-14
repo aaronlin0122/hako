@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { copyText } from '@/lib/clipboard';
+import { copyLabel, useCopy } from '@/lib/clipboard';
 import { useState } from 'react';
 import { $api, errorMessage, type AdminUser, type Permissions } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -20,7 +20,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
     const known = p.canUpload && quotaOptions.some((o) => o.value === p.uploadQuotaBytes);
     return { ...p, uploadQuotaBytes: known ? p.uploadQuotaBytes : 20 * GB };
   });
-  const [copied, setCopied] = useState(false);
+  const copied = useCopy();
   const queryClient = useQueryClient();
 
   const save = $api.useMutation('put', '/admin/users/{id}/permissions', {
@@ -80,10 +80,10 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
               <Button
                 className="self-end"
                 onClick={() => {
-                  void copyText(resetLink).then(() => setCopied(true));
+                  copied.copy(resetLink);
                 }}
               >
-                {copied ? m.common_copied() : m.common_copy_link()}
+                {copyLabel(copied.state, m.common_copy_link())}
               </Button>
             </>
           ) : (

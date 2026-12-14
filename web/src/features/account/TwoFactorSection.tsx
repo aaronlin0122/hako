@@ -1,6 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
-import { copyText } from '@/lib/clipboard';
+import { copyLabel, useCopy } from '@/lib/clipboard';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -141,7 +141,7 @@ function Setup({ setup, onEnabled }: SetupProps) {
 
 /** The recovery codes, shown once right after they are made. */
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const copied = useCopy();
   const text = codes.join('\n');
   const download = () => {
     const url = URL.createObjectURL(new Blob([`${m.twofactor_codes_file()}\n\n${text}\n`], { type: 'text/plain' }));
@@ -166,8 +166,8 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         <Button variant="outline" onClick={download}>
           {m.twofactor_codes_download()}
         </Button>
-        <Button variant="outline" onClick={() => void copyText(text).then(() => setCopied(true))}>
-          {copied ? m.common_copied() : m.common_copy()}
+        <Button variant="outline" onClick={() => copied.copy(text)}>
+          {copyLabel(copied.state, m.common_copy())}
         </Button>
         <Button onClick={onDone}>{m.twofactor_codes_done()}</Button>
       </div>
