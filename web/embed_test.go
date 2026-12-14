@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path"
 	"strings"
 	"testing"
@@ -70,6 +71,14 @@ func TestPreviewTagsAreEscapedAndTitleReplaced(t *testing.T) {
 	}
 	if strings.Contains(got, "og:description") {
 		t.Errorf("empty description written: %s", got)
+	}
+
+	page, err := os.ReadFile("index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(page, manifestLink) || bytes.Contains(withPreview(page, &Preview{}), manifestLink) {
+		t.Error("a share page still names the web app's manifest")
 	}
 
 	got = string(withPreview(index, &Preview{}))

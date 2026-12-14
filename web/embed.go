@@ -71,9 +71,15 @@ func Handler(preview func(*http.Request) *Preview) http.Handler {
 
 const siteName = "hako"
 
+// manifestLink names the web app's manifest, whose start is /.
+var manifestLink = []byte(`<link rel="manifest" href="/manifest.json" />`)
+
 // withPreview puts p's Open Graph tags into index's head, and its title in
-// place of the site's.
+// place of the site's. It drops the web app's manifest, so a visitor who
+// adds a share link to an iPhone's home screen gets that link, not hako's
+// login page.
 func withPreview(index []byte, p *Preview) []byte {
+	index = bytes.Replace(index, manifestLink, nil, 1)
 	title := p.Title
 	if title == "" {
 		title = siteName
