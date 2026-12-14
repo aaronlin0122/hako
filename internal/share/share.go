@@ -87,15 +87,15 @@ type Link struct {
 	Public bool
 }
 
-// Wrong passwords allowed in attemptWindow: per link and address (an IPv6
-// address by its /64, what one home or server gets), and per link from all
-// addresses together.
 // A link's password, if it has one, is this many characters long.
 const (
 	MinPassword = 4
 	MaxPassword = 64
 )
 
+// Wrong passwords allowed in attemptWindow: per link and address (an IPv6
+// address by its /64, what one home or server gets), and per link from all
+// addresses together.
 const (
 	maxAttempts     = 5
 	maxLinkAttempts = 30
