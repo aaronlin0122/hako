@@ -1,6 +1,6 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { $api, type AdminManga } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -25,8 +25,14 @@ export function MangaListPage({ manage, onManaged }: MangaListPageProps) {
   // The id, not the row: the dialog shows the row as it is after each change.
   const [openId, setOpenId] = useState(manage);
   const open = list.find((s) => s.id === openId);
-  const needle = filter.trim().toLowerCase();
-  const shown = needle ? list.filter((s) => s.title.toLowerCase().includes(needle)) : list;
+  const needle = useDeferredValue(filter.trim());
+  const matching = useQuery({
+    ...$api.queryOptions('get', '/admin/manga/matching', { params: { query: { q: needle } } }),
+    enabled: needle !== '',
+    placeholderData: keepPreviousData,
+  });
+  const found = needle && matching.data ? new Set(matching.data.ids) : undefined;
+  const shown = found ? list.filter((s) => found.has(s.id)) : list;
 
   return (
     <div className="flex flex-col gap-5">

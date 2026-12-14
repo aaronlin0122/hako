@@ -13,6 +13,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
+	"github.com/aaronlin0122/hako/internal/textfold"
 )
 
 // Summary is a series as the admin's list shows it.
@@ -106,6 +107,31 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 		s.saveCover(ctx, id, md.cover)
 	}
 	return nil
+}
+
+// Matching returns the series whose title, original title, authors or
+// folder contain q, Traditional and Simplified Chinese alike.
+func (s *Service) Matching(ctx context.Context, q string) ([]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, title, original_title, authors, folder FROM manga`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []int64{}
+	for rows.Next() {
+		var (
+			id                               int64
+			title, original, authors, folder string
+		)
+		if err := rows.Scan(&id, &title, &original, &authors, &folder); err != nil {
+			return nil, err
+		}
+		if textfold.Contains(title, q) || textfold.Contains(original, q) || textfold.Contains(authors, q) ||
+			textfold.Contains(folder, q) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
 }
 
 // SetNumber changes which volume a volume is: 0 for none, sorted by name.

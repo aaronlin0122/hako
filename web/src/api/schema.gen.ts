@@ -648,6 +648,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/manga/matching': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Which series a filter finds, Traditional and Simplified Chinese alike */
+    get: operations['matchingManga'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/manga/preview': {
     parameters: {
       query?: never;
@@ -6395,6 +6412,38 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['MangaImportOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  matchingManga: {
+    parameters: {
+      query: {
+        /** @description Part of a title, original title, author or folder name */
+        q: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MatchingWorksOutputBody'];
         };
       };
       /** @description Error */

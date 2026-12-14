@@ -133,6 +133,10 @@ type removeMangaInput struct {
 	DeleteFiles bool  `query:"deleteFiles" doc:"Also move its files to the library's trash"`
 }
 
+type matchingMangaInput struct {
+	Q string `query:"q" minLength:"1" maxLength:"200" required:"true" doc:"Part of a title, original title, author or folder name"`
+}
+
 func (s *server) registerMangaAdmin() {
 	admin := huma.Middlewares{s.requireAdmin}
 	tags := []string{"admin"}
@@ -217,6 +221,23 @@ func (s *server) registerMangaAdmin() {
 		}
 		out := &mangaImportOutput{}
 		out.Body.MangaID, out.Body.JobID = id, jobID
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "matchingManga",
+		Method:      http.MethodGet,
+		Path:        "/admin/manga/matching",
+		Summary:     "Which series a filter finds, Traditional and Simplified Chinese alike",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *matchingMangaInput) (*matchingWorksOutput, error) {
+		ids, err := s.deps.Manga.Matching(ctx, in.Q)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &matchingWorksOutput{}
+		out.Body.IDs = ids
 		return out, nil
 	})
 

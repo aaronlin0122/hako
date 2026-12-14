@@ -189,3 +189,25 @@ func TestSetNumberTaken(t *testing.T) {
 		t.Errorf("series 2: %v", err)
 	}
 }
+
+func TestMatching(t *testing.T) {
+	ctx := context.Background()
+	s := progressDB(t)
+	addSeries(t, s.db, 1, 0, 0)
+	addSeries(t, s.db, 2, 0, 0)
+	if _, err := s.db.Exec(`UPDATE manga SET title = '學生會長', authors = '某作者' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`UPDATE manga SET original_title = 'Gakuseikai' WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	for q, want := range map[string][]int64{"学生会": {1}, "作者": {1}, "gakusei": {2}, "f2": {2}, "無": {}} {
+		got, err := s.Matching(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%q: %v, want %v", q, got, want)
+		}
+	}
+}
