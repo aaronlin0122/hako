@@ -108,7 +108,7 @@ func BuildView(ctx context.Context, v *Volume, dir string, progress func(done, t
 	for range workers {
 		wg.Go(func() {
 			for j := range jobs {
-				out, size, err := viewPage(j.data)
+				out, size, err := viewPageSafely(j.data)
 				if err == nil {
 					err = os.WriteFile(filepath.Join(tmp, fmt.Sprintf("p%d.jpg", j.i)), out, 0o644)
 				}
@@ -176,6 +176,17 @@ func BuildView(ctx context.Context, v *Volume, dir string, progress func(done, t
 // viewPage makes a page of the view from a page's file: scaled to fit
 // viewWidth by viewHeight, as a JPEG, grey when the page is. A JPEG that
 // fits and is small enough is kept as it is.
+// viewPageSafely is viewPage on a worker of its own: a decoder that
+// panics on a broken picture fails the page, not the whole server.
+func viewPageSafely(data []byte) (out []byte, size Page, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			out, size, err = nil, Page{}, ErrUnreadable
+		}
+	}()
+	return viewPage(data)
+}
+
 func viewPage(data []byte) ([]byte, Page, error) {
 	cfg, kind, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {

@@ -88,9 +88,15 @@ func (s *Service) runView(ctx context.Context, job *jobs.Job, progress jobs.Prog
 		_, _ = s.db.ExecContext(ctx, `UPDATE manga_volumes SET view = 'failed', view_error = ? WHERE id = ?`, code, p.VolumeID)
 		return err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE manga_volumes SET view = 'ready', view_error = '', pages = ?, view_at = ?
-		WHERE id = ?`, len(pages), time.Now().UnixMilli(), p.VolumeID); err != nil {
+	res, err := s.db.ExecContext(ctx, `UPDATE manga_volumes SET view = 'ready', view_error = '', pages = ?, view_at = ?
+		WHERE id = ?`, len(pages), time.Now().UnixMilli(), p.VolumeID)
+	if err != nil {
 		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		// Taken out while its pages were made: they go with it, and there
+		// is nothing more to do.
+		return os.RemoveAll(s.viewPath(p.VolumeID))
 	}
 	var hasCover bool
 	if err := s.db.QueryRowContext(ctx, `SELECT has_cover FROM manga WHERE id = ?`, mangaID).Scan(&hasCover); err == nil && !hasCover {

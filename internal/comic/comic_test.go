@@ -95,10 +95,6 @@ func TestZip(t *testing.T) {
 	if got := widths(t, v); !slices.Equal(got, []int{101, 102, 110}) {
 		t.Errorf("widths = %v", got)
 	}
-	first, err := v.First(context.Background())
-	if cfg, _, _ := image.DecodeConfig(bytes.NewReader(first)); err != nil || cfg.Width != 101 {
-		t.Errorf("First = width %d, %v", cfg.Width, err)
-	}
 
 	empty := filepath.Join(dir, "empty.zip")
 	writeZip(t, empty, map[string][]byte{"a.txt": []byte("x")}, "a.txt")

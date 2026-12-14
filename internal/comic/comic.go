@@ -6,7 +6,6 @@ package comic
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path"
 	"path/filepath"
@@ -165,27 +164,3 @@ func (v *Volume) Walk(ctx context.Context, fn func(i int, data []byte) error) er
 	return ErrUnknownFormat
 }
 
-// errStop ends a walk early without an error.
-var errStop = errors.New("stop")
-
-// First returns the volume's first page.
-func (v *Volume) First(ctx context.Context) ([]byte, error) {
-	var page []byte
-	at := -1
-	err := v.Walk(ctx, func(i int, data []byte) error {
-		if at < 0 || i < at {
-			page, at = data, i
-		}
-		if i == 0 || v.Format == FormatPDF {
-			return errStop
-		}
-		return nil
-	})
-	if err != nil && !errors.Is(err, errStop) {
-		return nil, err
-	}
-	if page == nil {
-		return nil, ErrNoPages
-	}
-	return page, nil
-}
