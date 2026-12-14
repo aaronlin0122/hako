@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/place"
@@ -246,5 +247,32 @@ func TestAnalysisRemembersFilesWithoutVideo(t *testing.T) {
 	if err := f.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE kind = ? AND status = ?
 		AND coalesce(json_extract(payload, '$.workId'), 0) = 0`, analyzeJobKind, jobs.Queued).Scan(&library); err != nil || library != 1 {
 		t.Fatalf("library runs queued: %d %v, want 1", library, err)
+	}
+}
+
+// A whole-library run hako kept crashing on is not replaced at the next
+// start: a new one would only crash it again.
+func TestCrashedAnalysisIsNotRunAgainAtStart(t *testing.T) {
+	tools, err := media.FindTools(t.Context())
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	f := newFixture(t)
+	f.svc.UseTools(tools, nil)
+	ctx := context.Background()
+	if _, err := f.db.Exec(`INSERT INTO jobs (kind, subject, payload, status, error, created_at)
+		VALUES (?, '', '{}', ?, ?, 0)`, analyzeJobKind, jobs.Failed, apperr.Encode(jobs.ErrCrashed)); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.EnqueueAnalysis(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	var failed, queued int
+	if err := f.db.QueryRow(`SELECT COUNT(*) FILTER (WHERE status = ?), COUNT(*) FILTER (WHERE status = ?)
+		FROM jobs WHERE kind = ?`, jobs.Failed, jobs.Queued, analyzeJobKind).Scan(&failed, &queued); err != nil {
+		t.Fatal(err)
+	}
+	if failed != 1 || queued != 0 {
+		t.Fatalf("failed %d, queued %d; want the crashed run kept and none queued", failed, queued)
 	}
 }

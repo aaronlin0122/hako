@@ -71,16 +71,20 @@ func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
 		return err
 	}
 	// A run over the whole library reports every unreadable file again,
-	// so the failures of earlier runs would only repeat it.
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM jobs WHERE kind = ? AND (status = ? OR (status = ? AND subject = ''))`,
-		analyzeJobKind, jobs.Failed, jobs.Done); err != nil {
+	// so the failures of earlier runs would only repeat it. One that hako
+	// kept crashing on stays, and no run starts on its own until the admin
+	// retries or removes it: it would only crash hako again.
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM jobs WHERE kind = ?
+		AND ((status = ? AND json_extract(error, '$.code') IS NOT ?) OR (status = ? AND subject = ''))`,
+		analyzeJobKind, jobs.Failed, jobs.ErrCrashed.Code, jobs.Done); err != nil {
 		return err
 	}
 	// One waiting for a single work does not stand in for the library.
 	var pending bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status = ?
-		AND coalesce(json_extract(payload, '$.workId'), 0) = 0)`,
-		analyzeJobKind, jobs.Queued).Scan(&pending); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ?
+		AND (status = ? AND coalesce(json_extract(payload, '$.workId'), 0) = 0
+			OR status = ? AND json_extract(error, '$.code') IS ?))`,
+		analyzeJobKind, jobs.Queued, jobs.Failed, jobs.ErrCrashed.Code).Scan(&pending); err != nil {
 		return err
 	}
 	if pending {
