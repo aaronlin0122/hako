@@ -51,15 +51,28 @@ func toShareLink(ctx context.Context, l *share.Link, revocable bool) ShareLink {
 		Downloads: l.Downloads, LastDownloadAt: l.LastDownloadAt, Revocable: revocable, Public: l.Public,
 		TokenLost: l.Token == "",
 	}
-	// The link itself goes back to who made it, and to the admin at home;
-	// whoever else may stop it (the uploader of what it opens) need not
-	// hand it out.
-	u := currentUser(ctx)
-	if l.CreatedBy == u.ID || (u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()) {
+	// The link itself goes back to who may change it; whoever else may
+	// stop it (the uploader of what it opens) need not hand it out.
+	if mayManage(ctx, l) {
 		out.Token = l.Token
 		out.Editable = !l.Public
 	}
 	return out
+}
+
+// atHome says whether the viewer is the admin, where admin pages open.
+func atHome(ctx context.Context) bool {
+	return currentUser(ctx).IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()
+}
+
+// mayManage says whether the viewer may see l's address and change it: its
+// maker and the admin at home. A link to an anime or manga work is made on
+// an admin page, and like admin pages it is handled only from home.
+func mayManage(ctx context.Context, l *share.Link) bool {
+	if l.Target.Kind != share.KindResource {
+		return atHome(ctx)
+	}
+	return l.CreatedBy == currentUser(ctx).ID || atHome(ctx)
 }
 
 // listed adds to links what each opens and who made it.
@@ -67,7 +80,7 @@ func (s *server) listed(ctx context.Context, links []share.Link) []ListedShareLi
 	out := make([]ListedShareLink, 0, len(links))
 	for i := range links {
 		l := &links[i]
-		a := ListedShareLink{ShareLink: toShareLink(ctx, l, true), Kind: string(l.Target.Kind), TargetID: l.Target.ID,
+		a := ListedShareLink{ShareLink: toShareLink(ctx, l, mayRevoke(ctx, l, nil)), Kind: string(l.Target.Kind), TargetID: l.Target.ID,
 			Title: s.shareTitle(ctx, l.Target)}
 		if u, err := s.deps.Auth.User(ctx, l.CreatedBy); err == nil {
 			a.CreatedBy, a.Paused = u.DisplayName, u.Disabled
@@ -78,11 +91,10 @@ func (s *server) listed(ctx context.Context, links []share.Link) []ListedShareLi
 }
 
 // mayRevoke says whether the viewer may stop l, a link to r (nil when they
-// cannot share r): its maker and r's uploader may, and the admin from where
-// admin pages open.
+// cannot share r, or it opens no resource): who may change it, and r's
+// uploader.
 func mayRevoke(ctx context.Context, l *share.Link, r *resources.Resource) bool {
-	u := currentUser(ctx)
-	return l.CreatedBy == u.ID || (r != nil && r.CreatedBy == u.ID) || (u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin())
+	return mayManage(ctx, l) || (r != nil && r.CreatedBy == currentUser(ctx).ID)
 }
 
 // SharedResource is what someone with a share link sees.
@@ -498,9 +510,7 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		// Who made it changes it, and the admin from where admin pages open.
-		u := currentUser(ctx)
-		if l.CreatedBy != u.ID && !(u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()) {
+		if !mayManage(ctx, l) {
 			return nil, toHTTP(share.ErrLinkNotFound)
 		}
 		c := share.Change{Expiry: in.Body.Expires, Password: in.Body.Password}
@@ -543,8 +553,7 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		u := currentUser(ctx)
-		ip := u.IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()
+		ip := atHome(ctx)
 		for _, e := range entries {
 			d := ShareDownload{At: e.At, Zip: e.Action == activity.Zip, Subject: e.Subject, Origin: e.Origin}
 			if ip {

@@ -222,6 +222,10 @@ func TestMangaImportReadDownload(t *testing.T) {
 	// Changed, a link keeps its address: the read-only one now saves files too.
 	edit := fmt.Sprintf("/api/shares/%d", links[1].ID)
 	expect(t, friend.do("PATCH", edit, map[string]any{"canDownload": true}), http.StatusNotFound)
+	// Away from home, even the admin cannot see or change a work's link.
+	away := &client{t: t, h: h, remote: public, cookie: admin.cookie}
+	expect(t, away.do("PATCH", edit, map[string]any{"password": "seen-from-afar"}), http.StatusNotFound)
+	expect(t, away.do("DELETE", edit, nil), http.StatusNotFound)
 	expect(t, admin.do("PATCH", edit, map[string]any{"canDownload": true, "expires": "1d"}), http.StatusNoContent)
 	expect(t, guest.do("GET", shared+"/download", nil), http.StatusOK)
 	expect(t, admin.do("PATCH", edit, map[string]any{"password": "abc"}), http.StatusUnprocessableEntity)
