@@ -383,15 +383,9 @@ func (s *server) downloadVolume(ctx context.Context, id int64, via *share.Link) 
 	}
 	if len(files) == 1 && !strings.Contains(files[0].Name, "/") {
 		f := files[0]
-		inner := serveFile(f.Path, "application/octet-stream", "private, no-cache")
-		return &huma.StreamResponse{Body: func(hctx huma.Context) {
-			// A resumed download asks for a later range: count only the start.
-			if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
-				s.recordDownload(ctx, activity.Download, title+" / "+f.Name, via)
-			}
-			hctx.SetHeader("Content-Disposition", attachment(f.Name))
-			inner.Body(hctx)
-		}}, nil
+		return serveDownload(f.Path, f.Name, func() {
+			s.recordDownload(ctx, activity.Download, title+" / "+f.Name, via)
+		}), nil
 	}
 	z, err := streamZip(name, savedEntries(files))
 	if err == nil {

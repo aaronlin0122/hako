@@ -62,7 +62,7 @@ func (s *server) registerSearch() {
 			if err != nil {
 				return nil, toHTTP(err)
 			}
-			out.Body.Resources = toResourceCards(list)
+			out.Body.Resources = toResourceCards(currentUser(ctx), list)
 		}
 		return out, nil
 	})

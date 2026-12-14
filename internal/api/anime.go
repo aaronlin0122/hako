@@ -269,15 +269,9 @@ func (s *server) downloadEpisode(ctx context.Context, id int64, via *share.Link)
 		return nil, toHTTP(err)
 	}
 	name := filepath.Base(path)
-	inner := serveFile(path, "application/octet-stream", "private, no-cache")
-	return &huma.StreamResponse{Body: func(hctx huma.Context) {
-		// A resumed download asks for a later range: count only the start.
-		if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
-			s.recordDownload(ctx, activity.Download, title+" / "+name, via)
-		}
-		hctx.SetHeader("Content-Disposition", attachment(name))
-		inner.Body(hctx)
-	}}, nil
+	return serveDownload(path, name, func() {
+		s.recordDownload(ctx, activity.Download, title+" / "+name, via)
+	}), nil
 }
 
 // zipWork sends every episode of a work with its subtitle files as one ZIP;

@@ -37,22 +37,82 @@ func videoType(path string) string {
 func serveFile(path, contentType, cacheControl string) *huma.StreamResponse {
 	return &huma.StreamResponse{Body: func(ctx huma.Context) {
 		r, w := humago.Unwrap(ctx)
-		f, err := os.Open(path)
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		defer f.Close()
-		fi, err := f.Stat()
-		if err != nil {
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", contentType)
-		w.Header().Set("Cache-Control", cacheControl)
-		http.ServeContent(w, r, filepath.Base(path), fi.ModTime(), f)
+		sendFile(w, r, path, contentType, cacheControl)
 	}}
 }
+
+func sendFile(w http.ResponseWriter, r *http.Request, path, contentType, cacheControl string) {
+	f, err := os.Open(path)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Cache-Control", cacheControl)
+	http.ServeContent(w, r, filepath.Base(path), fi.ModTime(), f)
+}
+
+// serveDownload sends a file to be saved as name, calling started when
+// what goes out begins at its first byte: a whole file, or a range from
+// the start however it was asked for. A resumed download is not counted
+// again, nor is a HEAD or a one-byte probe.
+func serveDownload(path, name string, started func()) *huma.StreamResponse {
+	return &huma.StreamResponse{Body: func(ctx huma.Context) {
+		r, w := humago.Unwrap(ctx)
+		w.Header().Set("Content-Disposition", attachment(name))
+		if r.Method == http.MethodGet {
+			w = &downloadWriter{ResponseWriter: w, started: started}
+		}
+		sendFile(w, r, path, "application/octet-stream", "private, no-cache")
+	}}
+}
+
+// downloadWriter calls started once if the answer holds the file's start.
+type downloadWriter struct {
+	http.ResponseWriter
+	started func()
+	written bool
+}
+
+func (d *downloadWriter) WriteHeader(code int) {
+	if !d.written {
+		d.written = true
+		h := d.ResponseWriter.Header()
+		rng := h.Get("Content-Range")
+		if code == http.StatusOK || (code == http.StatusPartialContent &&
+			(strings.HasPrefix(h.Get("Content-Type"), "multipart/byteranges") ||
+				strings.HasPrefix(rng, "bytes 0-") && !strings.HasPrefix(rng, "bytes 0-0/"))) {
+			d.started()
+		}
+	}
+	d.ResponseWriter.WriteHeader(code)
+}
+
+func (d *downloadWriter) Write(b []byte) (int, error) {
+	if !d.written {
+		d.WriteHeader(http.StatusOK)
+	}
+	return d.ResponseWriter.Write(b)
+}
+
+// ReadFrom keeps the server's own copy (sendfile) for the file's bytes.
+func (d *downloadWriter) ReadFrom(src io.Reader) (int64, error) {
+	if !d.written {
+		d.WriteHeader(http.StatusOK)
+	}
+	if rf, ok := d.ResponseWriter.(io.ReaderFrom); ok {
+		return rf.ReadFrom(src)
+	}
+	return io.Copy(d.ResponseWriter, src)
+}
+
+func (d *downloadWriter) Unwrap() http.ResponseWriter { return d.ResponseWriter }
 
 // serveGzipped is serveFile for subtitles and fonts, which shrink by half
 // or more and can run to megabytes: a browser that takes gzip gets the file

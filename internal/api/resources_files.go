@@ -168,16 +168,10 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, via *s
 	if via == nil && !resources.CanDownload(currentUser(ctx), r) {
 		return nil, toHTTP(auth.ErrCannotDownload)
 	}
-	inner := serveFile(path, "application/octet-stream", "private, no-cache")
-	return &huma.StreamResponse{Body: func(hctx huma.Context) {
-		// A resumed download asks for a later range: count only the start.
-		if rng := hctx.Header("Range"); rng == "" || strings.HasPrefix(rng, "bytes=0-") {
-			s.recordDownload(ctx, activity.Download, r.Title+" / "+f.Name, via)
-			s.deps.Resources.CountDownload(ctx, r.ID)
-		}
-		hctx.SetHeader("Content-Disposition", attachment(name))
-		inner.Body(hctx)
-	}}, nil
+	return serveDownload(path, name, func() {
+		s.recordDownload(ctx, activity.Download, r.Title+" / "+f.Name, via)
+		s.deps.Resources.CountDownload(ctx, r.ID)
+	}), nil
 }
 
 func (s *server) cover(r *resources.Resource) (*huma.StreamResponse, error) {

@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/activity"
+	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
 )
@@ -61,13 +62,19 @@ type ResourceDetail struct {
 	PublicToken  string         `json:"publicToken,omitempty" doc:"What follows /s/ in its public link; only for the admin, and only while it is public"`
 }
 
-func toResourceCard(r *resources.Resource) ResourceCard {
-	return ResourceCard{
+// toResourceCard is r as viewer sees it: the uploader's note to the admin
+// and the reason it was turned down are for the two of them only.
+func toResourceCard(viewer *auth.User, r *resources.Resource) ResourceCard {
+	c := ResourceCard{
 		ID: r.ID, Title: r.Title, Category: string(r.Category), Status: string(r.Status), HasCover: r.HasCover,
-		SizeBytes: r.SizeBytes, FileCount: r.FileCount, Downloads: r.Downloads, CreatorName: r.CreatorName, Note: r.Note,
-		RejectReason: r.RejectReason, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, PublishedAt: r.PublishedAt,
+		SizeBytes: r.SizeBytes, FileCount: r.FileCount, Downloads: r.Downloads, CreatorName: r.CreatorName,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, PublishedAt: r.PublishedAt,
 		ReviewedAt: r.ReviewedAt, MatchedFile: r.MatchedFile, R18: r.R18, Manga: r.Manga, Public: r.Public,
 	}
+	if viewer != nil && (viewer.Manages() || viewer.ID == r.CreatedBy) {
+		c.Note, c.RejectReason = r.Note, r.RejectReason
+	}
+	return c
 }
 
 func toResourceFiles(files []resources.File) []ResourceFile {
@@ -82,7 +89,7 @@ func (s *server) resourceDetail(ctx context.Context, r *resources.Resource) (*re
 	u := currentUser(ctx)
 	edit := u.Manages() || (u.ID == r.CreatedBy && r.Status != resources.Published)
 	out := &resourceOutput{Body: ResourceDetail{
-		ResourceCard: toResourceCard(r), Description: r.Description, Files: toResourceFiles(r.Files),
+		ResourceCard: toResourceCard(u, r), Description: r.Description, Files: toResourceFiles(r.Files),
 		CanEdit:      edit,
 		CanEditFiles: edit && (r.Status == resources.Draft || (u.Manages() && r.Status == resources.Published)),
 		CanShare:     resources.CanShare(u, r),
@@ -100,10 +107,10 @@ func (s *server) resourceDetail(ctx context.Context, r *resources.Resource) (*re
 	return out, nil
 }
 
-func toResourceCards(list []resources.Resource) []ResourceCard {
+func toResourceCards(viewer *auth.User, list []resources.Resource) []ResourceCard {
 	out := make([]ResourceCard, 0, len(list))
 	for i := range list {
-		out = append(out, toResourceCard(&list[i]))
+		out = append(out, toResourceCard(viewer, &list[i]))
 	}
 	return out
 }
@@ -187,7 +194,7 @@ func (s *server) registerResources() {
 			return nil, toHTTP(err)
 		}
 		out := &listResourcesOutput{}
-		out.Body.Resources = toResourceCards(w.Resources)
+		out.Body.Resources = toResourceCards(currentUser(ctx), w.Resources)
 		out.Body.Counts = CategoryCounts{Software: w.Counts[resources.Software], Book: w.Counts[resources.Book],
 			Music: w.Counts[resources.Music], Other: w.Counts[resources.Other]}
 		out.Body.MyPending = w.MyPending
@@ -208,7 +215,7 @@ func (s *server) registerResources() {
 			return nil, toHTTP(err)
 		}
 		out := &myResourcesOutput{}
-		out.Body.Resources = toResourceCards(list)
+		out.Body.Resources = toResourceCards(currentUser(ctx), list)
 		out.Body.UsedBytes = used
 		if !u.IsAdmin() {
 			out.Body.QuotaBytes = u.UploadQuotaBytes

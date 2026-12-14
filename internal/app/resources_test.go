@@ -92,6 +92,17 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		t.Fatalf("reviews: %s", w.Body.String())
 	}
 	expect(t, admin.do("POST", fmt.Sprintf("/api/admin/reviews/%d/approve", id), nil), http.StatusNoContent)
+	// The uploader's note to the admin is for the two of them.
+	type noted struct{ Note string }
+	if got := decode[noted](t, viewer.do("GET", fmt.Sprintf("/api/resources/%d", id), nil)); got.Note != "" {
+		t.Fatalf("another friend reads the note: %q", got.Note)
+	}
+	if got := decode[noted](t, friend.do("GET", fmt.Sprintf("/api/resources/%d", id), nil)); got.Note != "請收" {
+		t.Fatalf("the uploader's own note: %q", got.Note)
+	}
+	if got := decode[struct{ Resources []noted }](t, viewer.do("GET", "/api/resources", nil)); len(got.Resources) == 0 || got.Resources[0].Note != "" {
+		t.Fatalf("the note in the list: %+v", got)
+	}
 
 	detail := decode[struct {
 		Status   string
@@ -200,11 +211,22 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	expect(t, stranger.do("GET", fmt.Sprintf("/api/s/%s/files/%d", share.Token, 999), nil), http.StatusNotFound)
 	// The download counts for the link; looking at the file in the page does not.
 	expect(t, stranger.do("GET", fmt.Sprintf("/api/s/%s/files/%d?view=page", share.Token, detail.Files[0].ID), nil), http.StatusOK)
+	// What is sent decides, not how the range was written: a suffix range
+	// longer than the file is the whole file; a resumed download, a
+	// one-byte probe and a HEAD are not downloads.
+	sharedFile := fmt.Sprintf("/api/s/%s/files/%d", share.Token, detail.Files[0].ID)
+	for rng, want := range map[string]int{"bytes=-99999999": http.StatusPartialContent, "bytes=3-": http.StatusPartialContent,
+		"bytes=0-0": http.StatusPartialContent} {
+		stranger.headers["Range"] = rng
+		expect(t, stranger.do("GET", sharedFile, nil), want)
+	}
+	delete(stranger.headers, "Range")
+	expect(t, stranger.do("HEAD", sharedFile, nil), http.StatusOK)
 	links := decode[[]struct {
 		Downloads      *int
 		LastDownloadAt *time.Time
 	}](t, friend.do("GET", base+"/shares", nil))
-	if len(links) != 1 || links[0].Downloads == nil || *links[0].Downloads != 1 || links[0].LastDownloadAt == nil {
+	if len(links) != 1 || links[0].Downloads == nil || *links[0].Downloads != 2 || links[0].LastDownloadAt == nil {
 		t.Fatalf("link downloads: %+v", links)
 	}
 	// Who manages the link sees what was saved through it; only the admin at
@@ -215,11 +237,11 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		IP      string
 	}
 	logURL := fmt.Sprintf("/api/shares/%d/downloads", share.Link.ID)
-	if got := decode[[]download](t, friend.do("GET", logURL, nil)); len(got) != 1 || got[0].Zip ||
+	if got := decode[[]download](t, friend.do("GET", logURL, nil)); len(got) != 2 || got[0].Zip ||
 		!strings.HasSuffix(got[0].Subject, " / "+detail.Files[0].Name) || got[0].IP != "" {
 		t.Fatalf("downloads for the friend: %+v", got)
 	}
-	if got := decode[[]download](t, admin.do("GET", logURL, nil)); len(got) != 1 || got[0].IP == "" {
+	if got := decode[[]download](t, admin.do("GET", logURL, nil)); len(got) != 2 || got[0].IP == "" {
 		t.Fatalf("downloads for the admin: %+v", got)
 	}
 	expect(t, viewer.do("GET", logURL, nil), http.StatusNotFound)
@@ -300,6 +322,18 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	}
 	if seen := decode[publicState](t, friend.do("GET", base, nil)); !seen.Public || seen.PublicToken != "" {
 		t.Fatalf("friend sees: %+v", seen)
+	}
+	// Nor does its uploader make it private again by stopping that link.
+	for _, l := range decode[[]struct {
+		ID     int64
+		Public bool
+	}](t, admin.do("GET", base+"/shares", nil)) {
+		if l.Public {
+			expect(t, friend.do("DELETE", fmt.Sprintf("/api/shares/%d", l.ID), nil), http.StatusNotFound)
+		}
+	}
+	if seen := decode[publicState](t, friend.do("GET", base, nil)); !seen.Public {
+		t.Fatal("the uploader made it private")
 	}
 	expect(t, (&client{t: t, h: h, remote: public}).do("GET", "/api/s/"+pub.PublicToken, nil), http.StatusOK)
 	listed := decode[[]struct{ Public bool }](t, admin.do("GET", "/api/admin/shares", nil))

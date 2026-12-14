@@ -100,11 +100,11 @@ func (s *server) registerResourcesAdmin() {
 		for i := range rev.Pending {
 			r := &rev.Pending[i]
 			out.Body.Pending = append(out.Body.Pending, ReviewItem{
-				ResourceCard: toResourceCard(r), Description: r.Description, Files: toResourceFiles(r.Files),
+				ResourceCard: toResourceCard(currentUser(ctx), r), Description: r.Description, Files: toResourceFiles(r.Files),
 				MangaSource: mangaUploads[r.ID],
 			})
 		}
-		out.Body.Recent = toResourceCards(rev.Recent)
+		out.Body.Recent = toResourceCards(currentUser(ctx), rev.Recent)
 		out.Body.StagingBytes, out.Body.FreeBytes = rev.StagingBytes, rev.FreeBytes
 		return out, nil
 	})

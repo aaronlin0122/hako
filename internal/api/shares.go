@@ -88,9 +88,9 @@ func (s *server) listed(ctx context.Context, links []share.Link) []ListedShareLi
 
 // mayRevoke says whether the viewer may stop l, a link to r (nil when they
 // cannot share r, or it opens no resource): who may change it, and r's
-// uploader.
+// uploader, save its public link: whether it is public is the admin's call.
 func mayRevoke(ctx context.Context, l *share.Link, r *resources.Resource) bool {
-	return mayManage(ctx, l) || (r != nil && r.CreatedBy == currentUser(ctx).ID)
+	return mayManage(ctx, l) || (!l.Public && r != nil && r.CreatedBy == currentUser(ctx).ID)
 }
 
 // SharedResource is what someone with a share link sees.
