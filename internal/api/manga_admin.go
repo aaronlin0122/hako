@@ -10,7 +10,6 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/place"
-	"github.com/aaronlin0122/hako/internal/share"
 )
 
 // BangumiBook is a book found on Bangumi.
@@ -279,10 +278,7 @@ func (s *server) registerMangaAdmin() {
 		Middlewares:   admin,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *removeMangaInput) (*struct{}, error) {
-		if err := s.deps.Manga.RemoveSeries(ctx, in.ID, in.DeleteFiles); err != nil {
-			return nil, toHTTP(err)
-		}
-		return nil, toHTTP(s.deps.Shares.DeleteFor(ctx, share.Target{Kind: share.KindManga, ID: in.ID}))
+		return nil, toHTTP(s.deps.Manga.RemoveSeries(ctx, in.ID, in.DeleteFiles))
 	})
 
 	huma.Register(s.api, huma.Operation{

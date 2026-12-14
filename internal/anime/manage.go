@@ -336,21 +336,28 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 		return err
 	}
 
+	// The folder moves first: when a file in it is in use, the work stays
+	// whole and the admin can try again.
+	if deleteFiles && folder != "" && filepath.IsLocal(folder) {
+		if err := s.toTrash(ctx, filepath.Join(root, folder), id); err != nil {
+			return err
+		}
+	}
+	// Its share links and finished imports go with the row (migration 0037).
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM works WHERE id = ?`, id); err != nil {
 		return err
 	}
 	// What was made from the files is only a cache: failing to clear it
 	// leaves files nobody reads.
 	for _, e := range episodes {
+		unlock := s.lock(e)
 		_ = os.RemoveAll(s.cacheDir(e))
+		unlock()
 	}
 	_ = os.Remove(s.posterPath(id))
 	_ = os.Remove(s.smallPosterPath(id))
 	_ = os.Remove(s.backdropPath(id))
-	if !deleteFiles || folder == "" || !filepath.IsLocal(folder) {
-		return nil
-	}
-	return s.toTrash(ctx, filepath.Join(root, folder), id)
+	return nil
 }
 
 // toTrash moves a removed work's folder into the library's trash, where the

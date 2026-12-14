@@ -151,6 +151,14 @@ func (s *Service) RemoveSeries(ctx context.Context, id int64, deleteFiles bool) 
 	if err != nil {
 		return err
 	}
+	// The folder moves first: when a file in it is in use, the series stays
+	// whole and the admin can try again.
+	if deleteFiles && filepath.IsLocal(filepath.FromSlash(series.folder)) {
+		if err := s.toTrash(ctx, abs(root, series.folder), "manga-"+strconv.FormatInt(id, 10)); err != nil {
+			return err
+		}
+	}
+	// Its share links and finished imports go with the row (migration 0037).
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM manga WHERE id = ?`, id); err != nil {
 		return err
 	}
@@ -158,10 +166,7 @@ func (s *Service) RemoveSeries(ctx context.Context, id int64, deleteFiles bool) 
 		_ = os.RemoveAll(s.viewPath(v))
 	}
 	_ = os.Remove(s.coverPath(id))
-	if !deleteFiles || !filepath.IsLocal(filepath.FromSlash(series.folder)) {
-		return nil
-	}
-	return s.toTrash(ctx, abs(root, series.folder), "manga-"+strconv.FormatInt(id, 10))
+	return nil
 }
 
 // RemoveVolume takes one volume out, as RemoveSeries does a series.
@@ -178,14 +183,16 @@ func (s *Service) RemoveVolume(ctx context.Context, id int64, deleteFile bool) e
 	if err != nil {
 		return err
 	}
+	if deleteFile && filepath.IsLocal(filepath.FromSlash(rel)) {
+		if err := s.toTrash(ctx, abs(root, rel), "volume-"+strconv.FormatInt(id, 10)+"-"+filepath.Base(rel)); err != nil {
+			return err
+		}
+	}
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM manga_volumes WHERE id = ?`, id); err != nil {
 		return err
 	}
 	_ = os.RemoveAll(s.viewPath(id))
-	if !deleteFile || !filepath.IsLocal(filepath.FromSlash(rel)) {
-		return nil
-	}
-	return s.toTrash(ctx, abs(root, rel), "volume-"+strconv.FormatInt(id, 10)+"-"+filepath.Base(rel))
+	return nil
 }
 
 func (s *Service) volumeIDs(ctx context.Context, mangaID int64) ([]int64, error) {

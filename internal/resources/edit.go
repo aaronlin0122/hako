@@ -206,9 +206,7 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 	} else if err := os.RemoveAll(dir); err != nil {
 		return place.InUse(err)
 	}
-	if err := s.shares.DeleteFor(ctx, share.Target{Kind: share.KindResource, ID: r.ID}); err != nil {
-		return err
-	}
+	// Its share links go with the row (migration 0037).
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM resources WHERE id = ?`, r.ID); err != nil {
 		return err
 	}

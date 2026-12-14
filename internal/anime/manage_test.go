@@ -166,3 +166,46 @@ func TestRemoveWorkWaitsForImport(t *testing.T) {
 		t.Fatalf("remove during import: %v", err)
 	}
 }
+
+// A folder that cannot move keeps the work whole; once it goes, its share
+// links and failed imports go with it, so a later work given the same id
+// inherits neither.
+func TestRemoveWorkMovesFirst(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	writeFile(t, filepath.Join(f.src, "Frieren - 01.mp4"), "episode one")
+	id := f.importOne(t, "Frieren - 01.mp4")
+	if _, err := f.db.Exec(`INSERT INTO share_links (token_hash, target_kind, target_id, created_by, created_at)
+		VALUES (x'01', 'anime', ?, ?, 0)`, id, f.user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec(`INSERT INTO jobs (kind, subject, payload, status, created_at)
+		VALUES ('anime.import', 't', json_object('workId', ?), 'failed', 0)`, id); err != nil {
+		t.Fatal(err)
+	}
+	// A file where the trash folder should be makes the move fail.
+	block := filepath.Join(f.root, filepath.FromSlash(library.TrashDir))
+	writeFile(t, block, "in the way")
+	if err := f.svc.RemoveWork(ctx, id, true); err == nil {
+		t.Fatal("removed though the folder could not move")
+	}
+	count := func(q string) (n int) {
+		t.Helper()
+		if err := f.db.QueryRow(q).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count(`SELECT COUNT(*) FROM works`) != 1 || count(`SELECT COUNT(*) FROM share_links`) != 1 {
+		t.Fatal("a failed move took the work or its link")
+	}
+	if err := os.Remove(block); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.RemoveWork(ctx, id, true); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT COUNT(*) FROM share_links`) + count(`SELECT COUNT(*) FROM jobs WHERE kind = 'anime.import'`); n != 0 {
+		t.Fatalf("%d links or imports left behind", n)
+	}
+}

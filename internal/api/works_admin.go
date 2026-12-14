@@ -8,7 +8,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/anime"
-	"github.com/aaronlin0122/hako/internal/share"
 )
 
 // AdminWork is one work in the admin's list.
@@ -277,9 +276,6 @@ func (s *server) registerWorksAdmin() {
 		Middlewares:   admin,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *removeWorkInput) (*struct{}, error) {
-		if err := s.deps.Anime.RemoveWork(ctx, in.ID, in.DeleteFiles); err != nil {
-			return nil, toHTTP(err)
-		}
-		return nil, toHTTP(s.deps.Shares.DeleteFor(ctx, share.Target{Kind: share.KindAnime, ID: in.ID}))
+		return nil, toHTTP(s.deps.Anime.RemoveWork(ctx, in.ID, in.DeleteFiles))
 	})
 }

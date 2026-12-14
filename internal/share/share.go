@@ -508,7 +508,8 @@ func (s *Service) Revoke(ctx context.Context, id int64) error {
 	return err
 }
 
-// DeleteFor removes every link to t, for when t itself is deleted.
+// DeleteFor removes every link to t, for when t is taken back from
+// everyone. A deleted target's links go with its row.
 func (s *Service) DeleteFor(ctx context.Context, t Target) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM share_links WHERE target_kind = ? AND target_id = ?`, t.Kind, t.ID)
 	return err
