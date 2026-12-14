@@ -242,8 +242,13 @@ func toWorkDetail(w *anime.WorkDetail, canDownload bool) WorkDetail {
 	return d
 }
 
-// video sends an episode's video file to play.
-func (s *server) video(ctx context.Context, id int64) (*huma.StreamResponse, error) {
+// video sends an episode's file for the player. With ffmpeg the player
+// streams HLS instead, and the file as it is goes only to those who may
+// save it (mayDownload).
+func (s *server) video(ctx context.Context, id int64, mayDownload bool) (*huma.StreamResponse, error) {
+	if s.deps.Anime.HasTools() && !mayDownload {
+		return nil, toHTTP(auth.ErrCannotDownload)
+	}
 	path, err := s.deps.Anime.EpisodeFile(ctx, id)
 	if err != nil {
 		return nil, toHTTP(err)
@@ -405,12 +410,12 @@ func (s *server) registerAnime() {
 		OperationID: "animeVideo",
 		Method:      http.MethodGet,
 		Path:        "/anime/episodes/{id}/video",
-		Summary:     "The episode's video file, with Range support",
+		Summary:     "The episode's video file, with Range support: to play when the server has no ffmpeg, else only for those who may download anime",
 		Tags:        tags,
 		Middlewares: watcher,
 		Responses:   binaryResponse("video/mp4"),
 	}, func(ctx context.Context, in *idInput) (*huma.StreamResponse, error) {
-		return s.video(ctx, in.ID)
+		return s.video(ctx, in.ID, currentUser(ctx).Can(auth.KindAnime, auth.AccessDownload))
 	})
 
 	huma.Register(s.api, huma.Operation{

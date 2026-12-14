@@ -107,6 +107,22 @@ Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,內嵌的字幕
 	expect(t, admin.do("GET", url("hls/master.m3u8?audio=7"), nil), http.StatusNotFound)
 	expect(t, admin.do("GET", url("hls/src/x.ts"), nil), http.StatusUnprocessableEntity)
 
+	// Streamed, the file as it is goes only to whoever may save it.
+	expect(t, admin.do("GET", url("video"), nil), http.StatusOK)
+	shares := fmt.Sprintf("/api/admin/anime/works/%d/shares", started.WorkID)
+	for _, download := range []bool{false, true} {
+		w = admin.do("POST", shares, map[string]any{"expires": "7d", "canDownload": download})
+		expect(t, w, http.StatusCreated)
+		shared := fmt.Sprintf("/api/s/%s/anime/episodes/%d/", decode[struct{ Token string }](t, w).Token, ep)
+		guest := &client{t: t, h: h, remote: public}
+		expect(t, guest.do("GET", shared+"hls/master.m3u8", nil), http.StatusOK)
+		want := http.StatusForbidden
+		if download {
+			want = http.StatusOK
+		}
+		expect(t, guest.do("GET", shared+"video", nil), want)
+	}
+
 	w = admin.do("GET", url("subtitles/f0"), nil)
 	expect(t, w, http.StatusOK)
 	if !strings.Contains(w.Body.String(), "外掛字幕") || !strings.Contains(w.Body.String(), "[Events]") {

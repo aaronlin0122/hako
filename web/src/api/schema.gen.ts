@@ -1324,7 +1324,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** The episode's video file, with Range support */
+    /** The episode's video file, with Range support: to play when the server has no ffmpeg, else only for those who may download anime */
     get: operations['animeVideo'];
     put?: never;
     post?: never;
@@ -2411,7 +2411,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** The episode's video file to play through a share link, with Range support */
+    /** The episode's video file through a share link, with Range support: to play when the server has no ffmpeg, else only if the link lets its visitor save files */
     get: operations['shareAnimeVideo'];
     put?: never;
     post?: never;

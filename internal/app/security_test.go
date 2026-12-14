@@ -142,7 +142,7 @@ func TestPasskeysOnlyWhereBrowsersAllowThem(t *testing.T) {
 	}
 
 	// http://127.0.0.1 and LAN addresses: browsers refuse, so does hako.
-	expect(t, admin.do("POST", "/api/auth/passkeys/begin", nil), http.StatusConflict)
+	expect(t, admin.do("POST", "/api/auth/passkeys/begin", map[string]string{"password": pw}), http.StatusConflict)
 	w := admin.do("GET", "/api/auth/passkeys", nil)
 	if !strings.Contains(w.Body.String(), `"here":""`) {
 		t.Fatalf("list on 127.0.0.1: %s", w.Body.String())
@@ -154,7 +154,7 @@ func TestPasskeysOnlyWhereBrowsersAllowThem(t *testing.T) {
 	expect(t, spoof.do("POST", "/api/auth/passkey-login/begin", nil), http.StatusConflict)
 
 	here := &client{t: t, h: h, remote: local, host: "localhost:8080", cookie: admin.cookie}
-	w = here.do("POST", "/api/auth/passkeys/begin", nil)
+	w = here.do("POST", "/api/auth/passkeys/begin", map[string]string{"password": pw})
 	expect(t, w, http.StatusOK)
 	if id := rpID(w.Body); id != "localhost" {
 		t.Fatalf("rp id %q: %s", id, w.Body.String())

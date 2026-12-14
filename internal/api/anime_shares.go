@@ -113,14 +113,15 @@ func (s *server) registerAnimeShares() {
 		OperationID: "shareAnimeVideo",
 		Method:      http.MethodGet,
 		Path:        "/s/{token}/anime/episodes/{id}/video",
-		Summary:     "The episode's video file to play through a share link, with Range support",
+		Summary:     "The episode's video file through a share link, with Range support: to play when the server has no ffmpeg, else only if the link lets its visitor save files",
 		Tags:        public,
 		Responses:   binaryResponse("video/mp4"),
 	}, func(ctx context.Context, in *shareEpisodeInput) (*huma.StreamResponse, error) {
-		if _, err := s.sharedEpisode(ctx, in.Token, in.Cookie, in.ID); err != nil {
+		l, err := s.sharedEpisode(ctx, in.Token, in.Cookie, in.ID)
+		if err != nil {
 			return nil, err
 		}
-		return s.video(ctx, in.ID)
+		return s.video(ctx, in.ID, l.CanDownload)
 	})
 
 	huma.Register(s.api, huma.Operation{
