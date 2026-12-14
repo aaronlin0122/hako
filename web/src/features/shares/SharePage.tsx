@@ -3,7 +3,7 @@ import { pageFrame } from '@/components/ui/page';
 import { cn } from 'cn';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { $api, errorMessage } from '@/api/client';
+import { $api, errorMessage, errorStatus } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
@@ -14,13 +14,26 @@ import { AuthLayout } from '@/features/auth/AuthLayout';
 import { m } from '@/paraglide/messages';
 import { useAdult } from './adult';
 
+/**
+ * The share a link opens. Only a link that is gone says so: any other
+ * failure keeps what is on screen or, with nothing yet, shows the page that
+ * tries again until hako answers. A phone back from sleep, or hako
+ * restarting after an update, is no reason to call the link dead.
+ */
+export function useShare(token: string) {
+  const share = $api.useQuery('get', '/s/{token}', { params: { path: { token } } });
+  const gone = share.isError && errorStatus(share.error) === 404;
+  if (share.isError && !gone && share.data === undefined) throw share.error;
+  return { data: gone ? undefined : share.data, gone };
+}
+
 /** What someone without an account sees through a share link. */
 export function SharePage({ token }: { token: string }) {
-  const share = $api.useQuery('get', '/s/{token}', { params: { path: { token } } });
+  const share = useShare(token);
   const [adult, confirmAdult] = useAdult(token);
 
-  if (share.isPending) return <Shell>{null}</Shell>;
-  if (share.isError) return <Unusable />;
+  if (share.gone) return <Unusable />;
+  if (!share.data) return <Shell>{null}</Shell>;
   const { resource, manga, anime } = share.data;
   if (share.data.locked || (!resource && !manga && !anime)) return <Unlock token={token} />;
   if (share.data.r18 && !adult) return <AgeCheck onConfirm={confirmAdult} />;
@@ -92,7 +105,11 @@ export function Unlock({ token }: { token: string }) {
           autoFocus
           maxLength={64}
           value={password}
-          onValueChange={setPassword}
+          onValueChange={(value) => {
+            setPassword(value);
+            // A new try: the last one's refusal no longer applies.
+            if (unlock.isError) unlock.reset();
+          }}
           error={unlock.isError ? errorMessage(unlock.error) : undefined}
         />
         <Button type="submit" className="h-11" disabled={unlock.isPending || !password}>

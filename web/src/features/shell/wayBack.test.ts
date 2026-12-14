@@ -18,4 +18,8 @@ describe('wayBack', () => {
     expect(wayBack('/works/5', { status: 404, code: 'work_not_found' }).href).toBe('/');
     expect(wayBack('/account', new TypeError('Failed to fetch')).href).toBe('/');
   });
+  test('a visitor stays on the share', () => {
+    expect(wayBack('/s/abc/read/9', { status: 404, code: 'volume_not_found' }).href).toBe('/s/abc');
+    expect(wayBack('/s/abc', { status: 503 }).href).toBe('/s/abc');
+  });
 });

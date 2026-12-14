@@ -1144,6 +1144,7 @@
   "manga_upload_title": "書名",
   "share_read_only_note": "這個連結只能線上看，不能下載。",
   "share_shared_by": "{name} 分享給你。",
+  "share_back": "回到分享",
   "manga_finished_count": "讀完 {finished} 本，共 {total} 本",
   "manga_finished": "已讀完",
   "manga_volume_list": "各卷",
