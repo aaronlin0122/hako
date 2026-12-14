@@ -60,7 +60,7 @@ export function ReviewPage() {
 /** After a decision: the review page changes, and so may the resource area. */
 function useAfterDecision() {
   const queryClient = useQueryClient();
-  return { onSettled: () => invalidatePaths(queryClient, '/admin/reviews', '/resources') };
+  return { onSettled: () => invalidatePaths(queryClient, '/admin/reviews', '/admin/attention', '/resources') };
 }
 
 function Pending({ r }: { r: ReviewItem }) {

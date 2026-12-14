@@ -48,6 +48,11 @@ export function TmdbSection() {
           >
             {m.tmdb_remove()}
           </Button>
+          {save.isError && (
+            <span role="alert" className="text-[13px] text-destructive">
+              {errorMessage(save.error)}
+            </span>
+          )}
         </div>
       ) : (
         <form

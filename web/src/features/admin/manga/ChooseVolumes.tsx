@@ -1,5 +1,5 @@
 import { Facts } from '@/components/ui/facts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { $api, errorMessage, type PreviewVolume } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,10 +56,14 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
   const [rows, setRows] = useState<Row[]>([]);
   const [mode, setMode] = useState<Mode>('link');
 
+  const renamed = useRef(false);
   const preview = $api.useMutation('post', '/admin/manga/preview', {
     onSuccess: (p) => {
-      setRows(p.volumes.map((v) => ({ ...v, include: !v.skip, numberText: v.number > 0 ? String(v.number) : '' })));
-      setMode(p.inLibrary ? 'move' : p.lastMode);
+      // A new name only moves the folder: the rows and mode chosen stay.
+      if (!renamed.current) {
+        setRows(p.volumes.map((v) => ({ ...v, include: !v.skip, numberText: v.number > 0 ? String(v.number) : '' })));
+        setMode(p.inLibrary ? 'move' : p.lastMode);
+      }
       setTitle((t) => t ?? p.title);
     },
   });
@@ -121,6 +125,7 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
           onValueChange={setTitle}
           onBlur={() => {
             if (p && title?.trim() && title.trim() !== p.title) {
+              renamed.current = true;
               preview.mutate({ body: { source, subjectId: book.id, title: title.trim() } });
             }
           }}

@@ -9,6 +9,7 @@ import { cn } from 'cn';
 import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { pageTitle } from '@/components/ui/headings';
+import { jobProgress } from './jobProgress';
 
 // While something is queued or running, look again every two seconds.
 export const jobsQuery = $api.queryOptions('get', '/admin/jobs', undefined, {
@@ -87,7 +88,7 @@ export function JobRow({ job: j }: { job: Job }) {
             className="max-w-[320px] flex-1"
           />
           <span className="text-[13px] text-subtle-foreground tabular-nums">
-            {j.doneUnits} / {j.totalUnits}
+            {jobProgress(j.kind, j.doneUnits, j.totalUnits)}
           </span>
         </div>
       )}

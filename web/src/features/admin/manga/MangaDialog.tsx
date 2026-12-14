@@ -17,7 +17,8 @@ type MangaDialogProps = { series: AdminManga; onClose: () => void };
 
 function useRefreshLists() {
   const queryClient = useQueryClient();
-  return () => invalidatePaths(queryClient, '/admin/manga', '/manga', '/admin/jobs', '/admin/attention');
+  return () =>
+    invalidatePaths(queryClient, '/admin/manga', '/manga', '/admin/jobs', '/admin/attention', '/admin/inbox');
 }
 
 /** Everything the admin can do to one series and its volumes. */
@@ -39,10 +40,9 @@ export function MangaDialog({ series: s, onClose }: MangaDialogProps) {
             {detail.data && (
               <>
                 <Edit
-                  series={s}
-                  summary={detail.data.summary}
-                  authors={detail.data.authors}
-                  key={`${detail.data.title}|${detail.data.summary}|${detail.data.authors}`}
+                  id={s.id}
+                  saved={detail.data}
+                  key={`${detail.data.title}|${detail.data.summary}|${detail.data.authors}|${detail.data.r18}`}
                 />
                 {s.bangumiId > 0 && <Refresh id={s.id} />}
                 <Volumes volumes={detail.data.volumes} />
@@ -60,25 +60,18 @@ export function MangaDialog({ series: s, onClose }: MangaDialogProps) {
   );
 }
 
-function Edit({
-  series: s,
-  summary: summary0,
-  authors: authors0,
-}: {
-  series: AdminManga;
-  summary: string;
-  authors: string;
-}) {
-  const [title, setTitle] = useState(s.title);
-  const [authors, setAuthors] = useState(authors0);
-  const [summary, setSummary] = useState(summary0);
-  const [r18, setR18] = useState(s.r18);
+/** The series' name, authors, summary and R18 mark, starting from what is saved now. */
+function Edit({ id, saved }: { id: number; saved: { title: string; authors: string; summary: string; r18: boolean } }) {
+  const [title, setTitle] = useState(saved.title);
+  const [authors, setAuthors] = useState(saved.authors);
+  const [summary, setSummary] = useState(saved.summary);
+  const [r18, setR18] = useState(saved.r18);
   const refresh = useRefreshLists();
   const save = $api.useMutation('put', '/admin/manga/{id}', { onSuccess: refresh });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save.mutate({
-      params: { path: { id: s.id } },
+      params: { path: { id } },
       body: { title: title.trim(), authors: authors.trim(), summary, r18 },
     });
   };
@@ -163,10 +156,13 @@ function VolumeRow({ volume: v }: { volume: MangaVolume }) {
   const rebuild = $api.useMutation('post', '/admin/manga/volumes/{id}/rebuild', { onSuccess: refresh });
   const remove = $api.useMutation('delete', '/admin/manga/volumes/{id}', { onSuccess: refresh });
   const failed = renumber.error ?? rebuild.error ?? remove.error;
+  const typed = number.trim() ? Number(number) : 0;
+  const valid = typed >= 0 && typed < 1000;
+  // Saved on Enter, on leaving the field, or with its button: the iPhone's
+  // number pad has no Enter, and closing the dialog does not leave it.
+  const unsaved = valid && typed !== v.number;
   const saveNumber = () => {
-    const n = number.trim() ? Number(number) : 0;
-    if (!(n >= 0 && n < 1000) || n === v.number) return;
-    renumber.mutate({ ...params, body: { number: n } });
+    if (unsaved && !renumber.isPending) renumber.mutate({ ...params, body: { number: typed } });
   };
   const state =
     v.view === 'ready'
@@ -186,8 +182,14 @@ function VolumeRow({ volume: v }: { volume: MangaVolume }) {
         onChange={(e) => setNumber(e.target.value)}
         onBlur={saveNumber}
         onKeyDown={(e) => e.key === 'Enter' && saveNumber()}
+        aria-invalid={!valid}
         className="h-8 w-16 rounded-md bg-background px-2 tabular-nums"
       />
+      {unsaved && (
+        <Button size="sm" variant="outline" disabled={renumber.isPending} onClick={saveNumber}>
+          {m.common_save()}
+        </Button>
+      )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[13px]">{v.number > 0 ? volumeLabel(v) : v.name}</span>
         <span className="truncate text-[12px] text-subtle-foreground">

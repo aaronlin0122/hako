@@ -54,7 +54,9 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<WorkSort>('added');
   const [onlyTrouble, setOnlyTrouble] = useState(false);
-  const [open, setOpen] = useState<AdminWork | undefined>(() => works.find((w) => w.id === manage));
+  // The id, not the row: the dialog shows the row as it is after each change.
+  const [openId, setOpenId] = useState(manage);
+  const open = works.find((w) => w.id === openId);
   const trouble = works.filter(inTrouble);
   // The server compares, so 「學生會」 finds 「学生会」; until it answers, the last answer holds.
   const needle = useDeferredValue(filter.trim());
@@ -128,7 +130,7 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
       ) : (
         <Card render={<ul />} variant="list">
           {shown.map((w) => (
-            <WorkRow key={w.id} work={w} onManage={() => setOpen(w)} />
+            <WorkRow key={w.id} work={w} onManage={() => setOpenId(w.id)} />
           ))}
         </Card>
       )}
@@ -137,7 +139,7 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
           work={open}
           onClose={() => {
             if (open.id === manage) onManaged();
-            setOpen(undefined);
+            setOpenId(undefined);
           }}
         />
       )}

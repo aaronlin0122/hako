@@ -670,6 +670,8 @@
   "mode_in_library": "已經在媒體庫裡，會直接移到整理好的位置。",
   "mode_label": "匯入方式",
   "progress_placing": "放進媒體庫",
+  "progress_volumes": "{done} / {total} 本",
+  "progress_count": "{done} / {total}",
   "progress_waiting": "等待中",
   "import_done": "{title}已加入，現在就能看。",
   "import_failed": "{title}已加入，但有些檔案沒放進去。",

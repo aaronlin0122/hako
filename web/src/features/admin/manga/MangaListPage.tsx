@@ -22,7 +22,9 @@ type MangaListPageProps = {
 export function MangaListPage({ manage, onManaged }: MangaListPageProps) {
   const { data: list } = useSuspenseQuery($api.queryOptions('get', '/admin/manga'));
   const [filter, setFilter] = useState('');
-  const [open, setOpen] = useState<AdminManga | undefined>(() => list.find((s) => s.id === manage));
+  // The id, not the row: the dialog shows the row as it is after each change.
+  const [openId, setOpenId] = useState(manage);
+  const open = list.find((s) => s.id === openId);
   const needle = filter.trim().toLowerCase();
   const shown = needle ? list.filter((s) => s.title.toLowerCase().includes(needle)) : list;
 
@@ -55,7 +57,7 @@ export function MangaListPage({ manage, onManaged }: MangaListPageProps) {
       ) : (
         <Card render={<ul />} variant="list">
           {shown.map((s) => (
-            <SeriesRow key={s.id} series={s} onManage={() => setOpen(s)} />
+            <SeriesRow key={s.id} series={s} onManage={() => setOpenId(s.id)} />
           ))}
         </Card>
       )}
@@ -64,7 +66,7 @@ export function MangaListPage({ manage, onManaged }: MangaListPageProps) {
           series={open}
           onClose={() => {
             if (open.id === manage) onManaged();
-            setOpen(undefined);
+            setOpenId(undefined);
           }}
         />
       )}

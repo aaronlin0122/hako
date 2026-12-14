@@ -151,6 +151,8 @@ function LibrarySection() {
     onSuccess: (data) => {
       queryClient.setQueryData(libraryQuery.queryKey, data);
       setRoot(data.root);
+      // Every list, count and badge reads from the library.
+      void queryClient.invalidateQueries();
     },
   });
   const changed = root.trim() !== library.root;

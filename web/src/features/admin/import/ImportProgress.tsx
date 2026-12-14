@@ -4,7 +4,7 @@ import { failureMessage } from '@/api/client';
 import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { formatBytes } from '@/lib/format';
+import { jobProgress } from '../jobProgress';
 import { m } from '@/paraglide/messages';
 
 type ImportProgressProps = {
@@ -26,7 +26,7 @@ export function ImportProgress({ jobId, title, area, open, onAgain }: ImportProg
   useEffect(() => {
     // A manga import may also take a friend's upload out of review.
     if (status === 'done' || status === 'failed')
-      void invalidatePaths(queryClient, area, '/admin/reviews', '/admin/attention', '/resources');
+      void invalidatePaths(queryClient, area, '/admin/reviews', '/admin/attention', '/admin/inbox', '/resources');
   }, [status, queryClient, area]);
 
   const done = job.data?.doneUnits ?? 0;
@@ -46,8 +46,8 @@ export function ImportProgress({ jobId, title, area, open, onAgain }: ImportProg
           <span className="tabular-nums">
             {status === 'done'
               ? m.common_done()
-              : total > 0
-                ? `${formatBytes(done)} / ${formatBytes(total)}`
+              : job.data && total > 0
+                ? jobProgress(job.data.kind, done, total)
                 : m.progress_waiting()}
           </span>
         </div>

@@ -1,5 +1,5 @@
 import { Facts } from '@/components/ui/facts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { $api, errorMessage, type BangumiSubject, type PreviewFile } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,10 +45,14 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
   const [rows, setRows] = useState<Row[]>([]);
   const [mode, setMode] = useState<Mode>('link');
 
+  const renamed = useRef(false);
   const preview = $api.useMutation('post', '/admin/anime/preview', {
     onSuccess: (p) => {
-      setRows(p.files.map((f) => ({ ...f, include: !f.skip, numberText: f.number > 0 ? String(f.number) : '' })));
-      setMode(p.inLibrary ? 'move' : p.lastMode);
+      // A new name only moves the folder: the rows and mode chosen stay.
+      if (!renamed.current) {
+        setRows(p.files.map((f) => ({ ...f, include: !f.skip, numberText: f.number > 0 ? String(f.number) : '' })));
+        setMode(p.inLibrary ? 'move' : p.lastMode);
+      }
       setTitle((t) => t ?? p.title);
     },
   });
@@ -105,6 +109,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
           onValueChange={setTitle}
           onBlur={() => {
             if (p && title?.trim() && title.trim() !== p.title) {
+              renamed.current = true;
               preview.mutate({ body: { source, subjectId: subject.id, title: title.trim() } });
             }
           }}

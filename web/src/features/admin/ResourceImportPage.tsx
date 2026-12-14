@@ -1,9 +1,9 @@
 import { buttonVariants } from '@/components/ui/button';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, type Category } from '@/api/client';
-import { jobQuery } from '@/api/queries';
+import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { formatBytes } from '@/lib/format';
@@ -12,6 +12,7 @@ import { ModePicker, type Mode } from './ModePicker';
 import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
 import { pageTitle } from '@/components/ui/headings';
+import { jobProgress } from './jobProgress';
 
 type ResourceImportPageProps = {
   /** A source to read at once, from 待整理, and the category folder it was in. */
@@ -25,7 +26,8 @@ export function ResourceImportPage({ source: initialSource, category = 'software
   const [picking, setPicking] = useState(false);
   const [mode, setMode] = useState<Mode>('link');
   const preview = $api.useMutation('post', '/admin/resources/preview', {
-    onSuccess: (p) => p.inLibrary && setMode('move'),
+    // From the library only a move; leaving it, not a move kept from before.
+    onSuccess: (p) => setMode((was) => (p.inLibrary ? 'move' : was === 'move' ? 'link' : was)),
   });
   const { mutate } = preview;
   useEffect(() => {
@@ -41,6 +43,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
         onAgain={() => {
           start.reset();
           preview.reset();
+          setMode('link');
           setSource('');
           setPicking(true);
         }}
@@ -111,7 +114,12 @@ export function ResourceImportPage({ source: initialSource, category = 'software
 
 function ImportStatus({ resourceId, jobId, onAgain }: { resourceId: number; jobId: number; onAgain: () => void }) {
   const job = useQuery(jobQuery(jobId));
+  const queryClient = useQueryClient();
   const status = job.data?.status;
+  useEffect(() => {
+    if (status === 'done' || status === 'failed')
+      void invalidatePaths(queryClient, '/resources', '/admin/inbox', '/admin/attention');
+  }, [status, queryClient]);
   const done = job.data?.doneUnits ?? 0;
   const total = job.data?.totalUnits ?? 0;
   return (
@@ -130,7 +138,7 @@ function ImportStatus({ resourceId, jobId, onAgain }: { resourceId: number; jobI
             {status === 'done'
               ? m.common_done()
               : total > 0
-                ? `${formatBytes(done)} / ${formatBytes(total)}`
+                ? jobProgress('resource.import', done, total)
                 : m.progress_waiting()}
           </span>
         </div>

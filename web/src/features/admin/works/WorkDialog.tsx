@@ -50,11 +50,18 @@ export function WorkDialog({ work: w, onClose }: WorkDialogProps) {
 
 function useRefreshLists() {
   const queryClient = useQueryClient();
-  return () => invalidatePaths(queryClient, '/admin/anime', '/anime', '/admin/jobs', '/admin/attention');
+  return () =>
+    invalidatePaths(queryClient, '/admin/anime', '/anime', '/admin/jobs', '/admin/attention', '/admin/inbox');
 }
 
 function Rename({ work: w }: { work: AdminWork }) {
   const [title, setTitle] = useState(w.title);
+  // A saved name, or the automatic one put back, shows in the field.
+  const [saved, setSaved] = useState(w.title);
+  if (w.title !== saved) {
+    setSaved(w.title);
+    setTitle(w.title);
+  }
   const refresh = useRefreshLists();
   const rename = $api.useMutation('put', '/admin/anime/works/{id}/title', { onSuccess: refresh });
   const submit = (e: FormEvent, value: string) => {
