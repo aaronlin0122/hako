@@ -50,11 +50,17 @@ func (s *Service) Works(ctx context.Context) ([]WorkSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT w.id, w.title, w.original_title, w.air_date, w.folder, w.custom_title, w.r18,
-			w.total_episodes, w.has_poster, w.images_at, w.created_at,
-			(SELECT COUNT(*) FROM analysis_failures f JOIN episodes e ON e.id = f.episode_id WHERE e.work_id = w.id),
-			(SELECT MAX(p.updated_at) FROM watch_progress p JOIN episodes e ON e.id = p.episode_id WHERE e.work_id = w.id)
-		FROM works w ORDER BY w.created_at DESC, w.id DESC`)
+	// Counted once over all works: per work, finding when it was last
+	// watched read every progress row, as none is indexed by episode.
+	rows, err := s.db.QueryContext(ctx, `WITH
+			failed AS (SELECT e.work_id, COUNT(*) AS n FROM analysis_failures f
+				JOIN episodes e ON e.id = f.episode_id GROUP BY e.work_id),
+			watched AS (SELECT e.work_id, MAX(p.updated_at) AS at FROM watch_progress p
+				JOIN episodes e ON e.id = p.episode_id GROUP BY e.work_id)
+		SELECT w.id, w.title, w.original_title, w.air_date, w.folder, w.custom_title, w.r18,
+			w.total_episodes, w.has_poster, w.images_at, w.created_at, coalesce(failed.n, 0), watched.at
+		FROM works w LEFT JOIN failed ON failed.work_id = w.id LEFT JOIN watched ON watched.work_id = w.id
+		ORDER BY w.created_at DESC, w.id DESC`)
 	if err != nil {
 		return nil, err
 	}
