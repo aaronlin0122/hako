@@ -47,10 +47,18 @@ type User struct {
 	LastLoginAt *time.Time
 	// ActiveSessions is filled in by ListUsers only.
 	ActiveSessions int
+	// Away says the request comes from the internet, not from this
+	// computer, the home network or Tailscale. The API sets it per request.
+	Away bool
 }
 
 // IsAdmin reports whether the user has the admin role.
 func (u *User) IsAdmin() bool { return u.Role == RoleAdmin }
+
+// Manages reports whether the user may use the admin's powers over what
+// others made: the admin, at home. Away, the admin sees everything but
+// changes only their own, as admin pages open only at home.
+func (u *User) Manages() bool { return u.IsAdmin() && !u.Away }
 
 // Kind is a kind of content a friend is let into on its own.
 type Kind string

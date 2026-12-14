@@ -60,19 +60,15 @@ func toShareLink(ctx context.Context, l *share.Link, revocable bool) ShareLink {
 	return out
 }
 
-// atHome says whether the viewer is the admin, where admin pages open.
-func atHome(ctx context.Context) bool {
-	return currentUser(ctx).IsAdmin() && reqInfo(ctx).origin.AllowsAdmin()
-}
-
 // mayManage says whether the viewer may see l's address and change it: its
 // maker and the admin at home. A link to an anime or manga work is made on
 // an admin page, and like admin pages it is handled only from home.
 func mayManage(ctx context.Context, l *share.Link) bool {
+	u := currentUser(ctx)
 	if l.Target.Kind != share.KindResource {
-		return atHome(ctx)
+		return u.Manages()
 	}
-	return l.CreatedBy == currentUser(ctx).ID || atHome(ctx)
+	return l.CreatedBy == u.ID || u.Manages()
 }
 
 // listed adds to links what each opens and who made it.
@@ -553,7 +549,7 @@ func (s *server) registerShares() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		ip := atHome(ctx)
+		ip := currentUser(ctx).Manages()
 		for _, e := range entries {
 			d := ShareDownload{At: e.At, Zip: e.Action == activity.Zip, Subject: e.Subject, Origin: e.Origin}
 			if ip {

@@ -190,6 +190,7 @@ func (s *server) requireUser(ctx huma.Context, next func(huma.Context)) {
 		s.writeErr(ctx, auth.ErrNotAuthenticated)
 		return
 	}
+	u.Away = !reqInfo(ctx.Context()).origin.AllowsAdmin()
 	next(huma.WithValue(ctx, userKey, u))
 }
 

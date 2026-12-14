@@ -80,15 +80,15 @@ func toResourceFiles(files []resources.File) []ResourceFile {
 
 func (s *server) resourceDetail(ctx context.Context, r *resources.Resource) (*resourceOutput, error) {
 	u := currentUser(ctx)
-	edit := u.IsAdmin() || (u.ID == r.CreatedBy && r.Status != resources.Published)
+	edit := u.Manages() || (u.ID == r.CreatedBy && r.Status != resources.Published)
 	out := &resourceOutput{Body: ResourceDetail{
 		ResourceCard: toResourceCard(r), Description: r.Description, Files: toResourceFiles(r.Files),
 		CanEdit:      edit,
-		CanEditFiles: edit && (r.Status == resources.Draft || (u.IsAdmin() && r.Status == resources.Published)),
+		CanEditFiles: edit && (r.Status == resources.Draft || (u.Manages() && r.Status == resources.Published)),
 		CanShare:     resources.CanShare(u, r),
 		CanDownload:  resources.CanDownload(u, r),
 	}}
-	if r.Public && u.IsAdmin() {
+	if r.Public && u.Manages() {
 		l, err := s.deps.Shares.Public(ctx, share.Target{Kind: share.KindResource, ID: r.ID})
 		if err != nil {
 			return nil, toHTTP(err)

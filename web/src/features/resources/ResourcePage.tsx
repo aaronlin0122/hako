@@ -74,7 +74,8 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
             )}
             {r.canEdit && <DeleteButton r={r} />}
           </div>
-          {user.role === 'admin' && r.status === 'published' && !r.manga && <ResourcePublic r={r} />}
+          {/* Published, only the admin at home may edit it, and only there decide this. */}
+          {user.role === 'admin' && r.canEdit && r.status === 'published' && !r.manga && <ResourcePublic r={r} />}
           <Description text={r.description} />
         </div>
       </div>

@@ -222,10 +222,10 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 	return nil
 }
 
-// filesEditable: the uploader adds files to a draft; the admin also to a
-// published resource.
+// filesEditable: the uploader adds files to a draft; the admin at home also
+// to a published resource.
 func filesEditable(u *auth.User, r *Resource) error {
-	if r.Status == Draft || (u.IsAdmin() && r.Status == Published) {
+	if r.Status == Draft || (u.Manages() && r.Status == Published) {
 		return nil
 	}
 	return ErrNotDraft

@@ -282,11 +282,11 @@ func (s *Service) files(ctx context.Context, id int64) ([]File, error) {
 	return out, rows.Err()
 }
 
-// canView: the admin and the uploader see it in any state, everyone let
-// into the resource area once it is published, if it is marked R18 only
+// canView: the admin at home and the uploader see it in any state, everyone
+// let into the resource area once it is published, if it is marked R18 only
 // those who may see that.
 func canView(u *auth.User, r *Resource) bool {
-	return u.IsAdmin() || u.ID == r.CreatedBy ||
+	return u.Manages() || u.ID == r.CreatedBy ||
 		(r.Status == Published && u.Can(auth.KindResources, auth.AccessView) && !hidden(u, r))
 }
 
@@ -303,15 +303,16 @@ func CanDownload(u *auth.User, r *Resource) bool {
 	return u.IsAdmin() || u.ID == r.CreatedBy || u.Can(auth.KindResources, auth.AccessDownload)
 }
 
-// canEdit: the admin edits anything; the uploader until it is published.
+// canEdit: the admin at home edits anything; the uploader until it is
+// published.
 func canEdit(u *auth.User, r *Resource) bool {
-	return u.IsAdmin() || (u.ID == r.CreatedBy && r.Status != Published)
+	return u.Manages() || (u.ID == r.CreatedBy && r.Status != Published)
 }
 
-// CanShare reports whether u may make share links to r: the admin, or the
-// uploader once it is published.
+// CanShare reports whether u may make share links to r once it is
+// published: the admin at home, or the uploader.
 func CanShare(u *auth.User, r *Resource) bool {
-	return r.Status == Published && (u.IsAdmin() || u.ID == r.CreatedBy)
+	return r.Status == Published && (u.Manages() || u.ID == r.CreatedBy)
 }
 
 func (s *Service) viewable(ctx context.Context, u *auth.User, id int64) (*Resource, error) {

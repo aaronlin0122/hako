@@ -233,8 +233,16 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		l := decode[[]struct{ Revocable bool }](t, c.do("GET", base+"/shares", nil))
 		return len(l) == 1 && l[0].Revocable
 	}
-	if !revocable(friend) || !revocable(admin) || revocable(&away) {
-		t.Fatal("links said revocable to the wrong people")
+	if !revocable(friend) || !revocable(admin) {
+		t.Fatal("links said not revocable to who may stop them")
+	}
+	// Away, the admin has no say over what friends made: their links, their
+	// files, their pages.
+	expect(t, away.do("GET", base+"/shares", nil), http.StatusForbidden)
+	expect(t, away.do("PUT", base, map[string]any{"title": "改掉", "category": "other", "description": "", "note": "", "r18": false}), http.StatusForbidden)
+	expect(t, away.do("DELETE", base, nil), http.StatusForbidden)
+	if d := decode[struct{ CanEdit, CanShare bool }](t, away.do("GET", base, nil)); d.CanEdit || d.CanShare {
+		t.Fatalf("away, the admin may change a friend's resource: %+v", d)
 	}
 	// The admin sees what each friend's uploads take of their quota.
 	for _, u := range decode[[]struct {
