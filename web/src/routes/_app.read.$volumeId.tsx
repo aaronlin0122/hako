@@ -9,10 +9,13 @@ export const Route = createFileRoute('/_app/read/$volumeId')({
   beforeLoad: ({ context }) => {
     if (!canUse(context.user, 'manga')) throw redirect({ to: startPage(context.user) });
   },
+  // Always afresh: the reader opens at the saved place, which reading
+  // elsewhere, or a moment ago, may have moved.
   loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(
-      $api.queryOptions('get', '/manga/volumes/{id}', { params: { path: { id: params.volumeId } } }),
-    ),
+    context.queryClient.fetchQuery({
+      ...$api.queryOptions('get', '/manga/volumes/{id}', { params: { path: { id: params.volumeId } } }),
+      staleTime: 0,
+    }),
   component: function Read() {
     const { volumeId } = Route.useParams();
     // A volume afresh each time: its page, its spreads, its saved place.

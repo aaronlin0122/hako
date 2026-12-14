@@ -43,36 +43,50 @@ function useWide(): boolean {
   );
 }
 
-/** Saves the last page seen a moment after it changes, and on leaving the volume or the site. */
+/**
+ * Saves the last page seen a moment after it changes, and on leaving the
+ * volume, the site or the screen: an iPhone's home-screen app put away is
+ * often only hidden, its timers stopped.
+ */
 function useSaveProgress(volumeId: number, start: { page: number; finished: boolean }) {
   const queryClient = useQueryClient();
   const latest = useRef(start);
   const saved = useRef(start);
   const timer = useRef<number>(undefined);
   const save = useCallback(
-    (keepalive = false) => {
+    async (keepalive = false) => {
       const p = latest.current;
       if (p.page === saved.current.page && p.finished === saved.current.finished) return;
+      const before = saved.current;
       saved.current = p;
-      void api.PUT('/manga/volumes/{id}/progress', { params: { path: { id: volumeId } }, body: p, keepalive });
+      const { error } = await api
+        .PUT('/manga/volumes/{id}/progress', { params: { path: { id: volumeId } }, body: p, keepalive })
+        .catch((error: unknown) => ({ error }));
+      // Not saved: the next change, or leaving, tries again.
+      if (error !== undefined && saved.current === p) saved.current = before;
     },
     [volumeId],
   );
   useEffect(() => {
-    const onHide = () => save(true);
+    const onHide = () => void save(true);
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') onHide();
+    };
     window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onHidden);
     return () => {
       window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onHidden);
       window.clearTimeout(timer.current);
-      save(true);
-      void invalidatePaths(queryClient, '/manga');
+      // The series and shelf show the place once it is saved.
+      void save(true).finally(() => invalidatePaths(queryClient, '/manga'));
     };
   }, [save, queryClient]);
   return useCallback(
     (page: number, finished: boolean) => {
       latest.current = { page, finished };
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => save(), 1000);
+      timer.current = window.setTimeout(() => void save(), 1000);
     },
     [save],
   );
@@ -187,19 +201,40 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   }, [groups, at, layout, src]);
 
   // In the column, the page is the one across the middle of the screen,
-  // and the end is reached at the bottom.
+  // and the end is reached at the bottom. Where in it the middle is, kept
+  // with the column's width, holds the place when the width changes.
+  const anchor = useRef<{ page: number; at: number; width: number }>(undefined);
   const measure = () => {
     const el = scroller.current;
     if (!el) return;
+    // The pages are resizing: the place is put back by the observer below.
+    if (anchor.current && anchor.current.width !== el.clientWidth) return;
     const middle = el.scrollTop + el.clientHeight / 2;
-    let current = 0;
+    let current: HTMLImageElement | undefined;
     for (const img of el.querySelectorAll<HTMLImageElement>('img[data-page]')) {
       if (img.offsetTop > middle) break;
-      current = Number(img.dataset.page);
+      current = img;
     }
-    setPage(current);
+    const at = current ? (middle - current.offsetTop) / Math.max(current.offsetHeight, 1) : 0;
+    anchor.current = { page: Number(current?.dataset.page ?? 0), at, width: el.clientWidth };
+    setPage(anchor.current.page);
     setEnded(el.scrollTop + el.clientHeight >= el.scrollHeight - 4);
   };
+  // Turned sideways, the pages grow taller while the scroll stays put,
+  // which would land pages earlier: keep the middle where it was.
+  useEffect(() => {
+    const el = scroller.current;
+    if (layout !== 'scroll' || !el) return;
+    const ro = new ResizeObserver(() => {
+      const a = anchor.current;
+      if (!a || a.width === el.clientWidth) return;
+      const img = el.querySelector<HTMLImageElement>(`img[data-page="${a.page}"]`);
+      anchor.current = { ...a, width: el.clientWidth };
+      if (img) el.scrollTop = img.offsetTop + a.at * img.offsetHeight - el.clientHeight / 2;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [layout]);
   // Changing to the column keeps the page in view.
   const placed = useRef(false);
   useLayoutEffect(() => {
@@ -355,6 +390,17 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   );
 }
 
+/** Whether the page is pinched larger than the screen. */
+function useZoomed(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.visualViewport?.addEventListener('resize', onChange);
+      return () => window.visualViewport?.removeEventListener('resize', onChange);
+    },
+    () => (window.visualViewport?.scale ?? 1) > 1.01,
+  );
+}
+
 /** How near the top or bottom edge, in pixels, a mouse shows the bars: a little more than they are tall. */
 const EDGE = 80;
 
@@ -383,9 +429,12 @@ function Pages({ shown, direction, src, first, onTurn, onBars, children }: Pages
   // Read right to left, the first of two pages is on the right.
   const ordered = direction === 'rtl' ? [...shown].reverse() : shown;
   const down = useRef<{ id: number; x: number; y: number }>(undefined);
+  const zoomed = useZoomed();
   return (
     <div
-      className="relative size-full touch-pinch-zoom"
+      // Swipes turn pages, so the browser only zooms; zoomed in, one finger
+      // moves around the page instead.
+      className={cn('relative size-full', zoomed ? 'touch-auto' : 'touch-pinch-zoom')}
       onPointerDown={(e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         down.current = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
