@@ -123,7 +123,7 @@ export async function uploadFile(
   const id = { path: { id: resourceId } };
   const { data, error } = await api.POST('/resources/{id}/uploads', {
     params: id,
-    body: { name, size: file.size },
+    body: { name, size: file.size, modified: file.lastModified },
     signal,
   });
   if (error) throw new Error(errorMessage(error));

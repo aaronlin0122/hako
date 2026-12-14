@@ -60,6 +60,8 @@ type startUploadInput struct {
 	Body struct {
 		Name string `json:"name" minLength:"1" maxLength:"400" doc:"Path inside the resource, '/'-separated"`
 		Size int64  `json:"size" minimum:"0"`
+		// Optional for older pages: 0 matches only another 0.
+		Modified int64 `json:"modified,omitempty" minimum:"0" doc:"The file's last-modified time in milliseconds, as the browser gives it: an upload is taken up again only by the same file"`
 	}
 }
 
@@ -92,7 +94,7 @@ func (s *server) registerResourceUploads() {
 		Tags:        tags,
 		Middlewares: user,
 	}, func(ctx context.Context, in *startUploadInput) (*uploadOutput, error) {
-		up, err := s.deps.Resources.StartUpload(ctx, currentUser(ctx), in.ID, in.Body.Name, in.Body.Size)
+		up, err := s.deps.Resources.StartUpload(ctx, currentUser(ctx), in.ID, in.Body.Name, in.Body.Size, in.Body.Modified)
 		if err != nil {
 			return nil, toHTTP(err)
 		}

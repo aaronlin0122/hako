@@ -22,7 +22,7 @@ func TestPiecewiseUpload(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.bin", 6)
+	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.bin", 6, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,12 +44,12 @@ func TestPiecewiseUpload(t *testing.T) {
 	}
 
 	// Starting the same file again picks up where it stopped.
-	again, err := f.s.StartUpload(ctx, f.friend, r.ID, "A.bin", 6)
+	again, err := f.s.StartUpload(ctx, f.friend, r.ID, "A.bin", 6, 0)
 	if err != nil || again.ID != up.ID || again.Received != 2 {
 		t.Fatalf("resume: %+v %v", again, err)
 	}
 	// The 6 bytes under way count against the quota of 10.
-	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "b.bin", 5); !errors.Is(err, ErrQuotaExceeded) {
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "b.bin", 5, 0); !errors.Is(err, ErrQuotaExceeded) {
 		t.Fatalf("quota with an upload under way: got %v", err)
 	}
 	if up, err = f.s.WriteChunk(ctx, f.friend, r.ID, up.ID, 2, 4, strings.NewReader("cdef")); err != nil || up.File == nil {
@@ -63,20 +63,36 @@ func TestPiecewiseUpload(t *testing.T) {
 	}
 
 	// A different size starts over.
-	c, err := f.s.StartUpload(ctx, f.friend, r.ID, "c.bin", 3)
+	c, err := f.s.StartUpload(ctx, f.friend, r.ID, "c.bin", 3, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.s.WriteChunk(ctx, f.friend, r.ID, c.ID, 0, 1, strings.NewReader("x")); err != nil {
 		t.Fatal(err)
 	}
-	c2, err := f.s.StartUpload(ctx, f.friend, r.ID, "c.bin", 2)
+	c2, err := f.s.StartUpload(ctx, f.friend, r.ID, "c.bin", 2, 0)
 	if err != nil || c2.ID == c.ID || c2.Received != 0 {
 		t.Fatalf("new size: %+v %v", c2, err)
 	}
 
+	// So does another file of the same name and size: only the same file,
+	// by its modified time, is taken up again.
+	d, err := f.s.StartUpload(ctx, f.friend, r.ID, "d.bin", 2, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.WriteChunk(ctx, f.friend, r.ID, d.ID, 0, 1, strings.NewReader("x")); err != nil {
+		t.Fatal(err)
+	}
+	if same, err := f.s.StartUpload(ctx, f.friend, r.ID, "d.bin", 2, 1000); err != nil || same.ID != d.ID || same.Received != 1 {
+		t.Fatalf("same file: %+v %v", same, err)
+	}
+	if other, err := f.s.StartUpload(ctx, f.friend, r.ID, "d.bin", 2, 2000); err != nil || other.ID == d.ID || other.Received != 0 {
+		t.Fatalf("another file: %+v %v", other, err)
+	}
+
 	// An empty file is added at once.
-	if e, err := f.s.StartUpload(ctx, f.friend, r.ID, "empty.txt", 0); err != nil || e.File == nil {
+	if e, err := f.s.StartUpload(ctx, f.friend, r.ID, "empty.txt", 0, 0); err != nil || e.File == nil {
 		t.Fatalf("empty file: %+v %v", e, err)
 	}
 
@@ -110,7 +126,7 @@ func TestDraftKeptWhileUploading(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "big.bin", 4)
+	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "big.bin", 4, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +166,7 @@ func TestUploadEdgeCases(t *testing.T) {
 	}
 	stuck := func(name string) *Upload {
 		t.Helper()
-		up, err := f.s.StartUpload(ctx, f.friend, r.ID, name, 2)
+		up, err := f.s.StartUpload(ctx, f.friend, r.ID, name, 2, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,7 +180,7 @@ func TestUploadEdgeCases(t *testing.T) {
 		return up
 	}
 	a := stuck("a.txt")
-	if up, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.txt", 2); err != nil || up.ID != a.ID || up.File == nil {
+	if up, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.txt", 2, 0); err != nil || up.ID != a.ID || up.File == nil {
 		t.Fatalf("restart of a stuck upload: %+v %v", up, err)
 	}
 	b := stuck("b.txt")
@@ -172,24 +188,24 @@ func TestUploadEdgeCases(t *testing.T) {
 		t.Fatalf("empty last piece: %+v %v", up, err)
 	}
 
-	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.txt/x", 1); !errors.Is(err, ErrNameClash) {
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.txt/x", 1, 0); !errors.Is(err, ErrNameClash) {
 		t.Fatalf("file inside a file: %v", err)
 	}
-	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "d/x.txt", 0); err != nil {
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "d/x.txt", 0, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "D", 1); !errors.Is(err, ErrNameClash) {
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "D", 1, 0); !errors.Is(err, ErrNameClash) {
 		t.Fatalf("file over a folder: %v", err)
 	}
 
-	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "mine.bin", 2); err != nil {
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "mine.bin", 2, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.s.StartUpload(ctx, f.admin, r.ID, "MINE.bin", 2); !errors.Is(err, ErrUploadTaken) {
+	if _, err := f.s.StartUpload(ctx, f.admin, r.ID, "MINE.bin", 2, 0); !errors.Is(err, ErrUploadTaken) {
 		t.Fatalf("another person's upload: %v", err)
 	}
 	*f.now = f.now.Add(abandonedUpload)
-	if up, err := f.s.StartUpload(ctx, f.admin, r.ID, "MINE.bin", 2); err != nil || up.Received != 0 {
+	if up, err := f.s.StartUpload(ctx, f.admin, r.ID, "MINE.bin", 2, 0); err != nil || up.Received != 0 {
 		t.Fatalf("taking over an abandoned upload: %+v %v", up, err)
 	}
 	if _, err := f.s.db.Exec(`INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
@@ -198,12 +214,12 @@ func TestUploadEdgeCases(t *testing.T) {
 	}
 
 	for in, want := range map[string]string{"con.txt": "con_.txt", "x/AUX": "x/AUX_"} {
-		if up, err := f.s.StartUpload(ctx, f.friend, r.ID, in, 0); err != nil || up.File == nil || up.File.Name != want {
+		if up, err := f.s.StartUpload(ctx, f.friend, r.ID, in, 0, 0); err != nil || up.File == nil || up.File.Name != want {
 			t.Fatalf("%s: %+v %v", in, up, err)
 		}
 	}
 	for _, bad := range []string{"..", "\x01.hako", strings.Repeat("長", 256)} {
-		if _, err := f.s.StartUpload(ctx, f.friend, r.ID, bad, 1); !errors.Is(err, ErrInvalidFileName) {
+		if _, err := f.s.StartUpload(ctx, f.friend, r.ID, bad, 1, 0); !errors.Is(err, ErrInvalidFileName) {
 			t.Fatalf("%q: %v", bad, err)
 		}
 	}
@@ -232,7 +248,7 @@ func TestUploadsStartedTogether(t *testing.T) {
 	var started atomic.Int32
 	for i := range 50 {
 		wg.Go(func() {
-			if _, err := f.s.StartUpload(ctx, f.friend, r.ID, fmt.Sprintf("%d.bin", i), 6); err == nil {
+			if _, err := f.s.StartUpload(ctx, f.friend, r.ID, fmt.Sprintf("%d.bin", i), 6, 0); err == nil {
 				started.Add(1)
 			} else if !errors.Is(err, ErrQuotaExceeded) {
 				t.Error(err)
@@ -253,11 +269,11 @@ func TestUploadNamesFoldCase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "Äpfel.bin", 4)
+	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "Äpfel.bin", 4, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := f.s.StartUpload(ctx, f.friend, r.ID, "äPFEL.bin", 4)
+	again, err := f.s.StartUpload(ctx, f.friend, r.ID, "äPFEL.bin", 4, 0)
 	if err != nil || again.ID != up.ID {
 		t.Fatalf("same name in another case: %+v %v", again, err)
 	}
@@ -265,7 +281,7 @@ func TestUploadNamesFoldCase(t *testing.T) {
 		t.Fatalf("write: %+v %v", up, err)
 	}
 	// Sent again in another case, the file keeps its name and is replaced.
-	up, err = f.s.StartUpload(ctx, f.friend, r.ID, "ÄPFEL.BIN", 2)
+	up, err = f.s.StartUpload(ctx, f.friend, r.ID, "ÄPFEL.BIN", 2, 0)
 	if err != nil || up.Name != "Äpfel.bin" {
 		t.Fatalf("replacing: %+v %v", up, err)
 	}

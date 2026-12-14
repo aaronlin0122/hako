@@ -61,6 +61,9 @@ type Upload struct {
 	Name     string
 	Size     int64
 	Received int64
+	// Modified is the file's last-modified time in milliseconds, as the
+	// browser gave it; 0 when unknown.
+	Modified int64
 	// File is set once the last piece is in and the file is part of the
 	// resource.
 	File *File
@@ -70,10 +73,11 @@ func partialPath(root string, id int64) string {
 	return abs(root, partialFolder+"/"+strconv.FormatInt(id, 10))
 }
 
-// StartUpload begins sending a file of size bytes to name inside the
-// resource, or returns the upload of that file already under way. An
-// empty file is added at once.
-func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name string, size int64) (*Upload, error) {
+// StartUpload begins sending a file of size bytes, last modified at
+// modified (milliseconds, 0 when unknown), to name inside the resource, or
+// returns the upload of that same file already under way. An empty file is
+// added at once.
+func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name string, size, modified int64) (*Upload, error) {
 	r, err := s.editable(ctx, u, id)
 	if err != nil {
 		return nil, err
@@ -112,7 +116,8 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	if err != nil {
 		return nil, err
 	}
-	up := &Upload{Name: name, Size: size}
+	fresh := func() *Upload { return &Upload{Name: name, Size: size, Modified: modified} }
+	up := fresh()
 	var ownerID, touched int64
 	// Who has the name; the rest is read once the upload is claimed.
 	err = s.db.QueryRowContext(ctx, `SELECT id, user_id FROM uploads
@@ -133,7 +138,7 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 		if err != nil {
 			return nil, err
 		}
-		up = &Upload{Name: name, Size: size}
+		up = fresh()
 	case err == nil:
 		if !s.claimUpload(up.ID) {
 			return nil, ErrUploadBusy
@@ -142,29 +147,29 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 		err := s.reread(ctx, up, &touched)
 		if errors.Is(err, ErrUploadBusy) {
 			// It finished meanwhile: this is a new start of the name.
-			up = &Upload{Name: name, Size: size}
+			up = fresh()
 			break
 		}
 		if err != nil {
 			return nil, err
 		}
-		if _, err := os.Stat(partialPath(root, up.ID)); err == nil && up.Size == size {
+		if _, err := os.Stat(partialPath(root, up.ID)); err == nil && up.Size == size && up.Modified == modified {
 			// All of it came, but putting it in place failed: try again.
 			if up.Received == up.Size {
 				return s.finishUpload(ctx, u, root, up)
 			}
 			return up, nil
 		}
-		// Another size, or the bytes are gone: start over.
+		// Another file, or the bytes are gone: start over.
 		if err := s.dropUpload(ctx, root, up.ID); err != nil {
 			return nil, err
 		}
-		up = &Upload{Name: name, Size: size}
+		up = fresh()
 	case !errors.Is(err, sql.ErrNoRows):
 		return nil, err
 	}
 
-	if up.ID, err = s.startUpload(ctx, u, root, id, name, size, existing); err != nil {
+	if up.ID, err = s.startUpload(ctx, u, root, id, up, existing); err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(abs(root, partialFolder), 0o755); err != nil {
@@ -186,8 +191,8 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 // reread reads up again once claimed: a piece may have come in since it
 // was first read. ErrUploadBusy when it finished or went meanwhile.
 func (s *Service) reread(ctx context.Context, up *Upload, touched *int64) error {
-	err := s.db.QueryRowContext(ctx, `SELECT size_bytes, received_bytes, updated_at FROM uploads WHERE id = ?`, up.ID).
-		Scan(&up.Size, &up.Received, touched)
+	err := s.db.QueryRowContext(ctx, `SELECT size_bytes, received_bytes, modified_ms, updated_at FROM uploads WHERE id = ?`, up.ID).
+		Scan(&up.Size, &up.Received, &up.Modified, touched)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrUploadBusy
 	}
@@ -196,10 +201,11 @@ func (s *Service) reread(ctx context.Context, up *Upload, touched *int64) error 
 
 // startUpload adds the upload's row once checkRoom lets it, unless another
 // start of the name came first.
-func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id int64, name string, size, existing int64) (int64, error) {
+func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id int64, up *Upload, existing int64) (int64, error) {
 	s.roomMu.Lock()
 	defer s.roomMu.Unlock()
-	if err := s.checkRoom(ctx, u, root, id, name, size-existing); err != nil {
+	name := up.Name
+	if err := s.checkRoom(ctx, u, root, id, name, up.Size-existing); err != nil {
 		return 0, err
 	}
 	// Under this lock fold() sees every other start of the name, in any
@@ -210,8 +216,8 @@ func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id
 		return 0, cmp.Or[error](err, ErrUploadBusy)
 	}
 	now := s.now().Unix()
-	res, err := s.db.ExecContext(ctx, `INSERT INTO uploads (resource_id, user_id, name, size_bytes, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, id, u.ID, name, size, now, now)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO uploads (resource_id, user_id, name, size_bytes, modified_ms, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, id, u.ID, name, up.Size, up.Modified, now, now)
 	if err != nil {
 		return 0, err
 	}
