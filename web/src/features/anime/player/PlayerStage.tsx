@@ -197,7 +197,9 @@ export function PlayerStage({
   const source = useMemo(
     () => ({
       src: `${base}/hls/master.m3u8?audio=${audio}${attempt ? `&retry=${attempt}` : ''}`,
-      engine: { hlsJs: { abrEwmaDefaultEstimate: START_ESTIMATE } },
+      // Load from where it resumes, not from the start and then seek: a
+      // transcoded episode would make the server start ffmpeg twice.
+      engine: { hlsJs: { abrEwmaDefaultEstimate: START_ESTIMATE, startPosition: seekTo.current || -1 } },
     }),
     [base, audio, attempt],
   );
