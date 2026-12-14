@@ -268,3 +268,29 @@ func TestLockKeyWholeCharacters(t *testing.T) {
 		t.Fatalf("key = %q", key)
 	}
 }
+
+func TestHomeGuessesWaitTheirTurn(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	if _, err := s.Setup(ctx, "aaron", "Aaron", goodPassword); err != nil {
+		t.Fatal(err)
+	}
+	s.homePause = 100 * time.Millisecond
+	home := Client{IP: "192.168.1.20"}
+	start := time.Now()
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Go(func() {
+			if _, err := s.Login(ctx, "aaron", "wrong-password-123", home); !errors.Is(err, ErrInvalidCredentials) {
+				t.Errorf("err = %v, want ErrInvalidCredentials", err)
+			}
+		})
+	}
+	wg.Wait()
+	if took := time.Since(start); took < 3*s.homePause {
+		t.Fatalf("3 wrong passwords from home took %v, want one at a time with a pause each", took)
+	}
+	if _, err := s.Login(ctx, "aaron", goodPassword, home); err != nil {
+		t.Fatalf("home locked out: %v", err)
+	}
+}

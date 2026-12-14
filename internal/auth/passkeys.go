@@ -15,6 +15,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/netpolicy"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
 
@@ -53,7 +54,7 @@ type ceremony struct {
 	site    Site
 	// userID is 0 for a login, where the passkey says who it is.
 	userID int64
-	// ip is the address a login started from.
+	// ip is the address a login started from, as netpolicy.AddressKey gives it.
 	ip      string
 	expires time.Time
 }
@@ -64,8 +65,8 @@ const (
 	// capped to keep a flood of requests from filling memory; past it, a new
 	// one takes the oldest login's place.
 	maxCeremonies = 1000
-	// One address keeps this many logins open at most: a flood from it
-	// pushes out its own oldest, not other people's.
+	// One address (an IPv6 /64 counts as one) keeps this many logins open
+	// at most: a flood from it pushes out its own oldest, not other people's.
 	maxCeremoniesPerAddress = 10
 )
 
@@ -327,7 +328,7 @@ func (s *Service) BeginPasskeyLogin(site Site, c Client) (json.RawMessage, strin
 	if err != nil {
 		return nil, "", err
 	}
-	token, err := s.passkeyCeremonies.put(ceremony{session: *session, site: site, ip: c.IP,
+	token, err := s.passkeyCeremonies.put(ceremony{session: *session, site: site, ip: netpolicy.AddressKey(c.IP),
 		expires: time.Now().Add(ceremonyTTL)})
 	return options, token, err
 }

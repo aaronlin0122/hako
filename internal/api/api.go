@@ -66,6 +66,9 @@ type server struct {
 	// watches remembers when each person last had an episode's watch
 	// recorded, so reloading the player does not record it again.
 	watches watchLog
+	// failures counts the failed logins logged, to bound how many a
+	// stranger can add.
+	failures failureLog
 }
 
 // New registers every operation on mux under Prefix and returns the API so

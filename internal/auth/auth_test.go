@@ -23,6 +23,7 @@ func newTestService(t *testing.T) (*Service, *time.Time) {
 		t.Fatal(err)
 	}
 	s := NewService(conn, box)
+	s.homePause = 0
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	s.now = func() time.Time { return now }
 	return s, &now

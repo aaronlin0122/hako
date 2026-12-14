@@ -209,7 +209,7 @@ func (s *server) registerPasskeys() {
 		token, u, err := s.deps.Auth.FinishPasskeyLogin(ctx, in.Body.Ceremony, raw, client(ctx, in.UserAgent))
 		if err != nil {
 			if errors.Is(err, auth.ErrPasskeyFailed) {
-				s.recordAs(ctx, 0, "", activity.LoginFailed, "", activity.Detail{Method: activity.MethodPasskey})
+				s.recordFailure(ctx, "", activity.LoginFailed, activity.MethodPasskey)
 			}
 			return nil, toHTTP(err)
 		}

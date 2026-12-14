@@ -5,12 +5,14 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/netpolicy"
 )
 
 type loginInput struct {
@@ -264,11 +266,51 @@ func (s *server) registerAuth() {
 // recordLoginFailure logs a failed or locked login. typed is the account
 // name typed, when known; method says which step failed, "" for the password.
 func (s *server) recordLoginFailure(ctx context.Context, typed string, err error, method activity.Method) {
-	detail := activity.Detail{Method: method}
 	switch {
 	case errors.As(err, new(*auth.LockedError)):
-		s.recordAs(ctx, 0, typed, activity.LoginLocked, "", detail)
+		s.recordFailure(ctx, typed, activity.LoginLocked, method)
 	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrWrongCode):
-		s.recordAs(ctx, 0, typed, activity.LoginFailed, "", detail)
+		s.recordFailure(ctx, typed, activity.LoginFailed, method)
 	}
+}
+
+// recordFailure logs a login that failed, unless this address has already
+// filled its share of the log: anyone may try to log in, and each try
+// would otherwise add a row that is kept for a year.
+func (s *server) recordFailure(ctx context.Context, typed string, action activity.Action, method activity.Method) {
+	if s.failures.allow(netpolicy.AddressKey(reqInfo(ctx).ip), time.Now()) {
+		s.recordAs(ctx, 0, typed, action, "", activity.Detail{Method: method})
+	}
+}
+
+// How many failed logins are logged in each window: from one address, and
+// from everyone. Past them the lockout still applies; only the log is spared.
+const (
+	failuresLogged    = 20
+	allFailuresLogged = 500
+	failureLogWindow  = 10 * time.Minute
+)
+
+// failureLog counts the failed logins logged in the current window.
+type failureLog struct {
+	mu    sync.Mutex
+	start time.Time
+	all   int
+	by    map[string]int
+}
+
+// allow counts one failed login from key at now, and reports whether it
+// is still to be logged.
+func (l *failureLog) allow(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.by == nil || now.Sub(l.start) >= failureLogWindow {
+		l.start, l.all, l.by = now, 0, map[string]int{}
+	}
+	if l.all >= allFailuresLogged || l.by[key] >= failuresLogged {
+		return false
+	}
+	l.all++
+	l.by[key]++
+	return true
 }

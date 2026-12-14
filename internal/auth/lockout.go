@@ -211,14 +211,12 @@ func (s *Service) Unlock(ctx context.Context, kind, value string) error {
 
 // checkLock returns a LockedError while keys are locked, for requests from
 // the internet. Otherwise the check that follows has the keys to itself
-// until it calls done, after counting any failure.
+// until it calls done, after counting any failure; from home too, so a
+// device there guesses one at a time.
 func (s *Service) checkLock(ctx context.Context, keys []lockKey, c Client) (done func(), err error) {
-	if !c.Limited {
-		return func() {}, nil
-	}
 	done, err = s.attempts.lock(ctx, keys)
-	if err != nil {
-		return nil, err
+	if err != nil || !c.Limited {
+		return done, err
 	}
 	until, err := s.lockedUntil(ctx, keys)
 	if err == nil && !until.IsZero() {
@@ -232,9 +230,10 @@ func (s *Service) checkLock(ctx context.Context, keys []lockKey, c Client) (done
 }
 
 // countFailure records a failure for requests from the internet, returning
-// a LockedError when it locks keys.
+// a LockedError when it locks keys. From home it only pauses.
 func (s *Service) countFailure(ctx context.Context, keys []lockKey, c Client) error {
 	if !c.Limited {
+		s.pauseAtHome(ctx)
 		return nil
 	}
 	_, until, err := s.recordFailure(ctx, keys)
@@ -245,4 +244,15 @@ func (s *Service) countFailure(ctx context.Context, keys []lockKey, c Client) er
 		return &LockedError{Until: until}
 	}
 	return nil
+}
+
+// pauseAtHome waits homePause, or until ctx ends, while the caller still
+// holds its keys' turn.
+func (s *Service) pauseAtHome(ctx context.Context) {
+	t := time.NewTimer(s.homePause)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-ctx.Done():
+	}
 }

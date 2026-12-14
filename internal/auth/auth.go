@@ -144,12 +144,16 @@ type Service struct {
 
 	passkeyCeremonies ceremonies
 	attempts          attempts
+	// homePause is how long a wrong password or code from home waits
+	// before its answer. Home is never locked out, so this is what slows
+	// a device there that guesses.
+	homePause time.Duration
 }
 
 // NewService returns a Service using db, sealing two-step verification keys
 // with box.
 func NewService(db *sql.DB, box *secret.Box) *Service {
-	return &Service{db: db, box: box, now: time.Now}
+	return &Service{db: db, box: box, now: time.Now, homePause: time.Second}
 }
 
 var usernameRe = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
@@ -235,6 +239,9 @@ func (s *Service) Login(ctx context.Context, username, password string, c Client
 	}
 	defer done()
 	id, err := s.checkPassword(ctx, username, password)
+	if errors.Is(err, ErrInvalidCredentials) && !c.Limited {
+		s.pauseAtHome(ctx)
+	}
 	if errors.Is(err, ErrInvalidCredentials) && c.Limited {
 		remaining, until, ferr := s.recordFailure(ctx, keys)
 		if ferr != nil {
