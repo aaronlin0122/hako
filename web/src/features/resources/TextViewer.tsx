@@ -103,6 +103,10 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
     const long = !whole || el.scrollHeight > 3 * el.clientHeight;
     setWhere(long ? { url, chapter: headings.findLast((h) => h.at <= char)?.title, through: far } : undefined);
     if (!keepPlace) return;
+    // Opened without all the parts the place is in, one having failed to
+    // load: the place is not where the text stops, and is kept as it was.
+    const left = readingPlace(url);
+    if (left && !whole && pages.length < left.parts) return;
     let parts = 0;
     for (let len = 0; parts < pages.length && len <= char; parts++) len += pages[parts]!.length;
     keepReadingPlace(url, char === 0 || end ? undefined : { char, parts: Math.max(1, parts), through: far });

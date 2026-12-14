@@ -166,9 +166,11 @@ func (s *Service) volumes(ctx context.Context, mangaID, userID int64, all bool) 
 	return out, seen, nil
 }
 
-// next is where reading goes on in vols, given in reading order: after the
-// volume read last, the volume itself while unfinished, else the first one
-// after it not finished; nil when there is none.
+// next is where reading goes on in vols, given in reading order, and at
+// which page: after the volume read last, the volume itself while
+// unfinished or read again part way, else the first one after it not
+// finished, else, reading it all again, the next one; nil when there is
+// none.
 func next(vols []Volume, seen map[int64]progress) (*Volume, int) {
 	last := -1
 	var at int64
@@ -180,15 +182,31 @@ func next(vols []Volume, seen map[int64]progress) (*Volume, int) {
 	if last < 0 {
 		return nil, 0
 	}
-	if !vols[last].Finished && vols[last].View == "ready" {
-		return &vols[last], vols[last].Page
+	if v := &vols[last]; v.View == "ready" && (!v.Finished || rereading(v)) {
+		return v, v.Page
 	}
+	again := -1
 	for i := last + 1; i < len(vols); i++ {
-		if !vols[i].Finished && vols[i].View == "ready" {
-			return &vols[i], 0
+		if vols[i].View != "ready" {
+			continue
+		}
+		if !vols[i].Finished {
+			return &vols[i], vols[i].Page
+		}
+		if again < 0 {
+			again = i
 		}
 	}
+	if again >= 0 {
+		return &vols[again], 0
+	}
 	return nil, 0
+}
+
+// rereading reports whether a volume read before is being read again: its
+// place is between its first page and its last, where finishing left it.
+func rereading(v *Volume) bool {
+	return v.Finished && v.Page > 0 && v.Page < v.Pages-1
 }
 
 // Home lists where userID left off and every series with a volume to
@@ -230,7 +248,12 @@ func (s *Service) Home(ctx context.Context, userID int64, r18 bool) (*Home, erro
 	}
 	rows.Close()
 	slices.SortFunc(read, func(a, b recent) int { return cmp.Compare(b.at, a.at) })
-	for _, r := range read[:min(len(read), continueMax)] {
+	// Series read to the end take no place: one still being read is not
+	// pushed out by them.
+	for _, r := range read {
+		if len(h.Continue) == continueMax {
+			break
+		}
 		vols, seen, err := s.volumes(ctx, r.card.ID, userID, false)
 		if err != nil {
 			return nil, err
@@ -372,9 +395,11 @@ func (s *Service) SetRead(ctx context.Context, userID, volumeID int64, read bool
 		_, err := s.db.ExecContext(ctx, `DELETE FROM manga_progress WHERE user_id = ? AND volume_id = ?`, userID, volumeID)
 		return err
 	}
+	// At its last page, as reading it to the end leaves it: not read again part way.
 	_, err := s.db.ExecContext(ctx, `INSERT INTO manga_progress (user_id, volume_id, page, finished, updated_at)
-		VALUES (?, ?, 0, 1, ?) ON CONFLICT (user_id, volume_id) DO UPDATE SET finished = 1, updated_at = excluded.updated_at`,
-		userID, volumeID, time.Now().UnixMilli())
+		SELECT ?, id, max(pages - 1, 0), 1, ? FROM manga_volumes WHERE id = ?
+		ON CONFLICT (user_id, volume_id) DO UPDATE SET page = excluded.page, finished = 1, updated_at = excluded.updated_at`,
+		userID, time.Now().UnixMilli(), volumeID)
 	return err
 }
 

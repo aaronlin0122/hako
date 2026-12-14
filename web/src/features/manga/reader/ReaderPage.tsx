@@ -48,15 +48,19 @@ function useWide(): boolean {
  * volume, the site or the screen: an iPhone's home-screen app put away is
  * often only hidden, its timers stopped.
  */
-function useSaveProgress(volumeId: number, start: { page: number; finished: boolean }) {
+function useSaveProgress(volumeId: number) {
   const queryClient = useQueryClient();
-  const latest = useRef(start);
-  const saved = useRef(start);
+  // The place first seen is where the volume opened, as it was left:
+  // opening it saves nothing, so a look at an earlier volume does not
+  // become the place to go on from, nor a page past a shortened volume's
+  // end mark it read.
+  const latest = useRef<{ page: number; finished: boolean }>(undefined);
+  const saved = useRef<{ page: number; finished: boolean }>(undefined);
   const timer = useRef<number>(undefined);
   const save = useCallback(
     async (keepalive = false) => {
       const p = latest.current;
-      if (p.page === saved.current.page && p.finished === saved.current.finished) return;
+      if (!p || !saved.current || (p.page === saved.current.page && p.finished === saved.current.finished)) return;
       const before = saved.current;
       saved.current = p;
       const { error } = await api
@@ -85,6 +89,10 @@ function useSaveProgress(volumeId: number, start: { page: number; finished: bool
   return useCallback(
     (page: number, finished: boolean) => {
       latest.current = { page, finished };
+      if (!saved.current) {
+        saved.current = latest.current;
+        return;
+      }
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void save(), 1000);
     },
@@ -92,10 +100,19 @@ function useSaveProgress(volumeId: number, start: { page: number; finished: bool
   );
 }
 
+/**
+ * The page a volume opens at: where it was left, or its start once read to
+ * the end; a volume read again part way opens where that stopped.
+ */
+function opensAt(v: { page: number; finished: boolean; pages: unknown[] }): number {
+  const last = Math.max(0, v.pages.length - 1);
+  return v.finished && v.page >= last ? 0 : Math.min(v.page, last);
+}
+
 /** A volume a member reads, keeping their place. */
 export function ReaderPage({ volumeId }: { volumeId: number }) {
   const { data: v } = $api.useSuspenseQuery('get', '/manga/volumes/{id}', { params: { path: { id: volumeId } } });
-  const onSeen = useSaveProgress(v.id, { page: v.page, finished: v.finished });
+  const onSeen = useSaveProgress(v.id);
   const source = useMemo<ReaderSource>(
     () => ({
       page: (i) => `/api/manga/volumes/${v.id}/pages/${i}?v=${v.pageVersion}`,
@@ -136,9 +153,9 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   const layout: Layout = settings.layout === 'auto' ? (wide ? 'double' : 'single') : settings.layout;
   const groups = useMemo(() => spreads(v.pages, layout), [v.pages, layout]);
   const last = v.pages.length - 1;
-  // Where the reader is, by page: a read volume opens at its start. Past
-  // the last page is the end, which offers the next volume.
-  const [page, setPage] = useState(() => (v.finished ? 0 : Math.min(v.page, last)));
+  // Where the reader is, by page. Past the last page is the end, which
+  // offers the next volume.
+  const [page, setPage] = useState(() => opensAt(v));
   const [ended, setEnded] = useState(false);
   const [bars, setBars] = useState(true);
   // A mouse near the top or bottom edge shows the bars while it stays there.
