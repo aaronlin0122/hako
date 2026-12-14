@@ -18,6 +18,9 @@ import (
 
 // publicOps are the operations anyone may call without signing in: signing
 // in itself, invites, password resets, share links, and first-run setup.
+// adminOnly are the admin's operations outside /admin/.
+var adminOnly = map[string]bool{"setResourcePublic": true, "beginTwoFactor": true}
+
 var publicOps = map[string]bool{
 	"getStatus": true, "setup": true,
 	"login": true, "loginWithCode": true, "logout": true,
@@ -122,9 +125,14 @@ func TestAccessRules(t *testing.T) {
 				if code, _ := send(method, path, loopback, ""); code != http.StatusUnauthorized {
 					t.Errorf("%s signed out: %d, want 401", name, code)
 				}
-				if strings.HasPrefix(path, "/anime/") {
+				if strings.HasPrefix(path, "/anime/") || strings.HasPrefix(path, "/manga/") {
 					if code, _ := send(method, path, loopback, reader); code != http.StatusForbidden {
-						t.Errorf("%s as a friend who may not watch: %d, want 403", name, code)
+						t.Errorf("%s as a friend who may not watch or read: %d, want 403", name, code)
+					}
+				}
+				if adminOnly[op.OperationID] {
+					if code, body := send(method, path, loopback, friend); code != http.StatusForbidden || !strings.Contains(body, "admin_only") {
+						t.Errorf("%s as a friend: %d %s", name, code, body)
 					}
 				}
 			}

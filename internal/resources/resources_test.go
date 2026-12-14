@@ -501,3 +501,21 @@ func mustCreate(t *testing.T, f *fixture) int64 {
 	}
 	return r.ID
 }
+
+// Taking upload away stops a draft already under way, not just new ones.
+func TestUploadTakenAwayStopsDrafts(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "書", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.upload(t, f.friend, r.ID, "a.txt", "x")
+	f.friend.CanUpload = false
+	if _, err := f.send(f.friend, r.ID, "b.txt", "y"); !errors.Is(err, ErrCannotUpload) {
+		t.Errorf("upload after permission was taken: %v", err)
+	}
+	if _, err := f.s.Submit(ctx, f.friend, r.ID); !errors.Is(err, ErrCannotUpload) {
+		t.Errorf("submit after permission was taken: %v", err)
+	}
+}

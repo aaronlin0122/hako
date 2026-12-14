@@ -47,15 +47,24 @@ const (
 
 func stagingFolder(id int64) string { return uploadsFolder + "/" + strconv.FormatInt(id, 10) }
 
+// mayUpload: a friend uploads while the admin lets them, and manga only
+// while they may read it. Taking that away also stops drafts under way.
+func mayUpload(u *auth.User, manga bool) error {
+	if u.IsAdmin() {
+		return nil
+	}
+	if !u.CanUpload || manga && !u.Can(auth.KindManga, auth.AccessView) {
+		return ErrCannotUpload
+	}
+	return nil
+}
+
 // Create starts a draft that files can then be uploaded to.
 func (s *Service) Create(ctx context.Context, u *auth.User, d Details) (*Resource, error) {
-	if !u.IsAdmin() && !u.CanUpload {
-		return nil, ErrCannotUpload
+	if err := mayUpload(u, d.Manga); err != nil {
+		return nil, err
 	}
 	if d.Manga {
-		if !u.Can(auth.KindManga, auth.AccessView) {
-			return nil, ErrCannotUpload
-		}
 		d.Category = Book
 	}
 	if err := d.clean(); err != nil {
@@ -226,6 +235,9 @@ func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
 // filesEditable: the uploader adds files to a draft; the admin at home also
 // to a published resource.
 func filesEditable(u *auth.User, r *Resource) error {
+	if err := mayUpload(u, r.Manga); err != nil {
+		return err
+	}
 	if r.Status == Draft || (u.Manages() && r.Status == Published) {
 		return nil
 	}
@@ -468,6 +480,9 @@ func (s *Service) coverFromPictures(ctx context.Context, id int64) {
 func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource, error) {
 	r, err := s.editable(ctx, u, id)
 	if err != nil {
+		return nil, err
+	}
+	if err := mayUpload(u, r.Manga); err != nil {
 		return nil, err
 	}
 	if r.Status != Draft {
