@@ -16,6 +16,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/anime"
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/ffmpeg"
@@ -211,11 +212,17 @@ func (s *server) authenticate(ctx context.Context, cookieHeader string) (*auth.U
 // requireUser lets the request through only with a valid session.
 func (s *server) requireUser(ctx huma.Context, next func(huma.Context)) {
 	u, c, err := s.authenticate(ctx.Context(), ctx.Header("Cookie"))
-	if err != nil {
-		if !errors.Is(err, auth.ErrNotAuthenticated) {
+	switch {
+	case errors.Is(err, auth.ErrNotAuthenticated):
+		s.writeErr(ctx, auth.ErrNotAuthenticated)
+		return
+	case err != nil:
+		// The session could not be read, which does not end it: a 401
+		// would log the person out over a busy database.
+		if ctx.Context().Err() == nil {
 			slog.Error("authenticate", "err", err)
 		}
-		s.writeErr(ctx, auth.ErrNotAuthenticated)
+		s.writeErr(ctx, apperr.ErrInternal)
 		return
 	}
 	// A session from before the host-only cookie moves into it over HTTPS.

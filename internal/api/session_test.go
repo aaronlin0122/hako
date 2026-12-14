@@ -94,3 +94,38 @@ func TestSessionCookieMoves(t *testing.T) {
 		t.Errorf("this device is not marked: %s", rec.Body)
 	}
 }
+
+// A session that cannot be read is not a session that ended: the client
+// logs out on a 401, so a database fault answers 500.
+func TestUnreadableSessionIsNotLoggedOut(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := secret.OpenBox(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	accounts := auth.NewService(conn, box)
+	admin, err := accounts.Setup(ctx, "admin", "Admin", "correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := accounts.StartSession(ctx, admin.ID, auth.Client{IP: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	New(mux, Deps{Auth: accounts, Version: "test"})
+	conn.Close()
+
+	req := httptest.NewRequest(http.MethodGet, Prefix+"/auth/me", nil)
+	req.RemoteAddr = "127.0.0.1:50000"
+	req.Header.Set("Cookie", "hako_session="+token)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+}
