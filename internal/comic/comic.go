@@ -164,4 +164,3 @@ func (v *Volume) Walk(ctx context.Context, fn func(i int, data []byte) error) er
 	}
 	return ErrUnknownFormat
 }
-
