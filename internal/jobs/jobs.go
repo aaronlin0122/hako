@@ -230,10 +230,13 @@ func (r *Runner) next(ctx context.Context) (*Job, error) {
 		return nil, err
 	}
 	now := time.Now()
-	_, err = r.db.ExecContext(ctx, `UPDATE jobs SET status = ?, started_at = ?, error = '' WHERE id = ?`,
-		Running, now.Unix(), job.ID)
+	// Not marked running, it is not run: the list would show it waiting.
+	if _, err := r.db.ExecContext(ctx, `UPDATE jobs SET status = ?, started_at = ?, error = '' WHERE id = ?`,
+		Running, now.Unix(), job.ID); err != nil {
+		return nil, err
+	}
 	job.Status, job.StartedAt = Running, &now
-	return job, err
+	return job, nil
 }
 
 func (r *Runner) run(ctx context.Context, job *Job) {
@@ -261,10 +264,17 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 		status, msg = Failed, apperr.Encode(err)
 		slog.Error("job failed", "job", job.ID, "kind", job.Kind, "err", err)
 	}
-	if _, err := r.db.ExecContext(context.WithoutCancel(ctx),
-		`UPDATE jobs SET status = ?, error = ?, finished_at = ?, done_units = ?, total_units = ? WHERE id = ?`,
-		status, msg, time.Now().Unix(), job.DoneUnits, job.TotalUnits, job.ID); err != nil {
-		slog.Error("jobs: finish", "job", job.ID, "err", err)
+	// A busy database gets a few more tries: a job left running shows as
+	// running until hako starts again, and then runs again.
+	for try := range 3 {
+		_, err := r.db.ExecContext(context.WithoutCancel(ctx),
+			`UPDATE jobs SET status = ?, error = ?, finished_at = ?, done_units = ?, total_units = ? WHERE id = ?`,
+			status, msg, time.Now().Unix(), job.DoneUnits, job.TotalUnits, job.ID)
+		if err == nil {
+			return
+		}
+		slog.Error("jobs: finish", "job", job.ID, "try", try+1, "err", err)
+		time.Sleep(time.Second)
 	}
 }
 

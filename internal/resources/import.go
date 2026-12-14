@@ -198,7 +198,12 @@ func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportR
 	}
 	jobID, err = s.jobs.Enqueue(ctx, importJobKind, req.Title,
 		importPayload{ResourceID: resourceID, Source: source, Mode: req.Mode})
-	return resourceID, jobID, err
+	if err != nil {
+		// Nothing would ever fill it: take the empty resource back.
+		_, _ = s.db.ExecContext(context.WithoutCancel(ctx), `DELETE FROM resources WHERE id = ?`, resourceID)
+		return 0, 0, err
+	}
+	return resourceID, jobID, nil
 }
 
 // runImport places each file and records it. It is safe to run again: a
