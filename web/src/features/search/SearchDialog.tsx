@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Autocomplete } from '@base-ui/react/autocomplete';
-import { useDeferredValue, useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useState, useSyncExternalStore } from 'react';
 import { $api } from '@/api/client';
 import { Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -33,11 +33,25 @@ export function useSearchHotkey(open: () => void) {
   }, [open]);
 }
 
+const onViewport = (change: () => void) => {
+  window.visualViewport?.addEventListener('resize', change);
+  return () => window.visualViewport?.removeEventListener('resize', change);
+};
+
+/**
+ * The height left on screen: on an iPhone the keyboard covers the page
+ * without making it shorter, and would hide the lower results.
+ */
+function useVisibleHeight(): number | undefined {
+  return useSyncExternalStore(onViewport, () => window.visualViewport?.height);
+}
+
 /** Search works, manga and resources by name; arrows pick, Enter opens. A shadcn Dialog round Base UI's Autocomplete. */
 export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('');
   const deferred = useDeferredValue(q.trim());
   const navigate = useNavigate();
+  const visible = useVisibleHeight();
 
   const [recent, setRecent] = useState<Hit[]>([]);
   useEffect(() => {
@@ -131,7 +145,11 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               {m.common_cancel()}
             </button>
           </div>
-          <div className="max-h-[60vh] overflow-y-auto p-2">
+          <div
+            className="max-h-[60vh] overflow-y-auto p-2"
+            // Below the dialog's top (12vh) and the search box (3.5rem), with a margin.
+            style={visible === undefined ? undefined : { maxHeight: `min(60vh, ${visible}px - 12vh - 4.5rem)` }}
+          >
             {deferred === '' ? (
               recent.length > 0 ? (
                 <p className="px-3 pt-1 pb-1.5 text-[12px] font-medium text-subtle-foreground">{m.search_recent()}</p>
