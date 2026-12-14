@@ -2,7 +2,7 @@ import { Logo } from '@/components/ui/logo';
 import { pageFrame } from '@/components/ui/page';
 import { cn } from 'cn';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { $api, errorMessage, errorStatus } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,17 @@ import { useAdult } from './adult';
  */
 export function useShare(token: string) {
   const share = $api.useQuery('get', '/s/{token}', { params: { path: { token } } });
+  // Asked again as it runs out, so a page left open says so before a
+  // download is tapped and answered with a bare error.
+  const expiresAt = share.data?.expiresAt;
+  const { refetch } = share;
+  useEffect(() => {
+    if (!expiresAt) return;
+    const left = Date.parse(expiresAt) - Date.now();
+    if (left > 2 ** 31 - 1) return; // further off than a timer reaches
+    const timer = window.setTimeout(() => void refetch(), Math.max(0, left) + 1000);
+    return () => window.clearTimeout(timer);
+  }, [expiresAt, refetch]);
   const gone = share.isError && errorStatus(share.error) === 404;
   if (share.isError && !gone && share.data === undefined) throw share.error;
   return { data: gone ? undefined : share.data, gone };
