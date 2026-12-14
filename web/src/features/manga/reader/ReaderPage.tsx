@@ -198,7 +198,9 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
       if (e.target instanceof HTMLInputElement) return;
       if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
       if (e.key === 'Escape') {
-        void navigate(source.back);
+        // The settings first, then the reader.
+        if (panel) setPanel(false);
+        else void navigate(source.back);
         return;
       }
       if (layout === 'scroll') return;
@@ -210,6 +212,11 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  // The column takes the keys (PageDown, Space, arrows) without a click first.
+  useEffect(() => {
+    if (layout === 'scroll') scroller.current?.focus({ preventScroll: true });
+  }, [layout]);
 
   // The next pages load while this one is read.
   useEffect(() => {
@@ -293,7 +300,8 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
             setBars((b) => !b);
             setPanel(false);
           }}
-          className="size-full overflow-y-auto overscroll-contain"
+          tabIndex={-1}
+          className="size-full overflow-y-auto overscroll-contain outline-none"
         >
           <div className="mx-auto flex max-w-[960px] flex-col">
             {v.pages.map((p, i) => (
@@ -422,7 +430,7 @@ function useZoomed(): boolean {
 const EDGE = 80;
 
 const barButton =
-  'grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-player-fg transition hover:bg-on-scrim/10 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent';
+  'grid size-10 pointer-coarse:size-tap shrink-0 cursor-pointer place-items-center rounded-full text-player-fg transition hover:bg-on-scrim/10 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent';
 
 type PagesProps = {
   /** The pages shown together, in reading order. */
@@ -470,13 +478,10 @@ function Pages({ shown, direction, src, first, onTurn, onBars, children }: Pages
           return;
         }
         if (Math.hypot(dx, dy) > 10) return;
-        if (first) {
-          onTurn(1);
-          return;
-        }
         const step = tapStep(e.clientX / window.innerWidth, direction);
         if (step === 0) onBars();
-        else onTurn(step);
+        // On the cover either side opens the book: there is nothing before it.
+        else onTurn(first ? 1 : step);
       }}
     >
       <div className="flex size-full items-center justify-center">

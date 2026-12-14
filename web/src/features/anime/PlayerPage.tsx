@@ -113,9 +113,11 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   const episode = work.episodes.find((e) => e.id === episodeId);
   useTitle(episode && formatEpisode(episode.number), work.title);
   const playable = work.episodes.filter((e) => e.available);
-  const at = playable.findIndex((e) => e.id === episodeId);
-  const next = playable[at + 1];
-  const previous = at > 0 ? playable[at - 1] : undefined;
+  // The playable episodes either side of this one, in the work's order:
+  // this one need not be playable itself.
+  const order = work.episodes.findIndex((e) => e.id === episodeId);
+  const next = order < 0 ? undefined : work.episodes.slice(order + 1).find((e) => e.available);
+  const previous = order < 0 ? undefined : work.episodes.slice(0, order).findLast((e) => e.available);
   // Filling the window is a step in the history, so going back, Safari's
   // swipe from the edge included, leaves it before it leaves the page. A
   // swipe on the filled player still scrolls the page under it: that is
@@ -267,11 +269,48 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   const stageNext = stageAt >= 0 ? playable[stageAt + 1] : next;
   const stagePrevious = stageAt > 0 ? playable[stageAt - 1] : stageAt < 0 ? previous : undefined;
 
+  // A phone held sideways has room for the picture alone: as tall as the
+  // screen under the site's header (4rem and its border), and scrolled to,
+  // controls and all.
+  const frame = useRef<HTMLDivElement>(null);
+  const playerIn = Boolean(onStage);
+  useEffect(() => {
+    const short = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+    const show = () => {
+      if (short.matches) frame.current?.scrollIntoView({ block: 'start' });
+    };
+    // After the router has put the new page at its top.
+    const timer = window.setTimeout(show, 150);
+    short.addEventListener('change', show);
+    return () => {
+      window.clearTimeout(timer);
+      short.removeEventListener('change', show);
+    };
+    // Again once the player is in, the page then long enough to scroll.
+  }, [playerIn]);
+
   let shown: ReactNode;
   // Not an episode of this work at all: an address typed or cut short.
   if (!episode) shown = <StageNote>{m.error_episode_not_found()}</StageNote>;
   else if (!episode.available) shown = <StageNote>{m.player_no_file()}</StageNote>;
-  else if (!onStage) shown = <StageNote>{lost ? errorMessage(playback.error) : m.common_preparing()}</StageNote>;
+  else if (!onStage)
+    shown = (
+      <StageNote>
+        {lost ? (
+          <span className="flex flex-col items-center gap-4">
+            {errorMessage(playback.error)}
+            {/* Gone or not allowed stays so; anything else may pass. */}
+            {status !== 401 && status !== 403 && status !== 404 && (
+              <Button variant="outline" onClick={() => void refetch()}>
+                {m.common_retry()}
+              </Button>
+            )}
+          </span>
+        ) : (
+          m.common_preparing()
+        )}
+      </StageNote>
+    );
   else
     shown = (
       <PlayerStage
@@ -312,10 +351,11 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
         {/* Edge to edge on a phone, a framed screen on anything wider; filling the
             window where the player cannot go full screen itself, between episodes too. */}
         <div
+          ref={frame}
           className={
             filled && onStage
               ? 'fixed inset-0 z-40 flex flex-col justify-center bg-scrim pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'
-              : 'md:overflow-hidden md:rounded-xl md:shadow-lift'
+              : 'md:overflow-hidden md:rounded-xl md:shadow-lift short-landscape:mx-auto short-landscape:w-full short-landscape:max-w-[calc((100dvh-4rem-1px)*16/9)] short-landscape:scroll-mt-[calc(4rem+1px)]'
           }
         >
           {shown}
@@ -396,6 +436,7 @@ type EpisodeRowProps = { episode: Episode; to: ToOptions; thumbnail: string; cur
 /** One episode in the list: its still, its number and title, how far along. */
 function EpisodeRow({ episode: e, to, thumbnail, current }: EpisodeRowProps) {
   const number = Number.isInteger(e.number) ? String(e.number).padStart(2, '0') : String(e.number);
+  const [broken, setBroken] = useState(false);
   return (
     <Link
       {...to}
@@ -411,8 +452,15 @@ function EpisodeRow({ episode: e, to, thumbnail, current }: EpisodeRowProps) {
           current && 'ring-2 ring-primary',
         )}
       >
-        {e.thumbnail ? (
-          <img src={thumbnail} alt="" loading="lazy" className="size-full object-cover" />
+        {e.thumbnail && !broken ? (
+          // A still gone from the cache since the list was made: the number instead.
+          <img
+            src={thumbnail}
+            alt=""
+            loading="lazy"
+            onError={() => setBroken(true)}
+            className="size-full object-cover"
+          />
         ) : (
           <span className="grid size-full place-items-center text-lg font-bold text-subtle-foreground tabular-nums">
             {number}

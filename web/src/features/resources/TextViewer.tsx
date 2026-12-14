@@ -261,9 +261,16 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
                   {body}
                 </pre>
                 {hasNextPage ? (
-                  <Button variant="outline" size="sm" className="mt-4" onClick={more} disabled={isFetchingNextPage}>
-                    {m.resource_text_more({ read: formatBytes(read), size: formatBytes(size) })}
-                  </Button>
+                  <>
+                    <Button variant="outline" size="sm" className="mt-4" onClick={more} disabled={isFetchingNextPage}>
+                      {m.resource_text_more({ read: formatBytes(read), size: formatBytes(size) })}
+                    </Button>
+                    {text.isFetchNextPageError && !isFetchingNextPage && (
+                      <p role="alert" className="mt-2 text-[13px] text-destructive">
+                        {m.resource_text_part_failed()}
+                      </p>
+                    )}
+                  </>
                 ) : (
                   read < size && (
                     <p className="mt-4 text-[13px] text-subtle-foreground">

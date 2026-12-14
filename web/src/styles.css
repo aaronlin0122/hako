@@ -5,6 +5,8 @@
 
 /* Dark is the theme on <html>, which may differ from the system's. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* A phone held sideways: too short for a 16:9 picture under the header. */
+@custom-variant short-landscape (@media (orientation: landscape) and (max-height: 500px));
 
 /*
  * Design tokens. Neutral greys, ink for the accent: black in light, white

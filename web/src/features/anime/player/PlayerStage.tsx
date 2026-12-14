@@ -434,6 +434,8 @@ export function PlayerStage({
                   </Button>
                 )}
                 <SettingsMenu
+                  // Made afresh, so closed, when the up-next or finale card comes up: it would cover its buttons.
+                  key={countdown !== undefined || over ? 'ending' : 'playing'}
                   subtitles={playback.subtitles.map((s) => ({ value: s.id, label: subtitleLabel(s) }))}
                   subtitle={subtitle}
                   onSubtitle={(id) => {

@@ -82,12 +82,18 @@ export function ImageViewer({ images, shown, onShow, href, canDownload }: ImageV
     <Dialog open={current !== undefined} onOpenChange={(open) => !open && close()}>
       <DialogContent
         className="gap-3 p-3 sm:max-w-[min(1200px,calc(100%-2rem))] sm:p-4"
+        // The picture, not 上一張: Space or Enter must not go back a picture.
+        initialFocus={() => box.current ?? true}
         onKeyDown={(e) => {
+          if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
           const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-          if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          const rise = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
           // Zoomed, the arrows move about the picture.
-          if (zoomed && box.current) box.current.scrollLeft += step * 80;
-          else go(step);
+          if (zoomed && box.current && (step || rise)) {
+            e.preventDefault();
+            box.current.scrollLeft += step * 80;
+            box.current.scrollTop += rise * 80;
+          } else if (step) go(step);
         }}
       >
         {image && (
@@ -97,7 +103,9 @@ export function ImageViewer({ images, shown, onShow, href, canDownload }: ImageV
             </DialogTitle>
             <div
               ref={box}
+              tabIndex={-1}
               className={cn(
+                'outline-none',
                 'max-h-[calc(100dvh-10rem)] min-h-0 rounded-md',
                 zoomed && 'cursor-grab touch-manipulation overflow-auto overscroll-contain active:cursor-grabbing',
               )}
