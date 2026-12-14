@@ -63,7 +63,7 @@ func Launch(version string, cfg config.Config) error {
 	port := portOf(cfg.Addr)
 	current := installedVersion()
 	switch {
-	case samePath(self, exe), version == current:
+	case samePath(self, exe), version == current && answers(exe, port):
 		openBrowser(localURL(port))
 		return nil
 	case update.Newer(current, version):
@@ -73,20 +73,36 @@ func Launch(version string, cfg config.Config) error {
 		}
 		return nil
 	}
-	if ask(dialog{instruction: fmt.Sprintf(textUpdateAsk, version), content: fmt.Sprintf(textUpdateBody, orUnknown(current)),
-		buttons: []button{{idInstall, textUpdate}, {idCancel, textCancel}}, shield: idInstall, cancel: idCancel}) != idInstall {
+	// The same version that does not answer is installed again: its file
+	// may be broken or gone.
+	instruction, content, verb, done := fmt.Sprintf(textUpdateAsk, version), fmt.Sprintf(textUpdateBody, orUnknown(current)),
+		textUpdate, textUpdated
+	if version == current {
+		instruction, content, verb, done = fmt.Sprintf(textRepairAsk, version), textRepairBody, textReinstall, textRepaired
+	}
+	if ask(dialog{instruction: instruction, content: content,
+		buttons: []button{{idInstall, verb}, {idCancel, textCancel}}, shield: idInstall, cancel: idCancel}) != idInstall {
 		return nil
 	}
 	if !runInstall(self, cfg) {
 		return nil
 	}
 	finish(exe, cfg)
-	if ask(dialog{instruction: fmt.Sprintf(textUpdated, version), content: textDeleteDownload,
+	if ask(dialog{instruction: fmt.Sprintf(done, version), content: textDeleteDownload,
 		buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
 		openBrowser(localURL(port))
 	}
 	_ = removeWhenClosed(self)
 	return nil
+}
+
+// answers reports whether the installed hako is there and answers on port.
+func answers(exe string, port int) bool {
+	if _, err := os.Stat(exe); err != nil {
+		return false
+	}
+	_, ok := hakoAt(port)
+	return ok
 }
 
 // firstInstall asks, frees the web port if it must, and installs.
@@ -265,6 +281,9 @@ func Install(version string, cfg config.Config) error {
 			_ = winsvc.Start()
 			return fmt.Errorf("%s：%w", textRolledBack, err)
 		}
+		if previous != "" {
+			_ = os.Remove(previous) // the tray may still run it: then a later start removes it
+		}
 		return nil
 	})
 	if err != nil {
@@ -273,13 +292,16 @@ func Install(version string, cfg config.Config) error {
 	return err
 }
 
-// startAndWait starts the service and waits for this version to answer.
+// startAndWait starts the service and waits for this version to answer. A
+// first start after an update may take a while (database changes, moving
+// the library into place), so only a service that stops, or one that never
+// answers, failed.
 func startAndWait(cfg config.Config, version string) error {
 	if err := winsvc.Start(); err != nil {
 		return err
 	}
 	port := portOf(cfg.Addr)
-	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Minute); time.Now().Before(deadline) && !winsvc.Stopped(); time.Sleep(500 * time.Millisecond) {
 		if v, ok := hakoAt(port); ok && v == version {
 			return nil
 		}

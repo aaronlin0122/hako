@@ -8,6 +8,7 @@ package setup
 const (
 	textInstall   = "安裝"
 	textUpdate    = "更新"
+	textReinstall = "重新安裝"
 	textUninstall = "解除安裝"
 	textCancel    = "取消"
 	textClose     = "關閉"
@@ -40,6 +41,9 @@ const (
 	textUpdateAsk          = "要把 hako 更新到 %s 嗎？"
 	textUpdateBody         = "目前安裝的是 %s。更新時 hako 會重新啟動，正在看或下載的人會中斷一下。\n\n按「更新」後，Windows 會請你確認系統管理員權限。"
 	textUpdated            = "hako 已更新到 %s"
+	textRepairAsk          = "hako %s 沒有回應，要重新安裝嗎？"
+	textRepairBody         = "這台電腦裝的就是這個版本，但 hako 現在沒有回應，可能是程式檔壞了或不見了。重新安裝會把這個檔案放回去並啟動 hako，資料不會動到。\n\n按「重新安裝」後，Windows 會請你確認系統管理員權限。"
+	textRepaired           = "hako %s 已重新安裝"
 	textNewerInstalled     = "這台電腦已經裝了比較新的 hako %s"
 	textNewerInstalledBody = "這個檔案是 %s，比較舊，不會換上去。要退回上一版，請到後台的「設定 → 系統」。"
 	textUnknownVersion     = "不明的版本"

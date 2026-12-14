@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -112,12 +113,23 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 	}
 	// Tried once, whatever happens: a copy that cannot be restored is not
 	// tried at every start. Only a crash or a power cut before the copy is
-	// in place leaves the record, and the next start does it all again.
+	// in place, or live files that could not be put back, leave the record,
+	// and the next start does it all again.
+	keep := false
 	defer func() {
+		if keep {
+			return
+		}
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			slog.Error("restore: could not forget the recorded restore", "err", err)
 		}
 	}()
+	// Should this copy not come in, hako must not start on a new, empty
+	// database while the live one waits aside.
+	if err := takeBack(dataDir, certDir); err != nil {
+		keep = true
+		return nil, errors.Join(ErrRestoreFailed, err)
+	}
 	var p pending
 	if err := json.Unmarshal(data, &p); err != nil {
 		return nil, errors.Join(ErrRestoreFailed, err)
@@ -172,6 +184,7 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 			_ = os.RemoveAll(it.live)
 			if err := os.Rename(it.kept, it.live); err != nil {
 				slog.Error("restore: could not put a file back", "file", it.live, "kept", it.kept, "err", err)
+				keep = true // the next start puts it back first
 			}
 		}
 	}
@@ -201,6 +214,38 @@ func ApplyPending(dataDir, certDir string) (*Restored, error) {
 	}
 	slog.Info("backup restored", "copy", p.From, "replaced files kept in", aside)
 	return &Restored{Name: p.Name, At: now, Aside: aside}, nil
+}
+
+// takeBack puts back what a restore cut short had moved aside: with no
+// database in its place, the newest folder of replaced files holds the live
+// one. Only what is missing goes back.
+func takeBack(dataDir, certDir string) error {
+	if exists(filepath.Join(dataDir, dbFile)) {
+		return nil
+	}
+	asides, err := filepath.Glob(filepath.Join(dataDir, asidePrefix+"*"))
+	if err != nil {
+		return err
+	}
+	slices.Sort(asides)
+	for _, aside := range slices.Backward(asides) {
+		if !exists(filepath.Join(aside, dbFile)) {
+			continue
+		}
+		var errs []error
+		back := func(kept, live string) {
+			if exists(kept) && !exists(live) {
+				errs = append(errs, os.Rename(kept, live))
+			}
+		}
+		for _, name := range []string{dbFile, dbFile + "-wal", dbFile + "-shm", secretFile} {
+			back(filepath.Join(aside, name), filepath.Join(dataDir, name))
+		}
+		back(filepath.Join(aside, certsDir), certDir)
+		slog.Warn("restore: put back the files an unfinished restore moved aside", "from", aside)
+		return errors.Join(errs...)
+	}
+	return nil
 }
 
 // NoteRestored records, in the restored database, that it was restored.

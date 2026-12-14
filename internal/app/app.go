@@ -70,17 +70,35 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		slog.Error("backup not restored", "err", restoreErr)
 	}
 
-	conn, err := db.Open(cfg.DBPath())
+	conn, err := db.Connect(cfg.DBPath())
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
+	lib := library.NewService(conn)
+	backups := backup.New(backup.Options{DB: conn, DataDir: cfg.DataDir, CertDir: cfg.CertDir(),
+		Library: func(ctx context.Context) string {
+			st, _ := lib.Status(ctx)
+			return st.Root
+		}})
+	// A newer hako copies the database before it changes it.
+	behind, err := db.Behind(conn)
+	if err != nil {
+		return err
+	}
+	if behind {
+		if err := backups.BeforeUpdate(ctx); err != nil {
+			slog.Warn("database not copied before the update changes it", "err", err)
+		}
+	}
+	if err := db.Migrate(conn); err != nil {
+		return err
+	}
 
 	box, err := secret.OpenBox(cfg.DataDir)
 	if err != nil {
 		return err
 	}
-	lib := library.NewService(conn)
 	runner := jobs.New(conn)
 	tmdbClient := tmdb.New(conn, box)
 	opts := anime.Options{Library: lib, Bangumi: bangumi.New(version), Jobs: runner, TMDB: tmdbClient,
@@ -96,11 +114,6 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	animeSvc := anime.NewService(conn, opts)
 
-	backups := backup.New(backup.Options{DB: conn, DataDir: cfg.DataDir, CertDir: cfg.CertDir(),
-		Library: func(ctx context.Context) string {
-			st, _ := lib.Status(ctx)
-			return st.Root
-		}})
 	if restored != nil {
 		if err := backups.NoteRestored(ctx, restored); err != nil {
 			slog.Warn("restore not noted", "err", err)
@@ -112,8 +125,8 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	// Before anything reads the library: a library from before each kind
 	// had its own folder moves to the new layout, the database copied first
 	// when there is a backup folder.
-	if lib.Pending(ctx) && backups.Dir(ctx) != "" {
-		if _, err := backups.Snapshot(ctx, backup.Update); err != nil {
+	if lib.Pending(ctx) {
+		if err := backups.BeforeUpdate(ctx); err != nil {
 			slog.Warn("database not copied before arranging the library", "err", err)
 		}
 	}

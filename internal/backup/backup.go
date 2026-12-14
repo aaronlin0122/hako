@@ -365,6 +365,27 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 	return c, nil
 }
 
+// recentUpdate is how new an update copy must be to count as the one made
+// for the update being started.
+const recentUpdate = 30 * time.Minute
+
+// BeforeUpdate makes an update copy for a new hako about to change the
+// database, unless the update from the site made one moments ago; with no
+// folder chosen it does nothing. An update by double-click makes none of its
+// own: this is the one.
+func (s *Service) BeforeUpdate(ctx context.Context) error {
+	dir := s.Dir(ctx)
+	if dir == "" {
+		return nil
+	}
+	copies, _ := list(filepath.Join(dir, DatabaseDir))
+	if len(copies) > 0 && copies[0].Kind == Update && s.opts.Now().Sub(copies[0].At) < recentUpdate {
+		return nil
+	}
+	_, err := s.Snapshot(ctx, Update)
+	return err
+}
+
 // removeUnfinished removes what earlier snapshots left half made, when
 // hako stopped before they were done. Only one snapshot runs at a time, so
 // none of these is still being written.

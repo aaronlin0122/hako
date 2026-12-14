@@ -169,7 +169,15 @@ func restartCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	return winsvc.Restart(rollbackTo(exe, *previous))
+	if err := winsvc.Restart(rollbackTo(exe, *previous)); err != nil {
+		return err
+	}
+	// The new one stays running, or the previous one is back in its place:
+	// either way the file is no longer needed.
+	if *previous != "" {
+		_ = os.Remove(*previous)
+	}
+	return nil
 }
 
 // removeCmd is the administrator part of uninstalling (see setup.Remove).

@@ -55,9 +55,9 @@ func (h *handler) Execute(_ []string, reqs <-chan svc.ChangeRequest, status chan
 			case svc.Stop, svc.Shutdown:
 				status <- svc.Status{State: svc.StopPending}
 				cancel()
-				if err := <-errc; err != nil {
-					return true, 1
-				}
+				// A stop that was asked for is no failure, however it went
+				// (Run logs it): the service manager must not start it again.
+				<-errc
 				return false, 0
 			}
 		}
@@ -65,7 +65,7 @@ func (h *handler) Execute(_ []string, reqs <-chan svc.ChangeRequest, status chan
 }
 
 // Install registers exe as hako's automatic-start service, run with args,
-// that restarts itself after a crash, or points the service there already
+// that restarts itself after a crash or when it stops with an error, or points the service there already
 // at exe and args.
 func Install(exe string, args []string) error {
 	m, err := mgr.Connect()
@@ -94,7 +94,12 @@ func Install(exe string, args []string) error {
 	}
 	defer s.Close()
 	restart := mgr.RecoveryAction{Type: mgr.ServiceRestart, Delay: 5 * time.Second}
-	return s.SetRecoveryActions([]mgr.RecoveryAction{restart, restart, restart}, uint32((24 * time.Hour).Seconds()))
+	if err := s.SetRecoveryActions([]mgr.RecoveryAction{restart, restart, restart}, uint32((24 * time.Hour).Seconds())); err != nil {
+		return err
+	}
+	// Without this only a crash counts: a hako that stops with an error,
+	// such as at a boot where its port is not free yet, would stay down.
+	return s.SetRecoveryActionsOnNonCrashFailures(true)
 }
 
 // Installed returns the program and arguments the service runs, and false
@@ -138,7 +143,7 @@ func Remove() error {
 		return nil // not installed
 	}
 	defer s.Close()
-	if err := stopAndWait(s); err != nil {
+	if err := stopAndWait(s, stopWait); err != nil {
 		return err
 	}
 	return s.Delete()
@@ -173,23 +178,28 @@ func Restart(rollback func() error) error {
 		return err
 	}
 	defer s.Close()
-	if err := stopAndWait(s); err != nil {
+	// Longer than a stop by hand: given up on, the service would finish
+	// stopping later and stay stopped.
+	if err := stopAndWait(s, 10*time.Minute); err != nil {
 		return err
 	}
 	err = s.Start()
 	if rollback == nil || (err == nil && staysRunning(s, 30*time.Second)) {
 		return err
 	}
-	_ = stopAndWait(s)
+	_ = stopAndWait(s, stopWait)
 	if rerr := rollback(); rerr != nil {
 		return errors.Join(err, rerr)
 	}
 	return errors.Join(err, s.Start())
 }
 
-func stopAndWait(s *mgr.Service) error {
+// stopWait is how long a stop is waited for.
+const stopWait = 2 * time.Minute
+
+func stopAndWait(s *mgr.Service, wait time.Duration) error {
 	_, _ = s.Control(svc.Stop) // fails when it is not running, which is fine
-	for deadline := time.Now().Add(2 * time.Minute); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+	for deadline := time.Now().Add(wait); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
 		st, err := s.Query()
 		if err != nil {
 			return err
@@ -202,14 +212,31 @@ func stopAndWait(s *mgr.Service) error {
 }
 
 // staysRunning reports whether the service does not stop within d: a hako
-// that cannot start stops right away.
+// that cannot start stops right away. A query that fails proves nothing.
 func staysRunning(s *mgr.Service, d time.Duration) bool {
 	for deadline := time.Now().Add(d); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
-		if st, err := s.Query(); err != nil || st.State == svc.Stopped {
+		if st, err := s.Query(); err == nil && st.State == svc.Stopped {
 			return false
 		}
 	}
 	return true
+}
+
+// Stopped reports whether the service is stopped; false when it cannot be
+// told.
+func Stopped() bool {
+	m, err := mgr.Connect()
+	if err != nil {
+		return false
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(Name)
+	if err != nil {
+		return false
+	}
+	defer s.Close()
+	st, err := s.Query()
+	return err == nil && st.State == svc.Stopped
 }
 
 // Detach starts exe with args as a process of its own, which keeps running
@@ -238,7 +265,7 @@ func Stop() error {
 		return nil // not installed
 	}
 	defer s.Close()
-	return stopAndWait(s)
+	return stopAndWait(s, stopWait)
 }
 
 const firewallRule = "hako"

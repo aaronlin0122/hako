@@ -163,6 +163,11 @@ func (m *Manager) download(ctx context.Context, url, token, path, want string) e
 	}
 	h := sha256.New()
 	_, err = io.Copy(io.MultiWriter(f, h, progressWriter{m}), resp.Body)
+	if err == nil {
+		// On disk before it is renamed into place: a power cut must not
+		// leave an empty hako.exe.
+		err = f.Sync()
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -184,9 +189,17 @@ func (p progressWriter) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
+// oldStamp is the time in an OldName, local time.
+const oldStamp = "20060102150405"
+
+// keepOld is how long a replaced hako.exe is kept: whatever restarts hako
+// on the new one puts it back if the new one does not stay running, and
+// removes it once it does.
+const keepOld = 30 * time.Minute
+
 // OldName is where a replaced hako.exe waits to be removed.
 func OldName(exe string) string {
-	return strings.TrimSuffix(exe, ".exe") + ".old-" + time.Now().Format("20060102150405") + ".exe"
+	return strings.TrimSuffix(exe, ".exe") + ".old-" + time.Now().Format(oldStamp) + ".exe"
 }
 
 // FailedName is where a new hako.exe that did not start is moved when the
@@ -197,7 +210,8 @@ func FailedName(exe string) string {
 
 // cleanUp removes what earlier updates left next to hako.exe (a file still
 // running, such as the tray's, stays until a later start) and reports
-// whether one of them was rolled back.
+// whether one of them was rolled back. A file replaced moments ago stays:
+// this may be the new version starting, which could still be rolled back.
 func (m *Manager) cleanUp() (rolledBack bool) {
 	base := strings.TrimSuffix(m.opts.Exe, ".exe")
 	for _, pattern := range []string{base + ".old-*.exe", base + ".failed-*.exe", m.opts.Exe + ".new"} {
@@ -205,6 +219,12 @@ func (m *Manager) cleanUp() (rolledBack bool) {
 		for _, p := range matches {
 			if strings.Contains(p, ".failed-") {
 				rolledBack = true
+			}
+			if stamp, ok := strings.CutPrefix(p, base+".old-"); ok {
+				at, err := time.ParseInLocation(oldStamp, strings.TrimSuffix(stamp, ".exe"), time.Local)
+				if err == nil && time.Since(at) < keepOld {
+					continue
+				}
 			}
 			_ = os.Remove(p)
 		}

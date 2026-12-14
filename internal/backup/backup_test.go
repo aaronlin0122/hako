@@ -249,3 +249,34 @@ func TestReadOnlyURI(t *testing.T) {
 		t.Fatalf("check: %v", err)
 	}
 }
+
+func TestBeforeUpdate(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	// No folder, no copy and no error.
+	if err := f.svc.BeforeUpdate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.BeforeUpdate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// The update from the site made one moments ago: no second.
+	f.now = f.now.Add(time.Minute)
+	if err := f.svc.BeforeUpdate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if st := f.svc.Status(ctx); len(st.Copies) != 1 || st.Copies[0].Kind != Update {
+		t.Fatalf("copies = %+v, want one update copy", st.Copies)
+	}
+	// A later update makes its own.
+	f.now = f.now.Add(recentUpdate)
+	if err := f.svc.BeforeUpdate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if st := f.svc.Status(ctx); len(st.Copies) != 2 {
+		t.Fatalf("copies = %+v, want two", st.Copies)
+	}
+}

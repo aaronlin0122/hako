@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -146,13 +147,11 @@ func TestInstall(t *testing.T) {
 		t.Errorf("restart got %q holding %q, want the old file", restartedFrom, b)
 	}
 
-	// The next start removes the old file and reports nothing wrong.
+	// The next start keeps the old file, which a rollback may still need
+	// (see TestJustReplacedIsKept), and reports nothing wrong.
 	m = newManager(t, Options{Current: "v1.3.0", Exe: exe})
 	if st := m.Status(ctx); st.State != Idle || st.Error != nil {
 		t.Errorf("after restart: %+v", st)
-	}
-	if _, err := os.Stat(restartedFrom); !os.IsNotExist(err) {
-		t.Errorf("old file still there: %v", err)
 	}
 
 	// Removing the token.
@@ -254,6 +253,24 @@ func TestRolledBackIsReported(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) != 1 {
 		t.Errorf("files left: %v", left)
+	}
+}
+
+func TestJustReplacedIsKept(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "hako.exe")
+	os.WriteFile(exe, []byte("new"), 0o755)
+	// Replaced just now: the new one starting may yet be rolled back onto it.
+	fresh := OldName(exe)
+	os.WriteFile(fresh, []byte("old"), 0o755)
+	stale := strings.TrimSuffix(exe, ".exe") + ".old-" + time.Now().Add(-keepOld-time.Minute).Format(oldStamp) + ".exe"
+	os.WriteFile(stale, []byte("older"), 0o755)
+	newManager(t, Options{Current: "v1.3.0", Exe: exe})
+	if _, err := os.Stat(fresh); err != nil {
+		t.Errorf("the file just replaced is gone: %v", err)
+	}
+	if _, err := os.Stat(stale); err == nil {
+		t.Error("an old replaced file is kept")
 	}
 }
 

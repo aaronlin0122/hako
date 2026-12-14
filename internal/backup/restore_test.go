@@ -170,6 +170,53 @@ func TestRestoreAfterACrash(t *testing.T) {
 	}
 }
 
+// TestRestoreCutShortAndCopyGone starts after a restore was cut off once
+// the live files were moved aside, with the copy no longer there: the live
+// files go back, and hako does not start on an empty database.
+func TestRestoreCutShortAndCopyGone(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	if _, err := f.conn.Exec(`INSERT INTO settings (key, value) VALUES ('marker', 'live')`); err != nil {
+		t.Fatal(err)
+	}
+	from := t.TempDir()
+	if err := copyFile(ctx, filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := SchedulePending(ctx, f.data, from, "x"); err != nil {
+		t.Fatal(err)
+	}
+	os.RemoveAll(from)
+	f.conn.Close()
+	aside := filepath.Join(f.data, asidePrefix+"2026-12-11_040000")
+	os.MkdirAll(aside, 0o700)
+	for _, name := range []string{dbFile, secretFile} {
+		if err := os.Rename(filepath.Join(f.data, name), filepath.Join(aside, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.Remove(filepath.Join(f.data, dbFile+"-wal"))
+	os.Remove(filepath.Join(f.data, dbFile+"-shm"))
+
+	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs")); err == nil {
+		t.Fatal("a copy that is gone was restored")
+	}
+	for _, name := range []string{dbFile, secretFile} {
+		if !exists(filepath.Join(f.data, name)) {
+			t.Errorf("%s not put back", name)
+		}
+	}
+	conn, err := db.Open(filepath.Join(f.data, dbFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	var v string
+	if err := conn.QueryRow(`SELECT value FROM settings WHERE key = 'marker'`).Scan(&v); err != nil || v != "live" {
+		t.Errorf("marker = %q, %v; want the live database back", v, err)
+	}
+}
+
 // A copy without a secret key or certificates restores the database and
 // leaves the live key and certificates in place; nothing is left staged.
 func TestRestoreKeepsWhatTheCopyLacks(t *testing.T) {

@@ -266,6 +266,11 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	_, err = io.Copy(out, in)
+	if err == nil {
+		// On disk before it is renamed into place: a power cut must not
+		// leave an empty hako.exe.
+		err = out.Sync()
+	}
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
