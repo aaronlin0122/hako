@@ -210,6 +210,7 @@ const (
 func Longest(a, b []uint32, minLen int) (m Match, ok bool) {
 	minLen = max(minLen, smooth)
 	errs := make([]int, 0, min(len(a), len(b)))
+	var pass []bool // longestRun's, kept from one shift to the next
 	best, bestShift := 0, 0
 	// shift is where b's first frame falls in a.
 	for shift := -(len(b) - minLen); shift <= len(a)-minLen; shift++ {
@@ -221,7 +222,7 @@ func Longest(a, b []uint32, minLen int) (m Match, ok bool) {
 		for i := i0; i < i1; i += coarse {
 			errs = append(errs, distance(a[i], b[i-shift]))
 		}
-		if _, n := longestRun(errs, smooth/coarse, bridge/coarse, 32); n*coarse > best {
+		if _, n := longestRun(errs, smooth/coarse, bridge/coarse, 32, &pass); n*coarse > best {
 			best, bestShift = n*coarse, shift
 		}
 	}
@@ -237,7 +238,7 @@ func Longest(a, b []uint32, minLen int) (m Match, ok bool) {
 		for i := i0; i < i1; i++ {
 			errs = append(errs, distance(a[i], b[i-shift]))
 		}
-		if start, n := longestRun(errs, smooth, bridge, edgeBits); n >= minLen && n > m.Len {
+		if start, n := longestRun(errs, smooth, bridge, edgeBits, &pass); n >= minLen && n > m.Len {
 			m, ok = Match{A: i0 + start, B: i0 + start - shift, Len: n}, true
 		}
 	}
@@ -254,13 +255,16 @@ func distance(x, y uint32) int {
 // longestRun finds the longest stretch of errs whose windows of width
 // values average at most sameBits, bridging failing stretches of up to
 // gap values (a loud sound over the song), trimmed at both ends to values
-// of at most edge.
-func longestRun(errs []int, width, gap, edge int) (start, n int) {
+// of at most edge. room is memory it reuses from one call to the next.
+func longestRun(errs []int, width, gap, edge int, room *[]bool) (start, n int) {
 	if len(errs) < width {
 		return 0, 0
 	}
 	windows := len(errs) - width + 1
-	pass := make([]bool, windows)
+	if cap(*room) < windows {
+		*room = make([]bool, windows)
+	}
+	pass := (*room)[:windows]
 	sum := 0
 	for _, e := range errs[:width] {
 		sum += e
