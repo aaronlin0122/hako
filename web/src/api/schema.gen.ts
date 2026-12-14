@@ -1649,7 +1649,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Start adding a passkey on this address */
+    /** Start adding a passkey on this address, with the viewer's password */
     post: operations['beginPasskey'];
     delete?: never;
     options?: never;
@@ -8388,11 +8388,17 @@ export interface operations {
   beginPasskey: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        'User-Agent'?: string;
+      };
       path?: never;
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordInputBody'];
+      };
+    };
     responses: {
       /** @description OK */
       200: {

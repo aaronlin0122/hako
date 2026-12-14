@@ -178,10 +178,15 @@ func (s *Service) loadPasskeyUser(ctx context.Context, userID int64, site Site) 
 	return pu, rows.Err()
 }
 
-// BeginPasskey starts adding a passkey to the user's account on site. It
-// returns the options for navigator.credentials.create, in WebAuthn's JSON
-// form, and the token FinishPasskey needs.
-func (s *Service) BeginPasskey(ctx context.Context, userID int64, site Site) (json.RawMessage, string, error) {
+// BeginPasskey starts adding a passkey to the user's account on site, once
+// their password shows it is them and not just someone at their open
+// session: a passkey logs in for good. It returns the options for
+// navigator.credentials.create, in WebAuthn's JSON form, and the token
+// FinishPasskey needs.
+func (s *Service) BeginPasskey(ctx context.Context, userID int64, password string, c Client, site Site) (json.RawMessage, string, error) {
+	if err := s.confirmPassword(ctx, userID, password, c); err != nil {
+		return nil, "", err
+	}
 	rp, err := relyingParty(site)
 	if err != nil {
 		return nil, "", err

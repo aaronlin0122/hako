@@ -71,6 +71,7 @@ export function PasskeySection() {
 
 function AddPasskey({ site }: { site: string }) {
   const [name, setName] = useState(() => deviceName(navigator.userAgent));
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
@@ -81,7 +82,8 @@ function AddPasskey({ site }: { site: string }) {
     setError(undefined);
     setBusy(true);
     try {
-      const { options, ceremony } = await begin.mutateAsync({});
+      const { options, ceremony } = await begin.mutateAsync({ body: { password } });
+      setPassword('');
       const credential = await createPasskey(options);
       await finish.mutateAsync({ body: { ceremony, name: name.trim(), credential } });
       await invalidatePaths(queryClient, '/auth/passkeys');
@@ -100,9 +102,18 @@ function AddPasskey({ site }: { site: string }) {
         void add();
       }}
     >
-      <div className="flex items-end gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <TextField label={m.passkey_name()} className="flex-1" maxLength={40} value={name} onValueChange={setName} />
-        <Button type="submit" className="h-11" disabled={busy || !name.trim()}>
+        {/* A passkey logs in for good: the password says it is the account's owner adding it. */}
+        <TextField
+          label={m.field_current_password()}
+          className="flex-1"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onValueChange={setPassword}
+        />
+        <Button type="submit" className="h-11" disabled={busy || !name.trim() || !password}>
           {busy ? m.passkey_waiting() : m.passkey_add()}
         </Button>
       </div>

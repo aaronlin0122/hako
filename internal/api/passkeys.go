@@ -124,15 +124,16 @@ func (s *server) registerPasskeys() {
 		OperationID: "beginPasskey",
 		Method:      http.MethodPost,
 		Path:        "/auth/passkeys/begin",
-		Summary:     "Start adding a passkey on this address",
+		Summary:     "Start adding a passkey on this address, with the viewer's password",
 		Tags:        tags,
 		Middlewares: user,
-	}, func(ctx context.Context, _ *struct{}) (*ceremonyOutput, error) {
+	}, func(ctx context.Context, in *passwordInput) (*ceremonyOutput, error) {
 		site, err := s.passkeySite(ctx)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		options, token, err := s.deps.Auth.BeginPasskey(ctx, currentUser(ctx).ID, site)
+		options, token, err := s.deps.Auth.BeginPasskey(ctx, currentUser(ctx).ID, in.Body.Password,
+			client(ctx, in.UserAgent), site)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
