@@ -35,11 +35,11 @@ func (s *server) preview(r *http.Request) *web.Preview {
 	}
 	p := &web.Preview{URL: origin(r) + "/s/" + token}
 	t, err := s.previewTarget(r.Context(), token)
-	if err != nil {
+	if err != nil || t.r18 {
 		return p
 	}
 	p.Title, p.Description = t.title, clip(t.description, previewDescription)
-	if t.image && !t.r18 {
+	if t.image {
 		p.Image = origin(r) + Prefix + "/s/" + token + "/cover"
 	}
 	return p

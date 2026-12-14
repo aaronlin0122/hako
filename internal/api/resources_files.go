@@ -14,6 +14,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/share"
 )
@@ -203,9 +204,13 @@ func (s *server) zipResource(ctx context.Context, r *resources.Resource, via *sh
 		}
 		entries = append(entries, zipEntry{path, f.Name})
 	}
+	z, err := streamZip(r.Title, entries)
+	if err != nil {
+		return nil, err
+	}
 	s.recordDownload(ctx, activity.Zip, r.Title, via)
 	s.deps.Resources.CountDownload(ctx, r.ID)
-	return streamZip(r.Title, entries), nil
+	return z, nil
 }
 
 // zipEntry is a file on this computer and its name in a ZIP.
@@ -213,8 +218,15 @@ type zipEntry struct{ path, name string }
 
 // streamZip sends entries as one ZIP saved as title.zip, stored without
 // compression: videos and most resources are already compressed, and it
-// keeps the download as fast as the disk.
-func streamZip(title string, entries []zipEntry) *huma.StreamResponse {
+// keeps the download as fast as the disk. A file that is gone fails it
+// before anything is sent.
+func streamZip(title string, entries []zipEntry) (*huma.StreamResponse, error) {
+	for _, e := range entries {
+		if _, err := os.Stat(e.path); err != nil {
+			slog.Warn("zip download refused", "zip", title, "file", e.name, "err", err)
+			return nil, toHTTP(library.ErrFileMissing)
+		}
+	}
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		hctx.SetHeader("Content-Type", "application/zip")
 		hctx.SetHeader("Content-Disposition", attachment(title+".zip"))
@@ -223,16 +235,21 @@ func streamZip(title string, entries []zipEntry) *huma.StreamResponse {
 		zw := zip.NewWriter(hctx.BodyWriter())
 		for _, e := range entries {
 			if err := addToZip(zw, e.path, e.name); err != nil {
-				// Headers are sent: all that is left is to stop, so the
-				// browser reports the download as failed.
-				slog.Warn("zip download stopped", "zip", title, "file", e.name, "err", err)
-				return
+				zipStopped(title, e.name, err)
 			}
 		}
 		if err := zw.Close(); err != nil {
-			slog.Warn("zip download stopped", "zip", title, "err", err)
+			zipStopped(title, "", err)
 		}
-	}}
+	}}, nil
+}
+
+// zipStopped ends a ZIP that failed partway. Its headers are sent, and
+// returning would end the response as if it were whole: breaking the
+// connection instead makes the browser report the download as failed.
+func zipStopped(title, file string, err error) {
+	slog.Warn("zip download stopped", "zip", title, "file", file, "err", err)
+	panic(http.ErrAbortHandler)
 }
 
 func addToZip(zw *zip.Writer, path, name string) error {

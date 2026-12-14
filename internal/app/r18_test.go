@@ -3,17 +3,21 @@ package app
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aaronlin0122/hako/internal/api"
 )
 
 // TestR18 hides what is marked R18 from those who may not see it, as if it
 // were not there, and shows it to those who may.
 func TestR18(t *testing.T) {
-	h := newHandler(t, nil)
+	deps := newDeps(t, nil)
+	h := Handler(deps)
 	admin := setupAdmin(t, h)
 	src := t.TempDir()
 	video := filepath.Join(src, "[Sub] Test - 01.mp4")
@@ -118,5 +122,10 @@ func TestR18(t *testing.T) {
 	stranger := &client{t: t, h: h, remote: public}
 	if !decode[struct{ R18 bool }](t, stranger.do("GET", "/api/s/"+token, nil)).R18 {
 		t.Fatal("the share link does not say R18")
+	}
+	// Pasted in a chat, it shows nothing of what it opens.
+	r := httptest.NewRequest(http.MethodGet, "/s/"+token, nil)
+	if p := api.Previews(deps)(r); p == nil || p.Title != "" || p.Description != "" || p.Image != "" {
+		t.Fatalf("preview of an R18 link: %+v", p)
 	}
 }
