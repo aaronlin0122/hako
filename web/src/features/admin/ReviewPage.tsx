@@ -152,7 +152,7 @@ function Pending({ r }: { r: ReviewItem }) {
             // A manga upload is not published: the admin imports it, choosing the book and the volumes.
             <Link
               to="/admin/manga/import"
-              search={{ source: r.mangaSource, title: r.title }}
+              search={{ source: r.mangaSource, title: r.title, r18: r.r18 || undefined }}
               className={buttonVariants()}
             >
               {m.review_import_manga()}

@@ -4,6 +4,7 @@ import { $api, errorMessage, type PreviewVolume } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TextField } from '@/components/ui/text-field';
 import { cn } from 'cn';
@@ -33,6 +34,8 @@ type ChooseVolumesProps = {
   book: Book;
   /** The folder or volume chosen in step 1. */
   source: string;
+  /** The friend who uploaded it marked it R18. */
+  markR18: boolean;
   onBack: () => void;
   onStarted: (mangaId: number, jobId: number, title: string) => void;
 };
@@ -45,8 +48,10 @@ function parseNumber(text: string): number | undefined {
 }
 
 /** Step 3: check each volume's number and choose how to bring them in. */
-export function ChooseVolumes({ book, source, onBack, onStarted }: ChooseVolumesProps) {
+export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: ChooseVolumesProps) {
   const [title, setTitle] = useState<string | undefined>(book.id === 0 ? book.title : undefined);
+  // Until changed: the uploader's mark, or the series' own.
+  const [r18, setR18] = useState<boolean>();
   const [rows, setRows] = useState<Row[]>([]);
   const [mode, setMode] = useState<Mode>('link');
 
@@ -124,6 +129,22 @@ export function ChooseVolumes({ book, source, onBack, onStarted }: ChooseVolumes
           <p role="alert" className="text-destructive">
             {errorMessage(preview.error)}
           </p>
+        )}
+        {p && (
+          <div className="flex flex-col gap-1">
+            {/* A series already in the library keeps its mark: it is changed where the series is edited. */}
+            <Label className="cursor-pointer gap-2.5 font-normal">
+              <Checkbox
+                checked={p.mangaId ? p.r18 : (r18 ?? (markR18 || p.r18))}
+                disabled={p.mangaId > 0}
+                onCheckedChange={setR18}
+              />
+              {m.resource_r18()}
+            </Label>
+            <p className="pl-[26px] text-[13px] text-subtle-foreground">
+              {p.mangaId ? m.manga_import_r18_existing() : m.resource_r18_hint()}
+            </p>
+          </div>
         )}
       </div>
 
@@ -222,6 +243,7 @@ export function ChooseVolumes({ book, source, onBack, onStarted }: ChooseVolumes
                     source,
                     mode,
                     items: chosen.map((r) => ({ source: r.source, number: parseNumber(r.numberText) ?? 0 })),
+                    r18: !p.mangaId && (r18 ?? (markR18 || p.r18)),
                   },
                 })
               }

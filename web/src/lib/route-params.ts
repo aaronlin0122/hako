@@ -21,6 +21,9 @@ export function oneOf<const T extends string>(...words: T[]): Field<T> {
 /** A search value that is text. */
 export const text: Field<string> = (v) => (typeof v === 'string' ? v : undefined);
 
+/** A search value that is true; anything else is left out. */
+export const flag: Field<true> = (v) => (v === true ? true : undefined);
+
 /** A search value that is a whole number of at least least. */
 export function wholeNumber(least: number): Field<number> {
   return (v) => (Number.isSafeInteger(v) && (v as number) >= least ? (v as number) : undefined);

@@ -3254,6 +3254,7 @@ export interface components {
         | 'comic_no_pages'
         | 'comic_not_pictures'
         | 'comic_page_too_large'
+        | 'comic_pdf_too_large'
         | 'comic_unknown_format'
         | 'comic_unreadable'
         | 'description_too_long'
@@ -3683,6 +3684,8 @@ export interface components {
       items: components['schemas']['MangaImportItem'][];
       /** @enum {string} */
       mode: 'link' | 'copy' | 'move';
+      /** @description Marks a new series R18; one in the library keeps its own mark */
+      r18?: boolean;
       source: string;
       /** Format: int64 */
       subjectId: number;
@@ -3735,6 +3738,8 @@ export interface components {
        */
       mangaId: number;
       originalTitle: string;
+      /** @description The series' R18 mark: its own once in the library, else Bangumi's */
+      r18: boolean;
       sameVolume: boolean;
       title: string;
       /** Format: int64 */
@@ -4096,6 +4101,7 @@ export interface components {
         | 'comic_no_pages'
         | 'comic_not_pictures'
         | 'comic_page_too_large'
+        | 'comic_pdf_too_large'
         | 'comic_unknown_format'
         | 'comic_unreadable'
         | 'description_too_long'

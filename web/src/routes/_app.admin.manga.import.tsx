@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { searchOf, text } from '@/lib/route-params';
+import { flag, searchOf, text } from '@/lib/route-params';
 import { MangaImportPage } from '@/features/admin/manga/MangaImportPage';
 
 export const Route = createFileRoute('/_app/admin/manga/import')({
-  // A friend's manga upload comes with its title, to search for.
-  validateSearch: searchOf({ source: text, title: text }),
+  // A friend's manga upload comes with its title, to search for, and whether they marked it R18.
+  validateSearch: searchOf({ source: text, title: text, r18: flag }),
   component: function Import() {
-    const { source, title } = Route.useSearch();
-    return <MangaImportPage key={source} source={source} title={title} />;
+    const { source, title, r18 } = Route.useSearch();
+    return <MangaImportPage key={source} source={source} title={title} r18={r18} />;
   },
 });

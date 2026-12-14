@@ -71,7 +71,9 @@ type Preview struct {
 	// TotalVolumes is how many volumes Bangumi lists, 0 if unknown.
 	TotalVolumes int
 	// MangaID is set when the series is already in the library.
-	MangaID    int64
+	MangaID int64
+	// R18 is the series' mark: its own once in the library, else Bangumi's.
+	R18        bool
 	Folder     string
 	Volumes    []PreviewVolume
 	TotalBytes int64
@@ -230,14 +232,14 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 	}
 	p := &Preview{
 		Title: md.title, OriginalTitle: md.originalTitle, Authors: md.authors, Date: md.date,
-		TotalVolumes: md.volumes, LastMode: s.lastMode(ctx), Folder: FolderName(md.title, md.date),
+		TotalVolumes: md.volumes, LastMode: s.lastMode(ctx), Folder: FolderName(md.title, md.date), R18: md.r18,
 	}
 	have := map[float64]bool{}
 	var taken []string
 	if existing, err := s.existing(ctx, subjectID, md.title); err != nil {
 		return nil, err
 	} else if existing != nil {
-		p.MangaID, p.Folder = existing.id, existing.folder
+		p.MangaID, p.Folder, p.R18 = existing.id, existing.folder, existing.r18
 		if have, taken, err = s.volumesOf(ctx, existing.id); err != nil {
 			return nil, err
 		}
@@ -279,8 +281,8 @@ func (s *Service) existing(ctx context.Context, subjectID int64, title string) (
 		return s.seriesByBangumi(ctx, subjectID)
 	}
 	var r seriesRow
-	err := s.db.QueryRowContext(ctx, `SELECT id, title, folder FROM manga WHERE bangumi_id IS NULL AND title = ?`, title).
-		Scan(&r.id, &r.title, &r.folder)
+	err := s.db.QueryRowContext(ctx, `SELECT id, title, folder, r18 FROM manga WHERE bangumi_id IS NULL AND title = ?`, title).
+		Scan(&r.id, &r.title, &r.folder, &r.r18)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -367,6 +369,9 @@ type ImportRequest struct {
 	Source    string
 	Mode      place.Mode
 	Items     []ImportItem
+	// R18 marks a new series R18, as Bangumi may already have; one in the
+	// library keeps its own mark.
+	R18 bool
 }
 
 type importPayload struct {
@@ -409,6 +414,7 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (mangaID, 
 	if err != nil {
 		return 0, 0, err
 	}
+	md.r18 = md.r18 || req.R18
 	if mangaID, err = s.saveSeries(ctx, md); err != nil {
 		return 0, 0, err
 	}

@@ -147,11 +147,12 @@ type seriesRow struct {
 	id     int64
 	title  string
 	folder string
+	r18    bool
 }
 
 func (s *Service) seriesByID(ctx context.Context, id int64) (*seriesRow, error) {
 	var r seriesRow
-	err := s.db.QueryRowContext(ctx, `SELECT id, title, folder FROM manga WHERE id = ?`, id).Scan(&r.id, &r.title, &r.folder)
+	err := s.db.QueryRowContext(ctx, `SELECT id, title, folder, r18 FROM manga WHERE id = ?`, id).Scan(&r.id, &r.title, &r.folder, &r.r18)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSeriesNotFound
 	}
@@ -160,8 +161,8 @@ func (s *Service) seriesByID(ctx context.Context, id int64) (*seriesRow, error) 
 
 func (s *Service) seriesByBangumi(ctx context.Context, subjectID int64) (*seriesRow, error) {
 	var r seriesRow
-	err := s.db.QueryRowContext(ctx, `SELECT id, title, folder FROM manga WHERE bangumi_id = ?`, subjectID).
-		Scan(&r.id, &r.title, &r.folder)
+	err := s.db.QueryRowContext(ctx, `SELECT id, title, folder, r18 FROM manga WHERE bangumi_id = ?`, subjectID).
+		Scan(&r.id, &r.title, &r.folder, &r.r18)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

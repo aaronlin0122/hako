@@ -23,7 +23,7 @@ const steps = [m.import_step_files(), m.manga_import_step_book(), m.import_step_
  * the Bangumi book (searched from its name) or a title typed by hand, check
  * each volume's number, then watch it run.
  */
-export function MangaImportPage({ source, title }: { source?: string; title?: string }) {
+export function MangaImportPage({ source, title, r18 }: { source?: string; title?: string; r18?: boolean }) {
   const [step, setStep] = useState<Step>(source ? { at: 'book', source } : { at: 'files' });
   const current = { files: 0, book: 1, confirm: 2, progress: 3 }[step.at];
 
@@ -70,6 +70,7 @@ export function MangaImportPage({ source, title }: { source?: string; title?: st
         <ChooseVolumes
           book={step.book}
           source={step.source}
+          markR18={step.source === source && r18 === true}
           onBack={() => setStep({ at: 'book', source: step.source })}
           onStarted={(mangaId, jobId, title) => setStep({ at: 'progress', mangaId, jobId, title })}
         />

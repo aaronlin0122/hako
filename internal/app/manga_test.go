@@ -360,6 +360,8 @@ func TestMangaUpload(t *testing.T) {
 		"items": []map[string]any{{"source": preview.Volumes[0].Source, "number": 3}}}
 	expect(t, admin.do("POST", "/api/admin/manga/import", body), http.StatusUnprocessableEntity)
 	body["mode"] = "move"
+	// The friend marked it R18; a new series takes the mark.
+	body["r18"] = true
 	w = admin.do("POST", "/api/admin/manga/import", body)
 	expect(t, w, http.StatusAccepted)
 	started := decode[struct{ MangaID, JobID int64 }](t, w)
@@ -367,12 +369,13 @@ func TestMangaUpload(t *testing.T) {
 	waitIdle(t, admin)
 
 	d := decode[struct {
+		R18     bool
 		Volumes []struct {
 			Number float64
 			View   string
 		}
 	}](t, admin.do("GET", fmt.Sprintf("/api/manga/series/%d", started.MangaID), nil))
-	if len(d.Volumes) != 1 || d.Volumes[0].Number != 3 || d.Volumes[0].View != "ready" {
+	if !d.R18 || len(d.Volumes) != 1 || d.Volumes[0].Number != 3 || d.Volumes[0].View != "ready" {
 		t.Fatalf("series: %+v", d)
 	}
 	expect(t, friend.do("GET", base, nil), http.StatusNotFound)

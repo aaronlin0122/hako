@@ -1174,6 +1174,7 @@
   "manga_import_volume_of": "「{name}」是第幾卷",
   "manga_import_number_hint": "沒有卷數的（番外、畫集）留白，會依檔名排在後面。",
   "manga_import_bad_number": "卷數要是 1 到 999 的數字，而且不能重複。",
+  "manga_import_r18_existing": "這部漫畫已經在書庫裡，沿用它原本的標記；要改請到漫畫管理編輯。",
   "manga_import_reason_duplicate": "同一卷有好幾個檔案",
   "manga_import_reason_already_have": "這一卷已經有了",
   "manga_import_submit": "匯入 {count} 本",

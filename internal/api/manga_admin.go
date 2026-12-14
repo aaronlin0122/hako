@@ -58,6 +58,7 @@ type mangaPreviewOutput struct {
 		Date          string          `json:"date"`
 		TotalVolumes  int             `json:"totalVolumes"`
 		MangaID       int64           `json:"mangaId" doc:"Set when the series is already in the library"`
+		R18           bool            `json:"r18" doc:"The series' R18 mark: its own once in the library, else Bangumi's"`
 		Folder        string          `json:"folder"`
 		Volumes       []PreviewVolume `json:"volumes"`
 		TotalBytes    int64           `json:"totalBytes"`
@@ -81,6 +82,7 @@ type mangaImportInput struct {
 		Source    string            `json:"source"`
 		Mode      string            `json:"mode" enum:"link,copy,move"`
 		Items     []MangaImportItem `json:"items" maxItems:"2000"`
+		R18       bool              `json:"r18,omitempty" doc:"Marks a new series R18; one in the library keeps its own mark"`
 	}
 }
 
@@ -182,6 +184,7 @@ func (s *server) registerMangaAdmin() {
 			b.Authors = []string{}
 		}
 		b.TotalVolumes, b.MangaID, b.Folder, b.TotalBytes = p.TotalVolumes, p.MangaID, p.Folder, p.TotalBytes
+		b.R18 = p.R18
 		b.SameVolume, b.InLibrary, b.FreeBytes, b.LastMode = p.SameVolume, p.InLibrary, p.FreeBytes, string(p.LastMode)
 		b.Volumes = make([]PreviewVolume, 0, len(p.Volumes))
 		for _, v := range p.Volumes {
@@ -208,7 +211,7 @@ func (s *server) registerMangaAdmin() {
 		}
 		id, jobID, err := s.deps.Manga.StartImport(ctx, manga.ImportRequest{
 			SubjectID: in.Body.SubjectID, Title: in.Body.Title, Source: in.Body.Source,
-			Mode: place.Mode(in.Body.Mode), Items: items,
+			Mode: place.Mode(in.Body.Mode), Items: items, R18: in.Body.R18,
 		})
 		if err != nil {
 			return nil, toHTTP(err)
