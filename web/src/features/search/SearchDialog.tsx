@@ -114,6 +114,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
             <Search size={20} className="shrink-0 text-subtle-foreground" />
             <Autocomplete.Input
               autoFocus
+              maxLength={100}
               aria-label={m.search_title()}
               placeholder={m.search_placeholder()}
               className="h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-subtle-foreground"

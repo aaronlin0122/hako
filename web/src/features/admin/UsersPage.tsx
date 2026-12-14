@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useState } from 'react';
+import { useArmed } from '@/lib/use-armed';
 import { $api, errorMessage, type AdminUser, type Invite } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -59,7 +60,7 @@ function UserTable() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<AdminUser>();
   // Disabling ends the friend's sessions: it takes a second tap.
-  const [confirmDisable, setConfirmDisable] = useState<number>();
+  const [confirmDisable, setConfirmDisable] = useArmed<number>();
   const onSettled = () => invalidatePaths(queryClient, '/admin/users');
   const disable = $api.useMutation('post', '/admin/users/{id}/disable', { onSettled });
   const enable = $api.useMutation('post', '/admin/users/{id}/enable', { onSettled });
@@ -191,7 +192,7 @@ function PendingInvites() {
 }
 
 function PendingInvite({ invite }: { invite: Invite }) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useArmed<true>();
   const queryClient = useQueryClient();
   const revoke = $api.useMutation('delete', '/admin/invites/{id}', {
     onSettled: () => invalidatePaths(queryClient, '/admin/invites'),
@@ -206,7 +207,7 @@ function PendingInvite({ invite }: { invite: Invite }) {
         disabled={revoke.isPending}
         aria-label={invite.note ? m.common_action_for({ action: m.users_revoke(), name: invite.note }) : undefined}
         onClick={() => (confirming ? revoke.mutate({ params: { path: { id: invite.id } } }) : setConfirming(true))}
-        onBlur={() => setConfirming(false)}
+        onBlur={() => setConfirming(undefined)}
       >
         {confirming ? m.users_confirm_revoke() : m.users_revoke()}
       </Button>

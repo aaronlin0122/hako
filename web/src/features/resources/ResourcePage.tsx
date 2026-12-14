@@ -5,7 +5,9 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { useTitle } from '@/components/ui/use-title';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
+import { useArmed } from '@/lib/use-armed';
 import { $api, errorMessage, failureMessage, type Failure, type ResourceDetail, type User } from '@/api/client';
+import { canUse } from '@/features/auth/guard';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -34,8 +36,10 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
     <main id="main" className={cn(pageFrame, 'flex flex-col gap-8 pt-6 pb-24 md:pt-8')}>
       {r.manga ? (
         <BackLink to="/manga">{m.nav_manga()}</BackLink>
-      ) : (
+      ) : canUse(user, 'resources') ? (
         <BackLink to="/resources">{m.back_to_resources()}</BackLink>
+      ) : (
+        <BackLink to="/resources/mine">{m.mine_title()}</BackLink>
       )}
       <StatusNote r={r} admin={user.role === 'admin'} />
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
@@ -87,6 +91,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
         reading={reading}
         isBook={r.category === 'book'}
         canDownload={r.canDownload}
+        r18={r.r18}
         actions={r.canEditFiles ? (f) => <RemoveFile resourceId={r.id} fileId={f.id} /> : undefined}
       />
       {r.canEditFiles && <FileUploader resourceId={r.id} existing={r.files} onBusy={setUploading} />}
@@ -181,7 +186,7 @@ function EditForm({ r, user, onDone }: { r: ResourceDetail; user: User; onDone: 
 }
 
 function DeleteButton({ r }: { r: ResourceDetail }) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useArmed<true>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const remove = $api.useMutation('delete', '/resources/{id}', {
@@ -197,7 +202,7 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
         variant="destructive"
         disabled={remove.isPending}
         onClick={() => (confirming ? remove.mutate({ params: { path: { id: r.id } } }) : setConfirming(true))}
-        onBlur={() => setConfirming(false)}
+        onBlur={() => setConfirming(undefined)}
       >
         {confirming ? m.common_confirm_delete() : m.common_delete()}
       </Button>
@@ -212,24 +217,30 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
 
 /** Removes one file on a second tap, as DeleteButton does: it sits next to 下載. */
 function RemoveFile({ resourceId, fileId }: { resourceId: number; fileId: number }) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useArmed<true>();
   const queryClient = useQueryClient();
   const remove = $api.useMutation('delete', '/resources/{id}/files/{fileId}', {
     onSettled: () => invalidatePaths(queryClient, '/resources'),
   });
   return (
-    <Button
-      size="sm"
-      variant="destructive"
-      disabled={remove.isPending}
-      title={remove.isError ? errorMessage(remove.error) : undefined}
-      onClick={() =>
-        confirming ? remove.mutate({ params: { path: { id: resourceId, fileId } } }) : setConfirming(true)
-      }
-      onBlur={() => setConfirming(false)}
-    >
-      {confirming ? m.common_confirm_delete() : m.common_delete()}
-    </Button>
+    <>
+      {remove.isError && (
+        <span role="alert" className="text-destructive">
+          {errorMessage(remove.error)}
+        </span>
+      )}
+      <Button
+        size="sm"
+        variant="destructive"
+        disabled={remove.isPending}
+        onClick={() =>
+          confirming ? remove.mutate({ params: { path: { id: resourceId, fileId } } }) : setConfirming(true)
+        }
+        onBlur={() => setConfirming(undefined)}
+      >
+        {confirming ? m.common_confirm_delete() : m.common_delete()}
+      </Button>
+    </>
   );
 }
 

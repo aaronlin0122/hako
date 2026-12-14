@@ -45,6 +45,8 @@ type FileListProps = {
   isBook?: boolean;
   /** Whether the viewer may save the files; without, they are only shown. */
   canDownload: boolean;
+  /** Whether the resource is marked R18, its thumbnails blurred if the viewer chose so. */
+  r18?: boolean;
 };
 
 type RowProps = {
@@ -155,7 +157,7 @@ const gridFrom = 4;
 const albumFrom = 2;
 
 /** Each file with its own download, which browsers can resume, for those who may save them. */
-export function FileList({ files, href, actions, album, reading, isBook, canDownload }: FileListProps) {
+export function FileList({ files, href, actions, album, reading, isBook, canDownload, r18 = false }: FileListProps) {
   const [filter, setFilter] = useState('');
   const preview = useFilePreview(files, href, { album, reading, isBook, canDownload });
   const pictures = files.filter((f) => f.preview === 'image').length;
@@ -246,6 +248,7 @@ export function FileList({ files, href, actions, album, reading, isBook, canDown
           onOpen={preview.open}
           left={preview.pictures.left}
           canDownload={canDownload}
+          r18={r18}
         />
       ) : (
         <Card render={<ul />} variant="list">

@@ -62,7 +62,8 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
     { params: { query: { category, q: deferredQ.trim() || undefined, sort } } },
     { placeholderData: (prev) => prev },
   );
-  const counts = list.data?.counts;
+  // The counts are of everything published: beside a search they would not add up.
+  const counts = deferredQ.trim() ? undefined : list.data?.counts;
   const total = counts && counts.software + counts.book + counts.music + counts.other;
   const uploads = canUpload(user);
   // What arrived since the last visit is marked; once per mount, as storage is written.
@@ -85,6 +86,7 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
         <h1 className="flex-1 text-[28px] font-bold tracking-tight">{m.resources_title()}</h1>
         <Input
           type="search"
+          maxLength={100}
           aria-label={m.resources_search()}
           placeholder={m.resources_search_placeholder()}
           value={text}

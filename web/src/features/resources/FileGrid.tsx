@@ -6,6 +6,8 @@ import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { fileIcon } from './fileKind';
 import { openLabel } from './FilePreview';
+import { R18Image } from '@/components/ui/r18-image';
+import { useBlurR18 } from '@/features/auth/blur';
 
 type FileGridProps = {
   files: ResourceFile[];
@@ -15,15 +17,18 @@ type FileGridProps = {
   left?: number | undefined;
   /** Whether a file that cannot be shown may be saved instead. */
   canDownload: boolean;
+  /** Whether the resource is marked R18, its thumbnails blurred if the viewer chose so. */
+  r18: boolean;
 };
 
 /** Pictures as thumbnails, to leaf through an art book; any other file as its icon. */
-export function FileGrid({ files, href, onOpen, left, canDownload }: FileGridProps) {
+export function FileGrid({ files, href, onOpen, left, canDownload, r18 }: FileGridProps) {
+  const blur = useBlurR18(r18);
   return (
     <ul className="grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))]">
       {files.map((f) => (
         <li key={f.id}>
-          <Tile file={f} href={href} onOpen={onOpen} left={f.id === left} canDownload={canDownload} />
+          <Tile file={f} href={href} onOpen={onOpen} left={f.id === left} canDownload={canDownload} blur={blur} />
         </li>
       ))}
     </ul>
@@ -36,12 +41,14 @@ function Tile({
   onOpen,
   left,
   canDownload,
+  blur,
 }: {
   file: ResourceFile;
   href: (f: ResourceFile) => string;
   onOpen: (f: ResourceFile) => void;
   left: boolean;
   canDownload: boolean;
+  blur: boolean;
 }) {
   // A picture too large for the grid, or unreadable, falls back to its icon.
   const [broken, setBroken] = useState(false);
@@ -55,7 +62,8 @@ function Tile({
         )}
       >
         {file.preview === 'image' && !broken ? (
-          <img
+          <R18Image
+            blur={blur}
             src={`${href(file)}?view=thumb`}
             alt=""
             loading="lazy"

@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { cn } from 'cn';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { $api, type ContinueItem } from '@/api/client';
+import { $api, errorMessage, type ContinueItem } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Play, X } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
@@ -33,7 +34,13 @@ export function Hero({ item }: { item: ContinueItem }) {
       className="relative isolate -mx-5 overflow-hidden bg-player-bg text-player-fg md:mx-0 md:rounded-2xl"
     >
       {image ? (
-        <R18Image blur={blur} src={image} alt="" className="absolute inset-0 -z-10 size-full object-cover opacity-70" />
+        // A backdrop, not a picture to look at: an R18 one stays blurred, so
+        // a tap anywhere on the card goes to its buttons.
+        <img
+          src={image}
+          alt=""
+          className={cn('absolute inset-0 -z-10 size-full object-cover opacity-70', blur && 'blur-xl')}
+        />
       ) : (
         <div aria-hidden className="absolute inset-0 -z-10 scale-125 opacity-70 blur-3xl saturate-150">
           <Poster
@@ -119,17 +126,20 @@ function HideButton({ workId, className, label, size, children }: HideButtonProp
   const hide = $api.useMutation('post', '/anime/works/{id}/hide-from-continue', {
     onSuccess: () => invalidatePaths(queryClient, '/anime'),
   });
+  // No toast to report a failure in: the button itself says so, in words
+  // where it has room and by turning red where it is only an icon.
+  const failed = hide.isError ? errorMessage(hide.error) : undefined;
   return (
     <Button
       variant="ghost"
       size={size}
-      aria-label={label}
-      title={m.anime_continue_hide_hint()}
+      aria-label={failed ?? label}
+      title={failed ?? m.anime_continue_hide_hint()}
       disabled={hide.isPending}
       onClick={() => hide.mutate({ params: { path: { id: workId } } })}
-      className={className}
+      className={cn(className, failed && 'text-destructive hover:text-destructive')}
     >
-      {children}
+      {failed && !size ? <span role="alert">{failed}</span> : children}
     </Button>
   );
 }

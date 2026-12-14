@@ -5,7 +5,8 @@ import { Link } from '@tanstack/react-router';
 import { BackLink } from '@/components/ui/back-link';
 import { useTitle } from '@/components/ui/use-title';
 import { Card } from '@/components/ui/card';
-import { $api, type ResourceCard } from '@/api/client';
+import { $api, type ResourceCard, type User } from '@/api/client';
+import { canUse, startPage } from '@/features/auth/guard';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { formatBytes, formatWhen } from '@/lib/format';
@@ -28,12 +29,17 @@ const groups: { statuses: ResourceCard['status'][]; label: () => string }[] = [
 ];
 
 /** The viewer's own uploads with their review status and the quota they use. */
-export function MinePage() {
+export function MinePage({ user }: { user: User }) {
   useTitle(m.mine_title());
   const { data } = $api.useSuspenseQuery('get', '/resources/mine');
   return (
     <main id="main" className={cn(pageFrame, 'flex flex-col gap-7 pt-6 pb-24 md:pt-8')}>
-      <BackLink to="/resources">{m.back_to_resources()}</BackLink>
+      {/* A friend who may only upload starts here, or at home: back goes where they may go. */}
+      {canUse(user, 'resources') ? (
+        <BackLink to="/resources">{m.back_to_resources()}</BackLink>
+      ) : (
+        startPage(user) === '/' && <BackLink to="/">{m.nav_home()}</BackLink>
+      )}
       <h1 className="text-[28px] font-bold tracking-tight">{m.mine_title()}</h1>
       {(data.quotaBytes > 0 || data.usedBytes > 0) && (
         <Card className="flex flex-col gap-2 p-4 shadow-card">
