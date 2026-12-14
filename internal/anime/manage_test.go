@@ -162,7 +162,7 @@ func TestRemoveWorkWaitsForImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.RemoveWork(ctx, id, true); !errors.Is(err, ErrWorkBusy) {
+	if err := f.svc.RemoveWork(ctx, id, true); !errors.Is(err, jobs.ErrImporting) {
 		t.Fatalf("remove during import: %v", err)
 	}
 }

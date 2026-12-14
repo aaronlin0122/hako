@@ -182,6 +182,10 @@ func (s *Service) Delete(ctx context.Context, u *auth.User, id int64) error {
 	if err != nil {
 		return err
 	}
+	// An import still placing files would put them back in the folder.
+	if err := s.jobs.Idle(ctx, importJobKind, "resourceId", id); err != nil {
+		return err
+	}
 	return s.remove(ctx, r, true)
 }
 

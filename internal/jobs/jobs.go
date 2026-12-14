@@ -168,23 +168,49 @@ func (r *Runner) Prune(ctx context.Context) error {
 	return err
 }
 
-// Run works through queued jobs until ctx is cancelled.
-func (r *Runner) Run(ctx context.Context) error {
-	if _, err := r.db.ExecContext(ctx, `UPDATE jobs SET status = ? WHERE status = ?`, Queued, Running); err != nil {
+// progressEvery is how often a running job's progress is written.
+const progressEvery = 500 * time.Millisecond
+
+// ErrImporting is returned for a change that must wait until an import
+// into the same item has placed its files.
+var ErrImporting = apperr.New(apperr.Conflict, "import_busy")
+
+// Idle returns ErrImporting while a job of kind whose payload names the
+// item id in field is queued or running.
+func (r *Runner) Idle(ctx context.Context, kind, field string, id int64) error {
+	var busy bool
+	if err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN (?, ?)
+		AND json_extract(payload, '$.' || ?) = ?)`, kind, Queued, Running, field, id).Scan(&busy); err != nil {
 		return err
 	}
+	if busy {
+		return ErrImporting
+	}
+	return nil
+}
+
+// Recover queues again the jobs a stop or a crash left running. Call it at
+// start, before Run and before anything enqueues, so a job that is already
+// waiting is seen as waiting.
+func (r *Runner) Recover(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE jobs SET status = ? WHERE status = ?`, Queued, Running)
+	return err
+}
+
+// Run works through queued jobs until ctx is cancelled.
+func (r *Runner) Run(ctx context.Context) {
 	for {
 		job, err := r.next(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil
+				return
 			}
 			slog.Error("jobs: pick next", "err", err)
 		}
 		if job == nil {
 			select {
 			case <-ctx.Done():
-				return nil
+				return
 			case <-r.wake:
 			case <-time.After(time.Minute):
 			}
@@ -211,8 +237,16 @@ func (r *Runner) next(ctx context.Context) (*Job, error) {
 }
 
 func (r *Runner) run(ctx context.Context, job *Job) {
+	// A copy reports every chunk it reads: write at most a few times a
+	// second, and always the last step, so progress does not cost a commit
+	// per 32 KB of a 4 GB file.
+	var written time.Time
 	progress := func(done, total int) {
 		job.DoneUnits, job.TotalUnits = done, total
+		if done < total && time.Since(written) < progressEvery {
+			return
+		}
+		written = time.Now()
 		if _, err := r.db.ExecContext(ctx, `UPDATE jobs SET done_units = ?, total_units = ? WHERE id = ?`,
 			done, total, job.ID); err != nil && ctx.Err() == nil {
 			slog.Error("jobs: progress", "job", job.ID, "err", err)
@@ -228,8 +262,8 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 		slog.Error("job failed", "job", job.ID, "kind", job.Kind, "err", err)
 	}
 	if _, err := r.db.ExecContext(context.WithoutCancel(ctx),
-		`UPDATE jobs SET status = ?, error = ?, finished_at = ? WHERE id = ?`,
-		status, msg, time.Now().Unix(), job.ID); err != nil {
+		`UPDATE jobs SET status = ?, error = ?, finished_at = ?, done_units = ?, total_units = ? WHERE id = ?`,
+		status, msg, time.Now().Unix(), job.DoneUnits, job.TotalUnits, job.ID); err != nil {
 		slog.Error("jobs: finish", "job", job.ID, "err", err)
 	}
 }

@@ -271,7 +271,7 @@ func TestImportFolder(t *testing.T) {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
-	go func() { _ = f.jobs.Run(runCtx); close(done) }()
+	go func() { f.jobs.Run(runCtx); close(done) }()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		r, err := f.s.Get(ctx, f.viewer, id)
@@ -340,7 +340,7 @@ func TestImportFromLibrary(t *testing.T) {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
-	go func() { _ = f.jobs.Run(runCtx); close(done) }()
+	go func() { f.jobs.Run(runCtx); close(done) }()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		ra, errA := f.s.Get(ctx, f.viewer, a)
@@ -517,5 +517,37 @@ func TestUploadTakenAwayStopsDrafts(t *testing.T) {
 	}
 	if _, err := f.s.Submit(ctx, f.friend, r.ID); !errors.Is(err, ErrCannotUpload) {
 		t.Errorf("submit after permission was taken: %v", err)
+	}
+}
+
+// A resource still being imported stays until the import is over, and
+// one whose import failed takes the failed job with it, so a later
+// resource given its id is not filled by a retry.
+func TestDeleteWaitsForImport(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	src := filepath.Join(t.TempDir(), "工具")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "a.exe"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	id, jobID, err := f.s.StartImport(ctx, f.admin, ImportRequest{Source: src, Mode: place.ModeCopy,
+		Details: Details{Category: Software}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Delete(ctx, f.admin, id); !errors.Is(err, jobs.ErrImporting) {
+		t.Fatalf("delete while importing: %v", err)
+	}
+	if _, err := f.s.db.Exec(`UPDATE jobs SET status = ? WHERE id = ?`, jobs.Failed, jobID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Delete(ctx, f.admin, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.jobs.Get(ctx, jobID); !errors.Is(err, jobs.ErrNotFound) {
+		t.Errorf("failed import kept: %v", err)
 	}
 }

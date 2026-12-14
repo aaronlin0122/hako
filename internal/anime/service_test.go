@@ -146,7 +146,11 @@ func (f *fixture) runJobs(t *testing.T, id int64) *jobs.Job {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() { _ = f.runner.Run(ctx) }()
+	// The last run may have stopped one midway, as a stop of hako would.
+	if err := f.runner.Recover(ctx); err != nil {
+		t.Fatal(err)
+	}
+	go func() { f.runner.Run(ctx) }()
 	deadline := time.Now().Add(60 * time.Second) // long, for analysis while other tests run too
 	for time.Now().Before(deadline) {
 		j, err := f.runner.Get(context.Background(), id)

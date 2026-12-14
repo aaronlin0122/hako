@@ -119,7 +119,7 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 	t.Cleanup(func() { conn.Close() })
 	lib := library.NewService(conn)
 	runner := jobs.New(conn)
-	go func() { _ = runner.Run(t.Context()) }()
+	go func() { runner.Run(t.Context()) }()
 	cache := t.TempDir()
 	box, err := secret.OpenBox(cache)
 	if err != nil {

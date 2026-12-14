@@ -56,7 +56,7 @@ func TestRunsJobsAndRecordsOutcome(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() { _ = r.Run(ctx) }()
+	go func() { r.Run(ctx) }()
 
 	ok, _ := r.Enqueue(ctx, "ok", "好", 3)
 	bad, _ := r.Enqueue(ctx, "bad", "壞", nil)
@@ -95,7 +95,7 @@ func TestRestartRunsInterruptedJobAgain(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
-	go func() { _ = r.Run(ctx); close(stopped) }()
+	go func() { r.Run(ctx); close(stopped) }()
 	id, _ := r.Enqueue(ctx, "slow", "慢", nil)
 	<-started
 	cancel()
@@ -106,7 +106,10 @@ func TestRestartRunsInterruptedJobAgain(t *testing.T) {
 
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	defer cancel2()
-	go func() { _ = r.Run(ctx2) }()
+	if err := r.Recover(ctx2); err != nil {
+		t.Fatal(err)
+	}
+	go func() { r.Run(ctx2) }()
 	waitFor(t, r, id, Done)
 	if calls != 2 {
 		t.Errorf("calls = %d", calls)
@@ -124,7 +127,7 @@ func TestListRetryDismissPrune(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() { _ = r.Run(ctx) }()
+	go func() { r.Run(ctx) }()
 
 	done, _ := r.Enqueue(ctx, "flaky", "", nil)
 	waitFor(t, r, done, Failed)
@@ -172,5 +175,56 @@ func TestListRetryDismissPrune(t *testing.T) {
 	}
 	if _, err := r.Get(ctx, done); !errors.Is(err, ErrNotFound) {
 		t.Errorf("old job still there: %v", err)
+	}
+}
+
+// A job reporting every chunk of a copy writes a few times a second, and
+// what it last reported is what the finished job shows.
+func TestProgressWrittenSparingly(t *testing.T) {
+	r := newRunner(t)
+	writes := make(chan int, 1)
+	r.Handle("copy", func(ctx context.Context, j *Job, p Progress) error {
+		for i := range 10000 {
+			p(i, 10001) // never the whole: the last step lands with the finish
+		}
+		var n int
+		if err := r.db.QueryRowContext(ctx, `SELECT done_units FROM jobs WHERE id = ?`, j.ID).Scan(&n); err != nil {
+			return err
+		}
+		writes <- n
+		return nil
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { r.Run(ctx) }()
+	id, _ := r.Enqueue(ctx, "copy", "", nil)
+	j := waitFor(t, r, id, Done)
+	if n := <-writes; n == 9999 {
+		t.Error("every step written")
+	}
+	if j.DoneUnits != 9999 || j.TotalUnits != 10001 {
+		t.Errorf("finished at %d/%d", j.DoneUnits, j.TotalUnits)
+	}
+}
+
+func TestIdle(t *testing.T) {
+	r := newRunner(t)
+	ctx := context.Background()
+	r.Handle("item.import", func(context.Context, *Job, Progress) error { return nil })
+	if _, err := r.Enqueue(ctx, "item.import", "", map[string]int64{"itemId": 3}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Idle(ctx, "item.import", "itemId", 3); !errors.Is(err, ErrImporting) {
+		t.Errorf("queued import: %v", err)
+	}
+	if err := r.Idle(ctx, "item.import", "itemId", 4); err != nil {
+		t.Errorf("another item: %v", err)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() { r.Run(runCtx) }()
+	waitFor(t, r, 1, Done)
+	if err := r.Idle(ctx, "item.import", "itemId", 3); err != nil {
+		t.Errorf("finished import: %v", err)
 	}
 }

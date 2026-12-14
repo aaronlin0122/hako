@@ -27,6 +27,7 @@ import (
 	_ "modernc.org/sqlite" // the snapshot is opened on its own to be checked
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/library"
 )
@@ -418,24 +419,12 @@ func removeUnfinished(root string) {
 
 // check opens a copy read-only and runs SQLite's integrity check on it.
 func check(ctx context.Context, path string) error {
-	conn, err := sql.Open("sqlite", readOnlyURI(path))
+	conn, err := sql.Open("sqlite", db.URI(path, url.Values{"mode": {"ro"}}))
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
 	return integrity(ctx, conn)
-}
-
-// readOnlyURI names path as an SQLite URI that opens it read-only. Its path
-// is escaped (a folder may hold % or ?) and starts with a slash: C:/x
-// becomes file:///C:/x, and a share \\nas\x file:////nas/x, where a
-// bare file://nas would take the server for the URI's host and refuse it.
-func readOnlyURI(path string) string {
-	p := filepath.ToSlash(path)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p
-	}
-	return (&url.URL{Scheme: "file", Path: p, RawQuery: "mode=ro"}).String()
 }
 
 // errDamaged is a database that SQLite's integrity check found wrong.

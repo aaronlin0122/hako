@@ -147,6 +147,10 @@ func (s *Service) RemoveSeries(ctx context.Context, id int64, deleteFiles bool) 
 	if err != nil {
 		return err
 	}
+	// An import still placing volumes would put them back in the folder.
+	if err := s.jobs.Idle(ctx, importJobKind, "mangaId", id); err != nil {
+		return err
+	}
 	ids, err := s.volumeIDs(ctx, id)
 	if err != nil {
 		return err

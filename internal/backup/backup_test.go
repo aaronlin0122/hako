@@ -222,40 +222,6 @@ func TestSnapshotDamagedDatabase(t *testing.T) {
 	}
 }
 
-func TestReadOnlyURI(t *testing.T) {
-	for in, want := range map[string]string{
-		"/data/backups/a.db": "file:///data/backups/a.db?mode=ro",
-		"C:/備份/a.db":         "file:///C:/%E5%82%99%E4%BB%BD/a.db?mode=ro",
-		"//nas/share/a.db":   "file:////nas/share/a.db?mode=ro",
-		"/x/50% off?#/a.db":  "file:///x/50%25%20off%3F%23/a.db?mode=ro",
-	} {
-		if got := readOnlyURI(in); got != want {
-			t.Errorf("readOnlyURI(%q) = %q, want %q", in, got, want)
-		}
-	}
-	// A folder whose name SQLite would otherwise decode or cut short.
-	dir := filepath.Join(t.TempDir(), "50% off?#")
-	if err := os.Mkdir(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	made := filepath.Join(t.TempDir(), "a.db")
-	conn, err := sql.Open("sqlite", made)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`CREATE TABLE t (x)`); err != nil {
-		t.Fatal(err)
-	}
-	conn.Close()
-	path := filepath.Join(dir, "a.db")
-	if err := os.Rename(made, path); err != nil {
-		t.Fatal(err)
-	}
-	if err := check(context.Background(), path); err != nil {
-		t.Fatalf("check: %v", err)
-	}
-}
-
 func TestBeforeUpdate(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
@@ -284,5 +250,29 @@ func TestBeforeUpdate(t *testing.T) {
 	}
 	if st := f.svc.Status(ctx); len(st.Copies) != 2 {
 		t.Fatalf("copies = %+v, want two", st.Copies)
+	}
+}
+
+// A copy in a folder whose name SQLite would otherwise decode or cut short.
+func TestCheckOddFolder(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "50% off?#")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	made := filepath.Join(t.TempDir(), "a.db")
+	conn, err := sql.Open("sqlite", made)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`CREATE TABLE t (x)`); err != nil {
+		t.Fatal(err)
+	}
+	conn.Close()
+	path := filepath.Join(dir, "a.db")
+	if err := os.Rename(made, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(context.Background(), path); err != nil {
+		t.Fatalf("check: %v", err)
 	}
 }

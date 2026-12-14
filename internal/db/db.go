@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/url"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -43,7 +44,11 @@ func Connect(path string) (*sql.DB, error) {
 	} {
 		q.Add("_pragma", p)
 	}
-	conn, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
+	// A transaction takes the write lock when it begins, so one that reads
+	// before it writes waits out a busy database instead of failing at
+	// once when another connection wrote in between.
+	q.Set("_txlock", "immediate")
+	conn, err := sql.Open("sqlite", URI(path, q))
 	if err != nil {
 		return nil, err
 	}
@@ -52,6 +57,16 @@ func Connect(path string) (*sql.DB, error) {
 		return nil, fmt.Errorf("open database %s: %w", path, err)
 	}
 	return conn, nil
+}
+
+// URI is the SQLite URI of the database file at path with the given
+// query, escaped so a path may hold any character.
+func URI(path string, q url.Values) string {
+	p := filepath.ToSlash(path)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return (&url.URL{Scheme: "file", Path: p, RawQuery: q.Encode()}).String()
 }
 
 // Behind reports whether Migrate would change a database that holds data:

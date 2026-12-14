@@ -3277,6 +3277,7 @@ export interface components {
         | 'https_off'
         | 'https_port_unavailable'
         | 'image_not_offered'
+        | 'import_busy'
         | 'inbox_not_listed'
         | 'internal'
         | 'invalid_category'
@@ -3374,7 +3375,6 @@ export interface components {
         | 'volume_not_found'
         | 'volume_not_ready'
         | 'volumes_not_imported'
-        | 'work_busy'
         | 'work_not_found'
         | 'wrong_code'
         | 'wrong_current_password';
@@ -4127,6 +4127,7 @@ export interface components {
         | 'https_off'
         | 'https_port_unavailable'
         | 'image_not_offered'
+        | 'import_busy'
         | 'inbox_not_listed'
         | 'internal'
         | 'invalid_category'
@@ -4224,7 +4225,6 @@ export interface components {
         | 'volume_not_found'
         | 'volume_not_ready'
         | 'volumes_not_imported'
-        | 'work_busy'
         | 'work_not_found'
         | 'wrong_code'
         | 'wrong_current_password';

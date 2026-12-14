@@ -12,14 +12,10 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
-	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/place"
 )
-
-// ErrWorkBusy is returned while an import into the work is queued or running.
-var ErrWorkBusy = apperr.New(apperr.Conflict, "work_busy")
 
 // WorkSummary is one work as the admin's list shows it.
 type WorkSummary struct {
@@ -181,20 +177,6 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 	return s.refreshWork(ctx, id)
 }
 
-// checkIdle returns ErrWorkBusy while an import into the work is queued or
-// running: its files are still being placed.
-func (s *Service) checkIdle(ctx context.Context, workID int64) error {
-	var busy bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN (?, ?)
-		AND json_extract(payload, '$.workId') = ?)`, importJobKind, jobs.Queued, jobs.Running, workID).Scan(&busy); err != nil {
-		return err
-	}
-	if busy {
-		return ErrWorkBusy
-	}
-	return nil
-}
-
 // ErrLibraryUnreachable is returned when the anime folder itself cannot be
 // read, as when its drive is unplugged: every file would look gone.
 var ErrLibraryUnreachable = apperr.New(apperr.Conflict, "library_unreachable")
@@ -218,7 +200,7 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 	if !exists {
 		return 0, ErrWorkNotFound
 	}
-	if err := s.checkIdle(ctx, workID); err != nil {
+	if err := s.jobs.Idle(ctx, importJobKind, "workId", workID); err != nil {
 		return 0, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, path FROM episodes WHERE work_id = ? AND path IS NOT NULL`, workID)
@@ -315,7 +297,7 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 	} else if err != nil {
 		return err
 	}
-	if err := s.checkIdle(ctx, id); err != nil {
+	if err := s.jobs.Idle(ctx, importJobKind, "workId", id); err != nil {
 		return err
 	}
 	var episodes []int64

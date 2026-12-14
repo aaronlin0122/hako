@@ -100,6 +100,10 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		return err
 	}
 	runner := jobs.New(conn)
+	// An interrupted job was left running; it resumes now.
+	if err := runner.Recover(ctx); err != nil {
+		slog.Error("interrupted jobs not queued again", "err", err)
+	}
 	tmdbClient := tmdb.New(conn, box)
 	opts := anime.Options{Library: lib, Bangumi: bangumi.New(version), Jobs: runner, TMDB: tmdbClient,
 		PosterDir: cfg.PosterDir(), BackdropDir: cfg.BackdropDir(), MediaDir: cfg.MediaDir()}
@@ -230,12 +234,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Version:   version,
 	})
 
-	background.Go(func() {
-		// An interrupted job is left running and resumes on the next start.
-		if err := runner.Run(bgCtx); err != nil {
-			slog.Error("job runner stopped", "err", err)
-		}
-	})
+	background.Go(func() { runner.Run(bgCtx) })
 	background.Go(func() { resourceSvc.RunCleanup(bgCtx) })
 	background.Go(func() { backups.Run(bgCtx) })
 	background.Go(func() { animeSvc.RunRefresh(bgCtx) })
