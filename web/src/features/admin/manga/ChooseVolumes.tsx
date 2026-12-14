@@ -1,6 +1,6 @@
 import { Facts } from '@/components/ui/facts';
 import { useEffect, useRef, useState } from 'react';
-import { $api, errorMessage, type PreviewVolume } from '@/api/client';
+import { $api, errorMessage, type MangaImportPreview, type PreviewVolume } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -57,8 +57,12 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
   const [mode, setMode] = useState<Mode>('link');
 
   const renamed = useRef(false);
+  // The last preview that came, kept while a new name is asked about: the
+  // table and the import button stay instead of going while it is answered.
+  const [p, setP] = useState<MangaImportPreview>();
   const preview = $api.useMutation('post', '/admin/manga/preview', {
     onSuccess: (p) => {
+      setP(p);
       // A new name only moves the folder: the rows and mode chosen stay.
       if (!renamed.current) {
         setRows(p.volumes.map((v) => ({ ...v, include: !v.skip, numberText: v.number > 0 ? String(v.number) : '' })));
@@ -87,7 +91,6 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
     mutate({ body: { source, subjectId: book.id, ...(book.id === 0 && { title: book.title }) } });
   }, [source, book, mutate]);
 
-  const p = preview.data;
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-center gap-4 rounded-lg bg-muted p-4">
@@ -167,7 +170,8 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
                 })}
               </span>
             </div>
-            <Table className="min-w-[640px]">
+            {/* On a phone the file and its number fit side by side; the rest waits for a wider screen. */}
+            <Table className="sm:min-w-[640px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10 py-2.5 font-medium">
@@ -175,8 +179,10 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
                   </TableHead>
                   <TableHead className="py-2.5 font-medium">{m.import_col_file()}</TableHead>
                   <TableHead className="w-28 py-2.5 font-medium">{m.manga_import_col_volume()}</TableHead>
-                  <TableHead className="w-20 py-2.5 font-medium">{m.manga_import_col_format()}</TableHead>
-                  <TableHead className="w-24 py-2.5 text-right font-medium">{m.import_col_size()}</TableHead>
+                  <TableHead className="w-20 py-2.5 font-medium max-sm:hidden">{m.manga_import_col_format()}</TableHead>
+                  <TableHead className="w-24 py-2.5 text-right font-medium max-sm:hidden">
+                    {m.import_col_size()}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -205,8 +211,10 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
                         className="h-8 w-20 rounded-md bg-background px-2 tabular-nums"
                       />
                     </TableCell>
-                    <TableCell className="py-2.5 text-[13px]">{formatLabel[r.format]}</TableCell>
-                    <TableCell className="py-2.5 text-right text-[13px] tabular-nums">{formatBytes(r.size)}</TableCell>
+                    <TableCell className="py-2.5 text-[13px] max-sm:hidden">{formatLabel[r.format]}</TableCell>
+                    <TableCell className="py-2.5 text-right text-[13px] tabular-nums max-sm:hidden">
+                      {formatBytes(r.size)}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

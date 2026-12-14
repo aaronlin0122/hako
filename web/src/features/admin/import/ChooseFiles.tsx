@@ -1,6 +1,6 @@
 import { Facts } from '@/components/ui/facts';
 import { useEffect, useRef, useState } from 'react';
-import { $api, errorMessage, type BangumiSubject, type PreviewFile } from '@/api/client';
+import { $api, errorMessage, type BangumiSubject, type ImportPreview, type PreviewFile } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -46,8 +46,12 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
   const [mode, setMode] = useState<Mode>('link');
 
   const renamed = useRef(false);
+  // The last preview that came, kept while a new name is asked about: the
+  // table and the import button stay instead of going while it is answered.
+  const [p, setP] = useState<ImportPreview>();
   const preview = $api.useMutation('post', '/admin/anime/preview', {
     onSuccess: (p) => {
+      setP(p);
       // A new name only moves the folder: the rows and mode chosen stay.
       if (!renamed.current) {
         setRows(p.files.map((f) => ({ ...f, include: !f.skip, numberText: f.number > 0 ? String(f.number) : '' })));
@@ -75,7 +79,6 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
     mutate({ body: { source, subjectId: subject.id } });
   }, [source, subject, mutate]);
 
-  const p = preview.data;
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-center gap-4 rounded-lg bg-muted p-4">
@@ -135,7 +138,8 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                 })}
               </span>
             </div>
-            <Table className="min-w-[760px]">
+            {/* On a phone the file and its number fit side by side; the rest waits for a wider screen. */}
+            <Table className="sm:min-w-[760px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10 py-2.5 font-medium">
@@ -143,8 +147,10 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                   </TableHead>
                   <TableHead className="py-2.5 font-medium">{m.import_col_file()}</TableHead>
                   <TableHead className="w-28 py-2.5 font-medium">{m.import_col_episode()}</TableHead>
-                  <TableHead className="py-2.5 font-medium">{m.import_col_subtitles()}</TableHead>
-                  <TableHead className="w-24 py-2.5 text-right font-medium">{m.import_col_size()}</TableHead>
+                  <TableHead className="py-2.5 font-medium max-sm:hidden">{m.import_col_subtitles()}</TableHead>
+                  <TableHead className="w-24 py-2.5 text-right font-medium max-sm:hidden">
+                    {m.import_col_size()}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -161,6 +167,11 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                       <div className="flex flex-col">
                         <span className="font-mono text-[13px] break-all">{baseName(r.source)}</span>
                         {r.reason && <span className="text-[12.5px] text-primary">{reasonLabel[r.reason]}</span>}
+                        {r.subtitles.map((sub) => (
+                          <span key={sub} className="text-[12px] break-all text-subtle-foreground sm:hidden">
+                            {baseName(sub)}
+                          </span>
+                        ))}
                       </div>
                     </TableCell>
                     <TableCell className="py-2.5">
@@ -173,7 +184,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                         className="h-8 w-20 rounded-md bg-background px-2 tabular-nums"
                       />
                     </TableCell>
-                    <TableCell className="py-2.5 pr-4 text-[13px]">
+                    <TableCell className="py-2.5 pr-4 text-[13px] max-sm:hidden">
                       {r.subtitles.length > 0
                         ? r.subtitles.map((sub) => (
                             <span key={sub} className="block">
@@ -182,7 +193,9 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                           ))
                         : '—'}
                     </TableCell>
-                    <TableCell className="py-2.5 text-right text-[13px] tabular-nums">{formatBytes(r.size)}</TableCell>
+                    <TableCell className="py-2.5 text-right text-[13px] tabular-nums max-sm:hidden">
+                      {formatBytes(r.size)}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -201,7 +214,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
             totalBytes={totalBytes}
             freeBytes={p.freeBytes}
             fileCount={chosen.length}
-            target={`anime/${p.folder}/Season 01`}
+            target={`${m.nav_anime()}/${p.folder}/Season 01`}
             inLibrary={p.inLibrary}
           />
 

@@ -202,7 +202,8 @@ function Remove({ work: w, onBack, onDone }: RemoveProps) {
       {deleteFiles && <p className="text-[13px] text-destructive">{m.works_remove_files_warning()}</p>}
       {remove.error && <p className="text-[13px] text-destructive">{errorMessage(remove.error)}</p>}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onBack}>
+        {/* Focus here: the button that opened this view is gone. */}
+        <Button variant="ghost" autoFocus onClick={onBack}>
           {m.common_back()}
         </Button>
         <Button

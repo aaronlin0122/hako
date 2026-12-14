@@ -25,6 +25,8 @@ var (
 	ErrSeriesNotFound = apperr.New(apperr.NotFound, "manga_not_found")
 	ErrVolumeNotFound = apperr.New(apperr.NotFound, "volume_not_found")
 	ErrPageNotFound   = apperr.New(apperr.NotFound, "page_not_found")
+	// ErrNumberTaken means another volume of the series has that number.
+	ErrNumberTaken = apperr.New(apperr.Conflict, "volume_number_taken")
 	// ErrNotReady means a volume's pages are still being made, or could
 	// not be.
 	ErrNotReady = apperr.New(apperr.Conflict, "volume_not_ready")

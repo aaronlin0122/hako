@@ -170,3 +170,22 @@ func TestHideFromContinue(t *testing.T) {
 		t.Errorf("hiding a missing series: %v", err)
 	}
 }
+
+func TestSetNumberTaken(t *testing.T) {
+	ctx := context.Background()
+	s := progressDB(t)
+	addSeries(t, s.db, 1, 2, 10)
+	addSeries(t, s.db, 2, 1, 10)
+	if err := s.SetNumber(ctx, 102, 1); !errors.Is(err, ErrNumberTaken) {
+		t.Errorf("another volume's number: %v", err)
+	}
+	// The same number in another series, its own again, or none, is fine.
+	for _, n := range []float64{2, 1.5, 0} {
+		if err := s.SetNumber(ctx, 102, n); err != nil {
+			t.Errorf("%v: %v", n, err)
+		}
+	}
+	if err := s.SetNumber(ctx, 201, 1); err != nil {
+		t.Errorf("series 2: %v", err)
+	}
+}

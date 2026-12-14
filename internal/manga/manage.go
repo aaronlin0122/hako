@@ -111,6 +111,16 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 // SetNumber changes which volume a volume is: 0 for none, sorted by name.
 func (s *Service) SetNumber(ctx context.Context, volumeID int64, n float64) error {
 	num := sql.NullFloat64{Float64: n, Valid: n > 0}
+	if num.Valid {
+		var taken bool
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM manga_volumes o JOIN manga_volumes v
+			ON v.manga_id = o.manga_id WHERE v.id = ? AND o.id != v.id AND o.number = ?)`, volumeID, n).Scan(&taken); err != nil {
+			return err
+		}
+		if taken {
+			return ErrNumberTaken
+		}
+	}
 	res, err := s.db.ExecContext(ctx, `UPDATE manga_volumes SET number = ? WHERE id = ?`, num, volumeID)
 	if err != nil {
 		return err

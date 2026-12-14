@@ -46,6 +46,14 @@ func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
 		if err := s.db.QueryRowContext(ctx, `SELECT title FROM works WHERE id = ?`, workID).Scan(&title); err != nil {
 			return err
 		}
+		// One waiting for the work, or for the whole library, reads its
+		// files as they are when it starts.
+		var pending bool
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status = ?
+			AND coalesce(json_extract(payload, '$.workId'), 0) IN (0, ?))`, analyzeJobKind, jobs.Queued, workID).
+			Scan(&pending); err != nil || pending {
+			return err
+		}
 		_, err := s.jobs.Enqueue(ctx, analyzeJobKind, title, analyzePayload{WorkID: workID})
 		return err
 	}

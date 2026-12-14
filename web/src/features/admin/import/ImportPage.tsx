@@ -31,12 +31,13 @@ export function ImportPage({ source }: { source?: string }) {
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
         <h1 className={pageTitle}>{m.admin_import_anime()}</h1>
-        <ol className="flex gap-6">
+        <ol className="flex flex-wrap gap-x-6 gap-y-1">
           {steps.map((label, i) => (
             <li
               key={label}
               aria-current={i === current ? 'step' : undefined}
               className={cn(
+                'whitespace-nowrap',
                 i === current
                   ? 'font-semibold text-foreground'
                   : i < current

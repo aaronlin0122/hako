@@ -24,6 +24,8 @@ function useRefreshLists() {
 /** Everything the admin can do to one series and its volumes. */
 export function MangaDialog({ series: s, onClose }: MangaDialogProps) {
   const [removing, setRemoving] = useState(false);
+  // Kept here: saving reloads the details, which starts the form afresh.
+  const [saved, setSaved] = useState(false);
   const detail = useQuery($api.queryOptions('get', '/manga/series/{id}', { params: { path: { id: s.id } } }));
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -43,6 +45,8 @@ export function MangaDialog({ series: s, onClose }: MangaDialogProps) {
                   id={s.id}
                   saved={detail.data}
                   key={`${detail.data.title}|${detail.data.summary}|${detail.data.authors}|${detail.data.r18}`}
+                  justSaved={saved}
+                  onSaved={setSaved}
                 />
                 {s.bangumiId > 0 && <Refresh id={s.id} />}
                 <Volumes volumes={detail.data.volumes} />
@@ -60,14 +64,34 @@ export function MangaDialog({ series: s, onClose }: MangaDialogProps) {
   );
 }
 
+type EditProps = {
+  id: number;
+  saved: { title: string; authors: string; summary: string; r18: boolean };
+  /** Saved, and not changed since. */
+  justSaved: boolean;
+  onSaved: (saved: boolean) => void;
+};
+
 /** The series' name, authors, summary and R18 mark, starting from what is saved now. */
-function Edit({ id, saved }: { id: number; saved: { title: string; authors: string; summary: string; r18: boolean } }) {
+function Edit({ id, saved, justSaved, onSaved }: EditProps) {
   const [title, setTitle] = useState(saved.title);
   const [authors, setAuthors] = useState(saved.authors);
   const [summary, setSummary] = useState(saved.summary);
   const [r18, setR18] = useState(saved.r18);
   const refresh = useRefreshLists();
-  const save = $api.useMutation('put', '/admin/manga/{id}', { onSuccess: refresh });
+  const save = $api.useMutation('put', '/admin/manga/{id}', {
+    onSuccess: () => {
+      onSaved(true);
+      return refresh();
+    },
+  });
+  // Any change makes what is shown no longer what was saved.
+  const edited =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      onSaved(false);
+    };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save.mutate({
@@ -77,8 +101,8 @@ function Edit({ id, saved }: { id: number; saved: { title: string; authors: stri
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <TextField label={m.manga_manage_name()} value={title} maxLength={200} onValueChange={setTitle} />
-      <TextField label={m.manga_manage_authors()} value={authors} maxLength={200} onValueChange={setAuthors} />
+      <TextField label={m.manga_manage_name()} value={title} maxLength={200} onValueChange={edited(setTitle)} />
+      <TextField label={m.manga_manage_authors()} value={authors} maxLength={200} onValueChange={edited(setAuthors)} />
       <div className="flex flex-col gap-2">
         <Label htmlFor="manga-summary">{m.manga_manage_summary()}</Label>
         <Textarea
@@ -86,12 +110,12 @@ function Edit({ id, saved }: { id: number; saved: { title: string; authors: stri
           value={summary}
           maxLength={5000}
           rows={4}
-          onChange={(e) => setSummary(e.target.value)}
+          onChange={(e) => edited(setSummary)(e.target.value)}
         />
       </div>
       <div className="flex flex-col gap-1">
         <Label className="cursor-pointer gap-2.5 font-normal">
-          <Checkbox checked={r18} onCheckedChange={setR18} />
+          <Checkbox checked={r18} onCheckedChange={edited(setR18)} />
           {m.resource_r18()}
         </Label>
         <p className="pl-[26px] text-[13px] text-subtle-foreground">{m.resource_r18_hint()}</p>
@@ -101,7 +125,7 @@ function Edit({ id, saved }: { id: number; saved: { title: string; authors: stri
         <Button type="submit" size="sm" disabled={save.isPending || !title.trim()}>
           {save.isPending ? m.common_saving() : m.common_save()}
         </Button>
-        {save.isSuccess && <span className="text-[13px] text-subtle-foreground">{m.works_saved()}</span>}
+        {justSaved && <span className="text-[13px] text-subtle-foreground">{m.works_saved()}</span>}
       </div>
     </form>
   );
@@ -195,6 +219,7 @@ function VolumeRow({ volume: v }: { volume: MangaVolume }) {
         <span className="truncate text-[12px] text-subtle-foreground">
           {[v.name, formatBytes(v.sizeBytes), state].join(m.common_title_separator())}
         </span>
+        {!valid && <span className="text-[12px] text-destructive">{m.manga_bad_volume_number()}</span>}
         {failed && <span className="text-[12px] text-destructive">{errorMessage(failed)}</span>}
       </span>
       {removing ? (
@@ -251,7 +276,8 @@ function Remove({ series: s, onBack, onDone }: RemoveProps) {
       {deleteFiles && <p className="text-[13px] text-destructive">{m.works_remove_files_warning()}</p>}
       {remove.error && <p className="text-[13px] text-destructive">{errorMessage(remove.error)}</p>}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onBack}>
+        {/* Focus here: the button that opened this view is gone. */}
+        <Button variant="ghost" autoFocus onClick={onBack}>
           {m.common_back()}
         </Button>
         <Button

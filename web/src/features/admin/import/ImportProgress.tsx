@@ -48,7 +48,9 @@ export function ImportProgress({ jobId, title, area, open, onAgain }: ImportProg
               ? m.common_done()
               : job.data && total > 0
                 ? jobProgress(job.data.kind, done, total)
-                : m.progress_waiting()}
+                : status === 'failed'
+                  ? null
+                  : m.progress_waiting()}
           </span>
         </div>
         <Progress

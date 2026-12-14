@@ -130,3 +130,47 @@ func TestLibraryAnalysisKeepsOneRun(t *testing.T) {
 		t.Fatalf("%d analysis runs kept, want 1", runs)
 	}
 }
+
+// TestWorkAnalysisQueuedOnce checks that asking again for a work's analysis
+// while one waits, for it or for the whole library, queues nothing more.
+func TestWorkAnalysisQueuedOnce(t *testing.T) {
+	tools, err := media.FindTools(t.Context())
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	f := newFixture(t)
+	f.svc.UseTools(tools, nil)
+	ctx := context.Background()
+	if _, err := f.db.Exec(`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (7, 'W', 'W', 0, 0),
+		(8, 'X', 'X', 0, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	count := func() (n int) {
+		t.Helper()
+		if err := f.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE kind = ? AND status = ?`, analyzeJobKind, jobs.Queued).
+			Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for _, work := range []int64{7, 7, 8} {
+		if err := f.svc.EnqueueAnalysis(ctx, work); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := count(); n != 2 {
+		t.Fatalf("%d queued, want one per work", n)
+	}
+	if _, err := f.db.Exec(`DELETE FROM jobs`); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.EnqueueAnalysis(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.EnqueueAnalysis(ctx, 7); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(); n != 1 {
+		t.Fatalf("%d queued, want the library's alone", n)
+	}
+}
