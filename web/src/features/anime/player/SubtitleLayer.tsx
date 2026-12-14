@@ -42,35 +42,41 @@ export function SubtitleLayer({ video, base, fontBase, track, fonts, delay }: Su
       queryFonts: false,
     });
     renderer.current = r;
+    // Picked while paused, the track shows on the frame shown.
+    if (el.paused && el.readyState > 0) drawPaused(r, el);
     return () => {
       renderer.current = null;
       void r.destroy();
     };
   }, [video, base, fontBase, track, fonts]);
 
-  // libass draws the line due at video time + offset. A paused video
-  // draws no new frames, so the change is drawn once by hand.
+  // libass draws the line due at video time + offset; over a paused video
+  // the change is drawn once by hand.
   useEffect(() => {
     const r = renderer.current;
     if (!r) return;
     r.timeOffset = -delay;
     const v = video.current;
-    if (!v?.paused) return;
-    r.ready
-      .then(() =>
-        r.manualRender(
-          {
-            mediaTime: v.currentTime,
-            expectedDisplayTime: performance.now(),
-            width: v.videoWidth,
-            height: v.videoHeight,
-          },
-          true,
-        ),
-      )
-      .catch(() => {
-        // Destroyed meanwhile: nothing to draw.
-      });
+    if (v?.paused) drawPaused(r, v);
   }, [delay, video]);
   return null;
+}
+
+/** Draws the line due now over a paused video, which draws no new frames to draw it on. */
+function drawPaused(r: JASSUB, v: HTMLVideoElement) {
+  r.ready
+    .then(() =>
+      r.manualRender(
+        {
+          mediaTime: v.currentTime,
+          expectedDisplayTime: performance.now(),
+          width: v.videoWidth,
+          height: v.videoHeight,
+        },
+        true,
+      ),
+    )
+    .catch(() => {
+      // Destroyed meanwhile: nothing to draw.
+    });
 }

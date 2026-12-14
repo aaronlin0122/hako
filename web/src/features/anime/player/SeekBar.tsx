@@ -36,7 +36,7 @@ export function SeekBar({ duration, opening, ending, storyboard }: SeekBarProps)
           half its width from each end so the player does not clip it. */}
       <div
         className={cn(
-          'pointer-events-none absolute bottom-6 hidden -translate-x-1/2 flex-col items-center gap-1 group-hover/slider:flex',
+          'pointer-events-none absolute bottom-6 hidden -translate-x-1/2 flex-col items-center gap-1 group-hover/slider:flex group-data-pointing/slider:flex',
           storyboard
             ? 'left-[clamp(5rem,var(--media-slider-pointer),calc(100%_-_5rem))] md:left-[clamp(6.5rem,var(--media-slider-pointer),calc(100%_-_6.5rem))]'
             : 'left-[clamp(1.75rem,var(--media-slider-pointer),calc(100%_-_1.75rem))]',

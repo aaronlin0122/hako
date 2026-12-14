@@ -152,6 +152,8 @@ export function PlayerStage({
   // The episode whose video has loaded: until the next one's has, what the
   // element reports is still the last one's.
   const loaded = useRef<string>(undefined);
+  // Whether the video reloading for another audio track was paused.
+  const keepPaused = useRef(false);
 
   // The one video element plays episode after episode, so the iPhone's own
   // player and picture-in-picture carry on into the next; what belongs to
@@ -183,6 +185,8 @@ export function PlayerStage({
   useEffect(() => {
     if (countdown === undefined) return;
     if (countdown === 0) {
+      // Gone on, the card goes: it would offer the episode after the next.
+      setCountdown(undefined);
       goNext.current?.();
       return;
     }
@@ -207,6 +211,9 @@ export function PlayerStage({
       applyPreferences(e.currentTarget);
       if (seekTo.current > 0) e.currentTarget.currentTime = seekTo.current;
       seekTo.current = 0;
+      // Another audio track reloads the video: paused, it stays paused.
+      if (keepPaused.current) e.currentTarget.pause();
+      keepPaused.current = false;
       onProgress(e.currentTarget);
     },
     onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => {
@@ -225,11 +232,15 @@ export function PlayerStage({
       if (loaded.current === base) onPause();
     },
     onVolumeChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
-    onRateChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
+    // Loading a video resets its speed, which is not the viewer's choice.
+    onRateChange: (e: SyntheticEvent<HTMLVideoElement>) => {
+      if (e.currentTarget.readyState > 0) savePreferences(e.currentTarget);
+    },
     onEnded: (e: SyntheticEvent<HTMLVideoElement>) => {
       if (loaded.current !== base) return;
-      // Where the browser draws the video, a countdown on the page goes unseen.
-      if (onNext && presentedByBrowser(e.currentTarget)) onNext();
+      // Where the browser draws the video, or the screen is off, a countdown
+      // on the page goes unseen, and a phone may stop its timers.
+      if (onNext && (presentedByBrowser(e.currentTarget) || document.visibilityState === 'hidden')) onNext();
       else if (onNext) setCountdown(UP_NEXT_SECONDS);
       else setOver(true);
     },
@@ -238,8 +249,13 @@ export function PlayerStage({
       setCountdown(undefined);
     },
   };
+  // Where to start again: where it got to, once it got anywhere; else
+  // where it was to start.
+  const keepPlace = () => {
+    if (loaded.current === base) seekTo.current = videoRef.current?.currentTime ?? 0;
+  };
   const retry = () => {
-    seekTo.current = videoRef.current?.currentTime ?? 0;
+    keepPlace();
     loaded.current = undefined;
     setAttempt((n) => n + 1);
   };
@@ -430,7 +446,8 @@ export function PlayerStage({
                   audio={playback.audio.map((a) => ({ value: String(a.index), label: audioLabel(a) }))}
                   audioValue={String(audio)}
                   onAudio={(value) => {
-                    seekTo.current = videoRef.current?.currentTime ?? 0;
+                    keepPlace();
+                    keepPaused.current = loaded.current === base && videoRef.current?.paused === true;
                     setAudio(Number(value));
                     saveAudio(playback.audio.find((a) => a.index === Number(value)));
                   }}
@@ -528,7 +545,11 @@ function PlaybackError({ onRetry, onDenied }: { onRetry: () => void; onDenied: (
   // Over the controls too: they cannot play what failed, and the retry
   // would sit on the seek bar.
   return (
-    <div className="absolute inset-0 z-10 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">
+    // data-interactive: a tap on it is not a tap on the video, to play or pause.
+    <div
+      data-interactive
+      className="absolute inset-0 z-10 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg"
+    >
       <div className="flex flex-col items-center gap-4">
         <p>{text}</p>
         {!gone && (

@@ -260,6 +260,13 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   const refetch = playback.refetch;
   const onDenied = useCallback(() => void refetch(), [refetch]);
 
+  // The episodes either side of the one on the stage: going on, the last
+  // stays there until the next one's playback is ready, and its buttons
+  // and card must not offer the one after that.
+  const stageAt = playable.findIndex((e) => e.id === stageId);
+  const stageNext = stageAt >= 0 ? playable[stageAt + 1] : next;
+  const stagePrevious = stageAt > 0 ? playable[stageAt - 1] : stageAt < 0 ? previous : undefined;
+
   let shown: ReactNode;
   if (!episode?.available) shown = <StageNote>{m.player_no_file()}</StageNote>;
   else if (!onStage) shown = <StageNote>{lost ? errorMessage(playback.error) : m.common_preparing()}</StageNote>;
@@ -271,9 +278,12 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
         fontBase={source.fonts}
         playback={stage.playback}
         startAt={resumeAt}
-        onNext={next && (() => goTo(next.id))}
-        nextLabel={next && [formatEpisode(next.number), next.title].filter(Boolean).join(m.common_title_separator())}
-        onPrevious={previous && (() => goTo(previous.id))}
+        onNext={stageNext && (() => goTo(stageNext.id))}
+        nextLabel={
+          stageNext &&
+          [formatEpisode(stageNext.number), stageNext.title].filter(Boolean).join(m.common_title_separator())
+        }
+        onPrevious={stagePrevious && (() => goTo(stagePrevious.id))}
         onProgress={onProgress}
         onPause={() => save()}
         filled={filled}
