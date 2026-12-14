@@ -19,6 +19,7 @@ type statusOutput struct {
 		SetupRequired bool   `json:"setupRequired" doc:"No account exists yet"`
 		Origin        string `json:"origin" enum:"loopback,lan,tailscale,public" doc:"Where this request comes from"`
 		PublicURL     string `json:"publicUrl" doc:"The address friends use, e.g. https://hako.example.com; empty while none is set. Links made for others start with it."`
+		HomeURL       string `json:"homeUrl,omitempty" doc:"For a request from this computer with no public address set: this computer's address on the home network, e.g. http://192.168.1.20:8080, for links made for others; empty when it has none."`
 	}
 }
 
@@ -54,6 +55,9 @@ func (s *server) registerSystem() {
 		out.Body.SetupRequired = required
 		out.Body.Origin = string(reqInfo(ctx).origin)
 		out.Body.PublicURL = s.publicURL()
+		if info := reqInfo(ctx); info.origin == netpolicy.Loopback && out.Body.PublicURL == "" {
+			out.Body.HomeURL = homeURL(info.tls, netpolicy.LocalAddr(ctx))
+		}
 		return out, nil
 	})
 
@@ -107,4 +111,19 @@ func loopbackHost(host string) bool {
 	}
 	ip := net.ParseIP(strings.Trim(name, "[]"))
 	return ip != nil && ip.IsLoopback()
+}
+
+// homeURL is the address the home network reaches this server at, on the
+// port the request came in on.
+func homeURL(tls bool, local string) string {
+	ip := netpolicy.HomeAddress()
+	_, port, err := net.SplitHostPort(local)
+	if ip == "" || err != nil {
+		return ""
+	}
+	scheme := "http"
+	if tls {
+		scheme = "https"
+	}
+	return scheme + "://" + net.JoinHostPort(ip, port)
 }

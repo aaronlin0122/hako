@@ -6,22 +6,30 @@ import { m } from '@/paraglide/messages';
 
 /**
  * Where links made for others (invites, password resets, share links) start:
- * the public address once there is one, otherwise the address in use.
+ * the public address once there is one; on this computer, its address on the
+ * home network; otherwise the address in use.
  */
-export function useLinkBase(): { base: string; homeOnly: boolean } {
+export function useLinkBase(): { base: string; reach: LinkReach } {
   const status = useQuery(statusQuery);
   const publicUrl = status.data?.publicUrl ?? '';
-  return {
-    base: publicUrl || window.location.origin,
-    homeOnly: !publicUrl && status.data?.origin !== 'public',
-  };
+  const base = publicUrl || status.data?.homeUrl || window.location.origin;
+  const reach: LinkReach =
+    publicUrl || status.data?.origin === 'public'
+      ? 'anywhere'
+      : status.data?.origin === 'loopback' && !status.data.homeUrl
+        ? 'thisPc'
+        : 'home';
+  return { base, reach };
 }
+
+/** Who a link made for others opens for. */
+type LinkReach = 'anywhere' | 'home' | 'thisPc';
 
 /**
  * A link made for someone else: the address to copy, a QR code
- * a phone at hand opens with its camera, and whether it only opens at home.
+ * a phone at hand opens with its camera, and where it does not open.
  */
-export function LinkBox({ link, label, homeOnly }: { link: string; label: string; homeOnly: boolean }) {
+export function LinkBox({ link, label, reach }: { link: string; label: string; reach: LinkReach }) {
   return (
     <>
       <Input
@@ -34,7 +42,17 @@ export function LinkBox({ link, label, homeOnly }: { link: string; label: string
       <div className="mx-auto">
         <QrCode text={link} label={m.links_qr()} />
       </div>
-      {homeOnly && <p className="text-[13px] text-subtle-foreground">{m.links_home_only()}</p>}
+      <LinkReachNote reach={reach} />
     </>
+  );
+}
+
+/** Where a link made for others does not open, when it does not open everywhere. */
+export function LinkReachNote({ reach }: { reach: LinkReach }) {
+  if (reach === 'anywhere') return null;
+  return (
+    <p className="text-[13px] text-subtle-foreground">
+      {reach === 'home' ? m.links_home_only() : m.links_this_pc_only()}
+    </p>
   );
 }

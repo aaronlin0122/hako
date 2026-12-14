@@ -76,3 +76,32 @@ func AddressKey(ip string) string {
 
 // AllowsAdmin reports whether the admin area may be opened from this origin.
 func (o Origin) AllowsAdmin() bool { return o != Public }
+
+// HomeAddress is this computer's address on the home network: the one its
+// way to the internet leaves from, else the first private IPv4 address of
+// its interfaces; "" when it has none.
+func HomeAddress() string {
+	// Dialling UDP sends nothing; it only picks the route.
+	if c, err := net.Dial("udp", "192.0.2.1:9"); err == nil {
+		ap, err := netip.ParseAddrPort(c.LocalAddr().String())
+		c.Close()
+		if err == nil && ap.Addr().Unmap().Is4() && ap.Addr().Unmap().IsPrivate() {
+			return ap.Addr().Unmap().String()
+		}
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return ""
+	}
+	for _, a := range addrs {
+		n, ok := a.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		ip, ok := netip.AddrFromSlice(n.IP)
+		if ok && ip.Unmap().Is4() && ip.Unmap().IsPrivate() {
+			return ip.Unmap().String()
+		}
+	}
+	return ""
+}

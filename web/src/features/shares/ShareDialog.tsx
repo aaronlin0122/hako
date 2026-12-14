@@ -73,7 +73,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
 
   const listed = (links.data ?? []).filter((l) => !(optional && l.public));
 
-  const { base, homeOnly } = useLinkBase();
+  const { base, reach } = useLinkBase();
   const link = create.data ? `${base}/s/${create.data.token}` : '';
 
   return (
@@ -91,7 +91,7 @@ export function ShareDialog({ target, title, open, onClose }: ShareDialogProps) 
                 password: password ? m.share_created_password() : '',
               })}
             </p>
-            <LinkBox link={link} label={m.share_link()} homeOnly={homeOnly} />
+            <LinkBox link={link} label={m.share_link()} reach={reach} />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={close}>
                 {m.common_done()}

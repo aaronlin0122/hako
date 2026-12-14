@@ -30,7 +30,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
     },
   });
   const reset = $api.useMutation('post', '/admin/users/{id}/password-reset');
-  const { base, homeOnly } = useLinkBase();
+  const { base, reach } = useLinkBase();
   const resetLink = reset.data ? `${base}/reset/${reset.data.token}` : '';
 
   return (
@@ -76,7 +76,7 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
               <p className="text-muted-foreground">
                 {m.user_reset_intro({ name: user.displayName, when: formatWhen(reset.data.expiresAt) })}
               </p>
-              <LinkBox link={resetLink} label={m.user_reset_link()} homeOnly={homeOnly} />
+              <LinkBox link={resetLink} label={m.user_reset_link()} reach={reach} />
               <Button
                 className="self-end"
                 onClick={() => {

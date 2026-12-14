@@ -1293,5 +1293,6 @@
   "users_confirm_revoke": "確定作廢？",
   "search_shortcut": "Ctrl K",
   "search_close_key": "Esc",
-  "picker_hint_touch": "點一下選取，點 › 打開。"
+  "picker_hint_touch": "點一下選取，點 › 打開。",
+  "links_this_pc_only": "這台電腦沒有連上家中網路，這個連結只能在這台電腦開啟。"
 }

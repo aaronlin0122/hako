@@ -3,7 +3,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pills } from '@/components/ui/pills';
-import { useLinkBase } from '@/features/shell/links';
+import { LinkReachNote, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 import { CopyLink } from './ShareTable';
 
@@ -23,7 +23,7 @@ type PublicPanelProps = {
  * lasting link anyone with the address opens, shown to copy.
  */
 export function PublicPanel({ isPublic, token, canDownload, pending, error, onChange }: PublicPanelProps) {
-  const { base, homeOnly } = useLinkBase();
+  const { base, reach } = useLinkBase();
   const link = isPublic && token ? `${base}/s/${token}` : '';
   const work = canDownload !== undefined;
   const hint = !isPublic
@@ -72,7 +72,7 @@ export function PublicPanel({ isPublic, token, canDownload, pending, error, onCh
           <CopyLink token={token!} />
         </div>
       )}
-      {link && homeOnly && <p className="text-[13px] text-subtle-foreground">{m.links_home_only()}</p>}
+      {link && <LinkReachNote reach={reach} />}
       {Boolean(error) && (
         <p role="alert" className="text-destructive">
           {errorMessage(error)}

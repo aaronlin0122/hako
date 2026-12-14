@@ -42,7 +42,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
     setCopied(false);
   };
 
-  const { base, homeOnly } = useLinkBase();
+  const { base, reach } = useLinkBase();
   const link = create.data ? `${base}/invite/${create.data.token}` : '';
 
   const copy = async () => {
@@ -59,7 +59,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
         {create.data ? (
           <>
             <p className="text-muted-foreground">{m.invite_link_intro()}</p>
-            <LinkBox link={link} label={m.invite_link()} homeOnly={homeOnly} />
+            <LinkBox link={link} label={m.invite_link()} reach={reach} />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={close}>
                 {m.common_done()}

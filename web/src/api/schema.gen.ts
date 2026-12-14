@@ -4721,6 +4721,8 @@ export interface components {
       size: number;
     };
     StatusOutputBody: {
+      /** @description For a request from this computer with no public address set: this computer's address on the home network, e.g. http://192.168.1.20:8080, for links made for others; empty when it has none. */
+      homeUrl?: string;
       /**
        * @description Where this request comes from
        * @enum {string}
