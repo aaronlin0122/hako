@@ -251,36 +251,12 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 		if !fileGone(root, e.path) {
 			continue
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE episodes SET path = NULL, size_bytes = 0, storage = NULL,
-			source_path = NULL WHERE id = ? AND path = ?`, e.id, e.path)
+		dropped, err := dropFile(ctx, tx, e.id, e.path)
 		if err != nil {
 			return 0, err
 		}
-		if n, err := res.RowsAffected(); err != nil {
-			return 0, err
-		} else if n == 0 {
-			continue
-		}
-		id := e.id
-		forgot = append(forgot, id)
-
-		if _, err := tx.ExecContext(ctx, `DELETE FROM episode_subtitles WHERE episode_id = ?`, id); err != nil {
-			return 0, err
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM analysis_failures WHERE episode_id = ?`, id); err != nil {
-			return 0, err
-		}
-		// What was read from the file, previews included, goes with it.
-		if _, err := tx.ExecContext(ctx, `DELETE FROM episode_media WHERE episode_id = ?`, id); err != nil {
-			return 0, err
-		}
-		// So do its fingerprints; the episodes beside it are compared again without it.
-		if _, err := tx.ExecContext(ctx, `DELETE FROM episode_songs WHERE episode_id = ?`, id); err != nil {
-			return 0, err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE episode_songs SET pending = 1 WHERE episode_id IN
-			(SELECT id FROM episodes WHERE work_id = (SELECT work_id FROM episodes WHERE id = ?))`, id); err != nil {
-			return 0, err
+		if dropped {
+			forgot = append(forgot, e.id)
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -296,6 +272,124 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 		}
 	}
 	return len(forgot), nil
+}
+
+// dropFile takes the file at path off episode id, with what was read and
+// made from it, unless the episode has another file by now. It reports
+// whether it did.
+func dropFile(ctx context.Context, tx *sql.Tx, id int64, path string) (bool, error) {
+	res, err := tx.ExecContext(ctx, `UPDATE episodes SET path = NULL, size_bytes = 0, storage = NULL,
+		source_path = NULL WHERE id = ? AND path = ?`, id, path)
+	if err != nil {
+		return false, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return false, err
+	}
+	for _, q := range []string{
+		`DELETE FROM episode_subtitles WHERE episode_id = ?`,
+		`DELETE FROM analysis_failures WHERE episode_id = ?`,
+		// What was read from the file, previews included, goes with it.
+		`DELETE FROM episode_media WHERE episode_id = ?`,
+		// So do its fingerprints; the episodes beside it are compared again without it.
+		`DELETE FROM episode_songs WHERE episode_id = ?`,
+		`UPDATE episode_songs SET pending = 1 WHERE episode_id IN
+			(SELECT id FROM episodes WHERE work_id = (SELECT work_id FROM episodes WHERE id = ?))`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// EpisodeFile is an episode that has a file.
+type EpisodeFile struct {
+	ID     int64
+	Number float64
+	// Path is the file's, inside the anime folder, '/'-separated.
+	Path string
+	Size int64
+}
+
+// EpisodeFiles lists the work's episodes that have a file, in order.
+func (s *Service) EpisodeFiles(ctx context.Context, workID int64) ([]EpisodeFile, error) {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE id = ?)`, workID).Scan(&exists); err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, ErrWorkNotFound
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, number, path, size_bytes FROM episodes
+		WHERE work_id = ? AND path IS NOT NULL ORDER BY number`, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []EpisodeFile
+	for rows.Next() {
+		var e EpisodeFile
+		if err := rows.Scan(&e.ID, &e.Number, &e.Path, &e.Size); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// RemoveEpisodeFile takes one episode's file out of the library: the file
+// moves to the library's trash, deleted for good after 30 days, and the
+// episode shows as having no file, like one not out yet. Watch progress
+// stays, and importing a file for it brings it back. A file an import
+// linked from elsewhere stays where it came from.
+func (s *Service) RemoveEpisodeFile(ctx context.Context, id int64) error {
+	root, err := s.animeRoot(ctx)
+	if err != nil {
+		return err
+	}
+	var (
+		workID int64
+		path   sql.NullString
+	)
+	err = s.db.QueryRowContext(ctx, `SELECT work_id, path FROM episodes WHERE id = ?`, id).Scan(&workID, &path)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !path.Valid) {
+		return ErrEpisodeNotFound
+	} else if err != nil {
+		return err
+	}
+	if err := s.jobs.Idle(ctx, importJobKind, "workId", workID); err != nil {
+		return err
+	}
+	// Not while its file is being read for playback.
+	unlock := s.lock(id)
+	defer unlock()
+	// The file moves first: one in use stays, with its episode, and the
+	// admin can try again.
+	rel := filepath.FromSlash(path.String)
+	if filepath.IsLocal(rel) {
+		if err := s.toTrash(ctx, filepath.Join(root, rel),
+			"anime-"+strconv.FormatInt(workID, 10)+"-"+filepath.Base(rel)); err != nil {
+			return err
+		}
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := dropFile(ctx, tx, id, path.String); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	_ = os.RemoveAll(s.cacheDir(id))
+	// The episodes left are compared again without it.
+	if err := s.EnqueueAnalysis(ctx, workID); err != nil {
+		slog.Warn("analysis not queued", "work", workID, "err", err)
+	}
+	return nil
 }
 
 // RemoveWork takes the work out of the library: its episodes, everyone's

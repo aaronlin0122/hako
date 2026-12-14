@@ -68,6 +68,9 @@ type Upload struct {
 	// File is set once the last piece is in and the file is part of the
 	// resource.
 	File *File
+	// Expires is when an unfinished upload is thrown away; only set by
+	// Unfinished.
+	Expires time.Time
 }
 
 func partialPath(root string, id int64) string {
@@ -274,6 +277,32 @@ func (s *Service) checkRoom(ctx context.Context, u *auth.User, root string, id i
 		return place.ErrNotEnoughSpace
 	}
 	return nil
+}
+
+// Unfinished lists u's uploads to resource id that stopped part way: no
+// page is sending them now. Each is kept for uploadTTL after its last piece,
+// counting against u's quota, unless it is picked up or cancelled.
+func (s *Service) Unfinished(ctx context.Context, u *auth.User, id int64) ([]Upload, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, size_bytes, received_bytes, updated_at FROM uploads
+		WHERE resource_id = ? AND user_id = ? ORDER BY name`, id, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Upload
+	for rows.Next() {
+		var up Upload
+		var at int64
+		if err := rows.Scan(&up.ID, &up.Name, &up.Size, &up.Received, &at); err != nil {
+			return nil, err
+		}
+		if s.isWriting(up.ID) {
+			continue
+		}
+		up.Expires = time.Unix(at, 0).Add(uploadTTL)
+		out = append(out, up)
+	}
+	return out, rows.Err()
 }
 
 // UploadStatus says how far an upload got, for a browser that lost track.

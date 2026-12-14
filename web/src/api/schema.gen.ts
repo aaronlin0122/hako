@@ -21,6 +21,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/anime/episodes/{id}/file': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Take one episode's file out of the library
+     * @description The file moves to the library's trash, deleted for good after 30 days; the episode stays, without a file, and so does everyone's progress.
+     */
+    delete: operations['removeEpisodeFile'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/anime/import': {
     parameters: {
       query?: never;
@@ -134,6 +154,23 @@ export interface paths {
     put?: never;
     /** Read the work's files again for previews */
     post: operations['analyzeWork'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/anime/works/{id}/episodes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The work's episodes that have a file */
+    get: operations['workEpisodeFiles'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2825,6 +2862,19 @@ export interface components {
        */
       userId: number;
     };
+    AdminEpisodeFile: {
+      /**
+       * Format: int64
+       * @description The episode's id
+       */
+      id: number;
+      /** Format: double */
+      number: number;
+      /** @description Inside the anime folder, '/'-separated */
+      path: string;
+      /** Format: int64 */
+      sizeBytes: number;
+    };
     AdminManga: {
       /**
        * Format: int64
@@ -4470,6 +4520,8 @@ export interface components {
       /** @enum {string} */
       status: 'draft' | 'pending' | 'published' | 'rejected';
       title: string;
+      /** @description The viewer's uploads to it that stopped part way; empty unless it can take files */
+      unfinished: components['schemas']['UnfinishedUpload'][];
       /** Format: date-time */
       updatedAt: string;
     };
@@ -4846,6 +4898,20 @@ export interface components {
       /** @description otpauth:// link, shown as a QR code */
       uri: string;
     };
+    UnfinishedUpload: {
+      /**
+       * Format: date-time
+       * @description When what arrived is thrown away, unless the upload goes on
+       */
+      expires: string;
+      /** Format: int64 */
+      id: number;
+      name: string;
+      /** Format: int64 */
+      received: number;
+      /** Format: int64 */
+      size: number;
+    };
     UnlockShareInputBody: {
       password: string;
     };
@@ -5088,6 +5154,35 @@ export interface operations {
       };
     };
   };
+  removeEpisodeFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   startImport: {
     parameters: {
       query?: never;
@@ -5295,6 +5390,37 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  workEpisodeFiles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminEpisodeFile'][];
+        };
       };
       /** @description Error */
       default: {

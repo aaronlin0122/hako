@@ -1331,5 +1331,15 @@
   "settings_backup_passphrase_label": "備份密碼",
   "settings_backup_passphrase_again": "再輸入一次",
   "settings_backup_passphrase_mismatch": "兩次輸入的密碼不一樣",
-  "settings_backup_passphrase_hint": "至少 12 個字。忘記的話沒有辦法找回，請記在安全的地方。"
+  "settings_backup_passphrase_hint": "至少 12 個字。忘記的話沒有辦法找回，請記在安全的地方。",
+  "upload_unfinished_title": "上傳到一半的檔案",
+  "upload_unfinished_hint": "再選一次同一個檔案，會從中斷的地方接著傳。在那之前，已傳的部分會算進你的容量。",
+  "upload_unfinished_progress": "已傳 {received} / {size}，{when} 自動刪除",
+  "upload_unfinished_cancel": "放棄",
+  "upload_unfinished_confirm": "確定放棄？",
+  "works_files_title": "各集檔案",
+  "works_files_summary": "{count} 集有檔案。刪掉某一集後，那一集會變回「還沒有檔案」，大家的觀看紀錄都保留；檔案先移到垃圾桶，30 天後才真的刪除。",
+  "works_files_list": "查看各集檔案",
+  "works_file_remove": "刪除",
+  "works_file_remove_confirm": "確定刪除？"
 }

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { TextField } from '@/components/ui/text-field';
 import { ImagesDialog } from '@/features/anime/ImagesDialog';
 import { m } from '@/paraglide/messages';
+import { EpisodeFiles } from './EpisodeFiles';
 import { WorkSongs } from './WorkSongs';
 
 type WorkDialogProps = { work: AdminWork; onClose: () => void };
@@ -33,6 +34,7 @@ export function WorkDialog({ work: w, onClose }: WorkDialogProps) {
               <Rename work={w} />
               <R18 work={w} />
               <Actions work={w} onImages={() => setImages(true)} />
+              <EpisodeFiles work={w} />
               <WorkSongs work={w} />
               <div className="flex justify-end border-t border-border-soft pt-5">
                 <Button variant="destructive" onClick={() => setRemoving(true)}>

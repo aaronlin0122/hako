@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import { invalidatePaths } from '@/api/queries';
-import { $api, errorMessage } from '@/api/client';
+import { $api, errorMessage, type UnfinishedUpload } from '@/api/client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronUp, CircleAlert, CircleCheck, Upload, X } from 'lucide-react';
@@ -17,7 +17,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Progress } from '@/components/ui/progress';
 import { cn } from 'cn';
-import { formatBytes } from '@/lib/format';
+import { formatBytes, formatWhen } from '@/lib/format';
+import { useArmed } from '@/lib/use-armed';
 import { dropped, forgetHandOff, handedTo, picked, quotaNote, uploadFile, type Picked } from './upload';
 import { m } from '@/paraglide/messages';
 import { baseName } from './tree';
@@ -29,10 +30,12 @@ type FileUploaderProps = {
   resourceId: number;
   /** The resource's files: one picked again with the same name and size is not sent twice. */
   existing: readonly { name: string; size: number }[];
+  /** The viewer's uploads to it that stopped part way. */
+  unfinished: readonly UnfinishedUpload[];
   onBusy: (busy: boolean) => void;
 };
 
-export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps) {
+export function FileUploader({ resourceId, existing, unfinished, onBusy }: FileUploaderProps) {
   const nextKey = useRef(0);
   // Files picked before the resource was made start at once.
   const [items, setItems] = useState<Item[]>(() => toItems(handedTo(resourceId) ?? [], nextKey));
@@ -108,6 +111,9 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
     pending.map((it) => ({ name: it.name, size: it.file.size })),
     existing,
   );
+  // Those this page is not sending or showing in its own list.
+  const shown = new Set(items.filter((it) => it.state !== 'done').map((it) => it.name.toLowerCase()));
+  const stopped = unfinished.filter((u) => !shown.has(u.name.toLowerCase()));
   const sending = pending.length > 0;
   useEffect(() => onBusy(sending), [sending, onBusy]);
   useEffect(() => () => onBusy(false), [onBusy]); // gone, so no longer sending
@@ -141,11 +147,16 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
           </span>
         )}
       </DropZone>
+      {stopped.length > 0 && <UnfinishedUploads resourceId={resourceId} uploads={stopped} />}
       {items.length > 0 && (
         <UploadToast
           items={items}
           onRetry={retry}
-          onClose={() => setItems((list) => list.filter((it) => it.state === 'waiting' || it.state === 'sending'))}
+          onClose={() => {
+            setItems((list) => list.filter((it) => it.state === 'waiting' || it.state === 'sending'));
+            // What failed part way is listed below the drop area from now on.
+            void invalidatePaths(queryClient, '/resources');
+          }}
         />
       )}
       <AlertDialog open={blocker.status === 'blocked'} onOpenChange={(o) => !o && blocker.reset?.()}>
@@ -163,6 +174,55 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
         </AlertDialogContent>
       </AlertDialog>
     </section>
+  );
+}
+
+/** Uploads that stopped part way, each to go on with by picking the file again or to cancel. */
+function UnfinishedUploads({ resourceId, uploads }: { resourceId: number; uploads: readonly UnfinishedUpload[] }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-2xl border border-border px-4 py-3">
+      <h3 className="font-medium text-foreground">{m.upload_unfinished_title()}</h3>
+      <p className="text-[13px] text-subtle-foreground">{m.upload_unfinished_hint()}</p>
+      <ul className="mt-1 flex flex-col">
+        {uploads.map((u) => (
+          <UnfinishedRow key={u.id} resourceId={resourceId} upload={u} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function UnfinishedRow({ resourceId, upload: u }: { resourceId: number; upload: UnfinishedUpload }) {
+  const queryClient = useQueryClient();
+  // What arrived is thrown away: the first tap asks.
+  const [confirming, setConfirming] = useArmed<true>();
+  const cancel = $api.useMutation('delete', '/resources/{id}/uploads/{uploadId}', {
+    // The quota counts it no longer.
+    onSuccess: () => invalidatePaths(queryClient, '/resources'),
+  });
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1">
+      <span className="min-w-0 flex-1 break-all text-foreground">{u.name}</span>
+      <span className="text-[13px] text-subtle-foreground tabular-nums">
+        {m.upload_unfinished_progress({
+          received: formatBytes(u.received),
+          size: formatBytes(u.size),
+          when: formatWhen(u.expires),
+        })}
+      </span>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={cancel.isPending}
+        onClick={() =>
+          confirming ? cancel.mutate({ params: { path: { id: resourceId, uploadId: u.id } } }) : setConfirming(true)
+        }
+        onBlur={() => setConfirming(undefined)}
+      >
+        {confirming ? m.upload_unfinished_confirm() : m.upload_unfinished_cancel()}
+      </Button>
+      {cancel.error && <p className="w-full text-[13px] text-destructive">{errorMessage(cancel.error)}</p>}
+    </li>
   );
 }
 

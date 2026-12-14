@@ -53,13 +53,24 @@ func toResourceFile(f *resources.File) *ResourceFile {
 // ResourceDetail is a resource with its files and what the viewer may do.
 type ResourceDetail struct {
 	ResourceCard
-	Description  string         `json:"description"`
-	Files        []ResourceFile `json:"files"`
-	CanEdit      bool           `json:"canEdit"`
-	CanEditFiles bool           `json:"canEditFiles"`
-	CanShare     bool           `json:"canShare"`
-	CanDownload  bool           `json:"canDownload" doc:"The viewer may download the files, not only see them on the page"`
-	PublicToken  string         `json:"publicToken,omitempty" doc:"What follows /s/ in its public link; only for the admin, and only while it is public"`
+	Description  string             `json:"description"`
+	Files        []ResourceFile     `json:"files"`
+	CanEdit      bool               `json:"canEdit"`
+	CanEditFiles bool               `json:"canEditFiles"`
+	CanShare     bool               `json:"canShare"`
+	CanDownload  bool               `json:"canDownload" doc:"The viewer may download the files, not only see them on the page"`
+	PublicToken  string             `json:"publicToken,omitempty" doc:"What follows /s/ in its public link; only for the admin, and only while it is public"`
+	Unfinished   []UnfinishedUpload `json:"unfinished" doc:"The viewer's uploads to it that stopped part way; empty unless it can take files"`
+}
+
+// UnfinishedUpload is an upload that stopped part way: picking the same
+// file again goes on from where it stopped, or it can be cancelled.
+type UnfinishedUpload struct {
+	ID       int64     `json:"id"`
+	Name     string    `json:"name"`
+	Size     int64     `json:"size"`
+	Received int64     `json:"received"`
+	Expires  time.Time `json:"expires" doc:"When what arrived is thrown away, unless the upload goes on"`
 }
 
 // toResourceCard is r as viewer sees it: the uploader's note to the admin
@@ -94,7 +105,18 @@ func (s *server) resourceDetail(ctx context.Context, r *resources.Resource) (*re
 		CanEditFiles: edit && (r.Status == resources.Draft || (u.Manages() && r.Status == resources.Published)),
 		CanShare:     resources.CanShare(u, r),
 		CanDownload:  resources.CanDownload(u, r),
+		Unfinished:   []UnfinishedUpload{},
 	}}
+	if out.Body.CanEditFiles {
+		ups, err := s.deps.Resources.Unfinished(ctx, u, r.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		for _, up := range ups {
+			out.Body.Unfinished = append(out.Body.Unfinished, UnfinishedUpload{ID: up.ID, Name: up.Name, Size: up.Size,
+				Received: up.Received, Expires: up.Expires})
+		}
+	}
 	if r.Public && u.Manages() {
 		l, err := s.deps.Shares.Public(ctx, share.Target{Kind: share.KindResource, ID: r.ID})
 		if err != nil {

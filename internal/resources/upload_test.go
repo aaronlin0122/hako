@@ -42,6 +42,25 @@ func TestPiecewiseUpload(t *testing.T) {
 	if _, err := f.s.UploadStatus(ctx, f.viewer, r.ID, up.ID); err == nil {
 		t.Fatal("someone else saw the upload")
 	}
+	// It is listed as unfinished, to its uploader only, and cancelling it
+	// takes it off.
+	if list, err := f.s.Unfinished(ctx, f.friend, r.ID); err != nil || len(list) != 1 || list[0].ID != up.ID ||
+		list[0].Received != 2 || !list[0].Expires.Equal(f.now.Add(uploadTTL).Truncate(time.Second)) {
+		t.Fatalf("unfinished = %+v, %v", list, err)
+	}
+	if list, err := f.s.Unfinished(ctx, f.admin, r.ID); err != nil || len(list) != 0 {
+		t.Fatalf("another's unfinished = %+v, %v", list, err)
+	}
+	gone, err := f.s.StartUpload(ctx, f.friend, r.ID, "gone.bin", 2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.CancelUpload(ctx, f.friend, r.ID, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := f.s.Unfinished(ctx, f.friend, r.ID); len(list) != 1 {
+		t.Fatalf("cancelled upload still listed: %+v", list)
+	}
 
 	// Starting the same file again picks up where it stopped.
 	again, err := f.s.StartUpload(ctx, f.friend, r.ID, "A.bin", 6, "")

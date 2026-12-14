@@ -97,7 +97,9 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
         r18={r.r18}
         actions={r.canEditFiles ? (f) => <RemoveFile resourceId={r.id} fileId={f.id} /> : undefined}
       />
-      {r.canEditFiles && <FileUploader resourceId={r.id} existing={r.files} onBusy={setUploading} />}
+      {r.canEditFiles && (
+        <FileUploader resourceId={r.id} existing={r.files} unfinished={r.unfinished} onBusy={setUploading} />
+      )}
       {r.status === 'draft' && <SubmitBar r={r} user={user} uploading={uploading} />}
 
       {r.canShare && (

@@ -111,6 +111,18 @@ func toSongFound(span *anime.Span, from anime.SongSource) SongFound {
 	return out
 }
 
+// AdminEpisodeFile is an episode that has a file.
+type AdminEpisodeFile struct {
+	ID        int64   `json:"id" doc:"The episode's id"`
+	Number    float64 `json:"number"`
+	Path      string  `json:"path" doc:"Inside the anime folder, '/'-separated"`
+	SizeBytes int64   `json:"sizeBytes"`
+}
+
+type episodeFilesOutput struct {
+	Body []AdminEpisodeFile
+}
+
 type removeWorkInput struct {
 	ID          int64 `path:"id"`
 	DeleteFiles bool  `query:"deleteFiles" doc:"Also delete the work's folder; otherwise it waits to be sorted again"`
@@ -265,6 +277,38 @@ func (s *server) registerWorksAdmin() {
 		out := &forgetMissingOutput{}
 		out.Body.Episodes = n
 		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "workEpisodeFiles",
+		Method:      http.MethodGet,
+		Path:        "/admin/anime/works/{id}/episodes",
+		Summary:     "The work's episodes that have a file",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *workIDInput) (*episodeFilesOutput, error) {
+		list, err := s.deps.Anime.EpisodeFiles(ctx, in.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		out := &episodeFilesOutput{Body: make([]AdminEpisodeFile, 0, len(list))}
+		for _, e := range list {
+			out.Body = append(out.Body, AdminEpisodeFile{ID: e.ID, Number: e.Number, Path: e.Path, SizeBytes: e.Size})
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "removeEpisodeFile",
+		Method:        http.MethodDelete,
+		Path:          "/admin/anime/episodes/{id}/file",
+		Summary:       "Take one episode's file out of the library",
+		Description:   "The file moves to the library's trash, deleted for good after 30 days; the episode stays, without a file, and so does everyone's progress.",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *workIDInput) (*struct{}, error) {
+		return nil, toHTTP(s.deps.Anime.RemoveEpisodeFile(ctx, in.ID))
 	})
 
 	huma.Register(s.api, huma.Operation{

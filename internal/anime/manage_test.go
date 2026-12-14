@@ -319,3 +319,59 @@ func TestReplacedFileGoesToTrash(t *testing.T) {
 		t.Fatalf("trash: %v", trash)
 	}
 }
+
+// One episode's file goes to the trash; the episode stays, without a file,
+// and so does its watch progress.
+func TestRemoveEpisodeFile(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	id := f.importOne(t, "Frieren - 01.mp4")
+	eps, err := f.svc.EpisodeFiles(ctx, id)
+	if err != nil || len(eps) != 1 || eps[0].Number != 1 || eps[0].Size != int64(len("episode one")) {
+		t.Fatalf("episode files = %+v, %v", eps, err)
+	}
+	ep := eps[0]
+	file := filepath.Join(f.root, library.AnimeDir, filepath.FromSlash(ep.Path))
+	if _, err := f.db.Exec(`INSERT INTO watch_progress (user_id, episode_id, position_seconds, duration_seconds, updated_at)
+		VALUES (?, ?, 60, 1400, 0)`, f.user, ep.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// A file where the trash folder should be makes the move fail: the
+	// episode keeps its file.
+	block := filepath.Join(f.root, filepath.FromSlash(library.TrashDir))
+	writeFile(t, block, "in the way")
+	if err := f.svc.RemoveEpisodeFile(ctx, ep.ID); err == nil {
+		t.Fatal("removed though the file could not move")
+	}
+	if eps, _ := f.svc.EpisodeFiles(ctx, id); len(eps) != 1 {
+		t.Fatal("a failed move took the episode's file")
+	}
+	os.Remove(block)
+
+	if err := f.svc.RemoveEpisodeFile(ctx, ep.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("file still in the library: %v", err)
+	}
+	trashed, _ := filepath.Glob(filepath.Join(block, "*-anime-*"+filepath.Base(file)))
+	if len(trashed) != 1 {
+		t.Fatalf("not in the trash: %v", trashed)
+	}
+	if eps, _ := f.svc.EpisodeFiles(ctx, id); len(eps) != 0 {
+		t.Fatalf("episode still has a file: %+v", eps)
+	}
+	var episodes, progress int
+	f.db.QueryRow(`SELECT COUNT(*) FROM episodes WHERE work_id = ?`, id).Scan(&episodes)
+	f.db.QueryRow(`SELECT COUNT(*) FROM watch_progress WHERE episode_id = ?`, ep.ID).Scan(&progress)
+	if episodes == 0 || progress != 1 {
+		t.Fatalf("%d episodes, %d progress rows left", episodes, progress)
+	}
+	if err := f.svc.RemoveEpisodeFile(ctx, ep.ID); !errors.Is(err, ErrEpisodeNotFound) {
+		t.Fatalf("again: %v", err)
+	}
+	if _, err := f.svc.EpisodeFiles(ctx, 999); !errors.Is(err, ErrWorkNotFound) {
+		t.Fatalf("no such work: %v", err)
+	}
+}
