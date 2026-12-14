@@ -962,7 +962,7 @@
   "error_backup_check_failed": "備份檢查沒通過，這份已丟掉，請再試一次",
   "error_backup_database_damaged": "hako 的資料庫本身有損壞，所以每份備份都通不過檢查；較早的備份都還在，可以到設定的「備份」挑一份還原",
   "error_backup_dir_in_data": "不能放在 hako 自己的資料夾裡",
-  "error_backup_dir_in_files": "不能放在資源的資料夾裡",
+  "error_backup_dir_in_files": "備份資料夾不能在資源的資料夾裡",
   "error_backup_dir_not_absolute": "請選擇完整的資料夾路徑",
   "error_backup_dir_unwritable": "無法寫入這個資料夾，請換一個或檢查權限",
   "error_backup_failed": "備份失敗，請確認資料夾還在、空間足夠",

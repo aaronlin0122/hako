@@ -148,6 +148,10 @@ func (s *Service) mirrorClaimed(ctx context.Context) (err error) {
 	if fi, err := os.Stat(root); err != nil || !fi.IsDir() {
 		return ErrLibraryMissing
 	}
+	// The library may have moved around the folder since it was chosen.
+	if inResources(root, dir) {
+		return ErrDirInFiles
+	}
 	now := s.opts.Now()
 	var copied, removed int
 	var bytes int64

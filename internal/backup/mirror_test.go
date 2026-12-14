@@ -175,6 +175,25 @@ func TestMirrorEdges(t *testing.T) {
 	}
 }
 
+// A library moved around the backup folder after it was chosen is not
+// mirrored into itself.
+func TestMirrorIntoItself(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	lib := t.TempDir()
+	inside := filepath.Join(lib, "軟體", "備份")
+	if _, err := f.svc.SetDir(ctx, inside); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.opts.Library = func(context.Context) string { return lib }
+	if err := f.svc.Mirror(ctx); !errors.Is(err, ErrDirInFiles) {
+		t.Fatalf("mirror into the resources: %v", err)
+	}
+	if exists(filepath.Join(inside, ResourcesDir)) {
+		t.Fatal("resources copied into themselves")
+	}
+}
+
 // A mirror asked for in the background is done by Run.
 func TestMirrorLater(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())

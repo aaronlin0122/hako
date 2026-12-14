@@ -192,9 +192,7 @@ func (s *Service) SetDir(ctx context.Context, dir string) (Status, error) {
 	if library.Within(s.opts.DataDir, dir) {
 		return Status{}, ErrDirInData
 	}
-	if root := s.library(ctx); root != "" && slices.ContainsFunc(library.ResourceDirs, func(name string) bool {
-		return library.Within(filepath.Join(root, name), dir)
-	}) {
+	if inResources(s.library(ctx), dir) {
 		return Status{}, ErrDirInFiles
 	}
 	if err := checkWritable(filepath.Join(dir, DatabaseDir)); err != nil {
@@ -251,6 +249,14 @@ func (s *Service) Status(ctx context.Context) Status {
 		}
 	}
 	return st
+}
+
+// inResources reports whether dir is inside one of the resource folders of
+// the library at root ("" when there is none).
+func inResources(root, dir string) bool {
+	return root != "" && slices.ContainsFunc(library.ResourceDirs, func(name string) bool {
+		return library.Within(filepath.Join(root, name), dir)
+	})
 }
 
 func (s *Service) library(ctx context.Context) string {
