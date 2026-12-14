@@ -267,3 +267,41 @@ func TestSongsFoundOnImport(t *testing.T) {
 		t.Fatalf("playback: opening %+v, ending %+v", p.Opening, p.Ending)
 	}
 }
+
+// TestOpeningSharedWithOne: what an episode's start shares with only one
+// other, music under both cold opens or a recap of the last one, is not
+// skipped without asking, nor taken over the opening most share.
+func TestOpeningSharedWithOne(t *testing.T) {
+	s := sound{rand.New(rand.NewPCG(13, 14))}
+	op, bgm, cold := s.song(30), s.song(40), s.song(45)
+	eps := []printedEpisode{
+		// No opening; its cold open has the same music as the next one's.
+		{id: 1, head: fingerprint(bgm, s.talk(60))},
+		{id: 2, head: fingerprint(bgm, s.talk(10), op, s.talk(20))},
+		{id: 3, head: fingerprint(s.talk(20), op, s.talk(50))},
+		{id: 4, head: fingerprint(s.talk(15), op, s.talk(55))},
+		{id: 5, head: fingerprint(cold, s.talk(5), op, s.talk(20))},
+		// Opens with a recap of the last episode's cold open, longer than the opening.
+		{id: 6, head: fingerprint(cold, s.talk(5), op, s.talk(20))},
+	}
+	found := findAll(t, eps)
+	near := func(got *Span, start, end float64) bool {
+		return got != nil && math.Abs(got.Start-start) <= 0.5 && math.Abs(got.End-end) <= 0.5
+	}
+	if found[0].openingAuto {
+		t.Errorf("episode 1's cold open is skipped without asking: %+v", found[0])
+	}
+	for i, start := range map[int]float64{1: 50, 2: 20, 3: 15, 4: 50, 5: 50} {
+		if f := found[i]; !near(f.opening, start, start+30) || !f.openingAuto {
+			t.Errorf("episode %d opening: %+v auto %v shared %d, want %v", i+1, f.opening, f.openingAuto, f.openingShared, start)
+		}
+	}
+
+	// Two episodes alone: what they share is not known to be the opening.
+	two := findAll(t, eps[:2])
+	for i, f := range two {
+		if f.openingAuto {
+			t.Errorf("of two, episode %d is skipped without asking: %+v", i+1, f)
+		}
+	}
+}

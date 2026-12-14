@@ -29,6 +29,10 @@ func TestSongOf(t *testing.T) {
 		{"too short is a mark", 0, []media.Chapter{ch(0, 5, "OP"), ch(60, 150, "Opening Theme")}, &Span{60, 150, true}},
 		{"unnamed", 0, []media.Chapter{ch(0, 90, "Chapter 01"), ch(90, 180, "Chapter 02")}, nil},
 		{"operation is not op", 0, []media.Chapter{ch(0, 90, "Operation")}, nil},
+		{"intro is a cold open before the opening", 0, []media.Chapter{ch(0, 60, "Intro"), ch(60, 150, "Opening"),
+			ch(150, 1400, "Part A")}, &Span{60, 150, true}},
+		{"opening end is after it", 0, []media.Chapter{ch(0, 30, "Avant"), ch(30, 120, "Opening End"),
+			ch(120, 1400, "Part A")}, nil},
 		{"none", 0, nil, nil},
 	}
 	ending := songOf(&media.Info{Chapters: []media.Chapter{ch(0, 90, "OP"), ch(90, 1290, "Part A"),

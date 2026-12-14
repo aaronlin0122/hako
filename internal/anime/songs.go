@@ -35,6 +35,11 @@ const (
 	// autoSpread is how much shorter or longer than the work's usual
 	// opening one may be and still be skipped without asking.
 	autoSpread = 0.2
+	// autoShared is how many other episodes must share an opening for it to
+	// be skipped without asking: a recap, or music under one cold open,
+	// is shared with one episode; the opening song with most of its
+	// neighbours.
+	autoShared = 2
 	// autoShift is how much earlier or later than the work's usual opening
 	// one may start and still be skipped without asking: cold opens differ,
 	// but the opening song played over a finale's climax is not the opening.
@@ -77,7 +82,8 @@ func (s *Service) printSongs(ctx context.Context, f *episodeFile, info *media.In
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (episode_id) DO UPDATE SET file_size = excluded.file_size, file_mtime = excluded.file_mtime,
 			head = excluded.head, tail = excluded.tail, tail_start = excluded.tail_start, pending = 1,
-			opening_start = NULL, opening_end = NULL, opening_auto = 0, ending_start = NULL, ending_end = NULL`,
+			opening_start = NULL, opening_end = NULL, opening_auto = 0, opening_shared = 0,
+			ending_start = NULL, ending_end = NULL`,
 		f.id, f.size, f.mtime, packPrint(head), packPrint(tail), tailStart)
 	return err
 }
@@ -148,7 +154,9 @@ type printedEpisode struct {
 // foundSongs are an episode's opening and ending, found by ear.
 type foundSongs struct {
 	opening, ending *Span
-	openingAuto     bool
+	// openingShared is how many other episodes share the opening.
+	openingShared int
+	openingAuto   bool
 }
 
 // matchSongs finds the opening and ending of the work's episodes that
@@ -157,7 +165,7 @@ type foundSongs struct {
 // others keep what was found before.
 func (s *Service) matchSongs(ctx context.Context, workID int64) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT s.episode_id, s.pending, s.opening_start, s.opening_end,
-			s.ending_start, s.ending_end
+			s.opening_shared, s.ending_start, s.ending_end
 		FROM episode_songs s JOIN episodes e ON e.id = s.episode_id
 		WHERE e.work_id = ? AND e.path IS NOT NULL ORDER BY e.number`, workID)
 	if err != nil {
@@ -172,13 +180,13 @@ func (s *Service) matchSongs(ctx context.Context, workID int64) error {
 		var (
 			e                                    printedEpisode
 			p                                    bool
+			f                                    foundSongs
 			openStart, openEnd, endStart, endEnd sql.NullFloat64
 		)
-		if err := rows.Scan(&e.id, &p, &openStart, &openEnd, &endStart, &endEnd); err != nil {
+		if err := rows.Scan(&e.id, &p, &openStart, &openEnd, &f.openingShared, &endStart, &endEnd); err != nil {
 			rows.Close()
 			return err
 		}
-		var f foundSongs
 		if openStart.Valid && openEnd.Valid {
 			f.opening = &Span{Start: openStart.Float64, End: openEnd.Float64}
 		}
@@ -246,8 +254,8 @@ func (s *Service) matchSongs(ctx context.Context, workID int64) error {
 			endEnd = sql.NullFloat64{Float64: f.ending.End, Valid: true}
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE episode_songs SET pending = 0, opening_start = ?, opening_end = ?,
-			opening_auto = ?, ending_start = ?, ending_end = ? WHERE episode_id = ?`,
-			openStart, openEnd, f.openingAuto, endStart, endEnd, e.id); err != nil {
+			opening_auto = ?, opening_shared = ?, ending_start = ?, ending_end = ? WHERE episode_id = ?`,
+			openStart, openEnd, f.openingAuto, f.openingShared, endStart, endEnd, e.id); err != nil {
 			return err
 		}
 	}
@@ -281,12 +289,14 @@ func (s *Service) readPrint(ctx context.Context, e *printedEpisode) error {
 }
 
 // findSongs finds again the songs of the episodes redo marks, in found:
-// its opening, the longest stretch of its start it shares with an episode
-// near it, and its ending, the same at its end. An episode whose end shares
-// nothing with another's end may end with the opening song instead, as
-// first episodes often do. The fingerprints of an episode not marked are
-// read only where one near it is. Whether each opening is skipped without
-// asking is decided again for all, against the work's usual opening.
+// its opening, the stretch of its start that the most episodes near it
+// share with it, the longest of those, and its ending, the longest stretch
+// of its end it shares with one. An episode whose end shares nothing with
+// another's end may end with the opening song instead, as first episodes
+// often do. The fingerprints of an episode not marked are read only where
+// one near it is. Whether each opening is skipped without asking is
+// decided again for all: one shared with too few others, or unlike the
+// work's usual opening, is only offered.
 func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, redo []bool) error {
 	for i := range found {
 		if redo[i] {
@@ -308,22 +318,24 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 	}
 	// compare finds what a and b share and keeps it for episodes i and j,
 	// whose prints begin at aStart and bStart, where they are found again.
-	compare := func(a, b []uint32, aStart, bStart float64, i, j int, song func(*foundSongs) **Span) {
+	compare := func(a, b []uint32, aStart, bStart float64, i, j int, keep func(i int, start, end float64)) {
 		m, ok := match(a, b)
 		if !ok {
 			return
 		}
 		if redo[i] {
 			s, e := m.SpanA()
-			longer(song(&found[i]), aStart+s, aStart+e)
+			keep(i, aStart+s, aStart+e)
 		}
 		if redo[j] {
 			s, e := m.SpanB()
-			longer(song(&found[j]), bStart+s, bStart+e)
+			keep(j, bStart+s, bStart+e)
 		}
 	}
-	opening := func(f *foundSongs) **Span { return &f.opening }
-	ending := func(f *foundSongs) **Span { return &f.ending }
+	// What each episode's start shares with each episode near it.
+	heads := make([][]Span, len(eps))
+	opening := func(i int, start, end float64) { heads[i] = append(heads[i], Span{Start: start, End: end}) }
+	ending := func(i int, start, end float64) { longer(&found[i].ending, start, end) }
 	for i := range eps {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -333,6 +345,11 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 				compare(eps[i].head, eps[j].head, 0, 0, i, j, opening)
 				compare(eps[i].tail, eps[j].tail, eps[i].tailStart, eps[j].tailStart, i, j, ending)
 			}
+		}
+	}
+	for i, spans := range heads {
+		if redo[i] {
+			found[i].opening, found[i].openingShared = mostShared(spans)
 		}
 	}
 	for i := range eps {
@@ -370,9 +387,11 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 			snap(found[i].ending, eps[i].cuts)
 		}
 	}
+	// The usual opening is of those shared widely enough: music under one
+	// cold open says nothing of the opening song.
 	var lengths, starts []float64
 	for i := range found {
-		if o := found[i].opening; o != nil {
+		if o := found[i].opening; o != nil && found[i].openingShared >= autoShared {
 			lengths = append(lengths, o.End-o.Start)
 			starts = append(starts, o.Start)
 		}
@@ -380,11 +399,34 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 	usual, usualStart := median(lengths), median(starts)
 	for i := range found {
 		f := &found[i]
-		f.openingAuto = f.opening != nil &&
+		f.openingAuto = f.opening != nil && f.openingShared >= autoShared &&
 			math.Abs(f.opening.End-f.opening.Start-usual) <= usual*autoSpread &&
 			math.Abs(f.opening.Start-usualStart) <= autoShift
 	}
 	return nil
+}
+
+// mostShared picks, of what an episode shares with each episode near it,
+// the stretch the most of them share, the longest of those, and how many
+// share it; nil where it shares nothing. Two stretches are the same when
+// they overlap by at least half the shorter.
+func mostShared(spans []Span) (*Span, int) {
+	var (
+		best   *Span
+		shared int
+	)
+	for i, a := range spans {
+		n := 0
+		for _, b := range spans {
+			if min(a.End, b.End)-max(a.Start, b.Start) >= min(a.End-a.Start, b.End-b.Start)/2 {
+				n++
+			}
+		}
+		if n > shared || n == shared && a.End-a.Start > best.End-best.Start {
+			best, shared = &spans[i], n
+		}
+	}
+	return best, shared
 }
 
 func median(xs []float64) float64 {

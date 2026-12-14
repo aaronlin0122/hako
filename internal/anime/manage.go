@@ -289,6 +289,12 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 	for _, id := range forgot {
 		_ = os.RemoveAll(s.cacheDir(id))
 	}
+	// The episodes left are compared again without those forgotten.
+	if len(forgot) > 0 {
+		if err := s.EnqueueAnalysis(ctx, workID); err != nil {
+			slog.Warn("analysis not queued", "work", workID, "err", err)
+		}
+	}
 	return len(forgot), nil
 }
 
@@ -393,8 +399,10 @@ func (s *Service) Reanalyze(ctx context.Context, id int64) error {
 		WHERE episode_id IN (SELECT id FROM episodes WHERE work_id = ?)`, id); err != nil {
 		return err
 	}
-	// Its episodes are compared again, for the openings and endings.
-	if _, err := s.db.ExecContext(ctx, `UPDATE episode_songs SET pending = 1
+	// Its episodes are compared again, for the openings and endings, and
+	// those whose sound could not be read are listened to again.
+	if _, err := s.db.ExecContext(ctx, `UPDATE episode_songs SET pending = 1,
+			file_size = CASE WHEN length(head) = 0 THEN -1 ELSE file_size END
 		WHERE episode_id IN (SELECT id FROM episodes WHERE work_id = ?)`, id); err != nil {
 		return err
 	}

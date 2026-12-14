@@ -121,8 +121,13 @@ func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.P
 		title  string
 		number float64
 	)
-	if err := s.db.QueryRowContext(ctx, `SELECT w.title, e.number FROM episodes e JOIN works w ON w.id = e.work_id
-		WHERE e.id = ?`, firstFailed).Scan(&title, &number); err != nil {
+	err = s.db.QueryRowContext(ctx, `SELECT w.title, e.number FROM episodes e JOIN works w ON w.id = e.work_id
+		WHERE e.id = ?`, firstFailed).Scan(&title, &number)
+	if errors.Is(err, sql.ErrNoRows) {
+		// Removed while it was read: its failure no longer matters.
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	episode := strconv.FormatFloat(number, 'f', -1, 64)

@@ -62,23 +62,38 @@ type Span struct {
 	Auto bool
 }
 
+// songTitle is what releases name a song's chapter: named for it, or, where
+// no chapter is, a vaguer name ("Intro" is also what some call a cold open).
+type songTitle struct{ named, vague *regexp.Regexp }
+
 // The chapter names releases give the opening and ending songs.
 var (
-	openingTitle = regexp.MustCompile(`(?i)^\s*(op(\s*\d+)?|opening\b.*|intro|オープニング.*|片[頭头].*|主題曲)\s*$`)
-	endingTitle  = regexp.MustCompile(`(?i)^\s*(ed(\s*\d+)?|ending\b.*|outro|credits|エンディング.*|片尾.*)\s*$`)
+	openingTitle = songTitle{
+		regexp.MustCompile(`(?i)^\s*(op(\s*\d+)?|opening\b.*|オープニング.*|片[頭头].*|主題曲)\s*$`),
+		regexp.MustCompile(`(?i)^\s*intro\s*$`),
+	}
+	endingTitle = songTitle{
+		regexp.MustCompile(`(?i)^\s*(ed(\s*\d+)?|ending\b.*|エンディング.*|片尾.*)\s*$`),
+		regexp.MustCompile(`(?i)^\s*(outro|credits)\s*$`),
+	}
+	// songEnd names the chapter after a song, where it ends: "Opening End".
+	songEnd = regexp.MustCompile(`(?i)\bend\s*$`)
 )
 
-// songOf finds the chapter whose name matches title. A chapter that is too
-// short or too long to be a song is a misnamed mark.
-func songOf(info *media.Info, title *regexp.Regexp) *Span {
-	for _, c := range info.Chapters {
-		if !title.MatchString(c.Title) {
-			continue
+// songOf finds the chapter named for the song, else one vaguely named for
+// it. A chapter that is too short or too long to be a song is a misnamed
+// mark.
+func songOf(info *media.Info, title songTitle) *Span {
+	for _, name := range []*regexp.Regexp{title.named, title.vague} {
+		for _, c := range info.Chapters {
+			if !name.MatchString(c.Title) || songEnd.MatchString(c.Title) {
+				continue
+			}
+			if n := c.End - c.Start; n < 20 || n > 240 {
+				continue
+			}
+			return &Span{Start: c.Start - info.StartTime, End: c.End - info.StartTime, Auto: true}
 		}
-		if n := c.End - c.Start; n < 20 || n > 240 {
-			continue
-		}
-		return &Span{Start: c.Start - info.StartTime, End: c.End - info.StartTime, Auto: true}
 	}
 	return nil
 }
