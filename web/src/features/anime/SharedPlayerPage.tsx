@@ -29,9 +29,9 @@ export function SharedPlayerPage({ token, work, episodeId, startAt }: SharedPlay
   }, [token, work.hasPoster, queryClient]);
   return (
     <>
-      <div className="px-5 pt-6 pb-4 md:px-10">
+      <header className="px-5 pt-6 pb-4 md:px-10">
         <Logo />
-      </div>
+      </header>
       <PlayerView work={work} episodeId={episodeId} startAt={startAt} playback={playback} source={source} />
     </>
   );

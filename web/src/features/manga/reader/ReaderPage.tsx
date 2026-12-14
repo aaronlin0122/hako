@@ -284,7 +284,8 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   const end = <EndCard reader={v} back={source.back} onNext={v.next ? () => openVolume(v.next!.id) : undefined} />;
 
   return (
-    <div
+    <main
+      id="main"
       className="fixed inset-0 z-40 bg-player-bg text-player-fg select-none"
       onPointerMove={(e) => {
         if (e.pointerType !== 'mouse') return;
@@ -411,7 +412,7 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
           </div>
         </>
       )}
-    </div>
+    </main>
   );
 }
 
