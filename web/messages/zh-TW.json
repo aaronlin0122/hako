@@ -412,7 +412,7 @@
   "resource_note_pending": "等待管理員審核。",
   "resource_note_pending_manga": "等待管理員加入漫畫區。",
   "resource_note_rejected": "沒有通過審核。7 天後會刪除。",
-  "resource_note_rejected_because": "沒有通過審核：{reason}。7 天後會刪除。",
+  "resource_note_rejected_because": "沒有通過審核：「{reason}」。7 天後會刪除。",
   "resource_submit_wait_upload": "檔案還在上傳，傳完再按。",
   "resource_submit_admin_note": "發布後會出現在資源區。",
   "resource_submit_friend_note": "送出後就不能改檔案。",
@@ -1308,5 +1308,7 @@
   "network_cert_unreachable": "Let’s Encrypt 從外面連不到這台電腦，請確認路由器把 TCP 443 轉到這台電腦",
   "network_cert_timeout": "等太久沒有回應，稍後會自動再試",
   "network_cert_problem_failed": "原因不明，稍後會自動再試",
-  "common_copy_failed": "複製失敗"
+  "common_copy_failed": "複製失敗",
+  "review_undo_confirm": "確定復原？",
+  "review_undo_links": "復原後，這個資源的分享連結會停用，再次核准也不會回來。"
 }

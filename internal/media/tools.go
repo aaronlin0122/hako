@@ -86,9 +86,16 @@ func (t *Tools) canEncode(ctx context.Context, encoder string) bool {
 	return err == nil
 }
 
+// maxRun is the longest one run may take. Reading a whole long episode on a
+// slow PC takes minutes; a file that makes ffmpeg hang would otherwise hold
+// up every job queued after it.
+const maxRun = 30 * time.Minute
+
 // run runs a program and returns its standard output. A failure carries
 // the last lines ffmpeg wrote to standard error.
 func (t *Tools) run(ctx context.Context, prog string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, maxRun)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, prog, args...)
 	hideWindow(cmd)
 	var stdout, stderr bytes.Buffer

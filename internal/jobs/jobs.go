@@ -62,16 +62,25 @@ type Handler func(ctx context.Context, job *Job, progress Progress) error
 type Runner struct {
 	db       *sql.DB
 	handlers map[string]Handler
+	retries  map[string]func(context.Context, *Job) error
 	wake     chan struct{}
 }
 
 // New returns a Runner using db. Register handlers before calling Run.
 func New(db *sql.DB) *Runner {
-	return &Runner{db: db, handlers: map[string]Handler{}, wake: make(chan struct{}, 1)}
+	return &Runner{db: db, handlers: map[string]Handler{}, retries: map[string]func(context.Context, *Job) error{},
+		wake: make(chan struct{}, 1)}
 }
 
 // Handle registers the handler for a kind of job.
 func (r *Runner) Handle(kind string, h Handler) { r.handlers[kind] = h }
+
+// OnRetry registers what to do before a failed job of a kind is queued
+// again, such as forgetting what made it skip work it would otherwise
+// fail on the same way.
+func (r *Runner) OnRetry(kind string, f func(ctx context.Context, job *Job) error) {
+	r.retries[kind] = f
+}
 
 // Enqueue stores a job about subject; Run picks it up.
 func (r *Runner) Enqueue(ctx context.Context, kind, subject string, payload any) (int64, error) {
@@ -127,10 +136,20 @@ func (r *Runner) CountFailed(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// Retry queues a failed job again; handlers are safe to repeat.
+// Retry queues a failed job again, as new; handlers are safe to repeat.
 func (r *Runner) Retry(ctx context.Context, id int64) error {
+	job, err := r.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if f := r.retries[job.Kind]; f != nil && job.Status == Failed {
+		if err := f(ctx, job); err != nil {
+			return err
+		}
+	}
 	res, err := r.db.ExecContext(ctx, `UPDATE jobs SET status = ?, error = '', done_units = 0, total_units = 0,
-		started_at = NULL, finished_at = NULL WHERE id = ? AND status = ?`, Queued, id, Failed)
+		created_at = ?, started_at = NULL, finished_at = NULL WHERE id = ? AND status = ?`,
+		Queued, time.Now().Unix(), id, Failed)
 	if err != nil {
 		return err
 	}

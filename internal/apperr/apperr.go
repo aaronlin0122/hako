@@ -167,3 +167,13 @@ func From(err error) (*Error, bool) {
 	}
 	return nil, false
 }
+
+// Names is a parameter naming what failed, of perhaps many: the first three
+// and "…" for the rest, so a long list does not fill the page. A count
+// parameter beside it says how many there were.
+func Names(names []string) string {
+	if len(names) > 3 {
+		names = append(names[:3:3], "…")
+	}
+	return strings.Join(names, ", ")
+}

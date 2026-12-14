@@ -543,7 +543,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		place.RemoveEmptyDirs(p.Source) // what was dropped into anime and is now sorted
 	}
 	if len(failed) > 0 {
-		return ErrEpisodesFailed.With("count", len(failed), "episodes", strings.Join(failed, ", "))
+		return ErrEpisodesFailed.With("count", len(failed), "episodes", apperr.Names(failed))
 	}
 	return nil
 }

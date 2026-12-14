@@ -76,6 +76,7 @@ func NewService(db *sql.DB, opts Options) *Service {
 	}
 	s.jobs.Handle(importJobKind, s.runImport)
 	s.jobs.Handle(analyzeJobKind, s.runAnalyze)
+	s.jobs.OnRetry(analyzeJobKind, s.retryAnalyze)
 	return s
 }
 

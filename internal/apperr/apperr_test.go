@@ -45,3 +45,16 @@ func TestCodesAreUnique(t *testing.T) {
 	}()
 	New(Invalid, "test_sample")
 }
+
+func TestNames(t *testing.T) {
+	if got := Names([]string{"a", "b"}); got != "a, b" {
+		t.Errorf("two: %q", got)
+	}
+	names := []string{"a", "b", "c", "d", "e"}
+	if got := Names(names); got != "a, b, c, …" {
+		t.Errorf("five: %q", got)
+	}
+	if names[3] != "d" {
+		t.Error("Names changed its argument")
+	}
+}

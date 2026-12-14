@@ -26,7 +26,9 @@ type Reviews struct {
 
 // Reviews returns what waits for the admin and what was decided lately.
 func (s *Service) Reviews(ctx context.Context) (*Reviews, error) {
-	pending, err := s.query(ctx, `WHERE r.status = 'pending' ORDER BY r.updated_at, r.id`)
+	// By when the upload began: an undone decision changes updated_at, and
+	// would move it in the queue.
+	pending, err := s.query(ctx, `WHERE r.status = 'pending' ORDER BY r.created_at, r.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -35,8 +37,9 @@ func (s *Service) Reviews(ctx context.Context) (*Reviews, error) {
 			return nil, err
 		}
 	}
-	recent, err := s.query(ctx, `WHERE r.reviewed_at IS NOT NULL AND r.status IN ('published', 'rejected')
-		ORDER BY r.reviewed_at DESC, r.id DESC LIMIT 20`)
+	// Only decisions that can still be undone.
+	recent, err := s.query(ctx, `WHERE r.reviewed_at > ? AND r.status IN ('published', 'rejected')
+		ORDER BY r.reviewed_at DESC, r.id DESC LIMIT 20`, s.now().Add(-undoWindow).Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -122,13 +125,26 @@ func (s *Service) Reject(ctx context.Context, admin *auth.User, id int64, reason
 	if utf8.RuneCountInString(reason) > 200 {
 		return ErrReasonTooLong
 	}
-	if _, err := s.pending(ctx, id); err != nil {
+	// Under moveMu: an approval moving the folder at the same time finishes
+	// first, and this one then finds it no longer pending.
+	s.moveMu.Lock()
+	defer s.moveMu.Unlock()
+	now := s.now().Unix()
+	res, err := s.db.ExecContext(ctx, `UPDATE resources SET status = 'rejected', reject_reason = ?, reviewed_by = ?,
+		reviewed_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'`, reason, admin.ID, now, now, id)
+	if err != nil {
 		return err
 	}
-	now := s.now().Unix()
-	_, err := s.db.ExecContext(ctx, `UPDATE resources SET status = 'rejected', reject_reason = ?, reviewed_by = ?,
-		reviewed_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'`, reason, admin.ID, now, now, id)
-	return err
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		if _, perr := s.pending(ctx, id); perr != nil {
+			return perr
+		}
+		if err != nil {
+			return err
+		}
+		return ErrNotPending
+	}
+	return nil
 }
 
 // Undo puts a recently approved or rejected upload back in review. An

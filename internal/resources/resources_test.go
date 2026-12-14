@@ -173,11 +173,25 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if err := f.s.Reject(ctx, f.admin, r.ID, "重複了"); err != nil {
 		t.Fatal(err)
 	}
+	// A second decision, as from another tab, finds it decided.
+	if err := f.s.Reject(ctx, f.admin, r.ID, "again"); !errors.Is(err, ErrNotPending) {
+		t.Fatalf("second reject: %v", err)
+	}
+	if err := f.s.Approve(ctx, f.admin, r.ID); !errors.Is(err, ErrNotPending) {
+		t.Fatalf("approve after reject: %v", err)
+	}
+	if rev, err := f.s.Reviews(ctx); err != nil || len(rev.Recent) != 1 {
+		t.Fatalf("recent: %+v %v", rev, err)
+	}
 	mine, used, err := f.s.Mine(ctx, f.friend)
 	if err != nil || len(mine) != 1 || mine[0].RejectReason != "重複了" || used != 0 {
 		t.Fatalf("mine: %+v %d %v", mine, used, err)
 	}
 	*f.now = f.now.Add(rejectedTTL + time.Hour)
+	// Past the time it can be undone, it is no longer listed to undo.
+	if rev, err := f.s.Reviews(ctx); err != nil || len(rev.Recent) != 0 {
+		t.Fatalf("recent after a week: %+v %v", rev, err)
+	}
 	if err := f.s.Cleanup(ctx); err != nil {
 		t.Fatal(err)
 	}

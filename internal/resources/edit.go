@@ -582,6 +582,12 @@ func (s *Service) publish(ctx context.Context, r *Resource, reviewer *auth.User)
 	if err != nil {
 		return err
 	}
+	// A rejection made since r was read wins over this approval.
+	if reviewer != nil {
+		if _, err := s.pending(ctx, r.ID); err != nil {
+			return err
+		}
+	}
 	folder, err := s.publishedFolder(ctx, root, r.Category, r.Title, r.ID)
 	if err != nil {
 		return err

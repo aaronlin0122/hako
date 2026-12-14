@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { Card } from '@/components/ui/card';
 import { $api, errorMessage, failureMessage, type Job } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -12,14 +13,30 @@ import { pageTitle } from '@/components/ui/headings';
 import { jobProgress } from './jobProgress';
 
 // While something is queued or running, look again every two seconds.
-export const jobsQuery = $api.queryOptions('get', '/admin/jobs', undefined, {
+const jobsQuery = $api.queryOptions('get', '/admin/jobs', undefined, {
   refetchInterval: (q) =>
     q.state.data?.jobs.some((j) => j.status === 'queued' || j.status === 'running') ? 2000 : false,
 });
 
+/**
+ * Jobs as polled, and what needs the admin asked again when one ends: a
+ * failed one is listed there, and the menu's counts change with it.
+ */
+export function useJobs() {
+  const { data } = useSuspenseQuery(jobsQuery);
+  const queryClient = useQueryClient();
+  const active = data.jobs.filter((j) => j.status === 'queued' || j.status === 'running').length;
+  const before = useRef(active);
+  useEffect(() => {
+    if (active < before.current) void invalidatePaths(queryClient, '/admin/attention');
+    before.current = active;
+  }, [active, queryClient]);
+  return data;
+}
+
 /** The background jobs: what runs now, what failed, what finished lately. */
 export function TasksPage() {
-  const { data } = useSuspenseQuery(jobsQuery);
+  const data = useJobs();
   return (
     <section className="flex flex-col gap-3">
       <h1 className={pageTitle}>{m.admin_tab_tasks()}</h1>

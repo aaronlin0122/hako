@@ -4,6 +4,8 @@ import { Card } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
+import { cn } from 'cn';
+import { useArmed } from '@/lib/use-armed';
 import { $api, errorMessage, type ResourceCard, type ResourceFile, type ReviewItem } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -86,7 +88,8 @@ function Pending({ r }: { r: ReviewItem }) {
           <Facts
             items={[
               r.creatorName,
-              formatWhen(r.updatedAt),
+              formatWhen(r.createdAt),
+              r.r18 && m.perm_r18_name(),
               kindLabel(r),
               m.resource_file_count({ count: r.fileCount }),
               formatBytes(r.sizeBytes),
@@ -94,6 +97,7 @@ function Pending({ r }: { r: ReviewItem }) {
           />
         </span>
       </div>
+      {r.description && <p className="line-clamp-4 whitespace-pre-line text-muted-foreground">{r.description}</p>}
       {r.note && (
         <p className="rounded-md bg-muted px-3 py-2 text-muted-foreground">{m.review_note({ note: r.note })}</p>
       )}
@@ -175,36 +179,45 @@ function Pending({ r }: { r: ReviewItem }) {
 
 function Decided({ r }: { r: ResourceCard }) {
   const undo = $api.useMutation('post', '/admin/reviews/{id}/undo', useAfterDecision());
+  // Undoing an approval deletes its share links: the first tap says so.
+  const [confirming, setConfirming] = useArmed<true>();
+  const asks = r.status === 'published';
   return (
-    <li className="flex items-center gap-4 px-4 py-3">
-      <span className="min-w-0 flex-1 truncate">
-        {r.title}
-        <span className="text-subtle-foreground">
-          {m.common_title_separator()}
-          {r.creatorName}
+    <li className="flex items-start gap-4 px-4 py-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate">
+          {r.title}
+          <span className="text-subtle-foreground">
+            {m.common_title_separator()}
+            {r.creatorName}
+          </span>
         </span>
-      </span>
-      <span className={r.status === 'rejected' ? 'text-destructive' : 'text-success'}>
-        {r.status === 'rejected'
-          ? r.rejectReason
-            ? m.review_rejected_reason({ reason: r.rejectReason })
-            : m.review_rejected()
-          : m.review_approved()}
-      </span>
-      {r.reviewedAt && <span className="text-subtle-foreground">{formatWhen(r.reviewedAt)}</span>}
+        <span className="text-[13px]">
+          <span className={cn('line-clamp-2', r.status === 'rejected' ? 'text-destructive' : 'text-success')}>
+            {r.status === 'rejected'
+              ? r.rejectReason
+                ? m.review_rejected_reason({ reason: r.rejectReason })
+                : m.review_rejected()
+              : m.review_approved()}
+          </span>
+          {r.reviewedAt && <span className="text-subtle-foreground">{formatWhen(r.reviewedAt)}</span>}
+        </span>
+        {confirming && <span className="text-[13px] text-destructive">{m.review_undo_links()}</span>}
+        {undo.isError && (
+          <span role="alert" className="text-[13px] text-destructive">
+            {errorMessage(undo.error)}
+          </span>
+        )}
+      </div>
       <Button
         size="sm"
-        variant="ghost"
+        variant={confirming ? 'destructive' : 'ghost'}
         disabled={undo.isPending}
-        onClick={() => undo.mutate({ params: { path: { id: r.id } } })}
+        onClick={() => (!asks || confirming ? undo.mutate({ params: { path: { id: r.id } } }) : setConfirming(true))}
+        onBlur={() => setConfirming(undefined)}
       >
-        {m.review_undo()}
+        {confirming ? m.review_undo_confirm() : m.review_undo()}
       </Button>
-      {undo.isError && (
-        <span role="alert" className="text-destructive">
-          {errorMessage(undo.error)}
-        </span>
-      )}
     </li>
   );
 }

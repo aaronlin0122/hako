@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/jobs"
@@ -269,7 +270,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	}
 	s.coverFromPictures(ctx, r.ID)
 	if len(failed) > 0 {
-		return ErrFilesFailed.With("count", len(failed), "files", strings.Join(failed, ", "))
+		return ErrFilesFailed.With("count", len(failed), "files", apperr.Names(failed))
 	}
 	return nil
 }

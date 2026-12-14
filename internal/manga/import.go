@@ -530,7 +530,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		return err
 	}
 	if len(failed) > 0 {
-		return ErrVolumesFailed.With("count", len(failed), "volumes", strings.Join(failed, ", "))
+		return ErrVolumesFailed.With("count", len(failed), "volumes", apperr.Names(failed))
 	}
 	if p.Mode == place.ModeMove {
 		// A friend's upload is done with; what was dropped into 漫畫 is now sorted.

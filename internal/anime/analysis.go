@@ -26,6 +26,18 @@ var (
 
 const analyzeJobKind = "media.analyze"
 
+// retryAnalyze forgets the files in the job's scope that failed before:
+// they would be skipped as unchanged, and the retry fail at once again.
+func (s *Service) retryAnalyze(ctx context.Context, job *jobs.Job) error {
+	var p analyzePayload
+	if err := json.Unmarshal(job.Payload, &p); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM analysis_failures
+		WHERE ? = 0 OR episode_id IN (SELECT id FROM episodes WHERE work_id = ?)`, p.WorkID, p.WorkID)
+	return err
+}
+
 type analyzePayload struct {
 	// WorkID limits the job to one work; 0 means every episode.
 	WorkID int64 `json:"workId,omitempty"`

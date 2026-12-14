@@ -139,7 +139,9 @@ func (s *server) registerBackup() {
 		Tags:        tags,
 		Middlewares: admin,
 	}, func(ctx context.Context, _ *struct{}) (*backupOutput, error) {
-		if _, err := s.deps.Backup.Snapshot(ctx, backup.Manual); err != nil {
+		// The copy goes on if the page is closed: a cut-short one would be
+		// recorded as a failed backup.
+		if _, err := s.deps.Backup.Snapshot(context.WithoutCancel(ctx), backup.Manual); err != nil {
 			return nil, toHTTP(err)
 		}
 		s.deps.Backup.MirrorLater(ctx)

@@ -129,6 +129,12 @@ func TestListRetryDismissPrune(t *testing.T) {
 	defer cancel()
 	go func() { r.Run(ctx) }()
 
+	retried := 0
+	r.OnRetry("flaky", func(context.Context, *Job) error {
+		retried++
+		return nil
+	})
+
 	done, _ := r.Enqueue(ctx, "flaky", "", nil)
 	waitFor(t, r, done, Failed)
 	fail = false
@@ -141,6 +147,9 @@ func TestListRetryDismissPrune(t *testing.T) {
 	}
 	if err := r.Retry(ctx, 999); !errors.Is(err, ErrNotFound) {
 		t.Errorf("retrying an unknown job: %v", err)
+	}
+	if retried != 1 {
+		t.Errorf("retry hook ran %d times, want once: only for the failed job", retried)
 	}
 
 	fail = true
