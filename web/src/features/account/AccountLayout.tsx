@@ -48,12 +48,13 @@ export function AccountLayout({ user }: { user: User }) {
         <SideNav label={m.nav_account()} groups={groups} />
         <LogoutButton className="mx-3 w-fit" />
       </aside>
-      {!onProfile && (
-        <BackLink to="/account" className="lg:hidden">
-          {m.account_title()}
-        </BackLink>
-      )}
       <main id="main" className="min-w-0 flex-1">
+        {/* Inside main: no content outside a landmark, and skipping to the page lands on it. */}
+        {!onProfile && (
+          <div className="mb-4 flex lg:hidden">
+            <BackLink to="/account">{m.account_title()}</BackLink>
+          </div>
+        )}
         <Suspense>
           <Outlet />
         </Suspense>

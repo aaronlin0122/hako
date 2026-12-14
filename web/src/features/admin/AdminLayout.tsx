@@ -19,12 +19,13 @@ export function AdminLayout() {
   return (
     <div className={cn(pageFrame, 'flex flex-col gap-4 pt-5 pb-24 lg:flex-row lg:gap-10 lg:pt-8')}>
       <AdminSidebar className="sticky top-24 w-52 shrink-0 self-start max-lg:hidden" />
-      {!onOverview && (
-        <BackLink to="/admin" className="lg:hidden">
-          {m.nav_admin()}
-        </BackLink>
-      )}
       <main id="main" className="min-w-0 flex-1">
+        {/* Inside main: no content outside a landmark, and skipping to the page lands on it. */}
+        {!onOverview && (
+          <div className="mb-4 flex lg:hidden">
+            <BackLink to="/admin">{m.nav_admin()}</BackLink>
+          </div>
+        )}
         {/* Data a page fetches as it draws hides only the page, never the side list. */}
         <Suspense>
           <Outlet />
