@@ -100,7 +100,8 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		return err
 	}
 	runner := jobs.New(conn)
-	// An interrupted job was left running; it resumes now.
+	// A job a crash left running resumes now, or fails if it keeps
+	// crashing hako.
 	if err := runner.Recover(ctx); err != nil {
 		slog.Error("interrupted jobs not queued again", "err", err)
 	}

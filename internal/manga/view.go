@@ -169,12 +169,12 @@ func (s *Service) Recheck(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	queued, err := s.queuedViews(ctx)
+	held, err := s.heldViews(ctx)
 	if err != nil {
 		return err
 	}
 	for _, id := range redo {
-		if queued[id] {
+		if held[id] {
 			continue
 		}
 		if err := s.Rebuild(ctx, id); err != nil {
@@ -184,9 +184,13 @@ func (s *Service) Recheck(ctx context.Context) error {
 	return nil
 }
 
-// queuedViews are the volumes whose pages a job waits to make or is making.
-func (s *Service) queuedViews(ctx context.Context) (map[int64]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT payload FROM jobs WHERE kind = ? AND status IN ('queued', 'running')`, viewJobKind)
+// heldViews are the volumes whose pages a job waits to make or is making,
+// or crashed hako making: queued again, it would only crash it again, so
+// it waits for the admin to retry or remove that job.
+func (s *Service) heldViews(ctx context.Context) (map[int64]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT payload FROM jobs WHERE kind = ?
+		AND (status IN (?, ?) OR status = ? AND json_extract(error, '$.code') IS ?)`,
+		viewJobKind, jobs.Queued, jobs.Running, jobs.Failed, jobs.ErrCrashed.Code)
 	if err != nil {
 		return nil, err
 	}
