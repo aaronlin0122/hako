@@ -199,11 +199,7 @@ type unlockShareOutput struct {
 }
 
 func shareGrant(cookieHeader string) string {
-	cookies, err := http.ParseCookie(cookieHeader)
-	if err != nil {
-		return ""
-	}
-	for _, c := range cookies {
+	for _, c := range cookies(cookieHeader) {
 		if c.Name == shareCookie {
 			return c.Value
 		}

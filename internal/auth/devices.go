@@ -3,6 +3,7 @@ package auth
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
@@ -103,7 +104,22 @@ func (s *Service) ChangePassword(ctx context.Context, userID int64, current, nex
 		userID, secret.HashToken(currentToken)); err != nil {
 		return err
 	}
+	if err := s.voidPasswordSteps(ctx, tx, userID); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// voidPasswordSteps ends what stands in for the password or follows it: open
+// reset links and logins waiting for a code. After a new password or a
+// disabled account, an old link or a password typed earlier must not open it.
+func (s *Service) voidPasswordSteps(ctx context.Context, tx *sql.Tx, userID int64) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL`,
+		s.now().Unix(), userID); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM login_challenges WHERE user_id = ?`, userID)
+	return err
 }
 
 // confirmPassword checks a logged-in user's password before a sensitive

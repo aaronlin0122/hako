@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
-import { meQuery } from '@/api/queries';
+import { loggedInAs } from '@/api/queries';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { AuthLayout } from './AuthLayout';
@@ -18,13 +18,24 @@ export function ResetPage({ token }: { token: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const submit = $api.useMutation('post', '/password-resets/{token}', {
-    onSuccess: async (user) => {
-      queryClient.setQueryData(meQuery.queryKey, user);
+    onSuccess: async ({ user }) => {
+      // An account with two-factor logs in as usual, with its code.
+      if (!user) return;
+      loggedInAs(queryClient, user);
       await navigate({ to: '/' });
     },
   });
 
   if (reset.isPending) return <AuthLayout title={m.common_loading()}>{null}</AuthLayout>;
+  if (submit.isSuccess && !submit.data.user) {
+    return (
+      <AuthLayout title={m.reset_done_title()} intro={m.reset_done_code_intro()}>
+        <Link to="/login" className={buttonVariants({ className: 'self-start' })}>
+          {m.auth_back_to_login()}
+        </Link>
+      </AuthLayout>
+    );
+  }
   if (reset.isError) {
     return (
       <AuthLayout title={m.link_unusable()} intro={m.reset_unusable_intro()}>

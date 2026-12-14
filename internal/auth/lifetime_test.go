@@ -53,3 +53,30 @@ func TestLifetimes(t *testing.T) {
 		t.Fatalf("stored = %+v", l)
 	}
 }
+
+// A session in use lasts: with a one-day lifetime, used twice a day for a
+// week, it never ends.
+func TestOneDaySessionInUse(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	if _, err := s.Setup(ctx, "aaron", "Aaron", goodPassword); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetLifetimes(ctx, Lifetimes{FriendDays: 30, AdminDays: 1}); err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := login(s, ctx, "aaron", goodPassword, Client{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 14 {
+		*now = now.Add(12 * time.Hour)
+		if _, err := s.Authenticate(ctx, token); err != nil {
+			t.Fatalf("used %d hours in: %v", (i+1)*12, err)
+		}
+	}
+	*now = now.Add(25 * time.Hour)
+	if _, err := s.Authenticate(ctx, token); !errors.Is(err, ErrNotAuthenticated) {
+		t.Fatalf("a day unused: %v", err)
+	}
+}

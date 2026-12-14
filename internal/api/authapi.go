@@ -40,12 +40,19 @@ type loginCodeInput struct {
 	}
 }
 
+type resetPasswordOutput struct {
+	SetCookie []http.Cookie `header:"Set-Cookie"`
+	Body      struct {
+		User *User `json:"user,omitempty" doc:"The logged-in user; missing when the account needs a code, to log in with the new password"`
+	}
+}
+
 type logoutInput struct {
 	Cookie string `header:"Cookie"`
 }
 
 type logoutOutput struct {
-	SetCookie http.Cookie `header:"Set-Cookie"`
+	SetCookie []http.Cookie `header:"Set-Cookie"`
 }
 
 type userOutput struct {
@@ -144,14 +151,13 @@ func (s *server) registerAuth() {
 		Tags:          []string{"auth"},
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *logoutInput) (*logoutOutput, error) {
-		token := sessionToken(in.Cookie)
-		if u, err := s.deps.Auth.Authenticate(ctx, token); err == nil {
+		if u, c, err := s.authenticate(ctx, in.Cookie); err == nil {
 			s.recordAs(ctx, u.ID, u.DisplayName, activity.Logout, "", activity.Detail{})
+			if err := s.deps.Auth.Logout(ctx, c.token); err != nil {
+				return nil, toHTTP(err)
+			}
 		}
-		if err := s.deps.Auth.Logout(ctx, token); err != nil {
-			return nil, toHTTP(err)
-		}
-		return &logoutOutput{SetCookie: clearedSessionCookie(reqInfo(ctx).tls)}, nil
+		return &logoutOutput{SetCookie: clearedSessionCookies(reqInfo(ctx).tls)}, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -225,7 +231,7 @@ func (s *server) registerAuth() {
 		Path:        "/password-resets/{token}",
 		Summary:     "Set a new password through a reset link, log out other devices and log in here",
 		Tags:        []string{"auth"},
-	}, func(ctx context.Context, in *resetPasswordInput) (*userWithCookieOutput, error) {
+	}, func(ctx context.Context, in *resetPasswordInput) (*resetPasswordOutput, error) {
 		info := reqInfo(ctx)
 		u, err := s.deps.Auth.ResetPassword(ctx, in.Token, in.Body.Password)
 		if err != nil {
@@ -235,11 +241,23 @@ func (s *server) registerAuth() {
 			return nil, toHTTP(auth.ErrInvalidCredentials)
 		}
 		s.recordAs(ctx, u.ID, u.DisplayName, activity.PasswordReset, u.DisplayName, activity.Detail{})
+		// A link stands in for the password, not for the code: an account
+		// with two-factor logs in as usual with the new password.
+		st, err := s.deps.Auth.TwoFactor(ctx, u.ID)
+		if err != nil {
+			return nil, toHTTP(err)
+		}
+		if st.Enabled {
+			return &resetPasswordOutput{}, nil
+		}
 		token, err := s.deps.Auth.StartSession(ctx, u.ID, client(ctx, in.UserAgent))
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
+		out := &resetPasswordOutput{SetCookie: []http.Cookie{newSessionCookie(token, info.tls)}}
+		user := toUser(u)
+		out.Body.User = &user
+		return out, nil
 	})
 }
 

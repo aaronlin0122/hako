@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -29,7 +31,10 @@ func TestTwoFactor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	setup, err := s.BeginTwoFactor(ctx, admin.ID)
+	if _, err := s.BeginTwoFactor(ctx, admin.ID, "not my password", Client{}); !errors.Is(err, ErrWrongPassword) {
+		t.Fatalf("setup without the password: %v", err)
+	}
+	setup, err := s.BeginTwoFactor(ctx, admin.ID, goodPassword, Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +55,7 @@ func TestTwoFactor(t *testing.T) {
 	if err != nil || len(recovery) != recoveryCount {
 		t.Fatalf("enable: %v, %d codes", err, len(recovery))
 	}
-	if _, err := s.BeginTwoFactor(ctx, admin.ID); !errors.Is(err, ErrTwoFactorOn) {
+	if _, err := s.BeginTwoFactor(ctx, admin.ID, goodPassword, Client{}); !errors.Is(err, ErrTwoFactorOn) {
 		t.Fatalf("begin again: %v", err)
 	}
 
@@ -97,6 +102,22 @@ func TestTwoFactor(t *testing.T) {
 	}
 	if _, _, err := s.LoginWithCode(ctx, res.Challenge, code(), Client{}); !errors.Is(err, ErrChallengeInvalid) {
 		t.Fatalf("worn-out challenge: %v", err)
+	}
+
+	// Codes sent at once test no more than the challenge allows.
+	res, _ = s.Login(ctx, "aaron", goodPassword, Client{})
+	var tested atomic.Int32
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Go(func() {
+			if _, _, err := s.LoginWithCode(ctx, res.Challenge, "111111", Client{}); errors.Is(err, ErrWrongCode) {
+				tested.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := tested.Load(); n > challengeTries {
+		t.Fatalf("%d codes tested on one challenge", n)
 	}
 
 	// From the internet, wrong codes count toward the lockout, and a right
@@ -146,11 +167,11 @@ func TestTwoFactorAdminOnlyAndRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.BeginTwoFactor(ctx, friend.ID); !errors.Is(err, ErrTwoFactorAdminOnly) {
+	if _, err := s.BeginTwoFactor(ctx, friend.ID, goodPassword, Client{}); !errors.Is(err, ErrTwoFactorAdminOnly) {
 		t.Fatalf("friend: %v", err)
 	}
 
-	setup, _ := s.BeginTwoFactor(ctx, admin.ID)
+	setup, _ := s.BeginTwoFactor(ctx, admin.ID, goodPassword, Client{})
 	key, _ := b32.DecodeString(setup.Key)
 	if _, err := s.EnableTwoFactor(ctx, admin.ID, totpCode(key, now.Unix()/totpStep)); err != nil {
 		t.Fatal(err)

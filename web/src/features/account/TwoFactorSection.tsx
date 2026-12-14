@@ -16,7 +16,9 @@ import { twoFactorQuery } from './queries';
 export function TwoFactorSection() {
   const { data: st } = useSuspenseQuery(twoFactorQuery);
   const [codes, setCodes] = useState<string[]>();
-  const [asking, setAsking] = useState<'disable' | 'recovery'>();
+  const [asking, setAsking] = useState<PasswordAction>();
+  // The new key, once the password has confirmed it is them.
+  const [setup, setSetup] = useState<{ key: string; uri: string }>();
   const queryClient = useQueryClient();
   const refresh = () => invalidatePaths(queryClient, '/auth/two-factor');
 
@@ -53,8 +55,18 @@ export function TwoFactorSection() {
             </Button>
           </div>
         </div>
+      ) : setup ? (
+        <Setup
+          setup={setup}
+          onEnabled={(c) => {
+            setSetup(undefined);
+            setCodes(c);
+          }}
+        />
       ) : (
-        <Setup onEnabled={setCodes} />
+        <Button className="self-start" onClick={() => setAsking('enable')}>
+          {m.twofactor_enable()}
+        </Button>
       )}
       <PasswordDialog
         open={asking !== undefined}
@@ -63,6 +75,10 @@ export function TwoFactorSection() {
         onCodes={(c) => {
           setAsking(undefined);
           setCodes(c);
+        }}
+        onSetup={(s) => {
+          setAsking(undefined);
+          setSetup(s);
         }}
         onDisabled={() => {
           setAsking(undefined);
@@ -73,39 +89,24 @@ export function TwoFactorSection() {
   );
 }
 
+type SetupProps = { setup: { key: string; uri: string }; onEnabled: (codes: string[]) => void };
+
 /** Show the key as a QR code, then confirm one code from the app. */
-function Setup({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
+function Setup({ setup, onEnabled }: SetupProps) {
   const [code, setCode] = useState('');
-  const begin = $api.useMutation('post', '/auth/two-factor/setup');
   const enable = $api.useMutation('post', '/auth/two-factor/enable', {
     onSuccess: (r) => onEnabled(r.codes),
   });
 
-  if (!begin.data) {
-    return (
-      <div className="flex flex-col gap-2">
-        <Button className="self-start" disabled={begin.isPending} onClick={() => begin.mutate({})}>
-          {m.twofactor_enable()}
-        </Button>
-        {begin.isError && (
-          <span role="alert" className="text-destructive">
-            {errorMessage(begin.error)}
-          </span>
-        )}
-      </div>
-    );
-  }
   return (
     <div className="flex flex-col gap-5 rounded-lg border border-border p-5">
       <div className="flex flex-wrap items-start gap-6">
-        <QrCode text={begin.data.uri} label={m.twofactor_qr_label()} />
+        <QrCode text={setup.uri} label={m.twofactor_qr_label()} />
         <ol className="flex min-w-[240px] flex-1 list-decimal flex-col gap-2 pl-5 text-muted-foreground">
           <li>{m.twofactor_step_open()}</li>
           <li>
             {m.twofactor_step_scan()}
-            <code className="mt-1.5 block font-mono text-[13px] break-all text-foreground select-all">
-              {begin.data.key}
-            </code>
+            <code className="mt-1.5 block font-mono text-[13px] break-all text-foreground select-all">{setup.key}</code>
           </li>
           <li>{m.twofactor_step_code()}</li>
         </ol>
@@ -174,22 +175,34 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   );
 }
 
+type PasswordAction = 'enable' | 'disable' | 'recovery';
+
 type PasswordDialogProps = {
   open: boolean;
-  action: 'disable' | 'recovery' | undefined;
+  action: PasswordAction | undefined;
   onClose: () => void;
   onCodes: (codes: string[]) => void;
   onDisabled: () => void;
+  onSetup: (setup: { key: string; uri: string }) => void;
 };
 
-/** Ask for the password before turning it off or replacing the recovery codes. */
-function PasswordDialog({ open, action, onClose, onCodes, onDisabled }: PasswordDialogProps) {
+const dialogText: Record<PasswordAction, { title: () => string; note: () => string; confirm: () => string }> = {
+  enable: { title: m.twofactor_enable, note: m.twofactor_enable_note, confirm: m.twofactor_enable_confirm },
+  disable: { title: m.twofactor_disable, note: m.twofactor_disable_note, confirm: m.twofactor_disable_confirm },
+  recovery: { title: m.twofactor_renew, note: m.twofactor_renew_note, confirm: m.twofactor_renew_confirm },
+};
+
+/** Ask for the password before turning it on or off, or replacing the recovery codes. */
+function PasswordDialog({ open, action, onClose, onCodes, onDisabled, onSetup }: PasswordDialogProps) {
   const [password, setPassword] = useState('');
+  const begin = $api.useMutation('post', '/auth/two-factor/setup', { onSuccess: onSetup });
   const disable = $api.useMutation('post', '/auth/two-factor/disable', { onSuccess: onDisabled });
   const renew = $api.useMutation('post', '/auth/two-factor/recovery-codes', { onSuccess: (r) => onCodes(r.codes) });
-  const mutation = action === 'disable' ? disable : renew;
+  const mutation = { enable: begin, disable, recovery: renew }[action ?? 'recovery'];
+  const text = dialogText[action ?? 'recovery'];
   const close = () => {
     setPassword('');
+    begin.reset();
     disable.reset();
     renew.reset();
     onClose();
@@ -199,21 +212,17 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled }: Password
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{action === 'disable' ? m.twofactor_disable() : m.twofactor_renew()}</DialogTitle>
+          <DialogTitle>{text.title()}</DialogTitle>
         </DialogHeader>
         <form
           className="flex flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();
-            const body = { body: { password } };
-            if (action === 'disable') disable.mutate(body);
-            else renew.mutate(body);
+            mutation.mutate({ body: { password } });
             setPassword('');
           }}
         >
-          <p className="text-muted-foreground">
-            {action === 'disable' ? m.twofactor_disable_note() : m.twofactor_renew_note()}
-          </p>
+          <p className="text-muted-foreground">{text.note()}</p>
           <TextField
             label={m.field_current_password()}
             type="password"
@@ -230,7 +239,7 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled }: Password
               {m.common_cancel()}
             </Button>
             <Button type="submit" disabled={!password || mutation.isPending}>
-              {action === 'disable' ? m.twofactor_disable_confirm() : m.twofactor_renew_confirm()}
+              {text.confirm()}
             </Button>
           </div>
         </form>

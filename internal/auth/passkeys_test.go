@@ -58,7 +58,7 @@ func TestPasskeyAddAndLogin(t *testing.T) {
 	}
 
 	login := func(rp virtualwebauthn.RelyingParty) (*User, error) {
-		options, token, err := s.BeginPasskeyLogin(site)
+		options, token, err := s.BeginPasskeyLogin(site, Client{IP: "127.0.0.1"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,5 +110,30 @@ func TestCeremoniesFull(t *testing.T) {
 	}
 	if _, ok := c.take(oldest); ok {
 		t.Error("the oldest login is still there")
+	}
+}
+
+// A flood of logins from one address pushes out its own, not another's.
+func TestCeremoniesPerAddress(t *testing.T) {
+	var c ceremonies
+	soon := time.Now().Add(ceremonyTTL)
+	friend, err := c.put(ceremony{ip: "192.0.2.1", expires: soon})
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstFlood, _ := c.put(ceremony{ip: "203.0.113.9", expires: soon})
+	for i := range maxCeremonies * 2 {
+		if _, err := c.put(ceremony{ip: "203.0.113.9", expires: soon.Add(time.Duration(i+1) * time.Millisecond)}); err != nil {
+			t.Fatalf("login %d: %v", i, err)
+		}
+	}
+	if _, ok := c.take(friend); !ok {
+		t.Error("a flood from another address pushed out a friend's login")
+	}
+	if _, ok := c.take(firstFlood); ok {
+		t.Error("the flood keeps more than its share")
+	}
+	if n := len(c.open); n != maxCeremoniesPerAddress {
+		t.Errorf("%d logins open from one address", n)
 	}
 }

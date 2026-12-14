@@ -124,6 +124,7 @@ type ctxKey int
 const (
 	requestInfoKey ctxKey = iota
 	userKey
+	sessionKey
 )
 
 type requestInfo struct {
@@ -183,9 +184,30 @@ func currentUser(ctx context.Context) *auth.User {
 	return u
 }
 
+// currentSession is the token of the session the request came with.
+func currentSession(ctx context.Context) string {
+	token, _ := ctx.Value(sessionKey).(string)
+	return token
+}
+
+// authenticate finds the session a request carries: the first of its
+// session cookies that names a live one.
+func (s *server) authenticate(ctx context.Context, cookieHeader string) (*auth.User, sessionCredential, error) {
+	for _, c := range sessionTokens(cookieHeader) {
+		u, err := s.deps.Auth.Authenticate(ctx, c.token)
+		if err == nil {
+			return u, c, nil
+		}
+		if !errors.Is(err, auth.ErrNotAuthenticated) {
+			return nil, sessionCredential{}, err
+		}
+	}
+	return nil, sessionCredential{}, auth.ErrNotAuthenticated
+}
+
 // requireUser lets the request through only with a valid session.
 func (s *server) requireUser(ctx huma.Context, next func(huma.Context)) {
-	u, err := s.deps.Auth.Authenticate(ctx.Context(), sessionToken(ctx.Header("Cookie")))
+	u, c, err := s.authenticate(ctx.Context(), ctx.Header("Cookie"))
 	if err != nil {
 		if !errors.Is(err, auth.ErrNotAuthenticated) {
 			slog.Error("authenticate", "err", err)
@@ -193,8 +215,16 @@ func (s *server) requireUser(ctx huma.Context, next func(huma.Context)) {
 		s.writeErr(ctx, auth.ErrNotAuthenticated)
 		return
 	}
+	// A session from before the host-only cookie moves into it over HTTPS.
+	if secure := reqInfo(ctx.Context()).tls; secure && !c.hostOnly {
+		renewed := newSessionCookie(c.token, true)
+		ctx.AppendHeader("Set-Cookie", renewed.String())
+		for _, old := range clearedSessionCookies(true)[1:] {
+			ctx.AppendHeader("Set-Cookie", old.String())
+		}
+	}
 	u.Away = !reqInfo(ctx.Context()).origin.AllowsAdmin()
-	next(huma.WithValue(ctx, userKey, u))
+	next(huma.WithValue(huma.WithValue(ctx, userKey, u), sessionKey, c.token))
 }
 
 // requireAdmin additionally requires the admin role and a request from this

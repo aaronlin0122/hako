@@ -63,16 +63,11 @@ type devicesOutput struct {
 	Body []Device
 }
 
-type cookieInput struct {
-	Cookie string `header:"Cookie"`
-}
-
 type deviceIDInput struct {
 	ID int64 `path:"id"`
 }
 
 type changePasswordInput struct {
-	Cookie    string `header:"Cookie"`
 	UserAgent string `header:"User-Agent"`
 	Body      struct {
 		Current string `json:"current" maxLength:"256"`
@@ -103,8 +98,8 @@ func (s *server) registerAccount() {
 		Summary:     "The devices the user is logged in on",
 		Tags:        tags,
 		Middlewares: user,
-	}, func(ctx context.Context, in *cookieInput) (*devicesOutput, error) {
-		list, err := s.deps.Auth.Sessions(ctx, currentUser(ctx).ID, sessionToken(in.Cookie))
+	}, func(ctx context.Context, _ *struct{}) (*devicesOutput, error) {
+		list, err := s.deps.Auth.Sessions(ctx, currentUser(ctx).ID, currentSession(ctx))
 		if err != nil {
 			return nil, toHTTP(err)
 		}
@@ -140,8 +135,8 @@ func (s *server) registerAccount() {
 		Tags:          tags,
 		Middlewares:   user,
 		DefaultStatus: http.StatusNoContent,
-	}, func(ctx context.Context, in *cookieInput) (*struct{}, error) {
-		if err := s.deps.Auth.EndOtherSessions(ctx, currentUser(ctx).ID, sessionToken(in.Cookie)); err != nil {
+	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+		if err := s.deps.Auth.EndOtherSessions(ctx, currentUser(ctx).ID, currentSession(ctx)); err != nil {
 			return nil, toHTTP(err)
 		}
 		s.record(ctx, activity.SessionEnded, "")
@@ -158,7 +153,7 @@ func (s *server) registerAccount() {
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *changePasswordInput) (*struct{}, error) {
 		u := currentUser(ctx)
-		err := s.deps.Auth.ChangePassword(ctx, u.ID, in.Body.Current, in.Body.Next, sessionToken(in.Cookie),
+		err := s.deps.Auth.ChangePassword(ctx, u.ID, in.Body.Current, in.Body.Next, currentSession(ctx),
 			client(ctx, in.UserAgent))
 		if err != nil {
 			return nil, toHTTP(err)

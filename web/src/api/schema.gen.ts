@@ -1820,7 +1820,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Make a new key to add to an authenticator app */
+    /** Make a new key to add to an authenticator app, with the viewer's password */
     post: operations['beginTwoFactor'];
     delete?: never;
     options?: never;
@@ -4294,6 +4294,10 @@ export interface components {
     };
     ResetPasswordInputBody: {
       password: string;
+    };
+    ResetPasswordOutputBody: {
+      /** @description The logged-in user; missing when the account needs a code, to log in with the new password */
+      user?: components['schemas']['User'];
     };
     ResourceCard: {
       /** @enum {string} */
@@ -8500,7 +8504,6 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
-        Cookie?: string;
         'User-Agent'?: string;
       };
       path?: never;
@@ -8533,9 +8536,7 @@ export interface operations {
   listDevices: {
     parameters: {
       query?: never;
-      header?: {
-        Cookie?: string;
-      };
+      header?: never;
       path?: never;
       cookie?: never;
     };
@@ -8564,9 +8565,7 @@ export interface operations {
   endOtherDevices: {
     parameters: {
       query?: never;
-      header?: {
-        Cookie?: string;
-      };
+      header?: never;
       path?: never;
       cookie?: never;
     };
@@ -8752,11 +8751,17 @@ export interface operations {
   beginTwoFactor: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        'User-Agent'?: string;
+      };
       path?: never;
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordInputBody'];
+      };
+    };
     responses: {
       /** @description OK */
       200: {
@@ -9190,7 +9195,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['User'];
+          'application/json': components['schemas']['ResetPasswordOutputBody'];
         };
       };
       /** @description Error */

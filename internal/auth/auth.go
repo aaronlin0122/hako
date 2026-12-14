@@ -25,9 +25,11 @@ const (
 )
 
 // Each request that uses a session pushes its expiry out again, at most once
-// a day (see Lifetimes). Invite and reset links last a fixed time.
+// an hour (see Lifetimes): a session in use ends at most that much before
+// its lifetime after the last use, a one-day lifetime included. Invite and
+// reset links last a fixed time.
 const (
-	renewInterval = 24 * time.Hour
+	renewInterval = time.Hour
 	inviteTTL     = 7 * 24 * time.Hour
 	resetTTL      = 24 * time.Hour
 )
@@ -440,6 +442,9 @@ func (s *Service) SetDisabled(ctx context.Context, userID int64, disabled bool) 
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	if err := s.voidPasswordSteps(ctx, tx, userID); err != nil {
 		return err
 	}
 	return tx.Commit()

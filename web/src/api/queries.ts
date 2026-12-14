@@ -18,6 +18,15 @@ export function pageVersion(current: string): string {
 }
 
 /** The logged-in user, or null when not logged in. Same key as $api's would be. */
+/**
+ * Takes in the account that just logged in. Whatever an earlier login in
+ * this tab had loaded, another person's pages included, is dropped first.
+ */
+export function loggedInAs(queryClient: QueryClient, user: User) {
+  queryClient.clear();
+  queryClient.setQueryData(meQuery.queryKey, user);
+}
+
 export const meQuery = queryOptions({
   queryKey: ['get', '/auth/me'] as const,
   queryFn: async ({ signal }): Promise<User | null> => {

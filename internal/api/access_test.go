@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -18,8 +19,9 @@ import (
 
 // publicOps are the operations anyone may call without signing in: signing
 // in itself, invites, password resets, share links, and first-run setup.
-// adminOnly are the admin's operations outside /admin/.
-var adminOnly = map[string]bool{"setResourcePublic": true, "beginTwoFactor": true}
+// adminOnly are the admin's operations outside /admin/, each with a body
+// that passes its schema, so the handler decides.
+var adminOnly = map[string]string{"setResourcePublic": `{"public":true}`, "beginTwoFactor": `{"password":"x"}`}
 
 var publicOps = map[string]bool{
 	"getStatus": true, "setup": true,
@@ -87,13 +89,20 @@ func TestAccessRules(t *testing.T) {
 	param := regexp.MustCompile(`\{[^}]+\}`)
 	// A handler reached here meets services the test left out and panics:
 	// that reads as status 0.
-	send := func(method, path, from, token string) (code int, body string) {
+	send := func(method, path, from, token string, payload ...string) (code int, body string) {
 		defer func() {
 			if recover() != nil {
 				code, body = 0, "the handler ran"
 			}
 		}()
-		req := httptest.NewRequest(method, Prefix+param.ReplaceAllString(path, "1"), nil)
+		var in io.Reader
+		if len(payload) > 0 {
+			in = strings.NewReader(payload[0])
+		}
+		req := httptest.NewRequest(method, Prefix+param.ReplaceAllString(path, "1"), in)
+		if in != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		req.RemoteAddr = from
 		if token != "" {
 			req.Header.Set("Cookie", sessionCookie+"="+token)
@@ -130,8 +139,8 @@ func TestAccessRules(t *testing.T) {
 						t.Errorf("%s as a friend who may not watch or read: %d, want 403", name, code)
 					}
 				}
-				if adminOnly[op.OperationID] {
-					if code, body := send(method, path, loopback, friend); code != http.StatusForbidden || !strings.Contains(body, "admin_only") {
+				if payload, ok := adminOnly[op.OperationID]; ok {
+					if code, body := send(method, path, loopback, friend, payload); code != http.StatusForbidden || !strings.Contains(body, "admin_only") {
 						t.Errorf("%s as a friend: %d %s", name, code, body)
 					}
 				}

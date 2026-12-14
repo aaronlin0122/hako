@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod';
 import { $api, errorMessage, errorStatus, type User } from '@/api/client';
-import { meQuery } from '@/api/queries';
+import { loggedInAs } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
@@ -27,7 +27,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
   const [challenge, setChallenge] = useState<string>();
   const login = $api.useMutation('post', '/auth/login');
   const loggedIn = async (user: User) => {
-    queryClient.setQueryData(meQuery.queryKey, user);
+    loggedInAs(queryClient, user);
     await navigate({ href: safeRedirect(redirect) });
   };
 

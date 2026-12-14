@@ -188,7 +188,7 @@ func (s *server) registerPasskeys() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		options, token, err := s.deps.Auth.BeginPasskeyLogin(site)
+		options, token, err := s.deps.Auth.BeginPasskeyLogin(site, client(ctx, ""))
 		if err != nil {
 			return nil, toHTTP(err)
 		}

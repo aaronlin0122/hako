@@ -87,14 +87,19 @@ func (s *Service) TwoFactor(ctx context.Context, userID int64) (TwoFactorStatus,
 }
 
 // BeginTwoFactor makes a new key for the user to add to an authenticator
-// app. Nothing changes at login until EnableTwoFactor confirms a code.
-func (s *Service) BeginTwoFactor(ctx context.Context, userID int64) (*TwoFactorSetup, error) {
+// app, once the password confirms it is them: a session taken over could
+// otherwise tie the account to a stranger's app and lock its owner out.
+// Nothing changes at login until EnableTwoFactor confirms a code.
+func (s *Service) BeginTwoFactor(ctx context.Context, userID int64, password string, c Client) (*TwoFactorSetup, error) {
 	u, err := s.userByID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	if !u.IsAdmin() {
 		return nil, ErrTwoFactorAdminOnly
+	}
+	if err := s.confirmPassword(ctx, userID, password, c); err != nil {
+		return nil, err
 	}
 	if st, err := s.TwoFactor(ctx, userID); err != nil {
 		return nil, err
@@ -283,8 +288,11 @@ func (s *Service) startChallenge(ctx context.Context, userID int64) (string, err
 func (s *Service) LoginWithCode(ctx context.Context, challenge, code string, c Client) (string, *User, error) {
 	hash := secret.HashToken(challenge)
 	var userID int64
-	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM login_challenges WHERE token_hash = ? AND expires_at > ?`,
-		hash, s.now().Unix()).Scan(&userID)
+	// The try is taken before the code is tested, so codes sent at once
+	// cannot test more than challengeTries between them.
+	err := s.db.QueryRowContext(ctx, `UPDATE login_challenges SET attempts = attempts + 1
+		WHERE token_hash = ? AND expires_at > ? AND attempts < ? RETURNING user_id`,
+		hash, s.now().Unix(), challengeTries).Scan(&userID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil, ErrChallengeInvalid
 	}
@@ -306,10 +314,6 @@ func (s *Service) LoginWithCode(ctx context.Context, challenge, code string, c C
 		return "", nil, err
 	}
 	if !ok {
-		if _, err := s.db.ExecContext(ctx, `UPDATE login_challenges SET attempts = attempts + 1 WHERE token_hash = ?`,
-			hash); err != nil {
-			return "", nil, err
-		}
 		if _, err := s.db.ExecContext(ctx, `DELETE FROM login_challenges WHERE token_hash = ? AND attempts >= ?`,
 			hash, challengeTries); err != nil {
 			return "", nil, err

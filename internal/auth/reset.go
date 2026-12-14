@@ -95,6 +95,7 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (*U
 		{`UPDATE password_resets SET used_at = ? WHERE id = ?`, []any{now, resetID}},
 		{`UPDATE users SET password_hash = ? WHERE id = ?`, []any{hash, userID}},
 		{`DELETE FROM sessions WHERE user_id = ?`, []any{userID}},
+		{`DELETE FROM login_challenges WHERE user_id = ?`, []any{userID}},
 	} {
 		if _, err := tx.ExecContext(ctx, q.sql, q.args...); err != nil {
 			return nil, err

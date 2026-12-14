@@ -52,7 +52,9 @@ type ceremony struct {
 	session webauthn.SessionData
 	site    Site
 	// userID is 0 for a login, where the passkey says who it is.
-	userID  int64
+	userID int64
+	// ip is the address a login started from.
+	ip      string
 	expires time.Time
 }
 
@@ -62,6 +64,9 @@ const (
 	// capped to keep a flood of requests from filling memory; past it, a new
 	// one takes the oldest login's place.
 	maxCeremonies = 1000
+	// One address keeps this many logins open at most: a flood from it
+	// pushes out its own oldest, not other people's.
+	maxCeremoniesPerAddress = 10
 )
 
 type ceremonies struct {
@@ -82,6 +87,20 @@ func (c *ceremonies) put(cer ceremony) (string, error) {
 	for k, v := range c.open {
 		if time.Now().After(v.expires) {
 			delete(c.open, k)
+		}
+	}
+	if cer.userID == 0 && cer.ip != "" {
+		n, oldest := 0, ""
+		for k, v := range c.open {
+			if v.userID == 0 && v.ip == cer.ip {
+				n++
+				if oldest == "" || v.expires.Before(c.open[oldest].expires) {
+					oldest = k
+				}
+			}
+		}
+		if n >= maxCeremoniesPerAddress {
+			delete(c.open, oldest)
 		}
 	}
 	if len(c.open) >= maxCeremonies {
@@ -295,7 +314,7 @@ func (s *Service) RemovePasskey(ctx context.Context, userID, id int64) (string, 
 // BeginPasskeyLogin starts a login where the passkey says who the user is.
 // It returns the options for navigator.credentials.get and the token
 // FinishPasskeyLogin needs.
-func (s *Service) BeginPasskeyLogin(site Site) (json.RawMessage, string, error) {
+func (s *Service) BeginPasskeyLogin(site Site, c Client) (json.RawMessage, string, error) {
 	rp, err := relyingParty(site)
 	if err != nil {
 		return nil, "", err
@@ -308,7 +327,8 @@ func (s *Service) BeginPasskeyLogin(site Site) (json.RawMessage, string, error) 
 	if err != nil {
 		return nil, "", err
 	}
-	token, err := s.passkeyCeremonies.put(ceremony{session: *session, site: site, expires: time.Now().Add(ceremonyTTL)})
+	token, err := s.passkeyCeremonies.put(ceremony{session: *session, site: site, ip: c.IP,
+		expires: time.Now().Add(ceremonyTTL)})
 	return options, token, err
 }
 

@@ -5,7 +5,7 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { z } from 'zod';
 import { $api, errorMessage } from '@/api/client';
-import { meQuery, statusQuery } from '@/api/queries';
+import { loggedInAs, statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { AuthFootnote, AuthLayout } from './AuthLayout';
@@ -35,7 +35,7 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
       setSubmitError(undefined);
       try {
         const user = await setup.mutateAsync({ body: value });
-        queryClient.setQueryData(meQuery.queryKey, user);
+        loggedInAs(queryClient, user);
         queryClient.setQueryData(statusQuery.queryKey, (s) => s && { ...s, setupRequired: false });
         await navigate({ to: '/' });
       } catch (err) {

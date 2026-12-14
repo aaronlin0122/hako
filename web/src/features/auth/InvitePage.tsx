@@ -4,7 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod';
 import { $api, errorMessage, type Permissions } from '@/api/client';
-import { meQuery } from '@/api/queries';
+import { loggedInAs } from '@/api/queries';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatDate } from '@/lib/format';
@@ -44,7 +44,7 @@ export function InvitePage({ token }: { token: string }) {
       setSubmitError(undefined);
       try {
         const user = await accept.mutateAsync({ params: { path: { token } }, body: value });
-        queryClient.setQueryData(meQuery.queryKey, user);
+        loggedInAs(queryClient, user);
         await navigate({ to: '/' });
       } catch (err) {
         setSubmitError(errorMessage(err));

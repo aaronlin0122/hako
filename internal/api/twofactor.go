@@ -71,11 +71,11 @@ func (s *server) registerTwoFactor() {
 		OperationID: "beginTwoFactor",
 		Method:      http.MethodPost,
 		Path:        "/auth/two-factor/setup",
-		Summary:     "Make a new key to add to an authenticator app",
+		Summary:     "Make a new key to add to an authenticator app, with the viewer's password",
 		Tags:        tags,
 		Middlewares: user,
-	}, func(ctx context.Context, _ *struct{}) (*twoFactorSetupOutput, error) {
-		setup, err := s.deps.Auth.BeginTwoFactor(ctx, currentUser(ctx).ID)
+	}, func(ctx context.Context, in *passwordInput) (*twoFactorSetupOutput, error) {
+		setup, err := s.deps.Auth.BeginTwoFactor(ctx, currentUser(ctx).ID, in.Body.Password, client(ctx, in.UserAgent))
 		if err != nil {
 			return nil, toHTTP(err)
 		}
