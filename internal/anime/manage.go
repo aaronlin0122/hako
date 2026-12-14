@@ -339,7 +339,7 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 	// The folder moves first: when a file in it is in use, the work stays
 	// whole and the admin can try again.
 	if deleteFiles && folder != "" && filepath.IsLocal(folder) {
-		if err := s.toTrash(ctx, filepath.Join(root, folder), id); err != nil {
+		if err := s.toTrash(ctx, filepath.Join(root, folder), "anime-"+strconv.FormatInt(id, 10)); err != nil {
 			return err
 		}
 	}
@@ -360,19 +360,19 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 	return nil
 }
 
-// toTrash moves a removed work's folder into the library's trash, where the
-// resource cleanup deletes it after 30 days.
-func (s *Service) toTrash(ctx context.Context, dir string, id int64) error {
+// toTrash moves what was removed, a work's folder or a replaced file, into
+// the library's trash, where the resource cleanup deletes it after 30 days.
+func (s *Service) toTrash(ctx context.Context, path, what string) error {
 	st, err := s.lib.Status(ctx)
 	if err != nil {
 		return err
 	}
 	trash := filepath.Join(st.Root, filepath.FromSlash(library.TrashDir),
-		strconv.FormatInt(time.Now().Unix(), 10)+"-anime-"+strconv.FormatInt(id, 10))
+		strconv.FormatInt(time.Now().Unix(), 10)+"-"+what)
 	if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
 		return err
 	}
-	if err := os.Rename(dir, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := os.Rename(path, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return place.InUse(err)
 	}
 	return nil

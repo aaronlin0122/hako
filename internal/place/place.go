@@ -43,6 +43,10 @@ const (
 // too full.
 var ErrNotEnoughSpace = apperr.New(apperr.Invalid, "not_enough_space")
 
+// PartSuffix ends the name of a copy still being written. One older than a
+// day was cut short by a crash; the cleanup deletes it.
+const PartSuffix = ".hako-part"
+
 // rename is os.Rename; tests replace it to act as if the volumes differ.
 var rename = os.Rename
 
@@ -171,7 +175,7 @@ func copyFile(ctx context.Context, src, dst string, size int64, copied func(n in
 		return nil, err
 	}
 	defer in.Close()
-	tmp := dst + ".hako-part"
+	tmp := dst + PartSuffix
 	out, err := os.Create(tmp)
 	if err != nil {
 		return nil, err

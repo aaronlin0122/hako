@@ -14,6 +14,8 @@ import (
 	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/library"
+
+	"github.com/aaronlin0122/hako/internal/place"
 )
 
 // ResourcesDir, under the chosen folder, mirrors the published resources
@@ -218,7 +220,7 @@ func mirror(ctx context.Context, src, dst, aside string) (copied int, bytes int6
 // unfinished is a file still being written into the library or the mirror,
 // under the name it gets until it is whole.
 func unfinished(name string) bool {
-	return strings.HasSuffix(name, ".hako-part") || strings.HasPrefix(name, ".hako-copy-")
+	return strings.HasSuffix(name, place.PartSuffix) || strings.HasPrefix(name, ".hako-copy-")
 }
 
 // key is how a file of the mirror is known: Windows names ignore case, so a

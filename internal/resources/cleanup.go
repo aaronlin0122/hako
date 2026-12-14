@@ -6,11 +6,13 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/place"
 )
 
 // How long things are kept before Cleanup deletes them.
@@ -18,11 +20,12 @@ const (
 	draftTTL    = 2 * 24 * time.Hour
 	rejectedTTL = 7 * 24 * time.Hour
 	trashTTL    = 30 * 24 * time.Hour
+	partTTL     = 24 * time.Hour
 )
 
 // Cleanup deletes drafts nobody added to for two days, uploads rejected a
-// week ago, unfinished uploads nobody sent to for a day and trash older than
-// 30 days. What cannot go now (a file open in another program, say) is
+// week ago, unfinished uploads nobody sent to for a day, copies a crash cut
+// short and trash older than 30 days. What cannot go now (a file open in another program, say) is
 // left for the next time; the rest still goes.
 func (s *Service) Cleanup(ctx context.Context) error {
 	now := s.now()
@@ -53,6 +56,9 @@ func (s *Service) Cleanup(ctx context.Context) error {
 		now.Add(-trashTTL).Unix()); err != nil {
 		errs = append(errs, err)
 	}
+	if err := removeParts(root, now); err != nil {
+		errs = append(errs, err)
+	}
 	entries, err := os.ReadDir(abs(root, library.TrashDir))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		errs = append(errs, err)
@@ -69,6 +75,27 @@ func (s *Service) Cleanup(ctx context.Context) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// removeParts deletes copies a crash cut short anywhere in the library:
+// files ending in place.PartSuffix not written to for a day.
+func removeParts(root string, now time.Time) error {
+	var errs []error
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil // a folder that cannot be read keeps what it holds
+		}
+		if !d.Type().IsRegular() || !strings.HasSuffix(d.Name(), place.PartSuffix) {
+			return nil
+		}
+		if info, err := d.Info(); err == nil && now.Sub(info.ModTime()) > partTTL {
+			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				errs = append(errs, err)
+			}
+		}
+		return nil
+	})
+	return errors.Join(append(errs, err)...)
 }
 
 // RunCleanup calls Cleanup now and then every hour until ctx ends.

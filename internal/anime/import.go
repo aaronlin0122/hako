@@ -593,6 +593,11 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 			subs = append(subs, dst)
 		}
 	}
+	// What the episode had before, to be put away if this replaces it.
+	old, err := s.episodePaths(ctx, w.id, it.Number)
+	if err != nil {
+		return err
+	}
 	var episodeID int64
 	err = s.db.QueryRowContext(ctx, `INSERT INTO episodes
 		(work_id, number, path, size_bytes, storage, source_path, added_at)
@@ -606,5 +611,45 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 	if err != nil {
 		return err
 	}
-	return s.setSubtitles(ctx, episodeID, animeRoot, subs)
+	if err := s.setSubtitles(ctx, episodeID, animeRoot, subs); err != nil {
+		return err
+	}
+	// A file of another type or name replaced: the old one would stay in
+	// the folder unlisted. It goes to the trash; one still open stays.
+	keep := map[string]bool{filepath.Clean(dst): true}
+	for _, sub := range subs {
+		keep[filepath.Clean(sub)] = true
+	}
+	for _, p := range old {
+		abs := filepath.Join(animeRoot, filepath.FromSlash(p))
+		if keep[filepath.Clean(abs)] || !filepath.IsLocal(filepath.FromSlash(p)) {
+			continue
+		}
+		what := "anime-episode-" + strconv.FormatInt(episodeID, 10) + "-" + filepath.Base(abs)
+		if err := s.toTrash(ctx, abs, what); err != nil {
+			slog.Warn("replaced file not put away", "episode", episodeID, "err", err)
+		}
+	}
+	return nil
+}
+
+// episodePaths lists the files recorded for an episode, its video first,
+// relative to the anime folder; none for an episode without a file.
+func (s *Service) episodePaths(ctx context.Context, workID int64, number float64) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT e.path FROM episodes e WHERE e.work_id = ? AND e.number = ? AND e.path IS NOT NULL
+		UNION ALL SELECT es.path FROM episode_subtitles es JOIN episodes e ON e.id = es.episode_id
+		WHERE e.work_id = ? AND e.number = ?`, workID, number, workID, number)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var paths []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		paths = append(paths, p)
+	}
+	return paths, rows.Err()
 }

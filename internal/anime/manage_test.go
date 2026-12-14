@@ -289,3 +289,35 @@ func TestMoveCutShortIsRecorded(t *testing.T) {
 		t.Fatalf("episode path %q %v", path, err)
 	}
 }
+
+// A better file for an episode puts the one it replaces in the trash, not
+// beside it unlisted.
+func TestReplacedFileGoesToTrash(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	id := f.importOne(t, "Frieren - 01.mp4")
+	w, err := f.svc.workByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := f.svc.animeRoot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := filepath.Join(root, filepath.FromSlash(targetPath(w.folder, w.title, 1, "x.mp4")))
+	if _, err := os.Stat(first); err != nil {
+		t.Fatal(err)
+	}
+	better := filepath.Join(f.src, "Frieren - 01 BD.mkv")
+	writeFile(t, better, "episode one, better")
+	if err := f.svc.importOne(ctx, root, w, place.ModeCopy, ImportItem{Source: better, Number: 1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(first); !os.IsNotExist(err) {
+		t.Fatalf("replaced file still in the folder: %v", err)
+	}
+	trash, _ := filepath.Glob(filepath.Join(f.root, filepath.FromSlash(library.TrashDir), "*-anime-episode-*"))
+	if len(trash) != 1 {
+		t.Fatalf("trash: %v", trash)
+	}
+}
