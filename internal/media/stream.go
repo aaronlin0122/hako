@@ -3,7 +3,9 @@ package media
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -20,16 +22,19 @@ import (
 var ErrSegmentRange = apperr.New(apperr.NotFound, "segment_out_of_range")
 
 // Streamer turns files into HLS segments on demand. Each (file, rendition,
-// audio track) gets a session: one ffmpeg run writing segments into its own
-// folder. A request for a segment the run will reach soon waits for it; a
-// request far from the run (a seek) restarts ffmpeg there.
+// audio track) gets a session, whose ffmpeg runs write segments into its
+// folder. A request for a segment a run will reach soon waits for it; any
+// other request starts a run there, so viewers at different places in the
+// same stream each get their own run and never stop each other's.
 type Streamer struct {
 	tools *Tools
 	dir   string
-	// MaxRunning caps the ffmpeg processes encoding at once; the least
-	// recently used one is stopped to make room.
+	// MaxRunning is how many ffmpeg runs may encode at once before an idle
+	// one is stopped to make room. Runs someone is watching are never
+	// stopped; up to twice as many run before a new one waits.
 	MaxRunning int
-	// IdleAfter is how long an unused session keeps its segments.
+	// IdleAfter is how long an unused session, or an unrequested segment,
+	// is kept.
 	IdleAfter time.Duration
 
 	mu       sync.Mutex
@@ -49,9 +54,21 @@ type StreamSource struct {
 	Audio int
 }
 
-// lookAhead is how many segments past the newest finished one a request
-// may be and still wait for the running ffmpeg instead of restarting it.
-const lookAhead = 4
+const (
+	// lookAhead is how many segments past a run's newest a request may be
+	// and still wait for that run instead of starting another.
+	lookAhead = 4
+	// runAhead is how far past the furthest segment asked of it a run
+	// encodes before it stops; the next request past it starts a new run.
+	runAhead = 30
+	// busyFor is how long after its last request a run counts as watched.
+	busyFor = 15 * time.Second
+	// failedFor is how long a failed run's error is given to requests for
+	// the segment it failed on, before another run is tried.
+	failedFor = 20 * time.Second
+	// recheck is how often a waiting request looks again, e.g. for room.
+	recheck = time.Second
+)
 
 type session struct {
 	src     StreamSource
@@ -59,33 +76,46 @@ type session struct {
 	bounds  []float64
 	lastUse time.Time
 
-	done    map[int]string // finished segment → its file
-	runs    int
-	run     *run
-	changed chan struct{} // closed and replaced whenever done or run changes
+	done    map[int]*segment
+	started int // runs ever started; numbers their folders
+	runs    []*run
+	changed chan struct{} // closed and replaced whenever done or runs change
+}
+
+type segment struct {
+	path string
+	used time.Time // when it was written or last requested
 }
 
 type run struct {
 	first   int
 	newest  int // newest finished segment, first-1 before any
+	want    int // furthest segment asked of this run
+	wanted  time.Time
+	waiters int // requests waiting on this run now
 	cancel  context.CancelFunc
 	exited  bool
+	ended   time.Time
 	err     error
 	stopped bool // stopped on purpose; its exit is not an error
 }
 
-// NewStreamer keeps its segments under dir, which it empties first.
+// NewStreamer keeps its segments under dir. What an earlier hako left there
+// is deleted; a file still held open (an ffmpeg that outlived it) is left
+// for the next start, and this one writes into a folder of its own.
 func NewStreamer(tools *Tools, dir string) (*Streamer, error) {
 	if err := os.RemoveAll(dir); err != nil {
-		return nil, err
+		slog.Warn("old stream segments not all deleted", "err", err)
 	}
+	dir = filepath.Join(dir, strconv.FormatInt(time.Now().UnixNano(), 36))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
 	return &Streamer{tools: tools, dir: dir, MaxRunning: 3, IdleAfter: 3 * time.Minute, sessions: map[string]*session{}}, nil
 }
 
-// Run removes idle sessions until ctx ends, then stops every ffmpeg.
+// Run removes idle sessions and old segments until ctx ends, then stops
+// every ffmpeg.
 func (s *Streamer) Run(ctx context.Context) {
 	tick := time.NewTicker(30 * time.Second)
 	defer tick.Stop()
@@ -99,22 +129,37 @@ func (s *Streamer) Run(ctx context.Context) {
 			s.mu.Unlock()
 			return
 		case <-tick.C:
-			s.mu.Lock()
-			for key, ss := range s.sessions {
-				if time.Since(ss.lastUse) > s.IdleAfter {
-					s.drop(key, ss)
-				}
-			}
-			s.mu.Unlock()
+			s.tidy(time.Now())
 		}
+	}
+}
+
+// tidy drops idle sessions and deletes segments nobody asked for lately.
+func (s *Streamer) tidy(now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, ss := range s.sessions {
+		if now.Sub(ss.lastUse) > s.IdleAfter {
+			s.drop(key, ss)
+			continue
+		}
+		for n, seg := range ss.done {
+			if now.Sub(seg.used) <= s.IdleAfter {
+				continue
+			}
+			// A file being sent cannot be deleted on Windows; try again later.
+			if err := os.Remove(seg.path); err == nil || errors.Is(err, fs.ErrNotExist) {
+				delete(ss.done, n)
+			}
+		}
+		ss.forget(now)
 	}
 }
 
 // drop stops a session and deletes its segments. s.mu is held.
 func (s *Streamer) drop(key string, ss *session) {
-	if ss.run != nil && !ss.run.exited {
-		ss.run.stopped = true
-		ss.run.cancel()
+	for _, r := range ss.runs {
+		r.stop()
 	}
 	delete(s.sessions, key)
 	go func() {
@@ -130,80 +175,111 @@ func (s *Streamer) Segment(ctx context.Context, src StreamSource, index int) (st
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	for {
-		s.mu.Lock()
-		ss := s.sessions[key]
-		if ss == nil {
-			// A folder per session, never reused: a dropped session's folder
-			// is deleted a little later, possibly after the same key is back.
-			s.opened++
-			ss = &session{src: src, dir: filepath.Join(s.dir, fmt.Sprintf("%s-%d", safeKey(key), s.opened)),
-				bounds: Boundaries(src.Info, src.Variant),
-				done:   map[int]string{}, changed: make(chan struct{})}
-			s.sessions[key] = ss
+		path, wait, r, err := s.next(key, src, index)
+		if err != nil || path != "" {
+			return path, err
 		}
-		ss.lastUse = time.Now()
-		if index < 0 || index >= len(ss.bounds) {
-			s.mu.Unlock()
-			return "", ErrSegmentRange
-		}
-		if path, ok := ss.done[index]; ok {
-			s.mu.Unlock()
-			return path, nil
-		}
-		r := ss.run
-		switch {
-		case r != nil && r.exited && r.err != nil && !r.stopped && index >= r.first && index <= r.newest+1:
-			// ffmpeg failed on the way to this segment; retrying would fail the same way.
-			s.mu.Unlock()
-			return "", r.err
-		case r == nil || r.exited || index < r.first || index > r.newest+lookAhead:
-			if err := s.start(ss, index); err != nil {
-				s.mu.Unlock()
-				return "", err
-			}
-		}
-		wait := ss.changed
-		s.mu.Unlock()
-
 		select {
 		case <-wait:
+		case <-time.After(recheck):
 		case <-ctx.Done():
+		}
+		if r != nil {
+			s.mu.Lock()
+			r.waiters--
+			s.mu.Unlock()
+		}
+		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
 	}
 }
 
-// start (re)starts ffmpeg for ss at segment first. s.mu is held.
-func (s *Streamer) start(ss *session, first int) error {
-	if ss.run != nil && !ss.run.exited {
-		ss.run.stopped = true
-		ss.run.cancel()
+// next returns the segment's path if it is ready. Otherwise it returns what
+// to wait on, starting a run if none will reach the segment soon; r is the
+// run waited on, whose waiters the caller takes back after waiting.
+func (s *Streamer) next(key string, src StreamSource, index int) (path string, wait <-chan struct{}, r *run, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	ss := s.sessions[key]
+	if ss == nil {
+		// A folder per session, never reused: a dropped session's folder
+		// is deleted a little later, possibly after the same key is back.
+		s.opened++
+		ss = &session{src: src, dir: filepath.Join(s.dir, fmt.Sprintf("%s-%d", safeKey(key), s.opened)),
+			bounds: Boundaries(src.Info, src.Variant),
+			done:   map[int]*segment{}, changed: make(chan struct{})}
+		s.sessions[key] = ss
 	}
-	s.makeRoom(ss)
-	// Each run writes into its own folder, so a restart never rewrites a
+	ss.lastUse = now
+	if index < 0 || index >= len(ss.bounds) {
+		return "", nil, nil, ErrSegmentRange
+	}
+	if seg, ok := ss.done[index]; ok {
+		seg.used = now
+		// Keep the run this viewer is following going.
+		for _, r := range ss.runs {
+			if !r.exited && r.first <= index && index <= r.newest {
+				r.ask(index, now)
+			}
+		}
+		return seg.path, nil, nil, nil
+	}
+	ss.forget(now)
+	for _, c := range ss.runs {
+		switch {
+		case c.exited:
+			if c.err != nil && c.first <= index && index <= c.newest+1 {
+				// ffmpeg failed on the way to this segment; trying again at
+				// once would fail the same way.
+				return "", nil, nil, c.err
+			}
+		case c.first <= index && c.newest < index && index <= c.newest+lookAhead:
+			if r == nil || c.newest > r.newest {
+				r = c
+			}
+		}
+	}
+	if r == nil {
+		if !s.makeRoom(now) {
+			return "", ss.changed, nil, nil
+		}
+		if r, err = s.start(ss, index); err != nil {
+			return "", nil, nil, err
+		}
+	}
+	r.ask(index, now)
+	r.waiters++
+	return "", ss.changed, r, nil
+}
+
+// start starts an ffmpeg run for ss at segment first. s.mu is held.
+func (s *Streamer) start(ss *session, first int) (*run, error) {
+	// Each run writes into its own folder, so a run never rewrites a
 	// segment that is already being served.
-	ss.runs++
-	dir := filepath.Join(ss.dir, strconv.Itoa(ss.runs))
+	ss.started++
+	dir := filepath.Join(ss.dir, strconv.Itoa(ss.started))
+	args := s.tools.segmentArgs(ss.src.Path, ss.src.Info, ss.src.Variant, ss.src.Audio, first, dir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &run{first: first, newest: first - 1, cancel: cancel}
-	ss.run = r
-	args := s.tools.segmentArgs(ss.src.Path, ss.src.Info, ss.src.Variant, ss.src.Audio, first, dir)
+	r := &run{first: first, newest: first - 1, want: first, cancel: cancel}
 	cmd := exec.CommandContext(ctx, s.tools.FFmpeg, args...)
 	hideWindow(cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		cancel()
-		return err
+		return nil, err
 	}
 	var stderr strings.Builder
 	cmd.Stderr = &limitedWriter{w: &stderr, n: 4096}
-	if err := cmd.Start(); err != nil {
+	if err := startChild(cmd); err != nil {
 		cancel()
-		return err
+		return nil, err
 	}
+	ss.runs = append(ss.runs, r)
 	go func() {
 		sc := bufio.NewScanner(stdout)
 		for sc.Scan() {
@@ -214,9 +290,10 @@ func (s *Streamer) start(ss *session, first int) error {
 				continue
 			}
 			s.mu.Lock()
-			ss.done[n] = filepath.Join(dir, strconv.Itoa(n)+".ts")
-			if ss.run == r {
-				r.newest = max(r.newest, n)
+			ss.done[n] = &segment{path: filepath.Join(dir, strconv.Itoa(n)+".ts"), used: time.Now()}
+			r.newest = max(r.newest, n)
+			if r.waiters == 0 && r.newest >= r.want+runAhead {
+				r.stop()
 			}
 			ss.notify()
 			s.mu.Unlock()
@@ -224,37 +301,68 @@ func (s *Streamer) start(ss *session, first int) error {
 		err := cmd.Wait()
 		cancel()
 		s.mu.Lock()
-		r.exited = true
+		r.exited, r.ended = true, time.Now()
 		if err != nil && !r.stopped {
 			r.err = fmt.Errorf("ffmpeg: %w: %s", err, lastLines(stderr.String(), 3))
 			slog.Warn("stream failed", "file", filepath.Base(ss.src.Path), "variant", ss.src.Variant.Name, "err", r.err)
 		}
+		ss.forget(r.ended)
 		ss.notify()
 		s.mu.Unlock()
 	}()
-	return nil
+	return r, nil
 }
 
-// makeRoom stops the least recently used other run when MaxRunning are
-// already encoding. s.mu is held.
-func (s *Streamer) makeRoom(keep *session) {
+// makeRoom reports whether another run may start, stopping the least
+// recently watched idle run when MaxRunning are encoding. s.mu is held.
+func (s *Streamer) makeRoom(now time.Time) bool {
 	var (
 		running int
-		oldest  *session
+		idle    *run
 	)
 	for _, ss := range s.sessions {
-		if ss == keep || ss.run == nil || ss.run.exited || ss.run.stopped {
-			continue
-		}
-		running++
-		if oldest == nil || ss.lastUse.Before(oldest.lastUse) {
-			oldest = ss
+		for _, r := range ss.runs {
+			if r.exited || r.stopped {
+				continue
+			}
+			running++
+			if r.waiters == 0 && now.Sub(r.wanted) > busyFor && (idle == nil || r.wanted.Before(idle.wanted)) {
+				idle = r
+			}
 		}
 	}
-	if running >= s.MaxRunning && oldest != nil {
-		oldest.run.stopped = true
-		oldest.run.cancel()
+	if running < s.MaxRunning {
+		return true
 	}
+	if idle != nil {
+		idle.stop()
+		return true
+	}
+	return running < 2*s.MaxRunning
+}
+
+func (r *run) ask(index int, now time.Time) {
+	r.want = max(r.want, index)
+	r.wanted = now
+}
+
+func (r *run) stop() {
+	if !r.exited && !r.stopped {
+		r.stopped = true
+		r.cancel()
+	}
+}
+
+// forget lets go of runs that ended, keeping a failure for failedFor.
+func (ss *session) forget(now time.Time) {
+	kept := ss.runs[:0]
+	for _, r := range ss.runs {
+		if !r.exited || r.err != nil && now.Sub(r.ended) < failedFor {
+			kept = append(kept, r)
+		}
+	}
+	clear(ss.runs[len(kept):])
+	ss.runs = kept
 }
 
 func (ss *session) notify() {

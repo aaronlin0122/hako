@@ -141,8 +141,10 @@ func (s *Service) cacheDir(id int64) string {
 	return filepath.Join(s.mediaDir, strconv.FormatInt(id, 10))
 }
 
-func (s *Service) lock(id int64) func() {
-	m, _ := s.locks.LoadOrStore(id, &sync.Mutex{})
+// lock holds key, an episode ID or a file being made, until the returned
+// function is called.
+func (s *Service) lock(key any) func() {
+	m, _ := s.locks.LoadOrStore(key, &sync.Mutex{})
 	mu := m.(*sync.Mutex)
 	mu.Lock()
 	return mu.Unlock
@@ -310,12 +312,13 @@ func defaultAudio(info *media.Info) int {
 	return info.Audio[0].Index
 }
 
-// ensure runs make unless dst exists, one maker per episode at a time.
-func (s *Service) ensure(id int64, dst string, make func() error) error {
+// ensure runs make unless dst exists, one maker per file at a time. It does
+// not hold the episode, so its stream plays on while a subtitle is made.
+func (s *Service) ensure(dst string, make func() error) error {
 	if _, err := os.Stat(dst); err == nil {
 		return nil
 	}
-	defer s.lock(id)()
+	defer s.lock(dst)()
 	if _, err := os.Stat(dst); err == nil {
 		return nil
 	}
@@ -367,7 +370,7 @@ func (s *Service) HLSMaster(ctx context.Context, id int64, audio int) (string, e
 	if err != nil {
 		return "", err
 	}
-	return media.MasterPlaylist(h.info, audioQuery(a)), nil
+	return media.MasterPlaylist(h.info, a >= 0, audioQuery(a)), nil
 }
 
 // HLSPlaylist lists one rendition's segments.

@@ -179,6 +179,13 @@ func TestLadderAndBoundaries(t *testing.T) {
 		t.Errorf("encode boundaries = %v", got)
 	}
 
+	// Without keyframes a copied stream cannot be cut, so it is not offered.
+	bare := *info
+	bare.Keyframes = nil
+	if v := Ladder(&bare)[0]; v.Copy {
+		t.Errorf("no keyframes: first rendition %+v", v)
+	}
+
 	info.Video.Codec = "hevc"
 	names = nil
 	for _, v := range Ladder(info) {
@@ -186,6 +193,9 @@ func TestLadderAndBoundaries(t *testing.T) {
 	}
 	if got := strings.Join(names, " "); got != "1080 720 480" {
 		t.Errorf("hevc ladder = %s", got)
+	}
+	if m := MasterPlaylist(info, false, ""); strings.Contains(m, "mp4a") || !strings.Contains(m, "BANDWIDTH=3000000,") {
+		t.Errorf("silent master playlist:\n%s", m)
 	}
 	pl := MediaPlaylist(info, Ladder(info)[0], "?audio=1")
 	if !strings.Contains(pl, "#EXTINF:6.000,\n0.ts?audio=1\n") || !strings.HasSuffix(pl, "4.ts?audio=1\n#EXT-X-ENDLIST\n") {
@@ -237,6 +247,58 @@ func TestStreamReopenAfterDrop(t *testing.T) {
 	time.Sleep(2500 * time.Millisecond)
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("segment of the reopened session is gone: %v", err)
+	}
+}
+
+// Two viewers far apart in one stream each get their own run: neither
+// stops the other's, and old segments go once nobody asks for them.
+func TestStreamTwoViewers(t *testing.T) {
+	tools, dir := fixtures(t)
+	tools.Encoder = "libx264"
+	src := filepath.Join(dir, "hevc.mkv")
+	info, err := tools.Probe(t.Context(), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := NewStreamer(tools, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := Ladder(info)[0]
+	last := len(Boundaries(info, v)) - 1
+	source := StreamSource{Key: "k", Path: src, Info: info, Variant: v, Audio: info.Audio[0].Index}
+	var wg sync.WaitGroup
+	for _, order := range [][]int{{0, 1, 2, 0, 1}, {last, last - 1, last, last - 1, last}} {
+		wg.Go(func() {
+			for _, i := range order {
+				if _, err := st.Segment(t.Context(), source, i); err != nil {
+					t.Errorf("segment %d: %v", i, err)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	st.mu.Lock()
+	var ss *session
+	for _, one := range st.sessions {
+		ss = one
+	}
+	if ss.started > 4 {
+		t.Errorf("%d runs started for two viewers", ss.started)
+	}
+	old := ss.done[0].path
+	ss.done[0].used = time.Now().Add(-time.Hour)
+	st.mu.Unlock()
+
+	st.tidy(time.Now())
+	st.mu.Lock()
+	_, kept := ss.done[0]
+	st.mu.Unlock()
+	if _, err := os.Stat(old); kept || err == nil {
+		t.Errorf("unused segment kept: %v %v", kept, err)
+	}
+	if path, err := st.Segment(t.Context(), source, 0); err != nil || path == old {
+		t.Errorf("segment asked again: %s %v", path, err)
 	}
 }
 
@@ -341,11 +403,11 @@ func TestExtract(t *testing.T) {
 		t.Fatal(err)
 	}
 	sb := filepath.Join(out, "storyboard")
-	if err := tools.Storyboard(t.Context(), src, info, sb, func(n string) string { return "sb/" + n }); err != nil {
+	if err := tools.Storyboard(t.Context(), src, info, sb); err != nil {
 		t.Fatal(err)
 	}
 	vtt, _ := os.ReadFile(filepath.Join(sb, "storyboard.vtt"))
-	if !strings.Contains(string(vtt), "00:00:20.000 --> 00:00:30.000\nsb/0.jpg#xywh=640,0,320,180") {
+	if !strings.Contains(string(vtt), "00:00:20.000 --> 00:00:30.000\n0.jpg#xywh=640,0,320,180") {
 		t.Errorf("storyboard.vtt:\n%s", vtt)
 	}
 	if _, err := os.Stat(filepath.Join(sb, "0.jpg")); err != nil {
@@ -364,6 +426,8 @@ func TestToUTF8(t *testing.T) {
 		"utf16":    {u16, want},
 		"gbk":      {gbk, "对话：这是字幕"},
 		"big5":     {big5, want},
+		// One broken byte in a long UTF-8 file is lost, not the whole file.
+		"utf8 cut": {strings.Repeat(want, 3) + "\xE5" + want, strings.Repeat(want, 3) + "\uFFFD" + want},
 	} {
 		if got := string(ToUTF8([]byte(tc.in))); got != tc.want {
 			t.Errorf("%s: %q, want %q", name, got, tc.want)

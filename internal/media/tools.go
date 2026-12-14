@@ -93,7 +93,7 @@ func (t *Tools) run(ctx context.Context, prog string, args ...string) ([]byte, e
 	hideWindow(cmd)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
+	if err := runChild(cmd); err != nil {
 		return nil, fmt.Errorf("%s: %w: %s", filepath.Base(prog), err, lastLines(stderr.String(), 3))
 	}
 	return stdout.Bytes(), nil
@@ -105,4 +105,12 @@ func lastLines(s string, n int) string {
 		lines = lines[len(lines)-n:]
 	}
 	return strings.Join(lines, " | ")
+}
+
+// runChild runs cmd as startChild starts it.
+func runChild(cmd *exec.Cmd) error {
+	if err := startChild(cmd); err != nil {
+		return err
+	}
+	return cmd.Wait()
 }

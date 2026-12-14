@@ -41,7 +41,7 @@ type Service struct {
 	tmdb   *tmdb.Client
 	// refreshNow wakes RunRefresh.
 	refreshNow chan struct{}
-	locks      sync.Map // episode ID → *sync.Mutex
+	locks      sync.Map // episode ID or file being made → *sync.Mutex
 }
 
 type toolset struct {

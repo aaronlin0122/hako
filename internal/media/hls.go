@@ -37,7 +37,8 @@ var ladder = []struct{ height, bitrate int }{
 func Ladder(info *Info) []Variant {
 	var vs []Variant
 	srcH := info.Video.Height
-	if info.CanCopyVideo() {
+	// A copied stream is cut at keyframes, so without them it cannot be.
+	if info.CanCopyVideo() && len(info.Keyframes) > 0 {
 		br := info.Bitrate - audioBitrate
 		if br <= 0 {
 			br = 8_000_000
@@ -93,14 +94,18 @@ func Boundaries(info *Info, v Variant) []float64 {
 	return bs
 }
 
-// MasterPlaylist lists the renditions. query is appended to every URI so
-// the chosen audio track travels with each request.
-func MasterPlaylist(info *Info, query string) string {
+// MasterPlaylist lists the renditions, with sound if withAudio. query is
+// appended to every URI so the chosen audio track travels with each request.
+func MasterPlaylist(info *Info, withAudio bool, query string) string {
 	var b strings.Builder
 	b.WriteString("#EXTM3U\n#EXT-X-VERSION:3\n")
+	codecs, audio := "avc1.640028", 0
+	if withAudio {
+		codecs, audio = codecs+",mp4a.40.2", audioBitrate
+	}
 	for _, v := range Ladder(info) {
-		fmt.Fprintf(&b, "#EXT-X-STREAM-INF:BANDWIDTH=%d,RESOLUTION=%dx%d,CODECS=\"avc1.640028,mp4a.40.2\",NAME=\"%s\"\n%s/index.m3u8%s\n",
-			v.Bitrate+audioBitrate, v.Width, v.Height, v.Name, v.Name, query)
+		fmt.Fprintf(&b, "#EXT-X-STREAM-INF:BANDWIDTH=%d,RESOLUTION=%dx%d,CODECS=\"%s\",NAME=\"%s\"\n%s/index.m3u8%s\n",
+			v.Bitrate+audio, v.Width, v.Height, codecs, v.Name, v.Name, query)
 	}
 	return b.String()
 }
@@ -198,9 +203,9 @@ func (t *Tools) encoderArgs(bitrate int) []string {
 		"-bufsize", rate(2), "-profile:v", "high", "-sc_threshold", "0", "-g", "9999"}
 }
 
-// prevKeyframe is the last keyframe before t.
+// prevKeyframe is the last keyframe before t, or t if there is none.
 func prevKeyframe(keys []float64, t float64) float64 {
-	prev := keys[0]
+	prev := t
 	for _, k := range keys {
 		if k >= t {
 			break

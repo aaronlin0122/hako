@@ -58,7 +58,7 @@ func (t *Tools) toASS(ctx context.Context, dst string, stdin []byte, input ...st
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}
-	if err := cmd.Run(); err != nil {
+	if err := runChild(cmd); err != nil {
 		os.Remove(tmp)
 		return fmt.Errorf("ffmpeg subtitle: %w: %s", err, lastLines(stderr.String(), 3))
 	}
@@ -66,8 +66,9 @@ func (t *Tools) toASS(ctx context.Context, dst string, stdin []byte, input ...st
 }
 
 // ToUTF8 decodes subtitle text. A byte-order mark decides; text that is
-// already valid UTF-8 stays; otherwise GB18030 and Big5 are tried and the
-// one with fewer undecodable characters wins.
+// UTF-8 but for a few broken bytes stays, the broken bytes replaced;
+// otherwise GB18030 and Big5 are tried and the one with fewer undecodable
+// characters wins.
 func ToUTF8(raw []byte) []byte {
 	switch {
 	case bytes.HasPrefix(raw, []byte{0xEF, 0xBB, 0xBF}):
@@ -77,8 +78,8 @@ func ToUTF8(raw []byte) []byte {
 		if err == nil {
 			return out
 		}
-	case utf8.Valid(raw):
-		return raw
+	case mostlyUTF8(raw):
+		return bytes.ToValidUTF8(raw, []byte("\uFFFD"))
 	}
 	best, bestBad := raw, math.MaxInt
 	for _, enc := range []encoding.Encoding{simplifiedchinese.GB18030, traditionalchinese.Big5} {
@@ -91,6 +92,24 @@ func ToUTF8(raw []byte) []byte {
 		}
 	}
 	return best
+}
+
+// mostlyUTF8 reports whether raw reads as UTF-8 with at most a stray broken
+// byte for every ten characters it has beyond ASCII. Text in GBK or Big5
+// seldom forms a valid UTF-8 sequence, so it fails this.
+func mostlyUTF8(raw []byte) bool {
+	var wide, bad int
+	for len(raw) > 0 {
+		r, n := utf8.DecodeRune(raw)
+		switch {
+		case r == utf8.RuneError && n == 1:
+			bad++
+		case n > 1:
+			wide++
+		}
+		raw = raw[n:]
+	}
+	return bad == 0 || wide >= 10*bad
 }
 
 // FontFileName is the name an attached font is saved under: its own file
@@ -153,9 +172,10 @@ const (
 
 // Storyboard writes the scrubbing previews for src into dir: sheets of
 // 10×10 frames, one every ten seconds, named 0.jpg, 1.jpg, …, and
-// storyboard.vtt pointing each ten seconds at its tile. sheetURL turns a
-// sheet's file name into the URL the player fetches.
-func (t *Tools) Storyboard(ctx context.Context, src string, info *Info, dir string, sheetURL func(string) string) error {
+// storyboard.vtt pointing each ten seconds at its tile. The sheets are
+// named relative to storyboard.vtt, so the same files serve every address
+// the player loads them from, a share link's included.
+func (t *Tools) Storyboard(ctx context.Context, src string, info *Info, dir string) error {
 	if info.Duration <= 0 || info.Video.Width <= 0 {
 		return fmt.Errorf("unknown video size or length")
 	}
@@ -187,7 +207,7 @@ func (t *Tools) Storyboard(ctx context.Context, src string, info *Info, dir stri
 		end := min(start+StoryboardInterval, info.Duration)
 		tile := i % perSheet
 		fmt.Fprintf(&vtt, "\n%s --> %s\n%s#xywh=%d,%d,%d,%d\n", vttTime(start), vttTime(end),
-			sheetURL(strconv.Itoa(i/perSheet)+".jpg"), tile%storyboardCols*w, tile/storyboardCols*h, w, h)
+			strconv.Itoa(i/perSheet)+".jpg", tile%storyboardCols*w, tile/storyboardCols*h, w, h)
 	}
 	if err := os.WriteFile(filepath.Join(tmp, "storyboard.vtt"), []byte(vtt.String()), 0o644); err != nil {
 		os.RemoveAll(tmp)

@@ -52,7 +52,7 @@ func (s *Service) storedFonts(ctx context.Context, f *episodeFile, info *media.I
 		return nil, nil
 	}
 	index := filepath.Join(s.cacheDir(f.id), fontIndex)
-	if err := s.ensure(f.id, index, func() error { return s.storeFonts(ctx, f, info, index) }); err != nil {
+	if err := s.ensure(index, func() error { return s.storeFonts(ctx, f, info, index) }); err != nil {
 		return nil, err
 	}
 	names, err := s.readFontIndex(index)
@@ -63,7 +63,7 @@ func (s *Service) storedFonts(ctx context.Context, f *episodeFile, info *media.I
 	if err := os.Remove(index); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	if err := s.ensure(f.id, index, func() error { return s.storeFonts(ctx, f, info, index) }); err != nil {
+	if err := s.ensure(index, func() error { return s.storeFonts(ctx, f, info, index) }); err != nil {
 		return nil, err
 	}
 	return s.readFontIndex(index)

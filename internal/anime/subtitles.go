@@ -117,7 +117,7 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 			return "", err
 		}
 		dst := strings.TrimSuffix(src, ".ass") + "-traditional.ass"
-		return dst, s.ensure(id, dst, func() error { return media.TraditionalASS(src, dst) })
+		return dst, s.ensure(dst, func() error { return media.TraditionalASS(src, dst) })
 	}
 	f, err := s.episodeFile(ctx, id)
 	if err != nil {
@@ -144,7 +144,7 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 		key := sha256.Sum256([]byte(filepath.Base(sub)))
 		dst := filepath.Join(s.cacheDir(id), "subs",
 			"file-"+hex.EncodeToString(key[:6])+"-"+strconv.FormatInt(fi.ModTime().UnixNano(), 36)+".ass")
-		return dst, s.ensure(id, dst, func() error {
+		return dst, s.ensure(dst, func() error {
 			if isASS(sub) {
 				return media.ASSFromFile(sub, dst)
 			}
@@ -165,5 +165,5 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 		return "", ErrNoSuchTrack
 	}
 	dst := filepath.Join(s.cacheDir(id), "subs", track+".ass")
-	return dst, s.ensure(id, dst, func() error { return s.tools().SubtitleFromStream(ctx, f.video, n, dst) })
+	return dst, s.ensure(dst, func() error { return s.tools().SubtitleFromStream(ctx, f.video, n, dst) })
 }

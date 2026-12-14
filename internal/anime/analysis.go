@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"time"
@@ -140,6 +141,9 @@ func (s *Service) analyzeUnlessBroken(ctx context.Context, id int64) (bool, erro
 	if errors.Is(err, library.ErrFileMissing) {
 		return true, nil // nothing to analyze; the work page shows the file as missing
 	}
+	if errors.Is(err, ErrEpisodeNotFound) {
+		return true, nil // removed while the job ran
+	}
 	if err != nil {
 		return false, err
 	}
@@ -158,6 +162,11 @@ func (s *Service) analyzeUnlessBroken(ctx context.Context, id int64) (bool, erro
 			return false, ctx.Err()
 		}
 		slog.Warn("episode analysis failed", "episode", id, "err", err)
+		if exit := (*exec.ExitError)(nil); !errors.Is(err, ErrUnreadable) && !errors.As(err, &exit) {
+			// Not the file's fault (a full disk, a busy database): the
+			// next run tries again.
+			return false, nil
+		}
 		_, err := s.db.ExecContext(ctx, `INSERT INTO analysis_failures (episode_id, file_size, file_mtime, failed_at)
 			VALUES (?, ?, ?, ?) ON CONFLICT (episode_id) DO UPDATE SET file_size = excluded.file_size,
 			file_mtime = excluded.file_mtime, failed_at = excluded.failed_at`,
@@ -191,10 +200,7 @@ func (s *Service) analyzeOne(ctx context.Context, f *episodeFile) error {
 		}
 	}
 	if !board {
-		sheet := func(name string) string {
-			return "/api/anime/episodes/" + strconv.FormatInt(id, 10) + "/storyboard/" + name
-		}
-		if err := s.tools().Storyboard(ctx, f.video, info, filepath.Join(dir, "storyboard"), sheet); err != nil {
+		if err := s.tools().Storyboard(ctx, f.video, info, filepath.Join(dir, "storyboard")); err != nil {
 			return err
 		}
 		if _, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_storyboard = 1 WHERE episode_id = ?`, id); err != nil {
