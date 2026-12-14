@@ -252,14 +252,14 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
 	}
-	srv := newServer(handler)
+	srv := newServer(ctx, handler)
 	slog.Info("hako started", "version", version, "addr", ln.Addr().String(), "data", cfg.DataDir)
 	errc := make(chan error, 2)
 	go func() { errc <- srv.Serve(ln) }()
 
 	// The public address. If the port cannot be opened, hako still runs
 	// at home and the settings page says why friends cannot connect.
-	tlsSrv := newServer(handler)
+	tlsSrv := newServer(ctx, handler)
 	if cfg.HTTPSAddr != "" {
 		tlsSrv.TLSConfig = public.TLSConfig()
 		if tlsLn, err := net.Listen("tcp", cfg.HTTPSAddr); err != nil {
@@ -281,17 +281,23 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	// Both servers stop, and no request is still running when the
+	// database closes: one that outlasts the wait is cut off.
+	var errs []error
 	for _, s := range []*http.Server{srv, tlsSrv} {
 		if err := s.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return err
+			errs = append(errs, err, s.Close())
 		}
 	}
 	slog.Info("hako stopped")
-	return nil
+	return errors.Join(errs...)
 }
 
-func newServer(h http.Handler) *http.Server {
+// newServer serves h. Requests end with ctx, the program's: a stream to a
+// friend stops at shutdown instead of holding it up.
+func newServer(ctx context.Context, h http.Handler) *http.Server {
 	return &http.Server{
+		BaseContext:       func(net.Listener) context.Context { return ctx },
 		Handler:           h,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
@@ -300,9 +306,9 @@ func newServer(h http.Handler) *http.Server {
 }
 
 // dailyUpkeep drops old access log entries, stale login failures, expired
-// sessions, long finished jobs and fonts no episode uses any more, and lets
-// SQLite tune its planner, once
-// at start and then every day.
+// sessions, long finished jobs, the caches of removed episodes and fonts no
+// episode uses any more, and lets SQLite tune its planner, once at start
+// and then every day.
 func dailyUpkeep(ctx context.Context, conn *sql.DB, authSvc *auth.Service, log *activity.Service, runner *jobs.Runner, animeSvc *anime.Service) {
 	for {
 		if err := runner.Prune(ctx); err != nil {
@@ -313,6 +319,9 @@ func dailyUpkeep(ctx context.Context, conn *sql.DB, authSvc *auth.Service, log *
 		}
 		if err := authSvc.ForgetExpired(ctx); err != nil {
 			slog.Warn("login failures and sessions not pruned", "err", err)
+		}
+		if err := animeSvc.PruneCaches(ctx); err != nil {
+			slog.Warn("caches of removed episodes not removed", "err", err)
 		}
 		if err := animeSvc.PruneFonts(time.Now()); err != nil {
 			slog.Warn("unused fonts not removed", "err", err)

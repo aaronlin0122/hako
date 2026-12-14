@@ -142,3 +142,34 @@ func TestPruneFonts(t *testing.T) {
 		}
 	}
 }
+
+func TestPruneCaches(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	if err := f.svc.PruneCaches(ctx); err != nil {
+		t.Fatalf("no caches yet: %v", err)
+	}
+	if _, err := f.db.Exec(`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (1, 'W', 'W', 0, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec(`INSERT INTO episodes (id, work_id, number, path) VALUES (5, 1, 1, 'W/1.mkv'), (6, 1, 2, NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	// 5 is in the library; 6 was forgotten and 9 removed, with an analysis
+	// writing their caches again afterwards.
+	for _, id := range []int64{5, 6, 9} {
+		writeFile(t, filepath.Join(f.svc.cacheDir(id), "thumbnail.jpg"), "jpg")
+	}
+	writeFile(t, filepath.Join(f.svc.mediaDir, fontsDir, "a.ttf"), "font")
+	if err := f.svc.PruneCaches(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[int64]bool{5: true, 6: false, 9: false} {
+		if _, err := os.Stat(f.svc.cacheDir(id)); (err == nil) != want {
+			t.Errorf("cache of %d kept: %v, want %v", id, err == nil, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(f.svc.mediaDir, fontsDir, "a.ttf")); err != nil {
+		t.Errorf("font store touched: %v", err)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -132,6 +133,37 @@ func (s *Service) storeFonts(ctx context.Context, f *episodeFile, info *media.In
 		return err
 	}
 	return atomicfile.Write(index, data)
+}
+
+// PruneCaches removes what was made from episode files no longer in the
+// library: an analysis still running as its episode was removed can write
+// it again after the removal cleared it.
+func (s *Service) PruneCaches(ctx context.Context) error {
+	caches, err := os.ReadDir(s.mediaDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, c := range caches {
+		id, err := strconv.ParseInt(c.Name(), 10, 64)
+		if !c.IsDir() || err != nil {
+			continue
+		}
+		unlock := s.lock(id)
+		var kept bool
+		err = s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM episodes WHERE id = ? AND path IS NOT NULL)`, id).
+			Scan(&kept)
+		if err == nil && !kept {
+			err = os.RemoveAll(s.cacheDir(id))
+		}
+		unlock()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // PruneFonts removes stored fonts that no episode lists any more, as when
