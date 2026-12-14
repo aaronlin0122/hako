@@ -9,7 +9,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/aaronlin0122/hako/internal/anime"
-	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/share"
 )
 
@@ -261,7 +260,7 @@ func (s *server) registerAnimeShares() {
 			return nil, err
 		}
 		if !l.CanDownload {
-			return nil, toHTTP(auth.ErrCannotDownload)
+			return nil, toHTTP(share.ErrNoDownload)
 		}
 		return s.downloadEpisode(ctx, in.ID, l)
 	})
@@ -279,7 +278,7 @@ func (s *server) registerAnimeShares() {
 			return nil, toHTTP(err)
 		}
 		if !l.CanDownload {
-			return nil, toHTTP(auth.ErrCannotDownload)
+			return nil, toHTTP(share.ErrNoDownload)
 		}
 		return s.zipWork(ctx, l.Target.ID, l)
 	})

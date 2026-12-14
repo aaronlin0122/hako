@@ -498,20 +498,37 @@ func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource
 		return nil, ErrNoFiles
 	}
 	s.coverFromPictures(ctx, id)
-	// Files still on their way can no longer arrive: let go of their room.
-	if err := s.dropUploads(ctx, id); err != nil {
-		return nil, err
-	}
 	if u.IsAdmin() && !r.Manga {
 		err = s.publish(ctx, r, nil)
 	} else {
-		_, err = s.db.ExecContext(ctx, `UPDATE resources SET status = 'pending', updated_at = ? WHERE id = ?`,
-			s.now().Unix(), id)
+		err = s.markPending(ctx, id)
 	}
 	if err != nil {
 		return nil, err
 	}
+	// Files still on their way can no longer arrive, now that the resource
+	// takes no more: let go of their room.
+	if err := s.dropUploads(ctx, id); err != nil {
+		return nil, err
+	}
 	return s.byID(ctx, id)
+}
+
+// markPending sends a draft for review, under the lock a file arriving
+// holds, so the file is either in before or refused after.
+func (s *Service) markPending(ctx context.Context, id int64) error {
+	s.moveMu.Lock()
+	defer s.moveMu.Unlock()
+	res, err := s.db.ExecContext(ctx, `UPDATE resources SET status = 'pending', updated_at = ? WHERE id = ? AND status = 'draft'`,
+		s.now().Unix(), id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err == nil && n == 0 {
+		err = ErrNotDraft
+	}
+	return err
 }
 
 // publishedFolder is <分類>/<名稱>, numbered when the name is taken.

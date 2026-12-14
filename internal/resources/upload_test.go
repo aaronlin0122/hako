@@ -347,3 +347,40 @@ func TestUploadFoldersFoldCase(t *testing.T) {
 		}
 	}
 }
+
+func TestSubmitWhileAFileComesIn(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "送出", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.send(f.friend, r.ID, "done.txt", "x"); err != nil {
+		t.Fatal(err)
+	}
+	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "late.bin", 4, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.WriteChunk(ctx, f.friend, r.ID, up.ID, 0, 2, strings.NewReader("ab")); err != nil {
+		t.Fatal(err)
+	}
+	// A request is writing to it as the draft goes for review: submitting
+	// leaves it, and its last piece is then refused, and it is let go.
+	if !f.s.claimUpload(up.ID) {
+		t.Fatal("upload busy")
+	}
+	if _, err := f.s.Submit(ctx, f.friend, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.s.releaseUpload(up.ID)
+	if _, err := f.s.WriteChunk(ctx, f.friend, r.ID, up.ID, 2, 2, strings.NewReader("cd")); !errors.Is(err, ErrNotDraft) {
+		t.Fatalf("last piece after submitting: got %v", err)
+	}
+	if _, err := f.s.UploadStatus(ctx, f.friend, r.ID, up.ID); err == nil {
+		t.Fatal("refused upload still held")
+	}
+	if _, err := f.s.Submit(ctx, f.friend, r.ID); !errors.Is(err, ErrNotDraft) {
+		t.Fatalf("submitted twice: got %v", err)
+	}
+}

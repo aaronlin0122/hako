@@ -315,7 +315,7 @@ func (s *Service) WriteChunk(ctx context.Context, u *auth.User, id, uploadID, of
 		return nil, err
 	}
 	if err := filesEditable(u, r); err != nil {
-		return nil, err
+		return nil, s.letGo(ctx, uploadID, err)
 	}
 	if offset != up.Received {
 		return nil, &OffsetError{Received: up.Received}
@@ -400,7 +400,7 @@ func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, u
 		return nil, err
 	}
 	if err := filesEditable(u, r); err != nil {
-		return nil, err
+		return nil, s.letGo(ctx, up.ID, err)
 	}
 	dst := abs(root, r.folder+"/"+up.Name)
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
@@ -419,6 +419,17 @@ func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, u
 		return nil, err
 	}
 	return up, nil
+}
+
+// letGo throws away an upload that can never be put in, as the resource
+// takes no more files, rather than keep it against the quota for a day,
+// and returns why.
+func (s *Service) letGo(ctx context.Context, uploadID int64, why error) error {
+	root, err := s.root(ctx)
+	if err == nil {
+		err = s.dropUpload(ctx, root, uploadID)
+	}
+	return errors.Join(why, err)
 }
 
 // CancelUpload stops an upload and deletes what came in.
@@ -527,9 +538,14 @@ func (s *Service) cleanUploads(ctx context.Context, root string) error {
 	}
 	var errs []error
 	for _, id := range stale {
+		// One written to this very moment is not stale after all.
+		if !s.claimUpload(id) {
+			continue
+		}
 		if err := s.dropUpload(ctx, root, id); err != nil {
 			errs = append(errs, err)
 		}
+		s.releaseUpload(id)
 	}
 
 	entries, err := os.ReadDir(abs(root, partialFolder))

@@ -35,6 +35,7 @@ var (
 	ErrInvalidExpiry    = apperr.New(apperr.Invalid, "share_invalid_expiry")
 	ErrLinkNotFound     = apperr.New(apperr.NotFound, "share_not_found")
 	ErrPublicFixed      = apperr.New(apperr.Conflict, "share_public_fixed")
+	ErrNoDownload       = apperr.New(apperr.Forbidden, "share_no_download")
 	errUnknownKind      = errors.New("unknown share target kind")
 )
 

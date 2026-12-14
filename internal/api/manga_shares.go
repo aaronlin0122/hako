@@ -7,7 +7,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/share"
 )
@@ -116,7 +115,7 @@ func (s *server) registerMangaShares() {
 			return nil, toHTTP(err)
 		}
 		if !l.CanDownload {
-			return nil, toHTTP(auth.ErrCannotDownload)
+			return nil, toHTTP(share.ErrNoDownload)
 		}
 		return s.downloadVolume(ctx, in.VolumeID, l)
 	})
@@ -134,7 +133,7 @@ func (s *server) registerMangaShares() {
 			return nil, toHTTP(err)
 		}
 		if !l.CanDownload {
-			return nil, toHTTP(auth.ErrCannotDownload)
+			return nil, toHTTP(share.ErrNoDownload)
 		}
 		return s.zipSeries(ctx, l.Target.ID, l)
 	})

@@ -1314,5 +1314,6 @@
   "works_song_unreadable": "讀不到檔案",
   "resource_continue_hide": "從繼續閱讀移除",
   "upload_file_changed": "選好之後檔案被改過或移走了，請重新選一次",
-  "resource_text_part_failed": "下一段載入失敗，請再按一次。"
+  "resource_text_part_failed": "下一段載入失敗，請再按一次。",
+  "error_share_no_download": "這個分享連結只能線上看，不能下載。"
 }
