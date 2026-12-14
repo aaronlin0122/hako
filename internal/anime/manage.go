@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -138,8 +139,13 @@ func (s *Service) Rename(ctx context.Context, id int64, title string) error {
 	} else if n == 0 {
 		return ErrWorkNotFound
 	}
+	// The automatic name is read now, so the admin sees it at once; when
+	// Bangumi does not answer, the refresh loop tries again.
 	if title == "" {
-		s.wakeRefresh()
+		if err := s.refreshWork(ctx, id); err != nil {
+			slog.Warn("automatic name not read", "work", id, "err", err)
+			s.wakeRefresh()
+		}
 	}
 	return nil
 }

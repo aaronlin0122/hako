@@ -60,10 +60,8 @@ func TestManageWorks(t *testing.T) {
 	if err := f.svc.Rename(ctx, 999, "x"); !errors.Is(err, ErrWorkNotFound) {
 		t.Fatalf("rename unknown: %v", err)
 	}
+	// The automatic name is back as soon as the change is answered.
 	if err := f.svc.Rename(ctx, id, ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.svc.Refresh(ctx, id); err != nil {
 		t.Fatal(err)
 	}
 	works, _ = f.svc.Works(ctx)
