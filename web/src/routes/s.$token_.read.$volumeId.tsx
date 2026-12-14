@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { Navigate, createFileRoute } from '@tanstack/react-router';
 import { idParam } from '@/lib/route-params';
 import { SharedReaderPage } from '@/features/manga/reader/SharedReaderPage';
 import { AgeCheck, Unlock, Unusable, useShare } from '@/features/shares/SharePage';
@@ -15,7 +15,8 @@ export const Route = createFileRoute('/s/$token_/read/$volumeId')({
     const [adult, confirmAdult] = useAdult(token);
     if (share.gone) return <Unusable />;
     if (!share.data) return null;
-    if (!share.data.locked && !share.data.manga) return <Unusable />;
+    // A working link opened under another kind's address: what it shares.
+    if (!share.data.locked && !share.data.manga) return <Navigate to="/s/$token" params={{ token }} replace />;
     if (share.data.locked) return <Unlock token={token} />;
     if (share.data.r18 && !adult) return <AgeCheck onConfirm={confirmAdult} />;
     // A volume afresh each time: its page, its spreads.

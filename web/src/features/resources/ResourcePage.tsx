@@ -120,6 +120,8 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
   );
 }
 
+const statusNoteId = 'resource-status';
+
 function StatusNote({ r, admin }: { r: ResourceDetail; admin: boolean }) {
   const text = {
     draft: m.resource_note_draft({ button: admin ? m.resource_publish() : m.resource_submit() }),
@@ -130,7 +132,15 @@ function StatusNote({ r, admin }: { r: ResourceDetail; admin: boolean }) {
     published: '',
   }[r.status];
   if (!text) return null;
-  return <p className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3">{text}</p>;
+  return (
+    <p
+      id={statusNoteId}
+      tabIndex={-1}
+      className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 outline-none"
+    >
+      {text}
+    </p>
+  );
 }
 
 function SubmitBar({ r, user, uploading }: { r: ResourceDetail; user: User; uploading: boolean }) {
@@ -139,6 +149,8 @@ function SubmitBar({ r, user, uploading }: { r: ResourceDetail; user: User; uplo
     onSuccess: (detail) => {
       queryClient.setQueryData(detailQuery(r.id).queryKey, detail);
       void invalidatePaths(queryClient, '/resources');
+      // The button goes with the draft: keyboard focus moves to what the page now says.
+      requestAnimationFrame(() => document.getElementById(statusNoteId)?.focus());
     },
   });
   const admin = user.role === 'admin';

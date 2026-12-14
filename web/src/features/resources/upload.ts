@@ -147,7 +147,7 @@ export async function uploadFile(
   signal: AbortSignal,
 ): Promise<ResourceFile> {
   const id = { path: { id: resourceId } };
-  const body = { name, size: file.size, sample: await sample(file) };
+  const body = { name, size: file.size, sample: await sample(file).catch(changed) };
   let tries = 0;
   let { data, error } = await api.POST('/resources/{id}/uploads', { params: id, body, signal });
   // A piece of it is still on its way from before, on a connection that
@@ -166,6 +166,13 @@ export async function uploadFile(
       up = await sendPiece(resourceId, up, file, onProgress, signal);
       tries = 0;
     } catch (err) {
+      if (err instanceof Dropped && !(await readable(file))) {
+        // Nothing sent again can finish it: what arrived only holds its quota.
+        void api.DELETE('/resources/{id}/uploads/{uploadId}', {
+          params: { path: { id: resourceId, uploadId: up.id } },
+        });
+        changed();
+      }
       if (!(err instanceof Dropped) || ++tries >= maxTries) throw err;
       await wait(backoff[Math.min(tries, backoff.length) - 1]!, signal);
       const status = await api
@@ -187,6 +194,25 @@ export async function uploadFile(
   }
   onProgress(file.size);
   return up.file;
+}
+
+/**
+ * Whether the picked file can still be read: one changed, moved or deleted
+ * after it was picked cannot, and the browser reports that as a dropped
+ * connection.
+ */
+async function readable(file: File) {
+  try {
+    await file.slice(0, 1).arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Fails for a file that changed after it was picked. */
+function changed(): never {
+  throw new Error(m.upload_file_changed());
 }
 
 /** The resource's file of that name and size, if there is one. */

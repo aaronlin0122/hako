@@ -1312,5 +1312,6 @@
   "review_undo_confirm": "確定復原？",
   "review_undo_links": "復原後，這個資源的分享連結會停用，再次核准也不會回來。",
   "works_song_unreadable": "讀不到檔案",
-  "resource_continue_hide": "從繼續閱讀移除"
+  "resource_continue_hide": "從繼續閱讀移除",
+  "upload_file_changed": "選好之後檔案被改過或移走了，請重新選一次"
 }

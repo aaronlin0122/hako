@@ -33,7 +33,7 @@ export function SharedSeries({ token, series, expiresAt, sharedBy }: SharedSerie
               download
               aria-label={m.manga_download_volume()}
               title={m.manga_download_volume()}
-              className={`${menuPlace} grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-foreground`}
+              className={`${menuPlace} grid size-8 pointer-coarse:size-tap place-items-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-foreground`}
             >
               <Download size={16} />
             </a>

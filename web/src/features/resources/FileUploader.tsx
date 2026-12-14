@@ -78,12 +78,28 @@ export function FileUploader({ resourceId, existing, onBusy }: FileUploaderProps
   }, [items, resourceId, queryClient]);
 
   const add = (files: Picked[]) => {
-    // Picking a folder again resumes it: what already arrived whole is left out.
-    const have = new Set(existing.map((f) => `${f.name.toLowerCase()}\0${f.size}`));
-    const fresh = files.filter((f) => !have.has(`${f.name.toLowerCase()}\0${f.file.size}`));
+    // Picking a folder again resumes it: what already arrived whole is left
+    // out, and so is what is still queued. One that failed is tried again,
+    // as the file picked now.
+    const key = (name: string, size: number) => `${name.toLowerCase()}\0${size}`;
+    const have = new Set(existing.map((f) => key(f.name, f.size)));
+    const queued = new Set(items.filter((it) => it.state !== 'done').map((it) => key(it.name, it.file.size)));
+    const fresh = files.filter((f) => !have.has(key(f.name, f.file.size)));
+    const again = new Map(fresh.map((f) => [key(f.name, f.file.size), f]));
+    const added = toItems(
+      fresh.filter((f) => !queued.has(key(f.name, f.file.size))),
+      nextKey,
+    );
     setSkipped(files.length - fresh.length);
-    const added = toItems(fresh, nextKey);
-    setItems((list) => [...list.filter((it) => it.state !== 'done'), ...added]);
+    setItems((list) => [
+      ...list
+        .filter((it) => it.state !== 'done')
+        .map((it) => {
+          const f = it.state === 'failed' && again.get(key(it.name, it.file.size));
+          return f ? { ...it, file: f.file, sent: 0, state: 'waiting' as const, error: undefined } : it;
+        }),
+      ...added,
+    ]);
   };
 
   const pending = items.filter((it) => it.state === 'waiting' || it.state === 'sending');
@@ -296,7 +312,7 @@ function UploadToast({ items, onRetry, onClose }: UploadToastProps) {
           aria-label={open ? m.upload_toast_hide() : m.upload_toast_show()}
           title={open ? m.upload_toast_hide() : m.upload_toast_show()}
           onClick={() => setOpen((o) => !o)}
-          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:size-tap"
         >
           <ChevronUp size={16} className={cn('transition-transform', open && 'rotate-180')} />
         </button>
@@ -306,7 +322,7 @@ function UploadToast({ items, onRetry, onClose }: UploadToastProps) {
             aria-label={m.common_close()}
             title={m.common_close()}
             onClick={onClose}
-            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:size-tap"
           >
             <X size={16} />
           </button>

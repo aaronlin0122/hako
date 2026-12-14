@@ -33,7 +33,8 @@ export function useShare(token: string) {
     const timer = window.setTimeout(() => void refetch(), Math.max(0, left) + 1000);
     return () => window.clearTimeout(timer);
   }, [expiresAt, refetch]);
-  const gone = share.isError && errorStatus(share.error) === 404;
+  // 422: a token no link could have, as from a mistyped or padded address.
+  const gone = share.isError && [404, 422].includes(errorStatus(share.error) ?? 0);
   if (share.isError && !gone && share.data === undefined) throw share.error;
   return { data: gone ? undefined : share.data, gone };
 }
@@ -100,6 +101,10 @@ export function Unlock({ token }: { token: string }) {
   const queryClient = useQueryClient();
   const unlock = $api.useMutation('post', '/s/{token}/unlock', {
     onSuccess: () => invalidatePaths(queryClient, '/s/'),
+    // The link went while the form was open: the page says so instead.
+    onError: (err) => {
+      if (errorStatus(err) === 404) void invalidatePaths(queryClient, '/s/');
+    },
   });
   return (
     <AuthLayout title={m.share_password_title()} intro={m.share_password_intro()}>
@@ -113,6 +118,7 @@ export function Unlock({ token }: { token: string }) {
         <TextField
           label={m.field_password()}
           type="password"
+          autoComplete="off"
           autoFocus
           maxLength={64}
           value={password}
