@@ -328,8 +328,8 @@ func (s *Service) recent(ctx context.Context, cards map[int64]WorkCard) ([]Recen
 	return out[:min(len(out), recentMax)], nil
 }
 
-// continueWatching takes the user's latest episode in each work: if it is
-// unfinished they resume it, otherwise they start the next one with a file.
+// continueWatching offers, for each work the user watched lately, where
+// they pick up, by upNext, as the work's page does.
 func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[int64]WorkCard) ([]ContinueItem, error) {
 	hidden := map[int64]int64{}
 	rows, err := s.db.QueryContext(ctx, `SELECT work_id, hidden_at FROM continue_hidden WHERE user_id = ?`, userID)
@@ -349,33 +349,22 @@ func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[
 		return nil, err
 	}
 
-	rows, err = s.db.QueryContext(ctx, `SELECT e.work_id, e.id, e.number, e.title, `+hasThumbnail+`,
-		p.position_seconds, p.duration_seconds, p.finished, p.updated_at FROM watch_progress p
-		JOIN episodes e ON e.id = p.episode_id WHERE p.user_id = ? ORDER BY p.updated_at DESC`, userID)
+	rows, err = s.db.QueryContext(ctx, `SELECT e.work_id, MAX(p.updated_at) FROM watch_progress p
+		JOIN episodes e ON e.id = p.episode_id WHERE p.user_id = ? GROUP BY e.work_id ORDER BY 2 DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
-	type latest struct {
-		workID   int64
-		ep       EpisodeRef
-		pos, dur float64
-		finished bool
-		at       int64
-	}
-	var order []latest
-	seen := map[int64]bool{}
+	var order []int64
 	for rows.Next() {
-		var l latest
-		if err := rows.Scan(&l.workID, &l.ep.ID, &l.ep.Number, &l.ep.Title, &l.ep.Thumbnail, &l.pos, &l.dur, &l.finished, &l.at); err != nil {
+		var work, at int64
+		if err := rows.Scan(&work, &at); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		if !seen[l.workID] {
-			seen[l.workID] = true
-			// Taken out and not watched since.
-			if at, ok := hidden[l.workID]; !ok || l.at > at {
-				order = append(order, l)
-			}
+		// Taken out and not watched since.
+		_, shown := cards[work]
+		if hiddenAt, ok := hidden[work]; shown && (!ok || at > hiddenAt) {
+			order = append(order, work)
 		}
 	}
 	rows.Close()
@@ -384,27 +373,96 @@ func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[
 	}
 
 	var items []ContinueItem
-	for _, l := range order {
-		card, ok := cards[l.workID]
-		if !ok {
-			continue
+	for _, work := range order {
+		eps, err := s.watched(ctx, userID, work)
+		if err != nil {
+			return nil, err
 		}
-		if !l.finished {
-			items = append(items, ContinueItem{Work: card, Episode: l.ep, Position: l.pos, Duration: l.dur})
-		} else {
-			next, err := s.nextAvailable(ctx, userID, l.workID, l.ep.Number)
-			if err != nil {
-				return nil, err
+		if i := upNext(eps, latest(eps)); i >= 0 {
+			e := eps[i]
+			item := ContinueItem{Work: cards[work], Episode: e.ref}
+			if !e.finished {
+				item.Position, item.Duration = e.position, e.duration
 			}
-			if next != nil {
-				items = append(items, ContinueItem{Work: card, Episode: *next})
-			}
+			items = append(items, item)
 		}
 		if len(items) == 12 {
 			break
 		}
 	}
 	return items, nil
+}
+
+// watchedEpisode is an episode with how far a user got.
+type watchedEpisode struct {
+	ref                EpisodeRef
+	available          bool
+	position, duration float64
+	finished           bool
+	// at is when they last watched it, in Unix milliseconds; 0 if never.
+	at int64
+}
+
+// watched lists the work's episodes in order with how far userID got.
+func (s *Service) watched(ctx context.Context, userID, workID int64) ([]watchedEpisode, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, e.title, `+hasThumbnail+`, e.path IS NOT NULL,
+		COALESCE(p.position_seconds, 0), COALESCE(p.duration_seconds, 0), COALESCE(p.finished, 0),
+		COALESCE(p.updated_at, 0)
+		FROM episodes e LEFT JOIN watch_progress p ON p.episode_id = e.id AND p.user_id = ?
+		WHERE e.work_id = ? ORDER BY e.number`, userID, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var eps []watchedEpisode
+	for rows.Next() {
+		var e watchedEpisode
+		if err := rows.Scan(&e.ref.ID, &e.ref.Number, &e.ref.Title, &e.ref.Thumbnail, &e.available,
+			&e.position, &e.duration, &e.finished, &e.at); err != nil {
+			return nil, err
+		}
+		eps = append(eps, e)
+	}
+	return eps, rows.Err()
+}
+
+// latest is the episode watched most recently, the later of two watched
+// at once (marked with those before it); -1 if none was.
+func latest(eps []watchedEpisode) int {
+	at, idx := int64(0), -1
+	for i, e := range eps {
+		if e.at > 0 && e.at >= at {
+			at, idx = e.at, i
+		}
+	}
+	return idx
+}
+
+// upNext is where a viewer picks up after the episode watched last: that
+// one if it is unfinished and still has a file, else the first unfinished
+// one with a file after it (one watched earlier, out of order, is passed
+// over), else, watching it all again, the next one with a file; -1 if
+// none is, or none was watched.
+func upNext(eps []watchedEpisode, last int) int {
+	if last < 0 {
+		return -1
+	}
+	if e := eps[last]; e.available && !e.finished {
+		return last
+	}
+	again := -1
+	for i := last + 1; i < len(eps); i++ {
+		if !eps[i].available {
+			continue
+		}
+		if !eps[i].finished {
+			return i
+		}
+		if again < 0 {
+			again = i
+		}
+	}
+	return again
 }
 
 // HistoryItem is an episode the user watched some of.
@@ -454,20 +512,6 @@ func (s *Service) History(ctx context.Context, userID int64, r18 bool) ([]Histor
 	return items, rows.Err()
 }
 
-// nextAvailable is the first episode after number that has a file and that
-// the user has not finished.
-func (s *Service) nextAvailable(ctx context.Context, userID, workID int64, after float64) (*EpisodeRef, error) {
-	var e EpisodeRef
-	err := s.db.QueryRowContext(ctx, `SELECT e.id, e.number, e.title, `+hasThumbnail+` FROM episodes e
-		LEFT JOIN watch_progress p ON p.episode_id = e.id AND p.user_id = ?
-		WHERE e.work_id = ? AND e.number > ? AND e.path IS NOT NULL AND COALESCE(p.finished, 0) = 0
-		ORDER BY e.number LIMIT 1`, userID, workID, after).Scan(&e.ID, &e.Number, &e.Title, &e.Thumbnail)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	return &e, err
-}
-
 // Work returns a work with every episode and userID's progress.
 func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, error) {
 	var d WorkDetail
@@ -495,10 +539,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 		return nil, err
 	}
 	defer rows.Close()
-	var (
-		latestAt  int64
-		latestIdx = -1
-	)
+	var progress []watchedEpisode
 	for rows.Next() {
 		var (
 			e        Episode
@@ -516,33 +557,20 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 			e.Format = strings.TrimPrefix(strings.ToLower(filepath.Ext(path.String)), ".")
 		}
 		e.Position, e.Duration, e.Finished = pos.Float64, dur.Float64, finished.Bool
-		if updated.Valid && updated.Int64 >= latestAt {
-			latestAt, latestIdx = updated.Int64, len(d.Episodes)
-		}
 		d.Episodes = append(d.Episodes, e)
+		progress = append(progress, watchedEpisode{available: e.Available, finished: e.Finished, at: updated.Int64})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
-	// Pick up after the episode watched most recently; with no history,
-	// start at the first episode that has a file.
-	start := 0
-	if latestIdx >= 0 {
-		start = latestIdx
-		if d.Episodes[latestIdx].Finished {
-			start++
-		}
+	// Pick up where continue watching does; with no history, or all of it
+	// watched, start at the first episode that has a file.
+	if i := upNext(progress, latest(progress)); i >= 0 {
+		e := d.Episodes[i]
+		d.Next = &EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title, Thumbnail: e.Thumbnail}
 		d.Resume = true
-	}
-	for i := start; i < len(d.Episodes); i++ {
-		if e := d.Episodes[i]; e.Available && !(i > start && e.Finished) {
-			d.Next = &EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title, Thumbnail: e.Thumbnail}
-			break
-		}
-	}
-	if d.Next == nil {
-		d.Resume = false
+	} else {
 		for _, e := range d.Episodes {
 			if e.Available {
 				d.Next = &EpisodeRef{ID: e.ID, Number: e.Number, Title: e.Title, Thumbnail: e.Thumbnail}

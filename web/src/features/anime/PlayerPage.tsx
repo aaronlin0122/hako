@@ -24,6 +24,12 @@ type PlayerPageProps = {
 };
 
 const SAVE_EVERY_MS = 10_000;
+/**
+ * How long an episode watched before must play before it is saved: opened
+ * for a look and left, it keeps its tick and is not where the viewer picks
+ * up from.
+ */
+const REWATCH_AFTER_S = 30;
 
 /** What the history keeps of the filled player: whether it fills, and the address it was filled on. */
 type FillState = { fill?: boolean; fillOf?: string };
@@ -54,10 +60,13 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
         void api
           .PUT('/anime/episodes/{id}/progress', { params: { path: { id } }, body: { position, duration }, keepalive })
           .then(() => {
-            if (keepalive)
+            // Leaving refreshed the lists before this last save arrived.
+            if (keepalive) {
               void queryClient.invalidateQueries(
                 $api.queryOptions('get', '/anime/works/{id}', { params: { path: { id: workId } } }),
               );
+              void invalidatePaths(queryClient, '/anime/home', '/anime/history');
+            }
           }),
       leave: () => void invalidatePaths(queryClient, '/anime'),
     }),
@@ -153,8 +162,6 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
     };
   }, [episode, work, previousId, followingId, goTo, source]);
 
-  const playing = useRef(false);
-
   // The episode on the stage. Going to another, the player stays with the
   // last one until the next one's playback is ready, so the one video
   // element carries on: the iPhone's own player and picture-in-picture with it.
@@ -166,36 +173,45 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   // The last position seen, with its episode: when switching episodes the
   // old one is saved after the new video has already replaced it.
   const seen = useRef<{ id: number; position: number; duration: number }>(undefined);
+  // Whether it has played since it was opened or last saved, and from
+  // where: a player left paused, in another tab or on another device, does
+  // not send its old place again over newer progress made elsewhere.
+  const moved = useRef<{ id: number; from: number; saved: boolean; dirty: boolean }>(undefined);
   // Near the end, ask for the next episode's playback: it is ready when
   // this one ends, the server having read its file and stored its fonts.
   const nextId = next?.id;
   const prefetched = useRef<number>(undefined);
   const onProgress = useCallback(
     (v: HTMLVideoElement) => {
-      playing.current = !v.paused;
       if (Number.isFinite(v.duration) && v.duration > 0) {
         seen.current = { id: stageId, position: v.currentTime, duration: v.duration };
+        if (moved.current?.id !== stageId)
+          moved.current = { id: stageId, from: v.currentTime, saved: false, dirty: false };
+        const m = moved.current;
+        const before = !m.saved && work.episodes.find((e) => e.id === stageId)?.finished;
+        if (!v.paused && Math.abs(v.currentTime - m.from) >= (before ? REWATCH_AFTER_S : 1)) m.dirty = true;
         if (nextId !== undefined && prefetched.current !== nextId && v.currentTime > v.duration * 0.8) {
           prefetched.current = nextId;
           source.prefetch(nextId);
         }
       }
     },
-    [stageId, nextId, source],
+    [stageId, nextId, source, work.episodes],
   );
   const save = useCallback(
     (keepalive = false) => {
       const p = seen.current;
-      if (p) source.save?.(p.id, p.position, p.duration, keepalive);
+      const m = moved.current;
+      if (!p || m?.id !== p.id || !m.dirty) return;
+      Object.assign(m, { from: p.position, saved: true, dirty: false });
+      source.save?.(p.id, p.position, p.duration, keepalive);
     },
     [source],
   );
 
   // Save while playing, when leaving the page, and when leaving the route.
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (playing.current) save();
-    }, SAVE_EVERY_MS);
+    const timer = window.setInterval(() => save(), SAVE_EVERY_MS);
     // An iPhone often closes a page in the background without pagehide.
     const onHide = () => save(true);
     const onHidden = () => {
@@ -241,9 +257,6 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   const status = errorStatus(playback.error);
   const lost = Boolean(playback.error) && (!playback.data || status === 401 || status === 403 || status === 404);
   const onStage = episode?.available && stage && !lost;
-  useEffect(() => {
-    if (!onStage) playing.current = false;
-  }, [onStage]);
   const refetch = playback.refetch;
   const onDenied = useCallback(() => void refetch(), [refetch]);
 
@@ -262,10 +275,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
         nextLabel={next && [formatEpisode(next.number), next.title].filter(Boolean).join(m.common_title_separator())}
         onPrevious={previous && (() => goTo(previous.id))}
         onProgress={onProgress}
-        onPause={() => {
-          playing.current = false;
-          save();
-        }}
+        onPause={() => save()}
         filled={filled}
         onFill={fill}
         onDenied={onDenied}
