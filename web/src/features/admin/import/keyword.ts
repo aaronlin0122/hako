@@ -5,16 +5,22 @@ const tagWord =
 
 const isTag = (s: string) => s.split(/[\s_+&]+/).every((w) => tagWord.test(w));
 
+// A folder that says which part of a work it holds, not which work:
+// "Season 1", "S02", "第2季", "Disc 1", "Vol.03", "Specials".
+const partFolder =
+  /^((season|s)\s*\d{1,2}|第\s*[\d一二三四五六七八九十]+\s*[季期部卷]|(disc|disk|cd|dvd|bd|vol\.?|volume)\s*\d{1,3}|sps?|specials?|extras?|bonus|ovas?)$/i;
+
 /**
  * A Bangumi search keyword from a release's folder or file path: its last
- * part, without the extension, the episode number and the [group], 【…】 and
- * (1080p) style tags. Where the title itself is in brackets, as in
- * [Group][Title][01][1080p], it is the longest bracket that is not a tag.
+ * part, past folders like "Season 1", without the extension, the episode
+ * number and the [group], 【…】 and (1080p) style tags. Where the title
+ * itself is in brackets, as in [Group][Title][01][1080p], it is the longest
+ * bracket that is not a tag.
  */
 export function keywordFromPath(path: string): string {
-  const name = path
-    .slice(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1)
-    .replace(/\.(mkv|mp4|avi|webm|m4v|mov|ts)$/i, '');
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  while (parts.length > 1 && partFolder.test(parts.at(-1)!.trim())) parts.pop();
+  const name = (parts.at(-1) ?? '').replace(/\.(mkv|mp4|avi|webm|m4v|mov|ts)$/i, '');
   const bare = withoutEpisode(
     name
       .replace(/\[[^\]]*\]|【[^】]*】|\((?:\d{3,4}p|bd|web|hevc|x26[45])[^)]*\)/gi, ' ')
