@@ -271,7 +271,7 @@ function UploadToast({ items, onRetry, onClose }: UploadToastProps) {
     <div
       role="region"
       aria-label={m.upload_toast_label()}
-      className="fixed right-4 bottom-4 z-50 flex w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg max-md:[body:has([data-slot=mobile-nav])_&]:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:[body:has([data-slot=audio-bar]:not([hidden]))_&]:bottom-24"
+      className="fixed right-4 bottom-4 z-50 flex w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg max-md:[body:has([data-slot=mobile-nav])_&]:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] max-sm:[body:has([data-slot=mobile-nav]):has([data-slot=audio-bar]:not([hidden]))_&]:bottom-[calc(11rem+env(safe-area-inset-bottom))] sm:max-md:[body:has([data-slot=mobile-nav]):has([data-slot=audio-bar]:not([hidden]))_&]:bottom-[calc(9.25rem+env(safe-area-inset-bottom))] md:[body:has([data-slot=audio-bar]:not([hidden]))_&]:bottom-24"
     >
       <div className="flex items-start gap-3 p-4">
         <Icon
