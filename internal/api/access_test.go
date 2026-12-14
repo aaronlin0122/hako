@@ -147,3 +147,18 @@ func operations(item *huma.PathItem) map[string]*huma.Operation {
 	}
 	return ops
 }
+
+// TestDownloadsHoldUpdates: every download, of a file or a ZIP, counts as
+// a transfer an update waits for, a new one included.
+func TestDownloadsHoldUpdates(t *testing.T) {
+	api := New(http.NewServeMux(), Deps{})
+	for _, item := range api.OpenAPI().Paths {
+		for _, op := range operations(item) {
+			id := strings.ToLower(op.OperationID)
+			if (strings.Contains(id, "download") || strings.Contains(id, "zip")) &&
+				!strings.HasPrefix(id, "list") && !transferOps[op.OperationID] {
+				t.Errorf("%s is not in transferOps", op.OperationID)
+			}
+		}
+	}
+}

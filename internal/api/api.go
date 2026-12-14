@@ -149,11 +149,14 @@ func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
 	next(huma.WithValue(ctx, requestInfoKey, info))
 }
 
-// transferOps are downloads that may take long; while one runs an update
-// waits.
+// transferOps are downloads that may take long, and a share link's video
+// file played whole (no progress is saved through a link to say someone
+// watches); while one runs an update waits.
 var transferOps = map[string]bool{
 	"downloadResourceFile": true, "downloadResourceZip": true, "shareFile": true, "shareZip": true,
 	"downloadEpisode": true, "zipWork": true, "downloadVolume": true, "zipManga": true,
+	"shareAnimeDownload": true, "shareAnimeZip": true, "shareMangaDownload": true, "shareMangaZip": true,
+	"shareAnimeVideo": true,
 }
 
 func (s *server) trackTransfers(ctx huma.Context, next func(huma.Context)) {

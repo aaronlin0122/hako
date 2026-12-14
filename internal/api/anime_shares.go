@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -160,8 +161,14 @@ func (s *server) registerAnimeShares() {
 		Tags:        public,
 		Responses:   binaryResponse("video/mp2t"),
 	}, func(ctx context.Context, in *shareHLSSegmentInput) (*huma.StreamResponse, error) {
-		if _, err := s.sharedEpisode(ctx, in.Token, in.Cookie, in.ID); err != nil {
+		l, err := s.sharedEpisode(ctx, in.Token, in.Cookie, in.ID)
+		if err != nil {
 			return nil, err
+		}
+		// Someone watches through the link: an update waits for them as
+		// for those signed in, whose saved progress says so.
+		if s.deps.Presence != nil {
+			s.deps.Presence.Touch(fmt.Sprintf("share:%d", l.ID))
 		}
 		return s.hlsSegment(ctx, in.ID, in.Variant, in.Segment, in.Audio)
 	})
