@@ -91,6 +91,28 @@ func TestTextFromTMDB(t *testing.T) {
 	if w := f.workText(t, workID); w.title != "芙莉蓮" || !w.custom || w.summary != "勇者一行人打倒魔王之後。" {
 		t.Errorf("after refresh: %+v", w)
 	}
+	// More episodes keep it, as the preview offers it.
+	if p, err := f.svc.Preview(ctx, f.src, 400602, ""); err != nil || p.Title != "芙莉蓮" {
+		t.Fatalf("preview of more episodes: %+v %v", p, err)
+	}
+	if _, _, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Title: "芙莉蓮", Source: f.src,
+		Mode: place.ModeCopy, Items: []ImportItem{{Source: ep1, Number: 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	if w := f.workText(t, workID); w.title != "芙莉蓮" || !w.custom {
+		t.Errorf("after more episodes: %+v", w)
+	}
+
+	// TMDB not answering changes nothing, and the work stays due.
+	base := f.tmdb.BaseURL
+	f.tmdb.BaseURL = "http://127.0.0.1:1"
+	if err := f.svc.refreshWork(ctx, workID); err == nil {
+		t.Error("refreshed without TMDB")
+	}
+	if w := f.workText(t, workID); w.title != "芙莉蓮" || w.tmdbID != 1 || w.summary != "勇者一行人打倒魔王之後。" {
+		t.Errorf("after TMDB failed: %+v", w)
+	}
+	f.tmdb.BaseURL = base
 
 	// A work imported before TMDB was set up gets its text on refresh.
 	if _, err := f.db.Exec(`UPDATE works SET title = '葬送的芙莉莲', summary = '旅途', tmdb_id = 0, custom_title = 0`); err != nil {

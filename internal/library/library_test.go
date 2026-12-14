@@ -69,6 +69,7 @@ func TestCheckSource(t *testing.T) {
 		{filepath.Join(root, "雜物"), true, ErrSourceIsLibrary},       // loose at the root
 		{root, true, ErrSourceIsLibrary},
 		{filepath.Join(root, ".hako", "trash"), true, ErrSourceIsLibrary},
+		{filepath.Dir(root), false, ErrSourceHoldsLibrary}, // the library is inside
 	} {
 		in, err := st.CheckSource(c.source, dirs, taken)
 		if in != c.inLibrary || !errors.Is(err, c.err) {

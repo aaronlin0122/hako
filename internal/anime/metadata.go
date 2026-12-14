@@ -2,7 +2,6 @@ package anime
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"log/slog"
 	"math"
@@ -38,6 +37,9 @@ type metadata struct {
 	episodes map[float64]episodeText
 	match    *tmdb.Match
 	from     string
+	// stale is set when TMDB could not be asked: the text is Bangumi's only
+	// for want of an answer, and match is unknown, not absent.
+	stale bool
 }
 
 // episodeText is an episode's title and what happens in it.
@@ -68,6 +70,7 @@ func (s *Service) metadata(ctx context.Context, subj *bangumi.Subject, eps []ban
 	if err != nil {
 		// Bangumi's text for now; the next refresh asks TMDB again.
 		slog.Warn("tmdb lookup failed", "subject", subj.ID, "err", err)
+		md.stale = true
 		return md
 	}
 	if info == nil {
@@ -154,15 +157,14 @@ func (s *Service) refreshDue(ctx context.Context) {
 }
 
 func (s *Service) refreshWork(ctx context.Context, id int64) error {
-	var subjectID, tmdbID int64
-	var kind string
-	var season int
-	var custom bool
-	err := s.db.QueryRowContext(ctx, `SELECT bangumi_id, tmdb_kind, tmdb_id, tmdb_season, custom_title
-		FROM works WHERE id = ?`, id).Scan(&subjectID, &kind, &tmdbID, &season, &custom)
-	if errors.Is(err, sql.ErrNoRows) {
+	w, err := s.workByID(ctx, id)
+	if errors.Is(err, ErrWorkNotFound) {
 		return nil
 	} else if err != nil {
+		return err
+	}
+	var subjectID int64
+	if err := s.db.QueryRowContext(ctx, `SELECT bangumi_id FROM works WHERE id = ?`, id).Scan(&subjectID); err != nil {
 		return err
 	}
 	subj, err := s.bgm.Subject(ctx, subjectID)
@@ -173,19 +175,23 @@ func (s *Service) refreshWork(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	var known *tmdb.Match
-	if tmdbID != 0 {
-		known = &tmdb.Match{Kind: kind, ID: tmdbID, Season: season}
+	md := s.metadata(ctx, subj, eps, w.match)
+	if md.stale {
+		// Keep what the work shows; it stays due and the next round asks again.
+		return errTMDBUnanswered
 	}
-	md := s.metadata(ctx, subj, eps, known)
 	title := ""
-	if !custom {
+	if !w.custom {
 		title = md.title
 	}
-	if _, err := s.saveWork(ctx, subj, eps, md, title, custom); err != nil {
+	if _, err := s.saveWork(ctx, id, subj, eps, md, title, w.custom, ""); errors.Is(err, ErrWorkNotFound) {
+		return nil // removed meanwhile
+	} else if err != nil {
 		return err
 	}
 	s.updateImages(ctx, id, subj)
 	_, err = s.db.ExecContext(ctx, `UPDATE works SET refreshed_at = ? WHERE id = ?`, time.Now().Unix(), id)
 	return err
 }
+
+var errTMDBUnanswered = errors.New("tmdb did not answer")

@@ -19,6 +19,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
+	"github.com/aaronlin0122/hako/internal/tmdb"
 )
 
 const (
@@ -107,7 +108,15 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		return nil, err
 	}
 
-	md := s.metadata(ctx, subj, eps, nil)
+	w, err := s.workByBangumi(ctx, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	var known *tmdb.Match
+	if w != nil {
+		known = w.match
+	}
+	md := s.metadata(ctx, subj, eps, known)
 	p := &Preview{
 		Title:         strings.TrimSpace(title),
 		OriginalTitle: subj.Name,
@@ -118,12 +127,13 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 	}
 	if p.Title == "" {
 		p.Title = md.title
+		if w != nil {
+			p.Title = w.title // more episodes keep the name it has
+		}
 	}
 	p.Folder = FolderName(p.Title, subj.Date)
 	have := map[float64]bool{}
-	if w, err := s.workByBangumi(ctx, subjectID); err != nil {
-		return nil, err
-	} else if w != nil {
+	if w != nil {
 		p.WorkID, p.Folder = w.id, w.folder
 		if have, err = s.episodesWithFiles(ctx, w.id); err != nil {
 			return nil, err
@@ -404,13 +414,25 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 	if err != nil {
 		return 0, 0, err
 	}
-	md := s.metadata(ctx, subj, eps, nil)
+	w, err := s.workByBangumi(ctx, req.SubjectID)
+	if err != nil {
+		return 0, 0, err
+	}
+	var known *tmdb.Match
+	if w != nil {
+		known, workID = w.match, w.id
+	}
+	md := s.metadata(ctx, subj, eps, known)
 	title := strings.TrimSpace(req.Title)
 	custom := title != "" && title != md.title
-	if title == "" {
+	switch {
+	case w != nil && (title == "" || title == w.title):
+		// More episodes for a work: it keeps its name, typed or not.
+		title, custom = "", w.custom
+	case title == "":
 		title = md.title
 	}
-	if workID, err = s.saveWork(ctx, subj, eps, md, title, custom); err != nil {
+	if workID, err = s.saveWork(ctx, workID, subj, eps, md, title, custom, root); err != nil {
 		return 0, 0, err
 	}
 	s.updateImages(ctx, workID, subj)
@@ -418,7 +440,11 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, modeSetting, string(req.Mode)); err != nil {
 		return 0, 0, err
 	}
-	jobID, err = s.jobs.Enqueue(ctx, importJobKind, title,
+	subject := title
+	if subject == "" {
+		subject = w.title
+	}
+	jobID, err = s.jobs.Enqueue(ctx, importJobKind, subject,
 		importPayload{WorkID: workID, Mode: req.Mode, Source: root, Items: req.Items})
 	return workID, jobID, err
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -117,34 +118,60 @@ type workRow struct {
 	id     int64
 	title  string
 	folder string
+	// custom marks a title the admin typed.
+	custom bool
+	// match is the TMDB entry the work was matched to, if any.
+	match *tmdb.Match
+}
+
+const workColumns = `id, title, folder, custom_title, tmdb_kind, tmdb_id, tmdb_season`
+
+func scanWork(row *sql.Row) (*workRow, error) {
+	var (
+		w      workRow
+		kind   string
+		tmdbID int64
+		season int
+	)
+	if err := row.Scan(&w.id, &w.title, &w.folder, &w.custom, &kind, &tmdbID, &season); err != nil {
+		return nil, err
+	}
+	if tmdbID != 0 {
+		w.match = &tmdb.Match{Kind: kind, ID: tmdbID, Season: season}
+	}
+	return &w, nil
 }
 
 func (s *Service) workByBangumi(ctx context.Context, subjectID int64) (*workRow, error) {
-	var w workRow
-	err := s.db.QueryRowContext(ctx, `SELECT id, title, folder FROM works WHERE bangumi_id = ?`, subjectID).
-		Scan(&w.id, &w.title, &w.folder)
+	w, err := scanWork(s.db.QueryRowContext(ctx, `SELECT `+workColumns+` FROM works WHERE bangumi_id = ?`, subjectID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	return &w, err
+	return w, err
 }
 
 func (s *Service) workByID(ctx context.Context, id int64) (*workRow, error) {
-	var w workRow
-	err := s.db.QueryRowContext(ctx, `SELECT id, title, folder FROM works WHERE id = ?`, id).
-		Scan(&w.id, &w.title, &w.folder)
+	w, err := scanWork(s.db.QueryRowContext(ctx, `SELECT `+workColumns+` FROM works WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrWorkNotFound
 	}
-	return &w, err
+	return w, err
 }
 
-// saveWork creates or updates the work for a Bangumi subject with its
-// episode list and text. An existing work keeps its folder, so files stay
-// where they are; title only renames it on the site, and "" keeps the one
-// it has. custom marks a title the admin typed, which refreshes keep. A new
-// work is R18 as Bangumi marks it; after that only the admin changes it.
-func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []bangumi.Episode, md metadata, title string, custom bool) (int64, error) {
+// saveWork creates the work for a Bangumi subject with its episode list
+// and text, or, given its id, updates it; a work removed meanwhile is not
+// made again. An existing work keeps its folder, so files stay where they
+// are; title only renames it on the site, and "" keeps the one it has.
+// custom marks a title the admin typed, which refreshes keep. A new work is
+// R18 as Bangumi marks it; after that only the admin changes it.
+//
+// source is where an import takes its files from: a folder already in the
+// library that holds it may become the new work's own.
+//
+// When TMDB could not be asked (md.stale), an existing work keeps its text
+// and match and only gains episodes, and a new one is due for a refresh.
+func (s *Service) saveWork(ctx context.Context, id int64, subj *bangumi.Subject, eps []bangumi.Episode, md metadata,
+	title string, custom bool, source string) (int64, error) {
 	now := time.Now().Unix()
 	var tmdbKind string
 	var tmdbID int64
@@ -158,15 +185,32 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 	}
 	defer tx.Rollback()
 
-	var id int64
-	err = tx.QueryRowContext(ctx, `SELECT id FROM works WHERE bangumi_id = ?`, subj.ID).Scan(&id)
+	if id != 0 {
+		err = tx.QueryRowContext(ctx, `SELECT id FROM works WHERE id = ?`, id).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, ErrWorkNotFound
+		}
+	} else {
+		err = tx.QueryRowContext(ctx, `SELECT id FROM works WHERE bangumi_id = ?`, subj.ID).Scan(&id)
+	}
+	refreshed := now
+	if md.stale {
+		refreshed = 0
+	}
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		folder := FolderName(title, subj.Date)
+		// Windows matches names regardless of case, and a removed work may
+		// have left its folder: either way the files would mix.
 		var taken bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE folder = ?)`, folder).
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE lower(folder) = lower(?))`, folder).
 			Scan(&taken); err != nil {
 			return 0, err
+		}
+		if root, err := s.animeRoot(ctx); err == nil && !taken {
+			dir := filepath.Join(root, folder)
+			_, err := os.Lstat(dir)
+			taken = err == nil && !(source != "" && library.Within(dir, source))
 		}
 		if taken {
 			folder += " [" + strconv.FormatInt(subj.ID, 10) + "]"
@@ -176,7 +220,7 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 			 tmdb_kind, tmdb_id, tmdb_season, custom_title, refreshed_at, r18)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			subj.ID, title, subj.Name, md.summary, subj.Date, subj.Episodes(), folder, now, now,
-			tmdbKind, tmdbID, tmdbSeason, custom, now, subj.NSFW)
+			tmdbKind, tmdbID, tmdbSeason, custom, refreshed, subj.NSFW)
 		if err != nil {
 			return 0, err
 		}
@@ -185,6 +229,11 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 		}
 	case err != nil:
 		return 0, err
+	case md.stale:
+		if _, err := tx.ExecContext(ctx, `UPDATE works SET total_episodes = ?, updated_at = ? WHERE id = ?`,
+			subj.Episodes(), now, id); err != nil {
+			return 0, err
+		}
 	default:
 		if _, err := tx.ExecContext(ctx, `UPDATE works SET title = coalesce(nullif(?, ''), title),
 			original_title = ?, summary = ?, air_date = ?, total_episodes = ?, updated_at = ?,
@@ -201,10 +250,13 @@ func (s *Service) saveWork(ctx context.Context, subj *bangumi.Subject, eps []ban
 			continue
 		}
 		text := md.episodes[e.Ep]
+		update := `DO UPDATE SET title = excluded.title, summary = excluded.summary,
+				air_date = excluded.air_date, duration_seconds = excluded.duration_seconds`
+		if md.stale {
+			update = `DO NOTHING`
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO episodes (work_id, number, title, summary, air_date, duration_seconds)
-			VALUES (?, ?, ?, ?, ?, ?)
-			ON CONFLICT (work_id, number) DO UPDATE SET title = excluded.title, summary = excluded.summary,
-				air_date = excluded.air_date, duration_seconds = excluded.duration_seconds`,
+			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (work_id, number) `+update,
 			id, e.Ep, text.title, text.summary, e.AirDate, e.DurationSeconds); err != nil {
 			return 0, err
 		}

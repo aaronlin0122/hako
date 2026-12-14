@@ -42,10 +42,13 @@ var Folders = append([]string{AnimeDir, MangaDir}, ResourceDirs...)
 var (
 	ErrRootNotAbsolute = apperr.New(apperr.Invalid, "library_root_not_absolute")
 	ErrSourceIsLibrary = apperr.New(apperr.Invalid, "source_is_library")
-	ErrMoveOnly        = apperr.New(apperr.Invalid, "move_only")
-	ErrNotSet          = apperr.New(apperr.Conflict, "library_not_set")
-	ErrSourceNotFound  = apperr.New(apperr.Invalid, "source_not_found")
-	ErrInvalidMode     = apperr.New(apperr.Invalid, "invalid_mode")
+	// ErrSourceHoldsLibrary is a source the library sits inside, e.g. the
+	// whole drive: importing from it would take hako's own files.
+	ErrSourceHoldsLibrary = apperr.New(apperr.Invalid, "source_holds_library")
+	ErrMoveOnly           = apperr.New(apperr.Invalid, "move_only")
+	ErrNotSet             = apperr.New(apperr.Conflict, "library_not_set")
+	ErrSourceNotFound     = apperr.New(apperr.Invalid, "source_not_found")
+	ErrInvalidMode        = apperr.New(apperr.Invalid, "invalid_mode")
 	// The import of a work, by anime or manga, chose nothing to bring in,
 	// or chose a file from outside the folder being imported.
 	ErrNothingToImport = apperr.New(apperr.Invalid, "nothing_to_import")
@@ -140,7 +143,13 @@ func Within(root, p string) bool {
 // inside any of taken, the folders (relative to the root, '/'-separated)
 // that hako already keeps there.
 func (st Status) CheckSource(source string, dirs []string, taken []string) (inLibrary bool, err error) {
-	if !st.Configured || !Within(st.Root, source) {
+	if !st.Configured {
+		return false, nil
+	}
+	if !Within(st.Root, source) {
+		if Within(source, st.Root) {
+			return false, ErrSourceHoldsLibrary
+		}
 		return false, nil
 	}
 	if !slices.ContainsFunc(dirs, func(dir string) bool { return Within(dir, source) && !samePath(dir, source) }) {

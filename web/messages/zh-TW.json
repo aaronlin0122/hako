@@ -1086,6 +1086,7 @@
   "error_share_too_many_attempts": "密碼錯太多次，請過 10 分鐘再試",
   "error_share_wrong_password": "密碼不對",
   "error_source_is_library": "這是 hako 管理的資料夾，不能拿來匯入",
+  "error_source_holds_library": "媒體庫就在這個資料夾裡，請改選裡面放新檔案的資料夾",
   "error_source_not_found": "找不到這個位置",
   "error_too_large": "送出的內容太大了",
   "error_two_factor_admin_only": "兩步驟驗證目前只開放給管理者",

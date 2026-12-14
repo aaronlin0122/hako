@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/aaronlin0122/hako/internal/db"
@@ -158,5 +159,19 @@ func TestLookup(t *testing.T) {
 
 	if err := c.SetKey(ctx, ""); err != nil || c.Configured(ctx) {
 		t.Fatalf("cleared: %v", err)
+	}
+}
+
+// A failed request is logged; its error must not carry a v3 key.
+func TestUnreachableHidesKey(t *testing.T) {
+	c := newClient(t)
+	ctx := t.Context()
+	if err := c.SetKey(ctx, goodKey); err != nil {
+		t.Fatal(err)
+	}
+	c.BaseURL = "http://127.0.0.1:1"
+	_, err := c.Fetch(ctx, Match{Kind: TV, ID: 1, Season: 1})
+	if !errors.Is(err, ErrUnavailable) || strings.Contains(err.Error(), goodKey) {
+		t.Fatalf("err = %v", err)
 	}
 }

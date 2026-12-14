@@ -209,3 +209,46 @@ func TestRemoveWorkMovesFirst(t *testing.T) {
 		t.Fatalf("%d links or imports left behind", n)
 	}
 }
+
+// A refresh that ends after the work was removed does not bring it back.
+func TestRefreshAfterRemove(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	writeFile(t, filepath.Join(f.src, "Frieren - 01.mp4"), "episode one")
+	id := f.importOne(t, "Frieren - 01.mp4")
+	if err := f.svc.RemoveWork(ctx, id, false); err != nil {
+		t.Fatal(err)
+	}
+	subj, _ := f.svc.bgm.Subject(ctx, 400602)
+	if _, err := f.svc.saveWork(ctx, id, subj, nil, metadata{title: "x"}, "x", false, ""); !errors.Is(err, ErrWorkNotFound) {
+		t.Fatalf("saved a removed work: %v", err)
+	}
+	var n int
+	if err := f.db.QueryRow(`SELECT COUNT(*) FROM works`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("works: %d %v", n, err)
+	}
+}
+
+// A work imported again after one was removed with its files kept gets a
+// folder of its own, not the old one with the leftovers.
+func TestNewWorkAvoidsLeftFolder(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	writeFile(t, filepath.Join(f.src, "Frieren - 01.mp4"), "episode one")
+	id := f.importOne(t, "Frieren - 01.mp4")
+	before, err := f.svc.workByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.RemoveWork(ctx, id, false); err != nil {
+		t.Fatal(err)
+	}
+	id = f.importOne(t, "Frieren - 01.mp4")
+	after, err := f.svc.workByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.folder == before.folder {
+		t.Fatalf("new work took the old folder %q", after.folder)
+	}
+}

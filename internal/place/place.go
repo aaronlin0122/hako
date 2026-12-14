@@ -62,7 +62,11 @@ func Place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)
 			}
 			return linkKind(dst), nil
 		}
-		if dstInfo.Size() == srcInfo.Size() {
+		same, err := sameContent(ctx, src, dst, srcInfo, dstInfo)
+		if err != nil {
+			return "", err
+		}
+		if same {
 			// Finished on an earlier run: a copy, or a move that had not yet
 			// removed its source.
 			if mode == ModeMove {
@@ -129,6 +133,24 @@ func RemoveEmptyDirs(dir string) {
 		}
 	}
 	_ = os.Remove(dir) // fails, as it should, unless empty
+}
+
+// sameContent reports whether two files hold the same bytes. A file of the
+// same size is not enough: a corrected subtitle is often as long as the
+// one it replaces, and a move would delete it.
+func sameContent(ctx context.Context, a, b string, aInfo, bInfo os.FileInfo) (bool, error) {
+	if aInfo.Size() != bInfo.Size() {
+		return false, nil
+	}
+	sa, err := hashFile(ctx, a)
+	if err != nil {
+		return false, err
+	}
+	sb, err := hashFile(ctx, b)
+	if err != nil {
+		return false, err
+	}
+	return bytes.Equal(sa, sb), nil
 }
 
 func linkKind(dst string) Storage {

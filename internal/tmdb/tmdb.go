@@ -377,6 +377,11 @@ func (c *Client) get(ctx context.Context, key, path string, q url.Values, out an
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
+		// The error names the URL, a v3 key in its query included; it is
+		// logged, so it names the path alone.
+		if uerr := (*url.Error)(nil); errors.As(err, &uerr) {
+			err = fmt.Errorf("%s %s: %w", uerr.Op, path, uerr.Err)
+		}
 		return errors.Join(ErrUnavailable, err)
 	}
 	defer resp.Body.Close()

@@ -164,3 +164,24 @@ func TestMoveOntoItselfAndEmptyDirs(t *testing.T) {
 		t.Fatal("emptied folder kept")
 	}
 }
+
+// A file as long as the one already there but different is not taken for
+// a finished copy: a move keeps it, and says so.
+func TestSameSizeDifferentFile(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "new.ass"), filepath.Join(dir, "old.ass")
+	if err := os.WriteFile(src, []byte("fixed line"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dst, []byte("typo'd line"[:10]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []Mode{ModeCopy, ModeMove} {
+		if _, err := Place(context.Background(), src, dst, mode, nil); err == nil {
+			t.Errorf("%s over a different file of the same size", mode)
+		}
+	}
+	if b, err := os.ReadFile(src); err != nil || string(b) != "fixed line" {
+		t.Fatalf("source: %q %v", b, err)
+	}
+}
