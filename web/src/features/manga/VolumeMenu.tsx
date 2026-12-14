@@ -35,7 +35,7 @@ export function VolumeMenu({ volume, canDownload, className }: VolumeMenuProps) 
       <DropdownMenuTrigger
         aria-label={m.manga_volume_menu()}
         className={cn(
-          'grid size-8 cursor-pointer pointer-coarse:size-10 place-items-center rounded-full bg-scrim/60 text-on-scrim backdrop-blur hover:bg-scrim/80',
+          'grid size-8 cursor-pointer pointer-coarse:size-tap place-items-center rounded-full bg-scrim/60 text-on-scrim backdrop-blur hover:bg-scrim/80',
           className,
         )}
       >

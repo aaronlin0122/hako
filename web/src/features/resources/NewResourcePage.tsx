@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { $api, type User } from '@/api/client';
 import { BackLink } from '@/components/ui/back-link';
 import { Button } from '@/components/ui/button';
+import { useTitle } from '@/components/ui/use-title';
 import { invalidatePaths } from '@/api/queries';
 import { formatBytes } from '@/lib/format';
 import { m } from '@/paraglide/messages';
@@ -27,6 +28,7 @@ export function NewResourcePage({ user, manga, onServer }: { user: User; manga: 
   const queryClient = useQueryClient();
   const create = $api.useMutation('post', '/resources');
   const admin = user.role === 'admin';
+  useTitle(admin ? m.new_resource_admin() : m.new_resource_friend());
   const { data: mine } = $api.useQuery('get', '/resources/mine', {}, { enabled: !admin });
   // undefined: not picked yet; empty: the files come later, on its page.
   const [files, setFiles] = useState<Picked[]>();

@@ -29,7 +29,18 @@
   "shortcuts": [
     {
       "name": "動漫",
-      "url": "/",
+      "url": "/anime",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "漫畫",
+      "url": "/manga",
       "icons": [
         {
           "src": "/icon-192.png",

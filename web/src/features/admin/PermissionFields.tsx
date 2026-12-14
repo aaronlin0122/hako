@@ -96,7 +96,7 @@ function IconToggle({ label, pressed, onPressedChange, children }: IconTogglePro
       title={label}
       pressed={pressed}
       onPressedChange={onPressedChange}
-      className={cn(toggleVariants(), 'size-9 px-0 pointer-coarse:size-10')}
+      className={cn(toggleVariants(), 'size-9 px-0 pointer-coarse:size-tap')}
     >
       {children}
     </Toggle>

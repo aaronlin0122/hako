@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import { useTitle } from '@/components/ui/use-title';
 import { Link } from '@tanstack/react-router';
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
 import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatPercent, formatWhen } from '@/lib/format';
@@ -43,6 +43,18 @@ const sorts: { value: ResourceSort; label: () => string }[] = [
  */
 export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPageProps) {
   useTitle(m.nav_resources());
+  // The box keeps its own text: one that showed the address's, which
+  // follows a keystroke only after the router catches up, would put the
+  // old text back in between, breaking Zhuyin input and the caret. Only
+  // an address changed elsewhere (back, a link) replaces it.
+  const [text, setText] = useState(q);
+  const sent = useRef(q);
+  useEffect(() => {
+    if (q !== sent.current) {
+      sent.current = q;
+      setText(q);
+    }
+  }, [q]);
   const deferredQ = useDeferredValue(q);
   const list = $api.useQuery(
     'get',
@@ -75,8 +87,12 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
           type="search"
           aria-label={m.resources_search()}
           placeholder={m.resources_search_placeholder()}
-          value={q}
-          onChange={(e) => onSearch({ q: e.target.value })}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            sent.current = e.target.value;
+            onSearch({ q: e.target.value });
+          }}
           className="h-10 rounded-full px-4 max-sm:order-last sm:w-64 sm:max-w-full"
         />
         {uploads && (
@@ -143,7 +159,11 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
             {m.common_retry()}
           </Button>
         </div>
-      ) : list.data && list.data.resources.length === 0 ? (
+      ) : list.isPending ? (
+        <p role="status" className="py-16 text-center text-subtle-foreground">
+          {m.common_loading()}
+        </p>
+      ) : list.data.resources.length === 0 ? (
         <p className="py-16 text-center text-subtle-foreground">
           {q.trim() ? m.resources_not_found({ query: q.trim() }) : m.resources_empty()}
         </p>

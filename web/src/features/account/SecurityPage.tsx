@@ -1,8 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from 'cn';
 import { useState } from 'react';
 import { $api, errorMessage } from '@/api/client';
-import { invalidatePaths } from '@/api/queries';
+import { invalidatePaths, meQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { pageTitle, sectionTitle } from '@/components/ui/headings';
 import { TextField } from '@/components/ui/text-field';
@@ -25,6 +25,8 @@ export function SecurityPage() {
 }
 
 function ChangePassword() {
+  // The account name, unseen, tells a password manager whose password changes.
+  const { data: me } = useQuery(meQuery);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [invalid, setInvalid] = useState<string>();
@@ -56,6 +58,7 @@ function ChangePassword() {
           change.mutate({ body: { current, next } });
         }}
       >
+        <input type="text" autoComplete="username" value={me?.username ?? ''} readOnly hidden />
         <TextField
           label={m.field_current_password()}
           type="password"

@@ -116,11 +116,19 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               autoFocus
               aria-label={m.search_title()}
               placeholder={m.search_placeholder()}
-              className="h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-faint-foreground"
+              className="h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-subtle-foreground"
             />
             <kbd className="hidden rounded-md border border-border px-1.5 py-0.5 text-[11px] text-subtle-foreground sm:block">
-              Esc
+              {m.search_close_key()}
             </kbd>
+            {/* A phone has no Esc, and with the keyboard up the backdrop is hard to reach. */}
+            <button
+              type="button"
+              onClick={onClose}
+              className="-mr-2 min-h-tap cursor-pointer px-2 text-[15px] text-muted-foreground sm:hidden"
+            >
+              {m.common_cancel()}
+            </button>
           </div>
           <div className="max-h-[60vh] overflow-y-auto p-2">
             {deferred === '' ? (

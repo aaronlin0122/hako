@@ -37,7 +37,7 @@ export function SharedWork({ token, work, expiresAt, sharedBy }: SharedWorkProps
               aria-label={m.anime_download_episode()}
               title={m.anime_download_episode()}
               className={cn(
-                'grid size-8 pointer-coarse:size-10 place-items-center rounded-full bg-scrim/60 text-on-scrim backdrop-blur hover:bg-scrim/80',
+                'grid size-8 pointer-coarse:size-tap place-items-center rounded-full bg-scrim/60 text-on-scrim backdrop-blur hover:bg-scrim/80',
                 className,
               )}
             >

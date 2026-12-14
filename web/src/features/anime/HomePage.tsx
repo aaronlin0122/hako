@@ -10,6 +10,7 @@ import { WorkTile } from './WorkTile';
 import { Row } from '@/components/ui/row';
 import { ContinueCard, Hero } from './ContinueWatching';
 import { Pills } from '@/components/ui/pills';
+import { useTitle } from '@/components/ui/use-title';
 
 const page = `${pageFrame} flex flex-col`;
 
@@ -22,6 +23,7 @@ type HomePageProps = {
 
 /** Where you left off, what is new, then one shelf per broadcast season. */
 export function HomePage({ user, show, onShow }: HomePageProps) {
+  useTitle(m.nav_anime());
   const { data } = $api.useSuspenseQuery('get', '/anime/home');
 
   if (data.shelves.length === 0) {

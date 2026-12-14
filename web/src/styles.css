@@ -12,7 +12,9 @@
  * choice, the system's by default: public/theme.js sets data-theme on
  * <html> before the page draws. Components use these names only, never raw
  * colours, so a restyle changes this file and nothing else. Every text
- * colour reads at 4.5:1 or more on every surface of its theme.
+ * colour, placeholders included, reads at 4.5:1 or more on every surface
+ * of its theme; faint-foreground is for marks that are not text (chevrons,
+ * outlines) and does not.
  */
 :root {
   --background: #fafafa;
@@ -69,7 +71,7 @@
   --accent: #2a2a2a;
   --foreground: #ededed;
   --muted-foreground: #b5b5b5;
-  --subtle-foreground: #8c8c8c;
+  --subtle-foreground: #949494;
   --faint-foreground: #5c5c5c;
   --border: #2e2e2e;
   --border-soft: #242424;
@@ -129,6 +131,22 @@
   --color-qr-fg: var(--qr-fg);
   --color-scrim: var(--scrim);
   --color-on-scrim: var(--on-scrim);
+
+  /* A target a thumb finds, in pixels: the root size is 14px, so rems
+     would make it smaller than meant. Used as pointer-coarse:min-h-tap,
+     size-tap and so on. */
+  --spacing-tap: 44px;
+
+  /* The page-loading bar: a third of the width sweeping across. */
+  --animate-nav-progress: nav-progress 1.1s ease-in-out infinite;
+  @keyframes nav-progress {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
 
   --shadow-card: 0 1px 2px rgb(var(--shadow-rgb) / 0.06), 0 8px 24px -12px rgb(var(--shadow-rgb) / 0.18);
   --shadow-lift: 0 2px 4px rgb(var(--shadow-rgb) / 0.08), 0 18px 40px -16px rgb(var(--shadow-rgb) / 0.35);

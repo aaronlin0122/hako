@@ -38,7 +38,7 @@ export function EpisodeMenu({ episode, first, canDownload, className }: EpisodeM
       <DropdownMenuTrigger
         aria-label={m.anime_episode_menu()}
         className={cn(
-          'grid size-8 cursor-pointer pointer-coarse:size-10 place-items-center rounded-full bg-scrim/60 text-on-scrim backdrop-blur hover:bg-scrim/80',
+          'grid size-8 cursor-pointer pointer-coarse:size-tap place-items-center rounded-full bg-scrim/60 text-on-scrim backdrop-blur hover:bg-scrim/80',
           className,
         )}
       >

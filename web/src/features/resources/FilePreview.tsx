@@ -171,7 +171,12 @@ export function FileName({
       type="button"
       onClick={() => onOpen(file)}
       aria-label={openLabel(file)}
-      className={cn('cursor-pointer text-left hover:underline hover:underline-offset-4', className)}
+      // On a touch screen nothing hovers: a soft underline says it opens, and
+      // the target reaches above and below the line without moving it.
+      className={cn(
+        'cursor-pointer text-left underline-offset-4 hover:underline pointer-coarse:-my-2.5 pointer-coarse:py-2.5 pointer-coarse:underline pointer-coarse:decoration-border',
+        className,
+      )}
     >
       {shown}
     </button>

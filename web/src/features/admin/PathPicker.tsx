@@ -173,9 +173,16 @@ export function PathPicker({ open, onClose, onChoose, accept, title }: PathPicke
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-subtle-foreground">
-            {chosen || m.picker_hint()}
+        {/* On a phone the chosen path takes a line of its own and wraps: cut
+            short, it would not say what was picked. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-1 font-mono text-[12.5px] text-subtle-foreground max-sm:basis-full max-sm:break-all sm:truncate">
+            {chosen || (
+              <>
+                <span className="pointer-coarse:hidden">{m.picker_hint()}</span>
+                <span className="hidden pointer-coarse:inline">{m.picker_hint_touch()}</span>
+              </>
+            )}
           </span>
           <Button variant="ghost" onClick={onClose}>
             {m.common_cancel()}
@@ -383,7 +390,7 @@ function Row({ icon, label, disabled, selected, onSelect, onOpen, opens, childre
           size="sm"
           aria-label={m.picker_open({ name: label })}
           onClick={onOpen}
-          className="mr-1 h-8 w-8 shrink-0 p-0 text-subtle-foreground"
+          className="mr-1 h-8 w-8 shrink-0 p-0 text-subtle-foreground pointer-coarse:size-tap pointer-coarse:px-0"
         >
           <ChevronRight size={16} aria-hidden />
         </Button>

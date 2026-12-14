@@ -210,7 +210,9 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
   );
 }
 
+/** Removes one file on a second tap, as DeleteButton does: it sits next to 下載. */
 function RemoveFile({ resourceId, fileId }: { resourceId: number; fileId: number }) {
+  const [confirming, setConfirming] = useState(false);
   const queryClient = useQueryClient();
   const remove = $api.useMutation('delete', '/resources/{id}/files/{fileId}', {
     onSettled: () => invalidatePaths(queryClient, '/resources'),
@@ -220,9 +222,13 @@ function RemoveFile({ resourceId, fileId }: { resourceId: number; fileId: number
       size="sm"
       variant="destructive"
       disabled={remove.isPending}
-      onClick={() => remove.mutate({ params: { path: { id: resourceId, fileId } } })}
+      title={remove.isError ? errorMessage(remove.error) : undefined}
+      onClick={() =>
+        confirming ? remove.mutate({ params: { path: { id: resourceId, fileId } } }) : setConfirming(true)
+      }
+      onBlur={() => setConfirming(false)}
     >
-      {m.common_delete()}
+      {confirming ? m.common_confirm_delete() : m.common_delete()}
     </Button>
   );
 }

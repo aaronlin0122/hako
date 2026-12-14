@@ -1273,5 +1273,10 @@
   "shares_col_actions": "操作",
   "shares_paused": "{name}（帳號已停用，連結暫停中）",
   "shares_gone": "已刪除的帳號",
-  "shares_no_title": "（找不到分享的內容）"
+  "shares_no_title": "（找不到分享的內容）",
+  "users_confirm_disable": "確定停用？",
+  "users_confirm_revoke": "確定作廢？",
+  "search_shortcut": "Ctrl K",
+  "search_close_key": "Esc",
+  "picker_hint_touch": "點一下選取，點 › 打開。"
 }

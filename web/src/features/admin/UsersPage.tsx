@@ -58,6 +58,8 @@ function UserTable() {
   const { data: users } = useSuspenseQuery($api.queryOptions('get', '/admin/users'));
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<AdminUser>();
+  // Disabling ends the friend's sessions: it takes a second tap.
+  const [confirmDisable, setConfirmDisable] = useState<number>();
   const onSettled = () => invalidatePaths(queryClient, '/admin/users');
   const disable = $api.useMutation('post', '/admin/users/{id}/disable', { onSettled });
   const enable = $api.useMutation('post', '/admin/users/{id}/enable', { onSettled });
@@ -144,9 +146,18 @@ function UserTable() {
                       action: u.disabled ? m.users_enable() : m.common_disable(),
                       name: u.displayName,
                     })}
-                    onClick={() => (u.disabled ? enable : disable).mutate({ params: { path: { id: u.id } } })}
+                    onClick={() => {
+                      if (!u.disabled && confirmDisable !== u.id) return setConfirmDisable(u.id);
+                      setConfirmDisable(undefined);
+                      (u.disabled ? enable : disable).mutate({ params: { path: { id: u.id } } });
+                    }}
+                    onBlur={() => setConfirmDisable(undefined)}
                   >
-                    {u.disabled ? m.users_enable() : m.common_disable()}
+                    {u.disabled
+                      ? m.users_enable()
+                      : confirmDisable === u.id
+                        ? m.users_confirm_disable()
+                        : m.common_disable()}
                   </Button>
                 )}
               </TableCell>
@@ -180,6 +191,7 @@ function PendingInvites() {
 }
 
 function PendingInvite({ invite }: { invite: Invite }) {
+  const [confirming, setConfirming] = useState(false);
   const queryClient = useQueryClient();
   const revoke = $api.useMutation('delete', '/admin/invites/{id}', {
     onSettled: () => invalidatePaths(queryClient, '/admin/invites'),
@@ -193,9 +205,10 @@ function PendingInvite({ invite }: { invite: Invite }) {
         variant="destructive"
         disabled={revoke.isPending}
         aria-label={invite.note ? m.common_action_for({ action: m.users_revoke(), name: invite.note }) : undefined}
-        onClick={() => revoke.mutate({ params: { path: { id: invite.id } } })}
+        onClick={() => (confirming ? revoke.mutate({ params: { path: { id: invite.id } } }) : setConfirming(true))}
+        onBlur={() => setConfirming(false)}
       >
-        {m.users_revoke()}
+        {confirming ? m.users_confirm_revoke() : m.users_revoke()}
       </Button>
     </li>
   );

@@ -21,10 +21,10 @@ const buttonClasses = cva(
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-10 px-5 pointer-coarse:min-h-12',
-        sm: 'h-8 px-3 text-[13px] pointer-coarse:min-h-10 pointer-coarse:px-4 pointer-coarse:text-[14px]',
-        icon: 'size-10 pointer-coarse:min-h-12 pointer-coarse:min-w-12',
-        'icon-sm': 'size-8 pointer-coarse:min-h-10 pointer-coarse:min-w-10',
+        default: 'h-10 px-5 pointer-coarse:min-h-tap',
+        sm: 'h-8 px-3 text-[13px] pointer-coarse:min-h-tap pointer-coarse:px-4 pointer-coarse:text-[14px]',
+        icon: 'size-10 pointer-coarse:min-h-tap pointer-coarse:min-w-tap',
+        'icon-sm': 'size-8 pointer-coarse:min-h-tap pointer-coarse:min-w-tap',
       },
     },
     defaultVariants: {

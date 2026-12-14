@@ -8,7 +8,7 @@ function BackLink({ className, children, ...link }: LinkProps & { className?: st
     <Link
       {...link}
       className={cn(
-        '-ml-1.5 flex min-h-8 items-center gap-0.5 self-start rounded-md pr-2 text-muted-foreground hover:text-foreground pointer-coarse:-my-1.5 pointer-coarse:min-h-11',
+        '-ml-1.5 flex min-h-8 items-center gap-0.5 self-start rounded-md pr-2 text-muted-foreground hover:text-foreground pointer-coarse:-my-[8px] pointer-coarse:min-h-tap',
         className,
       )}
     >
