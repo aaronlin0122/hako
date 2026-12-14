@@ -237,3 +237,24 @@ func TestIdle(t *testing.T) {
 		t.Errorf("finished import: %v", err)
 	}
 }
+
+func TestJobIDsAreNotReused(t *testing.T) {
+	r := newRunner(t)
+	r.Handle("broken", func(context.Context, *Job, Progress) error { return errBroken })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { r.Run(ctx) }()
+	first, err := r.Enqueue(ctx, "broken", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, r, first, Failed)
+	if err := r.Dismiss(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	// A page still showing the dismissed job must not reach this one.
+	next, err := r.Enqueue(ctx, "broken", "", nil)
+	if err != nil || next == first {
+		t.Fatalf("new job id %d after dismissing %d: %v", next, first, err)
+	}
+}
