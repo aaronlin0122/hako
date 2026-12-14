@@ -83,11 +83,11 @@ func Browse(dir string) (*Listing, error) {
 	}
 	for _, e := range entries {
 		name := e.Name()
-		if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "$") || name == "System Volume Information" {
+		if strings.HasPrefix(name, "$") || name == "System Volume Information" {
 			continue
 		}
 		info, err := e.Info()
-		if err != nil || hidden(info) {
+		if err != nil || Clutter(name, info) {
 			continue
 		}
 		// A link to a folder is a folder to the person browsing.

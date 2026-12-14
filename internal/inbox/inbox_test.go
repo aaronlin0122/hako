@@ -59,6 +59,8 @@ func TestList(t *testing.T) {
 	write(t, filepath.Join(st.AnimeDir, "[Sub] 新番", ".part", "x"), "hidden", old)
 	write(t, filepath.Join(st.AnimeDir, "單集.mp4"), "ab", now.Add(-10*time.Second)) // still copying
 	write(t, filepath.Join(st.AnimeDir, ".tmp", "x"), "x", old)
+	write(t, filepath.Join(st.AnimeDir, "desktop.ini"), "[.ShellClassInfo]", old)
+	write(t, filepath.Join(st.Root, "軟體", "整理過", "Thumbs.db"), "x", old) // left by Explorer
 	if err := os.MkdirAll(filepath.Join(st.AnimeDir, "空的"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -113,6 +115,21 @@ func TestList(t *testing.T) {
 	list, _ = s.List(ctx)
 	if !list[3].Skipped || list[0].Skipped {
 		t.Fatalf("skipped: %+v", list)
+	}
+	// With the library's drive away, nothing is listed and the skip stays.
+	away := st.Root + "-away"
+	if err := os.Rename(st.Root, away); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := s.List(ctx); err != nil || len(list) != 0 {
+		t.Fatalf("drive away: %+v %v", list, err)
+	}
+	if err := os.Rename(away, st.Root); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = s.List(ctx)
+	if !list[3].Skipped {
+		t.Fatal("skip forgotten while the drive was away")
 	}
 	if err := s.Skip(ctx, "其他/雜物.zip", false); err != nil {
 		t.Fatal(err)

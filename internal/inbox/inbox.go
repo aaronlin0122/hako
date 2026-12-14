@@ -74,7 +74,9 @@ func NewService(db *sql.DB, lib *library.Service) *Service {
 // and hidden names are left out. Before the library is set up it is empty.
 func (s *Service) List(ctx context.Context) ([]Entry, error) {
 	st, err := s.lib.Status(ctx)
-	if err != nil || !st.Configured {
+	// With its drive away the library looks empty: nothing to list, and the
+	// paths skipped are not forgotten.
+	if err != nil || !st.Configured || st.Missing {
 		return nil, err
 	}
 	works, err := s.folders(ctx, `SELECT folder FROM works`)
@@ -170,14 +172,14 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 			if err != nil {
 				return nil // unreadable parts are left out
 			}
-			if p != full && strings.HasPrefix(d.Name(), ".") {
+			fi, err := d.Info()
+			if err != nil {
+				return nil
+			}
+			if p != full && library.Clutter(d.Name(), fi) {
 				if d.IsDir() {
 					return filepath.SkipDir
 				}
-				return nil
-			}
-			fi, err := d.Info()
-			if err != nil {
 				return nil
 			}
 			note(fi)
@@ -205,8 +207,13 @@ func (s *Service) forgetGone(ctx context.Context, root string) error {
 			rows.Close()
 			return err
 		}
-		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel))); errors.Is(err, fs.ErrNotExist) {
-			gone = append(gone, rel)
+		// Gone only from a folder that is there: a drive or folder away for
+		// now hides the path without its having gone.
+		full := filepath.Join(root, filepath.FromSlash(rel))
+		if _, err := os.Lstat(full); errors.Is(err, fs.ErrNotExist) {
+			if _, err := os.Stat(filepath.Dir(full)); err == nil {
+				gone = append(gone, rel)
+			}
 		}
 	}
 	rows.Close()
@@ -239,7 +246,8 @@ func (s *Service) folders(ctx context.Context, query string) (map[string]bool, e
 	return out, rows.Err()
 }
 
-// names lists the visible names in dir; none when it cannot be read.
+// names lists the names in dir that are not clutter; none when it cannot
+// be read.
 func names(dir string) []string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -247,7 +255,8 @@ func names(dir string) []string {
 	}
 	var out []string
 	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), ".") {
+		info, err := e.Info()
+		if err == nil && !library.Clutter(e.Name(), info) {
 			out = append(out, e.Name())
 		}
 	}
