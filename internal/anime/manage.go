@@ -448,7 +448,7 @@ func (s *Service) findSubtitles(ctx context.Context, workID int64) error {
 				subs = append(subs, p)
 			}
 		}
-		subs = matchSubtitles(video, 0, subs)
+		subs = matchSubtitles(video, 0, subs, false)
 		if err := s.setSubtitles(ctx, e.id, root, subs); err != nil {
 			return err
 		}

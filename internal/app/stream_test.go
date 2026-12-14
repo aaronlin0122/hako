@@ -151,7 +151,8 @@ Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,內嵌的字幕
 	}
 	w = admin.do("GET", url("storyboard/storyboard.vtt"), nil)
 	expect(t, w, http.StatusOK)
-	if !strings.Contains(w.Body.String(), url("storyboard/0.jpg")+"#xywh=") {
+	// Sheets are named relative to the cue file, which share links serve too.
+	if !strings.Contains(w.Body.String(), "\n0.jpg#xywh=") {
 		t.Fatalf("storyboard: %s", w.Body.String())
 	}
 	expect(t, admin.do("GET", url("storyboard/0.jpg"), nil), http.StatusOK)

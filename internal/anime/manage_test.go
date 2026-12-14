@@ -252,3 +252,40 @@ func TestNewWorkAvoidsLeftFolder(t *testing.T) {
 		t.Fatalf("new work took the old folder %q", after.folder)
 	}
 }
+
+// A move cut short after the file went and before it was recorded is
+// recorded on the next run, not failed for its missing source.
+func TestMoveCutShortIsRecorded(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ep := filepath.Join(f.src, "Frieren - 01.mp4")
+	writeFile(t, ep, "episode one")
+	id, _, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeMove,
+		Items: []ImportItem{{Source: ep, Number: 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := f.svc.workByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := f.svc.animeRoot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := targetPath(w.folder, w.title, 1, ep)
+	dst := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(ep, dst); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.importOne(ctx, root, w, place.ModeMove, ImportItem{Source: ep, Number: 1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	var path string
+	if err := f.db.QueryRow(`SELECT path FROM episodes WHERE work_id = ? AND number = 1`, id).Scan(&path); err != nil || path != rel {
+		t.Fatalf("episode path %q %v", path, err)
+	}
+}

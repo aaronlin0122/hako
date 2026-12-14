@@ -30,12 +30,35 @@ func TestParseEpisode(t *testing.T) {
 		{"[Group] Frieren - PV.mp4", 0, false, true},
 		{"[Group] SPY×FAMILY - 03.mp4", 3, true, false},
 		{"Frieren 1080p.mp4", 0, false, false},
+		{"Title.S01E05.1080p.WEB-DL.mkv", 5, true, false},
+		{"Title.S01E12.2160p.mkv", 12, true, false},
+		{"Title S01E1000.mkv", 1000, true, false},
+		{"Title 2 05.mkv", 5, true, false},
+		{"Mob Psycho 100 05.mkv", 5, true, false},
+		{"Title Vol.02 05.mkv", 5, true, false},
+		{"Title 03 - Subtitle with 2 words.mkv", 3, true, false},
+		{"葬送的芙莉蓮 第五話.mp4", 5, true, false},
+		{"葬送的芙莉蓮 第二十三話.mp4", 23, true, false},
+		{"葬送的芙莉蓮 第十話.mp4", 10, true, false},
+		{"[Group] Title OVA 02.mkv", 0, false, true},
 	}
 	for _, c := range cases {
-		n, ok, extra := ParseEpisode(c.name)
+		n, ok, extra := ParseEpisode(c.name, false)
 		if n != c.number || ok != c.ok || extra != c.extra {
 			t.Errorf("%s: got (%v, %v, %v), want (%v, %v, %v)", c.name, n, ok, extra, c.number, c.ok, c.extra)
 		}
+	}
+}
+
+func TestOVAAndVersion(t *testing.T) {
+	if n, ok, extra := ParseEpisode("[Group] Title OVA 02.mkv", true); n != 2 || !ok || extra {
+		t.Errorf("OVA episode: %v %v %v", n, ok, extra)
+	}
+	if _, _, extra := ParseEpisode("[Group] Title NCOP.mkv", true); !extra {
+		t.Error("an OVA's opening is still an extra")
+	}
+	if Version("Title - 05v2 [1080p].mkv") != 2 || Version("Title - 05 [1080p].mkv") != 1 {
+		t.Error("versions")
 	}
 }
 

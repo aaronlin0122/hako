@@ -2,7 +2,6 @@ package anime
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -146,10 +145,17 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		isEp[e.Ep] = true
 		bySort[e.Sort] = e.Ep
 	}
-	seen := map[float64]bool{}
-	for _, v := range videos {
-		f := PreviewFile{Source: v.path, Size: v.size}
-		n, ok, extra := ParseEpisode(v.path)
+	ova := subj.Platform == "OVA"
+	type parsed struct {
+		n         float64
+		ok, extra bool
+	}
+	names := make([]parsed, len(videos))
+	// Of several files for one episode the newest revision is taken
+	// ("- 05v2" over "- 05"); among equals, the first.
+	best := map[float64]int{}
+	for i, v := range videos {
+		n, ok, extra := ParseEpisode(v.path, ova)
 		if ok && !isEp[n] {
 			// A later cour numbered on from the first: Bangumi's sort is
 			// the running number and ep restarts at 1.
@@ -157,20 +163,27 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 				n = ep
 			}
 		}
+		names[i] = parsed{n, ok, extra}
+		if b, found := best[n]; ok && !extra && (!found || Version(v.path) > Version(videos[b].path)) {
+			best[n] = i
+		}
+	}
+	for i, v := range videos {
+		f := PreviewFile{Source: v.path, Size: v.size}
+		n, ok, extra := names[i].n, names[i].ok, names[i].extra
 		switch {
 		case extra:
 			f.Skip, f.Reason = true, reasonExtra
 		case !ok:
 			f.Skip, f.Reason = true, reasonUnknown
-		case seen[n]:
+		case best[n] != i:
 			f.Number, f.Skip, f.Reason = n, true, reasonDuplicate
 		case have[n]:
 			f.Number, f.Skip, f.Reason = n, true, reasonAlreadyHave
 		default:
 			f.Number = n
-			seen[n] = true
 		}
-		f.Subtitles = matchSubtitles(v.path, f.Number, subs)
+		f.Subtitles = matchSubtitles(v.path, f.Number, subs, ova)
 		if f.Number > 0 {
 			f.Target = targetPath(p.Folder, p.Title, f.Number, v.path)
 		}
@@ -281,7 +294,7 @@ func scanSource(source string) (videos []foundFile, subs []string, err error) {
 // matchSubtitles finds the subtitles for a video: those whose name starts
 // with the video's name ("ep01.mkv" → "ep01.sc.ass", "ep01.tc.ass"), or
 // failing that those in its folder whose name gives the same episode number.
-func matchSubtitles(video string, number float64, subs []string) []string {
+func matchSubtitles(video string, number float64, subs []string, ova bool) []string {
 	base := strings.TrimSuffix(video, filepath.Ext(video))
 	var byName []string
 	for _, s := range subs {
@@ -298,7 +311,7 @@ func matchSubtitles(video string, number float64, subs []string) []string {
 	}
 	var byNumber []string
 	for _, s := range subs {
-		if n, ok, _ := ParseEpisode(s); ok && n == number && filepath.Dir(s) == filepath.Dir(video) {
+		if n, ok, _ := ParseEpisode(s, ova); ok && n == number && filepath.Dir(s) == filepath.Dir(video) {
 			byNumber = append(byNumber, s)
 		}
 	}
@@ -547,20 +560,22 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 	rel := targetPath(w.folder, w.title, it.Number, it.Source)
 	dst := filepath.Join(animeRoot, filepath.FromSlash(rel))
 
-	// A move finished on an earlier run has no source left; its episode
-	// already points at the file.
-	if _, err := os.Stat(it.Source); errors.Is(err, fs.ErrNotExist) {
-		var path sql.NullString
-		_ = s.db.QueryRowContext(ctx, `SELECT path FROM episodes WHERE work_id = ? AND number = ?`, w.id, it.Number).Scan(&path)
-		if path.Valid && path.String == rel {
-			return nil
-		}
-		return errors.New("the source file is gone")
+	// A move done on an earlier run has no source left, recorded or cut
+	// short before it was: the file in place is recorded (again).
+	moved := func(src, dst string) bool {
+		_, srcErr := os.Stat(src)
+		_, dstErr := os.Stat(dst)
+		return mode == place.ModeMove && errors.Is(srcErr, fs.ErrNotExist) && dstErr == nil
 	}
-
-	storage, err := place.Place(ctx, it.Source, dst, mode, copied)
-	if err != nil {
-		return err
+	storage := place.StorageMove
+	if !moved(it.Source, dst) {
+		if _, err := os.Stat(it.Source); errors.Is(err, fs.ErrNotExist) {
+			return errors.New("the source file is gone")
+		}
+		var err error
+		if storage, err = place.Place(ctx, it.Source, dst, mode, copied); err != nil {
+			return err
+		}
 	}
 	fi, err := os.Stat(dst)
 	if err != nil {
@@ -572,7 +587,9 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 		if slices.Contains(subs, dst) {
 			continue // two sources that would get one name
 		}
-		if _, err := place.Place(ctx, sub, dst, mode, nil); err == nil {
+		if moved(sub, dst) {
+			subs = append(subs, dst)
+		} else if _, err := place.Place(ctx, sub, dst, mode, nil); err == nil {
 			subs = append(subs, dst)
 		}
 	}

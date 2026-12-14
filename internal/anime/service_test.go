@@ -170,6 +170,8 @@ func TestPreviewRecognisesEpisodes(t *testing.T) {
 	writeFile(t, filepath.Join(f.src, "[Group] Frieren - 14 [1080p].mkv"), "two") // sort 14 = ep 2
 	writeFile(t, filepath.Join(f.src, "[Group] Frieren - 02v2 [1080p].mkv"), "two again")
 	writeFile(t, filepath.Join(f.src, "[Group] Frieren [NCOP].mkv"), "op")
+	writeFile(t, filepath.Join(f.src, "[Group] Frieren - 03 [1080p].mkv"), "three")
+	writeFile(t, filepath.Join(f.src, "[Group] Frieren - 03v2 [1080p].mkv"), "three again")
 	writeFile(t, filepath.Join(f.src, "notes.txt"), "not a video")
 
 	p, err := f.svc.Preview(context.Background(), f.src, 400602, "葬送的芙莉蓮")
@@ -183,7 +185,7 @@ func TestPreviewRecognisesEpisodes(t *testing.T) {
 	for _, file := range p.Files {
 		got[filepath.Base(file.Source)] = file
 	}
-	if len(got) != 4 {
+	if len(got) != 6 {
 		t.Fatalf("found %d videos", len(got))
 	}
 	one := got["[Group] Frieren - 01 [1080p].mp4"]
@@ -203,7 +205,11 @@ func TestPreviewRecognisesEpisodes(t *testing.T) {
 	if op := got["[Group] Frieren [NCOP].mkv"]; !op.Skip || op.Reason != reasonExtra {
 		t.Errorf("opening: %+v", op)
 	}
-	if p.TotalBytes != int64(len("one")+len("two again")) {
+	// The second revision, though "03" sorts first.
+	if v1, v2 := got["[Group] Frieren - 03 [1080p].mkv"], got["[Group] Frieren - 03v2 [1080p].mkv"]; !v1.Skip || v2.Skip {
+		t.Errorf("revisions: %+v %+v", v1, v2)
+	}
+	if p.TotalBytes != int64(len("one")+len("two again")+len("three again")) {
 		t.Errorf("total bytes = %d", p.TotalBytes)
 	}
 
