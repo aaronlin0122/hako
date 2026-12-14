@@ -123,7 +123,9 @@ function FFmpegStatus() {
           value={(ffmpeg.done / ffmpeg.total) * 100}
         />
       )}
-      {ffmpeg.error && ffmpeg.state === 'failed' && <p className="text-destructive">{failureMessage(ffmpeg.error)}</p>}
+      {ffmpeg.error && ffmpeg.state !== 'downloading' && (
+        <p className="text-destructive">{failureMessage(ffmpeg.error)}</p>
+      )}
       {update.isError && <p className="text-destructive">{errorMessage(update.error)}</p>}
       {canInstall && (
         <Button size="sm" disabled={update.isPending} onClick={() => update.mutate({})}>

@@ -1021,6 +1021,7 @@
   "error_ffmpeg_busy": "ffmpeg 已經在下載了",
   "error_ffmpeg_checksum_mismatch": "ffmpeg 檢查碼不符，已丟掉，一小時後再試",
   "error_ffmpeg_download_failed": "ffmpeg 下載失敗，一小時後再試",
+  "error_ffmpeg_series_gone": "下載來源已不再提供這版 hako 用的 ffmpeg，請更新 hako。已裝好的 ffmpeg 照常使用。",
   "error_ffmpeg_not_managed": "這台電腦的 ffmpeg 不是 hako 裝的，請用原本的方式更新",
   "error_library_unreachable": "讀不到動漫資料夾，請確認硬碟有接上",
   "error_update_busy": "已經在更新了",

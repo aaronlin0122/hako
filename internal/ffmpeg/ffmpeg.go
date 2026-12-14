@@ -47,6 +47,9 @@ var (
 	ErrDownloadFailed = apperr.New(apperr.Upstream, "ffmpeg_download_failed")
 	ErrChecksum       = apperr.New(apperr.Upstream, "ffmpeg_checksum_mismatch")
 	ErrBusy           = apperr.New(apperr.Conflict, "ffmpeg_busy")
+	// ErrSeriesGone means the builds no longer include Series: a newer hako
+	// moves to the next one. What is installed keeps working.
+	ErrSeriesGone = apperr.New(apperr.Upstream, "ffmpeg_series_gone")
 )
 
 // States of the programs.
@@ -131,7 +134,18 @@ func (m *Manager) Run(ctx context.Context) {
 	m.removeOld()
 	for {
 		next := checkEvery
-		if err := m.check(ctx); err != nil && ctx.Err() == nil {
+		err := m.check(ctx)
+		switch {
+		case errors.Is(err, ErrSeriesGone):
+			// Asking every hour will not bring it back.
+			slog.Warn("ffmpeg check failed", "err", err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(checkEvery):
+			}
+			continue
+		case err != nil && ctx.Err() == nil:
 			slog.Warn("ffmpeg check failed", "err", err)
 			next = retryAfter
 		}
@@ -186,6 +200,11 @@ func (m *Manager) check(ctx context.Context) error {
 	sum, err := m.publishedChecksum(ctx)
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if errors.Is(err, ErrSeriesGone) && !m.busy {
+		m.status.Error = ErrSeriesGone
+	} else if err == nil && m.status.Error == ErrSeriesGone {
+		m.status.Error = nil
+	}
 	if err != nil {
 		return err
 	}
@@ -210,7 +229,7 @@ func (m *Manager) publishedChecksum(ctx context.Context) (string, error) {
 	if err := sc.Err(); err != nil {
 		return "", err
 	}
-	return "", fmt.Errorf("%s is not in checksums.sha256", Asset)
+	return "", ErrSeriesGone
 }
 
 func (m *Manager) get(ctx context.Context, name string) (*http.Response, error) {
@@ -276,7 +295,9 @@ func (m *Manager) fetch(ctx context.Context, previous string) (err error) {
 	}()
 
 	sum, err := m.publishedChecksum(ctx)
-	if err != nil {
+	if errors.Is(err, ErrSeriesGone) {
+		return err
+	} else if err != nil {
 		return errors.Join(ErrDownloadFailed, err)
 	}
 	if err := os.MkdirAll(m.opts.WorkDir, 0o755); err != nil {

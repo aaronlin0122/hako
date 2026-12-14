@@ -183,3 +183,26 @@ func TestBadDownloadIsDiscarded(t *testing.T) {
 		t.Fatalf("download left: %v", files)
 	}
 }
+
+// Builds that no longer include hako's series say so, rather than a
+// download failing every hour.
+func TestSeriesGone(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("0000  ffmpeg-n9.9-latest-win64-gpl-9.9.zip\n"))
+	}))
+	defer srv.Close()
+	m, _ := newManager(t, srv.URL, nil)
+	if err := m.check(t.Context()); !errors.Is(err, ErrSeriesGone) {
+		t.Fatalf("check: %v", err)
+	}
+	if st := m.Status(); st.Error != ErrSeriesGone {
+		t.Fatalf("status after check: %+v", st)
+	}
+	if err := m.Update(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	st := waitFor(t, m, func(s Status) bool { return s.State == Failed })
+	if st.Error != ErrSeriesGone {
+		t.Fatalf("status after update: %+v", st)
+	}
+}
