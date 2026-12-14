@@ -525,8 +525,10 @@ function PlaybackError({ onRetry, onDenied }: { onRetry: () => void; onDenied: (
   let text = m.player_error_network();
   if (gone) text = m.player_unreadable();
   else if (error.code === MediaError.MEDIA_ERR_DECODE) text = m.player_error_decode();
+  // Over the controls too: they cannot play what failed, and the retry
+  // would sit on the seek bar.
   return (
-    <div className="absolute inset-0 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">
+    <div className="absolute inset-0 z-10 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">
       <div className="flex flex-col items-center gap-4">
         <p>{text}</p>
         {!gone && (
