@@ -540,7 +540,7 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 			switch {
 			case chapter != nil:
 				return chapter, SongFromChapter
-			case raw == "" && failed:
+			case failed && !compared.Bool:
 				return nil, SongUnreadable
 			case raw == "" || !compared.Bool:
 				return nil, SongWaiting

@@ -14,6 +14,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/media"
 )
 
 // Errors shown to the user.
@@ -75,8 +76,10 @@ func (s *Service) EnqueueAnalysis(ctx context.Context, workID int64) error {
 		analyzeJobKind, jobs.Failed, jobs.Done); err != nil {
 		return err
 	}
+	// One waiting for a single work does not stand in for the library.
 	var pending bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status = ?)`,
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status = ?
+		AND coalesce(json_extract(payload, '$.workId'), 0) = 0)`,
 		analyzeJobKind, jobs.Queued).Scan(&pending); err != nil {
 		return err
 	}
@@ -187,9 +190,9 @@ func (s *Service) analyzeUnlessBroken(ctx context.Context, id int64) (bool, erro
 			return false, ctx.Err()
 		}
 		slog.Warn("episode analysis failed", "episode", id, "err", err)
-		if exit := (*exec.ExitError)(nil); !errors.Is(err, ErrUnreadable) && !errors.As(err, &exit) {
-			// Not the file's fault (a full disk, a busy database): the
-			// next run tries again.
+		if !fileFault(err) {
+			// Not the file's fault (a full disk, a busy database, a slow
+			// PC): the next run tries again.
 			return false, nil
 		}
 		_, err := s.db.ExecContext(ctx, `INSERT INTO analysis_failures (episode_id, file_size, file_mtime, failed_at)
@@ -202,8 +205,21 @@ func (s *Service) analyzeUnlessBroken(ctx context.Context, id int64) (bool, erro
 	return true, err
 }
 
+// fileFault reports whether an analysis failed for the file itself, so it
+// is not read again until it changes: ffmpeg refused it, or it holds
+// nothing to play. A run stopped for taking too long is not counted.
+func fileFault(err error) bool {
+	if errors.Is(err, media.ErrTooLong) {
+		return false
+	}
+	exit := (*exec.ExitError)(nil)
+	return errors.Is(err, ErrUnreadable) || errors.Is(err, media.ErrBadFile) || errors.As(err, &exit)
+}
+
 // analyzeOne probes an episode and makes what is still missing: the
 // thumbnail, the storyboard, the fonts and the fingerprints of its songs.
+// Each is tried even when one before it failed: a broken font attachment
+// should not cost the episode its openings.
 func (s *Service) analyzeOne(ctx context.Context, f *episodeFile) error {
 	id := f.id
 	info, err := s.mediaInfo(ctx, f)
@@ -216,26 +232,30 @@ func (s *Service) analyzeOne(ctx context.Context, f *episodeFile) error {
 		return err
 	}
 	dir := s.cacheDir(id)
-	if !thumb {
-		if err := s.tools().Thumbnail(ctx, f.video, info, 640, filepath.Join(dir, "thumbnail.jpg")); err != nil {
-			return err
-		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_thumbnail = 1 WHERE episode_id = ?`, id); err != nil {
-			return err
-		}
+	var errs []error
+	step := func(err error) bool {
+		errs = append(errs, err)
+		return err == nil && ctx.Err() == nil
 	}
-	if !board {
-		if err := s.tools().Storyboard(ctx, f.video, info, filepath.Join(dir, "storyboard")); err != nil {
-			return err
-		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_storyboard = 1 WHERE episode_id = ?`, id); err != nil {
-			return err
-		}
+	if !thumb && step(s.tools().Thumbnail(ctx, f.video, info, 640, filepath.Join(dir, "thumbnail.jpg"))) {
+		_, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_thumbnail = 1 WHERE episode_id = ?`, id)
+		step(err)
+	}
+	// Without a length there is nothing to scrub through: no storyboard.
+	if !board && info.Duration > 0 && step(s.tools().Storyboard(ctx, f.video, info, filepath.Join(dir, "storyboard"))) {
+		_, err := s.db.ExecContext(ctx, `UPDATE episode_media SET has_storyboard = 1 WHERE episode_id = ?`, id)
+		step(err)
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	// Subtitles and fonts are made on first play otherwise; doing it now
 	// makes that first play start sooner.
-	if _, err := s.storedFonts(ctx, f, info); err != nil {
-		return err
+	_, err = s.storedFonts(ctx, f, info)
+	step(err)
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
-	return s.printSongs(ctx, f, info)
+	step(s.printSongs(ctx, f, info))
+	return errors.Join(errs...)
 }

@@ -177,7 +177,7 @@ const (
 // the player loads them from, a share link's included.
 func (t *Tools) Storyboard(ctx context.Context, src string, info *Info, dir string) error {
 	if info.Duration <= 0 || info.Video.Width <= 0 {
-		return fmt.Errorf("unknown video size or length")
+		return fmt.Errorf("%w: unknown video size or length", ErrBadFile)
 	}
 	w := storyboardWidth
 	h := int(math.Round(float64(w)*float64(info.Video.Height)/float64(info.Video.Width)/2)) * 2

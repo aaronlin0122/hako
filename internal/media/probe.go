@@ -174,7 +174,7 @@ func (t *Tools) Probe(ctx context.Context, path string) (*Info, error) {
 		}
 	}
 	if info.Video.Index < 0 {
-		return nil, fmt.Errorf("no video stream in %s", filepath.Base(path))
+		return nil, fmt.Errorf("%w: no video stream in %s", ErrBadFile, filepath.Base(path))
 	}
 	if info.Keyframes, err = t.keyframes(ctx, path, info.Video.Index); err != nil {
 		return nil, err

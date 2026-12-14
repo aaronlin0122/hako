@@ -6,6 +6,7 @@ package media
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -19,6 +20,14 @@ import (
 
 // ErrNoFFmpeg means ffmpeg.exe and ffprobe.exe were not found.
 var ErrNoFFmpeg = apperr.New(apperr.Unavailable, "no_ffmpeg")
+
+// ErrBadFile is a file ffmpeg reads but that holds nothing to play: no
+// video, or no length.
+var ErrBadFile = errors.New("not a playable video")
+
+// ErrTooLong is a run stopped at maxRun: the PC was slow, not the file
+// broken, as far as anyone can tell.
+var ErrTooLong = errors.New("ran too long")
 
 // Tools are the ffmpeg programs and the H.264 encoder they use.
 type Tools struct {
@@ -94,13 +103,17 @@ const maxRun = 30 * time.Minute
 // run runs a program and returns its standard output. A failure carries
 // the last lines ffmpeg wrote to standard error.
 func (t *Tools) run(ctx context.Context, prog string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, maxRun)
+	limited, cancel := context.WithTimeout(ctx, maxRun)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, prog, args...)
+	cmd := exec.CommandContext(limited, prog, args...)
 	hideWindow(cmd)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := runChild(cmd); err != nil {
+		// Killed at the limit, it exits with an error like a broken file's.
+		if ctx.Err() == nil && errors.Is(limited.Err(), context.DeadlineExceeded) {
+			return nil, fmt.Errorf("%s: %w (%v)", filepath.Base(prog), ErrTooLong, maxRun)
+		}
 		return nil, fmt.Errorf("%s: %w: %s", filepath.Base(prog), err, lastLines(stderr.String(), 3))
 	}
 	return stdout.Bytes(), nil

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -191,5 +192,59 @@ func TestWorkAnalysisQueuedOnce(t *testing.T) {
 	}
 	if n := count(); n != 1 {
 		t.Fatalf("%d queued, want the library's alone", n)
+	}
+}
+
+func TestAnalysisRemembersFilesWithoutVideo(t *testing.T) {
+	tools, err := media.FindTools(t.Context())
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not on PATH")
+	}
+	f := newFixture(t)
+	f.svc.UseTools(tools, nil)
+	ctx := context.Background()
+	if err := os.MkdirAll(f.src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// ffmpeg reads it without complaint, but there is no picture in it.
+	audio := filepath.Join(f.src, "a - 01.mp4")
+	if out, err := exec.Command(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=duration=2", audio).CombinedOutput(); err != nil {
+		t.Fatalf("make audio-only file: %v %s", err, out)
+	}
+	_, jobID, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Source: f.src, Mode: place.ModeLink,
+		Items: []ImportItem{{Source: audio, Number: 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.runJobs(t, jobID)
+	f.runJobs(t, jobID+1)
+	var failures int
+	if err := f.db.QueryRow(`SELECT COUNT(*) FROM analysis_failures`).Scan(&failures); err != nil || failures != 1 {
+		t.Fatalf("failures recorded: %d %v, want 1", failures, err)
+	}
+	var workID int64
+	if err := f.db.QueryRow(`SELECT id FROM works`).Scan(&workID); err != nil {
+		t.Fatal(err)
+	}
+	songs, err := f.svc.WorkSongs(ctx, workID)
+	if err != nil || len(songs) != 1 || songs[0].OpeningFrom != SongUnreadable {
+		t.Fatalf("songs: %+v %v", songs, err)
+	}
+
+	// A run queued for one work does not stand in for the whole library's.
+	if err := f.svc.EnqueueAnalysis(ctx, workID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.EnqueueAnalysis(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	var library int
+	if err := f.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE kind = ? AND status = ?
+		AND coalesce(json_extract(payload, '$.workId'), 0) = 0`, analyzeJobKind, jobs.Queued).Scan(&library); err != nil || library != 1 {
+		t.Fatalf("library runs queued: %d %v, want 1", library, err)
 	}
 }

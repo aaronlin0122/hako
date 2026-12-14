@@ -187,7 +187,7 @@ func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, e
 		return nil, media.ErrNoFFmpeg
 	}
 	info, err := s.tools().Probe(ctx, f.video)
-	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) && ctx.Err() == nil {
+	if exit := (*exec.ExitError)(nil); (errors.As(err, &exit) || errors.Is(err, media.ErrBadFile)) && ctx.Err() == nil {
 		slog.Warn("episode file unreadable", "episode", f.id, "err", err)
 		return nil, ErrUnreadable
 	}
