@@ -170,11 +170,14 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 const pw = "correct horse battery"
 
 func setupAdmin(t *testing.T, h http.Handler) *client {
-	admin := &client{t: t, h: h, remote: local}
+	// Setup is made at this computer's own address; later requests use
+	// the test's default host.
+	admin := &client{t: t, h: h, remote: local, host: "localhost:8080"}
 	expect(t, admin.do("POST", "/api/setup", map[string]string{
 		"username": "aaron", "displayName": "Aaron", "password": pw,
 		"libraryRoot": filepath.Join(t.TempDir(), "Library"),
 	}), http.StatusOK)
+	admin.host = ""
 	return admin
 }
 
@@ -189,13 +192,17 @@ func TestSetupOnlyFromThisComputer(t *testing.T) {
 	}
 
 	expect(t, (&client{t: t, h: h, remote: lan}).do("POST", "/api/setup", body), http.StatusForbidden)
-	admin := &client{t: t, h: h, remote: local}
+	// A page whose own name points at this computer reaches it from here
+	// too, under that name: refused.
+	expect(t, (&client{t: t, h: h, remote: local, host: "rebind.example:8080"}).do("POST", "/api/setup", body),
+		http.StatusForbidden)
+	admin := &client{t: t, h: h, remote: local, host: "127.0.0.1:8080"}
 	expect(t, admin.do("POST", "/api/setup", body), http.StatusOK)
 	if admin.cookie == "" {
 		t.Fatal("setup should log the admin in")
 	}
 	expect(t, admin.do("GET", "/api/auth/me", nil), http.StatusOK)
-	expect(t, (&client{t: t, h: h, remote: local}).do("POST", "/api/setup", body), http.StatusConflict)
+	expect(t, (&client{t: t, h: h, remote: local, host: "localhost"}).do("POST", "/api/setup", body), http.StatusConflict)
 }
 
 func TestAdminOnlyFromTrustedNetworks(t *testing.T) {

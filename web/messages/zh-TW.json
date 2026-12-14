@@ -1082,7 +1082,7 @@
   "error_resource_source_not_absolute": "請填完整路徑，例如 E:\\Downloads\\軟體",
   "error_segment_out_of_range": "找不到這一段影片",
   "error_session_not_found": "找不到這個登入裝置",
-  "error_setup_local_only": "第一次設定只能在這台電腦上進行",
+  "error_setup_local_only": "第一次設定只能在執行 hako 的電腦上，用 localhost 開頭的網址開啟",
   "error_share_invalid": "這個連結不能用了",
   "error_share_public_fixed": "公開網址不設期限和密碼",
   "error_share_invalid_expiry": "請選 1 天、7 天、30 天或永久",

@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -63,7 +65,10 @@ func (s *server) registerSystem() {
 		Tags:        []string{"system"},
 	}, func(ctx context.Context, in *setupInput) (*userWithCookieOutput, error) {
 		info := reqInfo(ctx)
-		if info.origin != netpolicy.Loopback {
+		// The address typed must name this computer too: a web page whose
+		// name points at 127.0.0.1 could otherwise make the browser here
+		// create the admin before the owner does.
+		if info.origin != netpolicy.Loopback || !loopbackHost(info.host) {
 			return nil, toHTTP(errSetupLocalOnly)
 		}
 		required, err := s.deps.Auth.SetupRequired(ctx)
@@ -87,4 +92,19 @@ func (s *server) registerSystem() {
 		s.recordAs(ctx, u.ID, u.DisplayName, activity.Setup, u.Username, activity.Detail{})
 		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
 	})
+}
+
+// loopbackHost reports whether a Host header names this computer by a
+// loopback name or address.
+func loopbackHost(host string) bool {
+	name := host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		name = h
+	}
+	name = strings.TrimSuffix(strings.ToLower(name), ".")
+	if name == "localhost" || strings.HasSuffix(name, ".localhost") {
+		return true
+	}
+	ip := net.ParseIP(strings.Trim(name, "[]"))
+	return ip != nil && ip.IsLoopback()
 }
