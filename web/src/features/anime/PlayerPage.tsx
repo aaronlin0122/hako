@@ -5,7 +5,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { KeysTip } from './KeysTip';
 import { CopyMoment } from './CopyMoment';
 import { Summary } from '@/components/ui/summary';
-import { Link, useNavigate, type ToOptions } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useRouter, type HistoryState, type ToOptions } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { $api, api, errorMessage, type Episode, type Playback, type WorkDetail } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -104,7 +104,23 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   const at = playable.findIndex((e) => e.id === episodeId);
   const next = playable[at + 1];
   const previous = at > 0 ? playable[at - 1] : undefined;
-  const goTo = useCallback((id: number) => void navigate(source.watch(id)), [navigate, source]);
+  // Filling the window is a step in the history, so going back, Safari's
+  // swipe from the edge included, leaves it before it leaves the page. A
+  // swipe on the filled player still scrolls the page under it: that is
+  // what has Safari fold its own bars away.
+  const router = useRouter();
+  const filled = useLocation({ select: (l) => (l.state as { fill?: boolean }).fill === true });
+  const fill = (on: boolean) => {
+    const { href, state } = router.history.location;
+    if (on) router.history.push(href, { ...state, fill: true });
+    else router.history.back();
+  };
+  // Going to another episode while filled, it stays filled.
+  const goTo = useCallback(
+    (id: number) =>
+      void navigate({ ...source.watch(id), state: filled ? ({ fill: true } as HistoryState) : undefined }),
+    [navigate, source, filled],
+  );
 
   // The phone's lock screen and a headset's buttons show and skip episodes.
   const previousId = previous?.id;
@@ -199,15 +215,6 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
 
   // Switching episodes keeps this page mounted: save the one being left.
   useEffect(() => () => save(true), [episodeId, save]);
-
-  // Filling the window, a swipe on the player still scrolls the page under
-  // it: that is what has Safari fold its own bars away. Back on the page,
-  // the player is at its top again.
-  const [filled, setFilled] = useState(false);
-  const fill = (on: boolean) => {
-    setFilled(on);
-    if (!on) window.scrollTo(0, 0);
-  };
 
   const staged = work.episodes.find((e) => e.id === stageId);
   const resumeAt =
