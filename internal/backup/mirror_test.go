@@ -91,6 +91,11 @@ func TestMirror(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(mirrored, "軟體", "7-Zip")); !os.IsNotExist(err) {
 		t.Fatal("the emptied folder stayed")
 	}
+	// The copy a changed file replaced is set aside too.
+	replaced := filepath.Join(dir, removedDir, f.now.Format(dayLayout), "音樂", "OST", "01.flac")
+	if b, _ := os.ReadFile(replaced); string(b) != "one" {
+		t.Fatalf("the replaced copy was not set aside: %q", b)
+	}
 
 	// Set-aside files go after thirty days.
 	f.now = f.now.Add(keepRemoved + 24*time.Hour)

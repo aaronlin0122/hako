@@ -199,7 +199,7 @@ func mirror(ctx context.Context, src, dst, aside string) (copied int, bytes int6
 		if err := ctx.Err(); err != nil {
 			return copied, bytes, 0, err
 		}
-		if err := copyInto(ctx, src, dst, f); err != nil {
+		if err := copyInto(ctx, src, dst, aside, f); err != nil {
 			if ctx.Err() != nil {
 				return copied, bytes, 0, ctx.Err()
 			}
@@ -277,8 +277,11 @@ func plan(src, dst string) (todo []mirrorFile, want map[string]bool, need int64,
 }
 
 // copyInto copies f from src to dst through a temporary name, with its
-// modified time, so an interrupted copy never looks finished.
-func copyInto(ctx context.Context, src, dst string, f mirrorFile) error {
+// modified time, so an interrupted copy never looks finished. The copy it
+// replaces moves to aside first, as a removed one does: a file damaged or
+// overwritten by mistake in the library is not copied over its only other
+// copy. A second change the same day keeps the day's first set-aside copy.
+func copyInto(ctx context.Context, src, dst, aside string, f mirrorFile) error {
 	to := filepath.Join(dst, f.rel)
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
@@ -289,12 +292,30 @@ func copyInto(ctx context.Context, src, dst string, f mirrorFile) error {
 		err = os.Chtimes(tmp, f.fi.ModTime(), f.fi.ModTime())
 	}
 	if err == nil {
+		err = setAside(to, filepath.Join(aside, f.rel))
+	}
+	if err == nil {
 		err = os.Rename(tmp, to)
 	}
 	if err != nil {
 		os.Remove(tmp)
 	}
 	return err
+}
+
+// setAside moves the file at p to old, unless there is no file there or
+// old is already there.
+func setAside(p, old string) error {
+	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
+		return nil
+	}
+	if _, err := os.Lstat(old); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
+		return err
+	}
+	return os.Rename(p, old)
 }
 
 // moveAside moves what hako no longer has from dst to aside, and removes

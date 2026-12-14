@@ -45,9 +45,14 @@ func (c ctxReader) Read(p []byte) (int, error) {
 }
 
 // copyTree copies the files under src to dst; a missing src copies nothing.
+// Anything else gone on the way fails the copy: a folder half copied is not
+// a copy.
 func copyTree(ctx context.Context, src, dst string) error {
-	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
+			if p == src && errors.Is(err, fs.ErrNotExist) {
+				return fs.SkipAll
+			}
 			return err
 		}
 		rel, err := filepath.Rel(src, p)
@@ -63,8 +68,4 @@ func copyTree(ctx context.Context, src, dst string) error {
 		}
 		return copyFile(ctx, p, target)
 	})
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	return err
 }
