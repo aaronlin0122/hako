@@ -82,6 +82,15 @@ func (s *Service) printSongs(ctx context.Context, f *episodeFile, info *media.In
 	return err
 }
 
+func countTrue(of []bool) (n int) {
+	for _, b := range of {
+		if b {
+			n++
+		}
+	}
+	return n
+}
+
 func packPrint(h []uint32) []byte {
 	b := make([]byte, 4*len(h))
 	for i, v := range h {
@@ -213,6 +222,18 @@ func (s *Service) matchSongs(ctx context.Context, workID int64) error {
 		return err
 	}
 	defer tx.Rollback()
+	// An episode forgotten meanwhile marked the others to be compared
+	// again: what was found here is already out of date, and the marks
+	// stay for the next analysis.
+	var changed bool
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) <> ? OR coalesce(sum(s.pending), 0) <> ?
+		FROM episode_songs s JOIN episodes e ON e.id = s.episode_id
+		WHERE e.work_id = ? AND e.path IS NOT NULL`, len(eps), countTrue(pending), workID).Scan(&changed); err != nil {
+		return err
+	}
+	if changed {
+		return nil
+	}
 	for i, e := range eps {
 		f := found[i]
 		var openStart, openEnd, endStart, endEnd sql.NullFloat64
