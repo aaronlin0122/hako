@@ -61,8 +61,11 @@ const (
 	// runAhead is how far past the furthest segment asked of it a run
 	// encodes before it stops; the next request past it starts a new run.
 	runAhead = 30
-	// busyFor is how long after its last request a run counts as watched.
-	busyFor = 15 * time.Second
+	// busyFor is how long after its last request a run counts as watched;
+	// aheadQuiet is that time for a run already lookAhead segments past
+	// its last request, which a player seldom leaves for longer.
+	busyFor    = 15 * time.Second
+	aheadQuiet = 2 * time.Second
 	// failedFor is how long a failed run's error is given to requests for
 	// the segment it failed on, before another run is tried.
 	failedFor = 20 * time.Second
@@ -326,7 +329,7 @@ func (s *Streamer) makeRoom(now time.Time) bool {
 				continue
 			}
 			running++
-			if r.waiters == 0 && now.Sub(r.wanted) > busyFor && (idle == nil || r.wanted.Before(idle.wanted)) {
+			if r.idle(now) && (idle == nil || r.wanted.Before(idle.wanted)) {
 				idle = r
 			}
 		}
@@ -339,6 +342,14 @@ func (s *Streamer) makeRoom(now time.Time) bool {
 		return true
 	}
 	return running < 2*s.MaxRunning
+}
+
+// idle reports whether stopping r would leave nobody waiting: no request
+// waits on it, and none came lately or it is well ahead of the last one,
+// as a run is that a seek left behind.
+func (r *run) idle(now time.Time) bool {
+	quiet := now.Sub(r.wanted)
+	return r.waiters == 0 && (quiet > busyFor || quiet > aheadQuiet && r.newest >= r.want+lookAhead)
 }
 
 func (r *run) ask(index int, now time.Time) {

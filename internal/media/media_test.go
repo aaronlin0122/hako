@@ -472,3 +472,21 @@ func TestAudioPrintFromAnywhere(t *testing.T) {
 		t.Fatalf("the part found at %.2f–%.2fs, want 5–25", start, end)
 	}
 }
+
+// A run a seek left behind can make room soon; one a viewer follows cannot.
+func TestRunIdle(t *testing.T) {
+	now := time.Now()
+	for _, c := range []struct {
+		r    run
+		idle bool
+	}{
+		{run{want: 10, newest: 20, wanted: now.Add(-3 * time.Second)}, true},  // ahead and quiet
+		{run{want: 10, newest: 11, wanted: now.Add(-3 * time.Second)}, false}, // catching up
+		{run{want: 10, newest: 11, wanted: now.Add(-time.Minute)}, true},      // forgotten
+		{run{want: 10, newest: 20, wanted: now.Add(-3 * time.Second), waiters: 1}, false},
+	} {
+		if got := c.r.idle(now); got != c.idle {
+			t.Errorf("%+v: idle %v", c.r, got)
+		}
+	}
+}
