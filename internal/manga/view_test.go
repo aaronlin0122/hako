@@ -63,3 +63,27 @@ func TestRecheckLeavesCrashedViews(t *testing.T) {
 		t.Fatalf("retried volume: %s %v", view, err)
 	}
 }
+
+// A volume queued again by 重新製作 after a crash is not failed by the
+// crashed job still listed.
+func TestRecheckKeepsRebuiltVolume(t *testing.T) {
+	s := progressDB(t)
+	s.viewDir = t.TempDir()
+	s.jobs = jobs.New(s.db)
+	s.jobs.Handle(viewJobKind, func(context.Context, *jobs.Job, jobs.Progress) error { return nil })
+	addSeries(t, s.db, 1, 1, 10)
+	if _, err := s.db.Exec(`INSERT INTO jobs (kind, subject, payload, status, error, created_at)
+		VALUES (?, '', '{"volumeId":101}', ?, ?, 0)`, viewJobKind, jobs.Failed, apperr.Encode(jobs.ErrCrashed)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Rebuild(t.Context(), 101); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Recheck(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var view string
+	if err := s.db.QueryRow(`SELECT view FROM manga_volumes WHERE id = 101`).Scan(&view); err != nil || view != "pending" {
+		t.Fatalf("rebuilt volume: %s %v", view, err)
+	}
+}

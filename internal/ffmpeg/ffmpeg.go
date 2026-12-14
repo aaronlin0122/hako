@@ -150,7 +150,8 @@ func (m *Manager) Run(ctx context.Context) {
 			next = retryAfter
 		}
 		if !m.installed() && ctx.Err() == nil {
-			if err := m.install(ctx); err != nil && ctx.Err() == nil {
+			// Busy: an update asked for meanwhile installs it.
+			if err := m.install(ctx); err != nil && ctx.Err() == nil && !errors.Is(err, ErrBusy) {
 				slog.Warn("ffmpeg install failed", "err", err)
 				next = retryAfter
 			}

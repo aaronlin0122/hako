@@ -32,8 +32,8 @@ var (
 	ErrCrashed = apperr.New(apperr.Internal, "job_crashed")
 )
 
-// maxCrashes is how many times a job is run again after hako stopped
-// without warning while it ran.
+// maxCrashes is how many times hako may stop without warning while a job
+// runs: at the last of them the job fails instead of running again.
 const maxCrashes = 3
 
 // keepDone is how long finished jobs stay listed; failed ones stay until

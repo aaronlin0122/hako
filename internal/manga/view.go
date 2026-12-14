@@ -150,10 +150,13 @@ func (s *Service) writeCover(ctx context.Context, mangaID int64, data []byte) {
 // pending by a job that was lost. One whose job hako kept crashing on is
 // failed instead: queued again, it would only crash hako again.
 func (s *Service) Recheck(ctx context.Context) error {
+	// A newer job for it, as 重新製作 queues, stands for it instead.
 	if _, err := s.db.ExecContext(ctx, `UPDATE manga_volumes SET view = 'failed', view_error = ?
 		WHERE view = 'pending' AND id IN (SELECT json_extract(payload, '$.volumeId') FROM jobs
-			WHERE kind = ? AND status = ? AND json_extract(error, '$.code') IS ?)`,
-		jobs.ErrCrashed.Code, viewJobKind, jobs.Failed, jobs.ErrCrashed.Code); err != nil {
+			WHERE kind = ? AND status = ? AND json_extract(error, '$.code') IS ?)
+		AND id NOT IN (SELECT json_extract(payload, '$.volumeId') FROM jobs WHERE kind = ? AND status IN (?, ?))`,
+		jobs.ErrCrashed.Code, viewJobKind, jobs.Failed, jobs.ErrCrashed.Code,
+		viewJobKind, jobs.Queued, jobs.Running); err != nil {
 		return err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, view FROM manga_volumes WHERE view != 'failed'`)
