@@ -117,7 +117,10 @@ func (s *Service) storeFonts(ctx context.Context, f *episodeFile, info *media.In
 			continue
 		}
 		dst := filepath.Join(store, name)
-		if _, err := os.Stat(dst); err != nil {
+		// Stored already, perhaps unused for days: touched, the daily prune
+		// leaves it alone while this index is written.
+		now := time.Now()
+		if err := os.Chtimes(dst, now, now); err != nil {
 			// Another episode may store the same font at the same moment;
 			// either copy will do.
 			if err := os.Rename(path, dst); err != nil {
