@@ -154,6 +154,20 @@ func TestMirrorEdges(t *testing.T) {
 	if !exists(filepath.Join(dst, "a", "1.bin")) {
 		t.Fatal("files set aside while the resources folder was gone")
 	}
+
+	// A link to a file is kept as the file; one to nothing is passed over.
+	outside := filepath.Join(t.TempDir(), "real.bin")
+	os.WriteFile(outside, []byte("real"), 0o644)
+	if os.Symlink(outside, filepath.Join(src, "e.bin")) != nil || os.Symlink(outside+"-gone", filepath.Join(src, "f.bin")) != nil {
+		t.Skip("no symbolic links here")
+	}
+	os.RemoveAll(filepath.Join(dst, "b"))
+	if _, _, _, err := mirror(context.Background(), src, dst, aside); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dst, "e.bin")); string(got) != "real" || exists(filepath.Join(dst, "f.bin")) {
+		t.Fatalf("linked file mirrored as %q", got)
+	}
 }
 
 // A mirror asked for in the background is done by Run.

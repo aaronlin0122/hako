@@ -242,7 +242,21 @@ func plan(src, dst string) (todo []mirrorFile, want map[string]bool, need int64,
 			}
 			return err
 		}
-		if d.IsDir() || !d.Type().IsRegular() || unfinished(d.Name()) {
+		if d.IsDir() || unfinished(d.Name()) {
+			return nil
+		}
+		fi, err := d.Info()
+		if err != nil {
+			return err
+		}
+		// A link to a file is kept as the file it points at; anything else
+		// that is not a file has nothing to copy.
+		if d.Type()&fs.ModeSymlink != 0 {
+			if fi, err = os.Stat(p); err != nil || !fi.Mode().IsRegular() {
+				slog.Warn("resource mirror skips a link that is not to a file", "path", p, "err", err)
+				return nil
+			}
+		} else if !d.Type().IsRegular() {
 			return nil
 		}
 		rel, err := filepath.Rel(src, p)
@@ -250,10 +264,6 @@ func plan(src, dst string) (todo []mirrorFile, want map[string]bool, need int64,
 			return err
 		}
 		want[key(rel)] = true
-		fi, err := d.Info()
-		if err != nil {
-			return err
-		}
 		if have, err := os.Stat(filepath.Join(dst, rel)); err == nil && same(fi, have) {
 			return nil
 		}
