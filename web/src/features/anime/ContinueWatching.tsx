@@ -121,7 +121,7 @@ type HideButtonProps = {
   children: ReactNode;
 };
 
-function HideButton({ workId, className, label, size, children }: HideButtonProps) {
+export function HideButton({ workId, className, label, size, children }: HideButtonProps) {
   const queryClient = useQueryClient();
   const hide = $api.useMutation('post', '/anime/works/{id}/hide-from-continue', {
     onSuccess: () => invalidatePaths(queryClient, '/anime'),

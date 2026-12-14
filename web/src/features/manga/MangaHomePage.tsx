@@ -1,18 +1,16 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { cn } from 'cn';
 import { pageFrame } from '@/components/ui/page';
-import { Upload, X } from 'lucide-react';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Upload } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 import { canUpload } from '@/features/auth/guard';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
-import { $api, errorMessage, type ReadingItem, type User } from '@/api/client';
-import { invalidatePaths } from '@/api/queries';
+import { $api, type ReadingItem, type User } from '@/api/client';
 import { Progress } from '@/components/ui/progress';
 import { Row } from '@/components/ui/row';
 import { useTitle } from '@/components/ui/use-title';
 import { m } from '@/paraglide/messages';
 import { Cover } from './Cover';
+import { HideFromContinue, hideCorner } from './HideFromContinue';
 import { SeriesTile } from './SeriesTile';
 import { pageLabel, volumeLabel } from './volume';
 
@@ -96,34 +94,8 @@ function ReadingCard({ item }: { item: ReadingItem }) {
   return (
     <div className="group relative shrink-0 snap-start">
       <ReadingLink item={item} />
-      <HideButton seriesId={item.series.id} />
+      <HideFromContinue seriesId={item.series.id} className={hideCorner} />
     </div>
-  );
-}
-
-/** Takes a series out of continue reading until it is read again. */
-function HideButton({ seriesId }: { seriesId: number }) {
-  const queryClient = useQueryClient();
-  const hide = $api.useMutation('post', '/manga/series/{id}/hide-from-continue', {
-    onSuccess: () => invalidatePaths(queryClient, '/manga'),
-  });
-  // No toast to report a failure in: the button says so by turning red.
-  const failed = hide.isError ? errorMessage(hide.error) : undefined;
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label={failed ?? m.manga_continue_hide()}
-      title={failed ?? m.manga_continue_hide_hint()}
-      disabled={hide.isPending}
-      onClick={() => hide.mutate({ params: { path: { id: seriesId } } })}
-      className={cn(
-        'absolute top-2 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100',
-        failed && 'text-destructive hover:text-destructive',
-      )}
-    >
-      <X size={14} />
-    </Button>
   );
 }
 

@@ -2,17 +2,19 @@ import { useQuery } from '@tanstack/react-query';
 import { pageFrame } from '@/components/ui/page';
 import { cn } from 'cn';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import type { User } from '@/api/client';
 import { Progress } from '@/components/ui/progress';
 import { Row } from '@/components/ui/row';
 import { useTitle } from '@/components/ui/use-title';
+import { HideButton } from '@/features/anime/ContinueWatching';
 import { continueLabel, watchedFraction } from '@/features/anime/progress';
 import { Poster } from '@/features/anime/Poster';
 import { WorkTile } from '@/features/anime/WorkTile';
 import { Cover as SeriesCover } from '@/features/manga/Cover';
+import { HideFromContinue, hideCorner } from '@/features/manga/HideFromContinue';
 import { SeriesTile } from '@/features/manga/SeriesTile';
 import { pageLabel, volumeLabel } from '@/features/manga/volume';
 import { categoryLabel } from '@/features/resources/categories';
@@ -64,6 +66,11 @@ export function HomePage({ user }: { user: User }) {
         title={item.work.title}
         detail={continueLabel(item.episode.number, item.position, item.duration)}
         progress={watchedFraction(item.position, item.duration)}
+        hide={
+          <HideButton workId={item.work.id} label={m.anime_continue_hide()} size="icon-sm" className={hideCorner}>
+            <X size={14} />
+          </HideButton>
+        }
       />
     )),
     ...(manga?.continue ?? []).map((item) => (
@@ -75,6 +82,7 @@ export function HomePage({ user }: { user: User }) {
         title={item.series.title}
         detail={`${volumeLabel(item.volume)} · ${pageLabel(item.page, item.pages)}`}
         progress={item.page > 0 ? (item.page + 1) / Math.max(1, item.pages) : 0}
+        hide={<HideFromContinue seriesId={item.series.id} className={hideCorner} />}
       />
     )),
     ...books.map(({ r, file, through }) => (
@@ -185,24 +193,32 @@ type ResumeCardProps = {
   detail: string;
   /** How far along, 0–1; no bar at 0. */
   progress: number;
+  /** A button that takes it out of the row, if it can be. */
+  hide?: ReactNode;
 };
 
 /** One thing to pick up, whatever area it is from, as the same card. */
-function ResumeCard({ link, image, kind, title, detail, progress }: ResumeCardProps) {
+function ResumeCard({ link, image, kind, title, detail, progress, hide }: ResumeCardProps) {
   const card = (
     <>
       <span className="w-[64px] shrink-0">{image}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-1 py-0.5">
         <span className="text-[12px] text-subtle-foreground">{kind}</span>
-        <span className="line-clamp-2 leading-snug font-semibold">{title}</span>
+        <span className={cn('line-clamp-2 leading-snug font-semibold', hide && 'pr-6')}>{title}</span>
         {detail && <span className="text-[13px] text-muted-foreground">{detail}</span>}
         {progress > 0 && <Progress aria-label={m.home_progress()} value={progress * 100} className="mt-auto h-1" />}
       </span>
     </>
   );
-  return cloneElement(link, {
-    className:
-      'flex w-[280px] shrink-0 snap-start gap-3.5 rounded-xl border border-border-soft bg-card p-3 shadow-card transition hover:shadow-lift',
-    children: card,
-  });
+  // The remove button sits beside the link, not in it.
+  return (
+    <div className="group relative shrink-0 snap-start">
+      {cloneElement(link, {
+        className:
+          'flex w-[280px] gap-3.5 rounded-xl border border-border-soft bg-card p-3 shadow-card transition hover:shadow-lift',
+        children: card,
+      })}
+      {hide}
+    </div>
+  );
 }
