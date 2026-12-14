@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
@@ -91,8 +92,12 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	if size < 0 {
 		return nil, ErrIncomplete
 	}
-	// Windows names ignore case: reuse the name of a file that differs only
-	// in case, so it is replaced rather than listed twice.
+	// Windows names ignore case: reuse the folders, and the name, of a file
+	// that differs only in case, so it is replaced, or put beside the
+	// others, rather than listed twice.
+	if name, err = s.sameFolders(ctx, id, name); err != nil {
+		return nil, err
+	}
 	var existing int64
 	err = s.db.QueryRowContext(ctx, `SELECT name, size_bytes FROM resource_files
 		WHERE resource_id = ? AND fold(name) = fold(?)`, id, name).Scan(&name, &existing)
@@ -186,6 +191,26 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 		return s.finishUpload(ctx, u, root, up)
 	}
 	return up, nil
+}
+
+// sameFolders spells name's folders as a file or upload in the resource
+// already does, the deepest that matches deciding.
+func (s *Service) sameFolders(ctx context.Context, id int64, name string) (string, error) {
+	for i := strings.LastIndex(name, "/"); i > 0; i = strings.LastIndex(name[:i], "/") {
+		folder := name[:i]
+		var spelled string
+		err := s.db.QueryRowContext(ctx, `SELECT substr(name, 1, length(?)) FROM (
+			SELECT name FROM resource_files WHERE resource_id = ? UNION ALL SELECT name FROM uploads WHERE resource_id = ?)
+			WHERE fold(substr(name, 1, length(?) + 1)) = fold(?) || '/' LIMIT 1`, folder, id, id, folder, folder).Scan(&spelled)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		return spelled + name[i:], nil
+	}
+	return name, nil
 }
 
 // reread reads up again once claimed: a piece may have come in since it

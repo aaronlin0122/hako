@@ -319,3 +319,31 @@ func TestSubmitDropsUploads(t *testing.T) {
 		t.Fatalf("after submitting, used = %d %v, want 1", used, err)
 	}
 }
+
+// Folders that differ only in case are one folder on Windows: a new file
+// goes into the one already there.
+func TestUploadFoldersFoldCase(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "光碟", Category: Book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "Disc1/Ä/01.flac", 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "Other/x.txt", 3, ""); err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		"disc1/ä/02.flac": "Disc1/Ä/02.flac",
+		"DISC1/03.flac":   "Disc1/03.flac",
+		"other/y.txt":     "Other/y.txt",
+		"Disc10/04.flac":  "Disc10/04.flac",
+	} {
+		up, err := f.s.StartUpload(ctx, f.friend, r.ID, in, 0, "")
+		if err != nil || up.Name != want {
+			t.Errorf("%s: %+v %v, want %s", in, up, err, want)
+		}
+	}
+}
