@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { assCues, type PlainCue } from './assCues';
 import { presentedByBrowser } from './device';
+import { m } from '@/paraglide/messages';
 
 type NativeSubtitlesProps = {
   video: RefObject<HTMLVideoElement | null>;
@@ -8,8 +9,6 @@ type NativeSubtitlesProps = {
   base: string;
   /** Subtitle track id, or null for none. */
   track: string | null;
-  /** Its name in the browser's own subtitle menu. */
-  label: string;
   /** Seconds to show each line later (negative: earlier). */
   delay: number;
 };
@@ -19,7 +18,7 @@ type NativeSubtitlesProps = {
  * the page's subtitle layer cannot be: picture-in-picture and the iPhone's
  * own full-screen player carry the video alone. Plain text, without the styles.
  */
-export function NativeSubtitles({ video, base, track, label, delay }: NativeSubtitlesProps) {
+export function NativeSubtitles({ video, base, track, delay }: NativeSubtitlesProps) {
   const [cues, setCues] = useState<PlainCue[]>([]);
   const textTrack = useRef<TextTrack>(null);
 
@@ -40,8 +39,9 @@ export function NativeSubtitles({ video, base, track, label, delay }: NativeSubt
     const v = video.current;
     // No track until there is something to show: the iPhone lists each one.
     if (!v || (cues.length === 0 && !textTrack.current)) return;
-    // A track added by script cannot be removed, so the one is reused.
-    const t = (textTrack.current ??= v.addTextTrack('subtitles', label, 'zh'));
+    // A track added by script cannot be removed or renamed, so the one is
+    // reused, named for what it is rather than for the first track it held.
+    const t = (textTrack.current ??= v.addTextTrack('subtitles', m.player_subtitles(), 'zh'));
     t.mode = 'hidden';
     for (const c of Array.from(t.cues ?? [])) t.removeCue(c);
     for (const c of cues) t.addCue(new VTTCue(c.start + delay, c.end + delay, c.text));
@@ -54,7 +54,7 @@ export function NativeSubtitles({ video, base, track, label, delay }: NativeSubt
     return () => {
       for (const e of events) v.removeEventListener(e, sync);
     };
-  }, [video, cues, delay, label]);
+  }, [video, cues, delay]);
 
   return null;
 }

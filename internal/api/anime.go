@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -461,8 +462,17 @@ func (s *server) registerAnime() {
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *progressInput) (*struct{}, error) {
 		s.touch(ctx, "watch")
-		err := s.deps.Anime.SaveProgress(ctx, currentUser(ctx).ID, in.ID, in.Body.Position, in.Body.Duration)
-		return nil, toHTTP(err)
+		u := currentUser(ctx)
+		if err := s.deps.Anime.SaveProgress(ctx, u.ID, in.ID, in.Body.Position, in.Body.Duration); err != nil {
+			return nil, toHTTP(err)
+		}
+		// Logged from progress, not from opening the player: the next
+		// episode's playback is asked for ahead of time, before anyone
+		// watches it.
+		if title, number, err := s.deps.Anime.EpisodeOf(ctx, in.ID); err == nil && s.watches.first(u.ID, in.ID, time.Now()) {
+			s.recordAs(ctx, u.ID, u.DisplayName, activity.Watch, title, activity.Detail{Episode: number})
+		}
+		return nil, nil
 	})
 
 	huma.Register(s.api, huma.Operation{

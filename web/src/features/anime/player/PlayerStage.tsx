@@ -30,6 +30,7 @@ import {
   Gesture,
   Hotkey,
   I18nProvider,
+  MediaError,
   MuteButton,
   PiPButton,
   PlayButton,
@@ -38,7 +39,7 @@ import {
 } from '@videojs/react';
 import '@videojs/react/i18n/locales/zh-TW/register';
 import { HlsJsVideo } from '@videojs/react/media/hlsjs-video';
-import { Video, VideoPlayer } from '@videojs/react/video';
+import { usePlayer, Video, VideoPlayer } from '@videojs/react/video';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import type { Playback } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -80,8 +81,8 @@ type PlayerStageProps = {
   /** Goes to the previous episode; absent on the first one. */
   onPrevious?: () => void;
   onProgress: (video: HTMLVideoElement) => void;
+  /** Called when it stops, at the end too. */
   onPause: () => void;
-  onEnded: () => void;
   /**
    * Shown over the picture when the last episode ends: what to say, and a
    * way on drawn with the class given, beside a button to watch it again.
@@ -90,6 +91,8 @@ type PlayerStageProps = {
   /** Whether the player fills the window, where it cannot go full screen itself. */
   filled: boolean;
   onFill: (on: boolean) => void;
+  /** Called when the server turns the stream away: the login or the link has ended. */
+  onDenied: () => void;
 };
 
 // Openings start within the first few minutes, after a cold open at most;
@@ -107,7 +110,7 @@ const button = 'grid size-10 shrink-0 max-sm:size-9 cursor-pointer place-items-c
 const overlayButton =
   'absolute right-4 bottom-24 h-auto rounded-md border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80 hover:text-player-fg';
 
-/** The video with its subtitles and controls. Mount one per episode. */
+/** The video with its subtitles and controls, kept from one episode to the next. */
 export function PlayerStage({
   workId,
   base,
@@ -119,19 +122,19 @@ export function PlayerStage({
   onPrevious,
   onProgress,
   onPause,
-  onEnded,
   finale,
   filled,
   onFill,
+  onDenied,
 }: PlayerStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [subtitle, setSubtitle] = useState(() => preferredSubtitle(playback.subtitles) ?? SUBTITLES_OFF);
   const [audio, setAudio] = useState(() => preferredAudio(playback.audio, playback.defaultAudio));
-  const subtitleTrack = playback.subtitles.find((t) => t.id === subtitle);
   const [subtitleDelay, setSubtitleDelay] = useState(() => savedSubtitleDelay(workId));
   // Switching audio reloads the stream: resume where it was.
   const seekTo = useRef(startAt);
-  const [error, setError] = useState<string>();
+  // Asking for the stream again after it failed: a new address reloads it.
+  const [attempt, setAttempt] = useState(0);
   const [over, setOver] = useState(false);
   // Seconds left before the next episode starts by itself, once this one ends.
   const [countdown, setCountdown] = useState<number>();
@@ -145,7 +148,7 @@ export function PlayerStage({
   const [autoSkip, setAutoSkip] = useState(autoSkipOpening);
   // Skipped once per episode, so a viewer who goes back to it can watch it;
   // nor when the episode starts in it, resumed there or sent there by a link.
-  const autoSkipped = useRef(within(opening, startAt));
+  const autoSkipped = useRef(startedInside(opening, startAt));
   // The episode whose video has loaded: until the next one's has, what the
   // element reports is still the last one's.
   const loaded = useRef<string>(undefined);
@@ -158,14 +161,13 @@ export function PlayerStage({
     setShown(base);
     setSubtitle(preferredSubtitle(playback.subtitles) ?? SUBTITLES_OFF);
     setAudio(preferredAudio(playback.audio, playback.defaultAudio));
-    setError(undefined);
     setOver(false);
     setCountdown(undefined);
     setInOpening(false);
     setEarly(startAt < OPENING_WINDOW);
     setInEnding(false);
     seekTo.current = startAt;
-    autoSkipped.current = within(opening, startAt);
+    autoSkipped.current = startedInside(opening, startAt);
   }
 
   useLandscapeFullscreen();
@@ -190,10 +192,10 @@ export function PlayerStage({
 
   const source = useMemo(
     () => ({
-      src: `${base}/hls/master.m3u8?audio=${audio}`,
+      src: `${base}/hls/master.m3u8?audio=${audio}${attempt ? `&retry=${attempt}` : ''}`,
       engine: { hlsJs: { abrEwmaDefaultEstimate: START_ESTIMATE } },
     }),
-    [base, audio],
+    [base, audio, attempt],
   );
   const media = {
     ref: videoRef,
@@ -226,8 +228,6 @@ export function PlayerStage({
     onRateChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
     onEnded: (e: SyntheticEvent<HTMLVideoElement>) => {
       if (loaded.current !== base) return;
-      onProgress(e.currentTarget);
-      onEnded();
       // Where the browser draws the video, a countdown on the page goes unseen.
       if (onNext && presentedByBrowser(e.currentTarget)) onNext();
       else if (onNext) setCountdown(UP_NEXT_SECONDS);
@@ -237,7 +237,11 @@ export function PlayerStage({
       setOver(false);
       setCountdown(undefined);
     },
-    onError: () => setError(m.player_unreadable()),
+  };
+  const retry = () => {
+    seekTo.current = videoRef.current?.currentTime ?? 0;
+    loaded.current = undefined;
+    setAttempt((n) => n + 1);
   };
   const storyboard = playback.storyboard && (
     <track kind="metadata" label="thumbnails" src={`${base}/storyboard/storyboard.vtt`} default />
@@ -260,7 +264,7 @@ export function PlayerStage({
               {storyboard}
             </HlsJsVideo>
           ) : (
-            <Video {...media} src={`${base}/video`}>
+            <Video {...media} src={`${base}/video${attempt ? `?retry=${attempt}` : ''}`}>
               {storyboard}
             </Video>
           )}
@@ -276,7 +280,6 @@ export function PlayerStage({
             video={videoRef}
             base={base}
             track={subtitle === SUBTITLES_OFF ? null : subtitle}
-            label={subtitleTrack ? subtitleLabel(subtitleTrack) : ''}
             delay={subtitleDelay}
           />
           <BufferingIndicator className="pointer-events-none absolute inset-0 hidden place-items-center data-[visible]:grid">
@@ -325,11 +328,7 @@ export function PlayerStage({
               </Button>
             </EndCard>
           )}
-          {error && (
-            <div className="absolute inset-0 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">
-              {error}
-            </div>
-          )}
+          <PlaybackError onRetry={retry} onDenied={onDenied} />
 
           <Controls.Root>
             <Controls.Content className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-scrim/75 to-transparent px-4 pt-7 pb-3 text-player-fg transition-opacity not-data-visible:pointer-events-none not-data-visible:opacity-0">
@@ -500,5 +499,43 @@ export function PlayerStage({
         </Container>
       </VideoPlayer>
     </I18nProvider>
+  );
+}
+
+/** Whether an episode starts inside its opening, which is then not skipped by itself: resumed or linked there. */
+function startedInside(opening: Playback['opening'], startAt: number) {
+  return startAt > 0 && within(opening, startAt);
+}
+
+/**
+ * What went wrong when the video stops for good, with a way to ask again.
+ * Read from the player, which hears the stream's errors; the video element
+ * itself does not, while hls.js feeds it.
+ */
+function PlaybackError({ onRetry, onDenied }: { onRetry: () => void; onDenied: () => void }) {
+  const error = usePlayer((s) => s.error);
+  // hls.js hands over the HTTP answer that failed; the browser's own player does not.
+  const status = (error as { data?: { response?: { code?: number } } } | null)?.data?.response?.code;
+  const denied = status === 401 || status === 403;
+  useEffect(() => {
+    if (denied) onDenied();
+  }, [denied, onDenied]);
+  if (!error) return null;
+  const gone = status === 404 || (status === undefined && error.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED);
+  let text = m.player_error_network();
+  if (gone) text = m.player_unreadable();
+  else if (error.code === MediaError.MEDIA_ERR_DECODE) text = m.player_error_decode();
+  return (
+    <div className="absolute inset-0 grid place-items-center bg-player-bg/90 p-8 text-center text-player-fg">
+      <div className="flex flex-col items-center gap-4">
+        <p>{text}</p>
+        {!gone && (
+          <Button variant="outline" onClick={onRetry} className={endCardSecondary}>
+            <RotateCcw size={16} />
+            {m.common_retry()}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

@@ -7,7 +7,7 @@ import { CopyMoment } from './CopyMoment';
 import { Summary } from '@/components/ui/summary';
 import { Link, useLocation, useNavigate, useRouter, type HistoryState, type ToOptions } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { $api, api, errorMessage, type Episode, type Playback, type WorkDetail } from '@/api/client';
+import { $api, api, errorMessage, errorStatus, type Episode, type Playback, type WorkDetail } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { cn } from 'cn';
 import { formatEpisode } from '@/lib/format';
@@ -24,6 +24,9 @@ type PlayerPageProps = {
 };
 
 const SAVE_EVERY_MS = 10_000;
+
+/** What the history keeps of the filled player: whether it fills, and the address it was filled on. */
+type FillState = { fill?: boolean; fillOf?: string };
 
 /** An episode a member watches, keeping their place. */
 export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
@@ -88,7 +91,7 @@ type PlayerViewProps = {
   work: WorkDetail;
   episodeId: number;
   startAt?: number;
-  playback: { data?: Playback; error: unknown };
+  playback: { data?: Playback; error: unknown; refetch: () => Promise<unknown> };
   source: PlayerSource;
 };
 
@@ -109,16 +112,23 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   // swipe on the filled player still scrolls the page under it: that is
   // what has Safari fold its own bars away.
   const router = useRouter();
-  const filled = useLocation({ select: (l) => (l.state as { fill?: boolean }).fill === true });
+  const filled = useLocation({ select: (l) => (l.state as FillState).fill === true });
   const fill = (on: boolean) => {
     const { href, state } = router.history.location;
-    if (on) router.history.push(href, { ...state, fill: true });
-    else router.history.back();
+    if (on) router.history.push(href, { ...state, fill: true, fillOf: href } as HistoryState);
+    // Back to the step before filling, unless another episode took its place.
+    else if ((state as FillState).fillOf === href) router.history.back();
+    else router.history.replace(href, { ...state, fill: false } as HistoryState);
   };
-  // Going to another episode while filled, it stays filled.
+  // Going to another episode while filled, it stays filled, in the place of
+  // the one before: leaving the filled player then stays on this episode.
   const goTo = useCallback(
     (id: number) =>
-      void navigate({ ...source.watch(id), state: filled ? ({ fill: true } as HistoryState) : undefined }),
+      void navigate({
+        ...source.watch(id),
+        replace: filled,
+        state: filled ? ({ fill: true } as HistoryState) : undefined,
+      }),
     [navigate, source, filled],
   );
 
@@ -197,7 +207,6 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
       window.clearInterval(timer);
       window.removeEventListener('pagehide', onHide);
       document.removeEventListener('visibilitychange', onHidden);
-      save(true);
       source.leave?.();
     };
   }, [save, source]);
@@ -213,7 +222,8 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
     }
   }, [episodeId]);
 
-  // Switching episodes keeps this page mounted: save the one being left.
+  // Switching episodes keeps this page mounted: save the one being left,
+  // and the last one on leaving the page.
   useEffect(() => () => save(true), [episodeId, save]);
 
   const staged = work.episodes.find((e) => e.id === stageId);
@@ -225,11 +235,21 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
     return source.moment(episodeId, p?.id === episodeId ? Math.floor(p.position) : 0);
   };
 
+  // A refetch that fails while the episode plays, as the connection comes
+  // back on returning to the tab, leaves it playing; a login or link that
+  // has ended, or an episode that is gone, does not.
+  const status = errorStatus(playback.error);
+  const lost = Boolean(playback.error) && (!playback.data || status === 401 || status === 403 || status === 404);
+  const onStage = episode?.available && stage && !lost;
+  useEffect(() => {
+    if (!onStage) playing.current = false;
+  }, [onStage]);
+  const refetch = playback.refetch;
+  const onDenied = useCallback(() => void refetch(), [refetch]);
+
   let shown: ReactNode;
-  const onStage = episode?.available && stage && !playback.error;
   if (!episode?.available) shown = <StageNote>{m.player_no_file()}</StageNote>;
-  else if (!onStage)
-    shown = <StageNote>{playback.error ? errorMessage(playback.error) : m.common_preparing()}</StageNote>;
+  else if (!onStage) shown = <StageNote>{lost ? errorMessage(playback.error) : m.common_preparing()}</StageNote>;
   else
     shown = (
       <PlayerStage
@@ -246,11 +266,9 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
           playing.current = false;
           save();
         }}
-        onEnded={() => {
-          save();
-        }}
         filled={filled}
         onFill={fill}
+        onDenied={onDenied}
         finale={{
           title: m.player_finished({ title: work.title }),
           note: playable.length < work.total ? m.player_finished_more() : undefined,

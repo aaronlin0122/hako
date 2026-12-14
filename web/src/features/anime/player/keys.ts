@@ -36,7 +36,8 @@ export function usePlayerKeys(
     // S skips the opening, N and P go to the next and previous episode. A
     // held key repeats, and N would then skip episode after episode.
     const onKey = (e: KeyboardEvent) => {
-      if (typing(e) || e.repeat) return;
+      // A menu or popover that is open handles its own letters.
+      if (typing(e) || e.repeat || e.defaultPrevented) return;
       if (e.key === 's' || e.key === 'S') {
         e.preventDefault();
         skipOpening(videoRef.current, opening);

@@ -10,22 +10,20 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
-
-	"github.com/aaronlin0122/hako/internal/activity"
 )
 
-// watchAgain is how long after a recorded watch the same person opening
-// the same episode counts as watching it again.
+// watchAgain is how long the same person's progress on the same episode
+// must pause before it counts as watching it again.
 const watchAgain = 30 * time.Minute
 
-// watchLog keeps the last recorded watch per person and episode.
+// watchLog keeps when each person last made progress on each episode.
 type watchLog struct {
 	mu   sync.Mutex
 	last map[[2]int64]time.Time
 }
 
-// first reports whether a watch of episode by user at now should be
-// recorded, and if so notes it.
+// first notes progress on episode by user at now, and reports whether it
+// starts a new sitting, one to record.
 func (l *watchLog) first(user, episode int64, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -33,7 +31,9 @@ func (l *watchLog) first(user, episode int64, now time.Time) bool {
 		l.last = map[[2]int64]time.Time{}
 	}
 	key := [2]int64{user, episode}
-	if at, ok := l.last[key]; ok && now.Sub(at) < watchAgain {
+	at, ok := l.last[key]
+	l.last[key] = now
+	if ok && now.Sub(at) < watchAgain {
 		return false
 	}
 	for k, at := range l.last {
@@ -41,7 +41,6 @@ func (l *watchLog) first(user, episode int64, now time.Time) bool {
 			delete(l.last, k)
 		}
 	}
-	l.last[key] = now
 	return true
 }
 
@@ -226,17 +225,7 @@ func (s *server) registerPlayback() {
 		Tags:        tags,
 		Middlewares: watcher,
 	}, func(ctx context.Context, in *idInput) (*playbackOutput, error) {
-		out, err := s.playback(ctx, in.ID)
-		if err != nil {
-			return nil, err
-		}
-		u := currentUser(ctx)
-		// The sitting is marked only once the watch can be logged, so a
-		// failed lookup is tried again on the next open.
-		if title, number, err := s.deps.Anime.EpisodeOf(ctx, in.ID); err == nil && s.watches.first(u.ID, in.ID, time.Now()) {
-			s.recordAs(ctx, u.ID, u.DisplayName, activity.Watch, title, activity.Detail{Episode: number})
-		}
-		return out, nil
+		return s.playback(ctx, in.ID)
 	})
 
 	huma.Register(s.api, huma.Operation{
