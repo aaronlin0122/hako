@@ -13,7 +13,7 @@ import { m } from '@/paraglide/messages';
 import { PathPicker } from '@/features/admin/PathPicker';
 import { DropZone } from './FileUploader';
 import { guessFields } from './guess';
-import { ResourceForm } from './ResourceForm';
+import { ResourceForm, type ResourceFields } from './ResourceForm';
 import { handOff, quotaNote, type Picked } from './upload';
 
 /**
@@ -33,6 +33,7 @@ export function NewResourcePage({ user, manga, onServer }: { user: User; manga: 
   // undefined: not picked yet; empty: the files come later, on its page.
   const [files, setFiles] = useState<Picked[]>();
   const [browsing, setBrowsing] = useState(false);
+  const [typed, setTyped] = useState<Partial<ResourceFields>>({});
   const quota = quotaNote(
     mine,
     (files ?? []).map((f) => ({ name: f.name, size: f.file.size })),
@@ -95,7 +96,9 @@ export function NewResourcePage({ user, manga, onServer }: { user: User; manga: 
           <ResourceForm
             // Picked again, the names suggest afresh.
             key={files.length > 0 ? files[0]!.name : ''}
-            initial={{ title: guess.title, category: guess.category, description: '', note: '', r18: false }}
+            // What was typed outlives picking again; the rest is suggested afresh.
+            initial={{ title: guess.title, category: guess.category, description: '', note: '', r18: false, ...typed }}
+            onEdit={(patch) => setTyped((t) => ({ ...t, ...patch }))}
             manga={manga}
             withNote={!admin}
             submitLabel={files.length > 0 ? m.new_resource_upload() : m.new_resource_next()}

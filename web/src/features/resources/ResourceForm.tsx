@@ -22,6 +22,8 @@ type ResourceFormProps = {
   pendingLabel: string;
   onSubmit: (fields: ResourceFields) => Promise<unknown>;
   onCancel?: () => void;
+  /** Each change the viewer makes, for a page that outlives the form. */
+  onEdit?: (patch: Partial<ResourceFields>) => void;
 };
 
 /** Name, category, description, whether it is R18, and the note to the admin. */
@@ -33,12 +35,16 @@ export function ResourceForm({
   pendingLabel,
   onSubmit,
   onCancel,
+  onEdit,
 }: ResourceFormProps) {
   const [fields, setFields] = useState(initial);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const descId = useId();
-  const set = (patch: Partial<ResourceFields>) => setFields((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<ResourceFields>) => {
+    setFields((f) => ({ ...f, ...patch }));
+    onEdit?.(patch);
+  };
 
   return (
     <form
