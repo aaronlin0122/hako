@@ -315,6 +315,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/backup/passphrase': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set the backup password, which lets copies be restored on another computer
+     * @description The secret key, sealed with the password, goes into every copy made from now on; one is made now when a backup folder is chosen.
+     */
+    put: operations['setBackupPassphrase'];
+    post?: never;
+    /** Remove the backup password: copies made from now on restore only on this computer */
+    delete: operations['removeBackupPassphrase'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/backup/resources': {
     parameters: {
       query?: never;
@@ -2964,6 +2985,8 @@ export interface components {
       lastTry?: string;
       /** @description The next copy may not fit */
       lowSpace: boolean;
+      /** @description A backup password is set: the copies made since can be restored on another computer */
+      passphrase: boolean;
       resources: components['schemas']['BackupResources'];
       restoreError?: components['schemas']['Failure'];
       restorePending: boolean;
@@ -2991,6 +3014,9 @@ export interface components {
     BackupDirInputBody: {
       /** @description An absolute folder; empty turns backups off */
       dir: string;
+    };
+    BackupPassphraseInputBody: {
+      passphrase: string;
     };
     BackupResources: {
       /** @description Why the last copy failed */
@@ -3261,8 +3287,13 @@ export interface components {
         | 'backup_dir_not_absolute'
         | 'backup_dir_unwritable'
         | 'backup_failed'
+        | 'backup_key_elsewhere'
         | 'backup_no_dir'
         | 'backup_no_such_copy'
+        | 'backup_passphrase_needed'
+        | 'backup_passphrase_too_long'
+        | 'backup_passphrase_too_short'
+        | 'backup_passphrase_wrong'
         | 'backup_resources_failed'
         | 'backup_resources_library_missing'
         | 'backup_resources_no_library'
@@ -4126,8 +4157,13 @@ export interface components {
         | 'backup_dir_not_absolute'
         | 'backup_dir_unwritable'
         | 'backup_failed'
+        | 'backup_key_elsewhere'
         | 'backup_no_dir'
         | 'backup_no_such_copy'
+        | 'backup_passphrase_needed'
+        | 'backup_passphrase_too_long'
+        | 'backup_passphrase_too_short'
+        | 'backup_passphrase_wrong'
         | 'backup_resources_failed'
         | 'backup_resources_library_missing'
         | 'backup_resources_no_library'
@@ -4520,6 +4556,8 @@ export interface components {
     RestoreInputBody: {
       /** @description The copy's folder name */
       name: string;
+      /** @description The backup password, for a copy made on another computer */
+      passphrase?: string;
     };
     RestoreOutputBody: {
       /** @description hako restarts to restore it; otherwise it waits for hako to be started again */
@@ -5725,6 +5763,68 @@ export interface operations {
         'application/json': components['schemas']['BackupDirInputBody'];
       };
     };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Backup'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setBackupPassphrase: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BackupPassphraseInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Backup'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  removeBackupPassphrase: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       /** @description OK */
       200: {

@@ -26,24 +26,24 @@ func TestRestore(t *testing.T) {
 	}
 	// What changes after the copy is what the restore takes back.
 	f.conn.Exec(`UPDATE settings SET value = 'new' WHERE key = 'marker'`)
-	os.WriteFile(filepath.Join(f.data, secretFile), []byte("new key"), 0o600)
+	os.WriteFile(filepath.Join(f.data, secretFile), []byte(newKey), 0o600)
 	os.WriteFile(filepath.Join(certDir, "example.com"), []byte("new cert"), 0o600)
 	os.WriteFile(filepath.Join(coverDir, "1.jpg"), []byte("new cover"), 0o600)
 	os.WriteFile(filepath.Join(coverDir, "2.jpg"), []byte("later cover"), 0o600)
 
-	if err := f.svc.ScheduleRestore(ctx, "../../etc"); !errors.Is(err, ErrNoSuchCopy) {
+	if err := f.svc.ScheduleRestore(ctx, "../../etc", ""); !errors.Is(err, ErrNoSuchCopy) {
 		t.Fatalf("a name that is no copy: %v", err)
 	}
-	if err := f.svc.ScheduleRestore(ctx, "2020-01-01_000000-daily"); !errors.Is(err, ErrNoSuchCopy) {
+	if err := f.svc.ScheduleRestore(ctx, "2020-01-01_000000-daily", ""); !errors.Is(err, ErrNoSuchCopy) {
 		t.Fatalf("a copy that is not there: %v", err)
 	}
-	if err := f.svc.ScheduleRestore(ctx, c.Name); err != nil {
+	if err := f.svc.ScheduleRestore(ctx, c.Name, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !f.svc.Status(ctx).RestorePending {
 		t.Fatal("not pending")
 	}
-	if err := f.svc.ScheduleRestore(ctx, c.Name); !errors.Is(err, ErrRestorePending) {
+	if err := f.svc.ScheduleRestore(ctx, c.Name, ""); !errors.Is(err, ErrRestorePending) {
 		t.Fatalf("twice: %v", err)
 	}
 
@@ -59,7 +59,7 @@ func TestRestore(t *testing.T) {
 	if r2, err := ApplyPending(f.data, certDir, coverDir); r2 != nil || err != nil {
 		t.Fatalf("applied twice: %v, %v", r2, err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != "key" {
+	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != testKey {
 		t.Errorf("secret.key = %q", b)
 	}
 	if b, _ := os.ReadFile(filepath.Join(certDir, "example.com")); string(b) != "cert" {
@@ -71,7 +71,7 @@ func TestRestore(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(coverDir, "2.jpg")); err == nil {
 		t.Error("a cover added after the copy is still in place")
 	}
-	if b, _ := os.ReadFile(filepath.Join(r.Aside, secretFile)); string(b) != "new key" {
+	if b, _ := os.ReadFile(filepath.Join(r.Aside, secretFile)); string(b) != newKey {
 		t.Errorf("kept secret.key = %q", b)
 	}
 
@@ -107,7 +107,7 @@ func TestRestoreRefusesBrokenCopy(t *testing.T) {
 	f := newFixture(t)
 	from := t.TempDir()
 	os.WriteFile(filepath.Join(from, dbFile), []byte("not a database"), 0o600)
-	if err := SchedulePending(ctx, f.data, from, "x"); !errors.Is(err, ErrCheckFailed) {
+	if err := SchedulePending(ctx, f.data, from, "x", ""); !errors.Is(err, ErrCheckFailed) {
 		t.Fatalf("broken copy: %v", err)
 	}
 	if r, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")); r != nil || err != nil {
@@ -122,7 +122,7 @@ func TestRestorePutsBackOnFailure(t *testing.T) {
 	if err := copyFile(context.Background(), filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
 		t.Fatal(err)
 	}
-	if err := SchedulePending(ctx, f.data, from, "x"); err != nil {
+	if err := SchedulePending(ctx, f.data, from, "x", ""); err != nil {
 		t.Fatal(err)
 	}
 	// The copy goes before the next start.
@@ -131,7 +131,7 @@ func TestRestorePutsBackOnFailure(t *testing.T) {
 	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")); !errors.Is(err, ErrRestoreFailed) {
 		t.Fatalf("missing copy: %v", err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != "key" {
+	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != testKey {
 		t.Errorf("secret.key not put back: %q", b)
 	}
 	if _, err := os.Stat(filepath.Join(f.data, dbFile)); err != nil {
@@ -154,7 +154,7 @@ func TestRestoreAfterACrash(t *testing.T) {
 	if err := copyFile(ctx, filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
 		t.Fatal(err)
 	}
-	if err := SchedulePending(ctx, f.data, from, "x"); err != nil {
+	if err := SchedulePending(ctx, f.data, from, "x", ""); err != nil {
 		t.Fatal(err)
 	}
 	f.conn.Close()
@@ -191,7 +191,7 @@ func TestRestoreCutShortAndCopyGone(t *testing.T) {
 	if err := copyFile(ctx, filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
 		t.Fatal(err)
 	}
-	if err := SchedulePending(ctx, f.data, from, "x"); err != nil {
+	if err := SchedulePending(ctx, f.data, from, "x", ""); err != nil {
 		t.Fatal(err)
 	}
 	os.RemoveAll(from)
@@ -248,16 +248,16 @@ func TestRestoreKeepsWhatTheCopyLacks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	os.WriteFile(filepath.Join(f.data, secretFile), []byte("live key"), 0o600)
+	os.WriteFile(filepath.Join(f.data, secretFile), []byte(liveKey), 0o600)
 	os.WriteFile(filepath.Join(certDir, "example.com"), []byte("live cert"), 0o600)
-	if err := f.svc.ScheduleRestore(ctx, c.Name); err != nil {
+	if err := f.svc.ScheduleRestore(ctx, c.Name, ""); err != nil {
 		t.Fatal(err)
 	}
 	f.conn.Close()
 	if _, err := ApplyPending(f.data, certDir, coverDir); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != "live key" {
+	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != liveKey {
 		t.Errorf("secret.key = %q", b)
 	}
 	if b, _ := os.ReadFile(filepath.Join(certDir, "example.com")); string(b) != "live cert" {
@@ -271,5 +271,91 @@ func TestRestoreKeepsWhatTheCopyLacks(t *testing.T) {
 	}
 	if !exists(filepath.Join(f.data, dbFile)) {
 		t.Error("no database")
+	}
+}
+
+// A copy made on another computer, whose secret.key does not open here,
+// is restored with its backup passphrase.
+func TestRestoreOnAnotherComputer(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	certDir, coverDir := filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")
+	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.SetPassphrase(ctx, "too short"); !errors.Is(err, ErrPassphraseTooShort) {
+		t.Fatalf("short passphrase: %v", err)
+	}
+	const passphrase = "correct horse battery staple"
+	if err := f.svc.SetPassphrase(ctx, passphrase); err != nil {
+		t.Fatal(err)
+	}
+	if !f.svc.Status(ctx).Passphrase {
+		t.Fatal("passphrase not reported")
+	}
+	c, err := f.svc.Snapshot(ctx, Manual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Without a passphrase, a later copy cannot leave this computer.
+	if err := f.svc.SetPassphrase(ctx, ""); err != nil || f.svc.Status(ctx).Passphrase {
+		t.Fatalf("passphrase not removed: %v", err)
+	}
+	f.now = f.now.AddDate(0, 0, 1) // only the last copy of a day is kept
+	plain, err := f.svc.Snapshot(ctx, Manual)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// This computer: a key of its own, and the copies' keys sealed for
+	// the old one.
+	os.WriteFile(filepath.Join(f.data, secretFile), []byte(liveKey), 0o600)
+	for _, name := range []string{c.Name, plain.Name} {
+		os.WriteFile(filepath.Join(f.svc.Dir(ctx), DatabaseDir, name, secretFile), []byte("sealed elsewhere"), 0o600)
+	}
+	if err := f.svc.ScheduleRestore(ctx, plain.Name, passphrase); !errors.Is(err, ErrKeyElsewhere) {
+		t.Fatalf("copy without a passphrase: %v", err)
+	}
+	if err := f.svc.ScheduleRestore(ctx, c.Name, ""); !errors.Is(err, ErrPassphraseNeeded) {
+		t.Fatalf("no passphrase: %v", err)
+	}
+	if err := f.svc.ScheduleRestore(ctx, c.Name, "wrong horse battery staple"); !errors.Is(err, ErrPassphraseWrong) {
+		t.Fatalf("wrong passphrase: %v", err)
+	}
+	if f.svc.Status(ctx).RestorePending || exists(filepath.Join(f.data, pendingKeyFile)) {
+		t.Fatal("a refused restore is pending")
+	}
+	if err := f.svc.ScheduleRestore(ctx, c.Name, passphrase); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.CancelPending(); err != nil || exists(filepath.Join(f.data, pendingKeyFile)) {
+		t.Fatalf("cancelled restore left its key: %v", err)
+	}
+	from := filepath.Join(f.svc.Dir(ctx), DatabaseDir, c.Name)
+	f.conn.Close()
+
+	// A key that came out damaged is not put in place.
+	if err := SchedulePending(ctx, f.data, from, c.Name, passphrase); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(f.data, pendingKeyFile), nil, 0o600)
+	if _, err := ApplyPending(f.data, certDir, coverDir); !errors.Is(err, ErrRestoreFailed) {
+		t.Fatalf("damaged key restored: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != liveKey {
+		t.Fatalf("secret.key = %q after a refused restore", b)
+	}
+
+	if err := SchedulePending(ctx, f.data, from, c.Name, passphrase); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApplyPending(f.data, certDir, coverDir); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(f.data, secretFile)); string(b) != testKey {
+		t.Errorf("secret.key = %q, want the old computer's key", b)
+	}
+	if exists(filepath.Join(f.data, pendingKeyFile)) {
+		t.Error("the restored key is left beside it")
 	}
 }

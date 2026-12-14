@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { TextField } from '@/components/ui/text-field';
 import { formatBytes, formatWhen } from '@/lib/format';
+import { useArmed } from '@/lib/use-armed';
 import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
 import { backupQuery } from './settingsQueries';
@@ -100,6 +102,7 @@ export function BackupStatus() {
         </div>
       )}
       {b.dir && <ResourceMirror b={b} onSaved={set.onSuccess} />}
+      {b.dir && <BackupPassphrase b={b} onSaved={set.onSuccess} />}
       {b.restored && (
         <p className="text-[13px] break-all text-subtle-foreground">
           {m.settings_backup_restored({ when: formatWhen(b.restored.at), aside: b.restored.aside })}
@@ -170,6 +173,13 @@ function RestoreDialog({ copy, onClose }: RestoreDialogProps) {
   const queryClient = useQueryClient();
   const restore = $api.useMutation('post', '/admin/backup/restore');
   const restarting = restore.data?.restarting;
+  // A copy made on another computer asks for its backup password.
+  const [passphrase, setPassphrase] = useState('');
+  const [asksPassphrase, setAsksPassphrase] = useState(false);
+  const code = restore.error && 'code' in restore.error ? restore.error.code : undefined;
+  if (!asksPassphrase && (code === 'backup_passphrase_needed' || code === 'backup_passphrase_wrong')) {
+    setAsksPassphrase(true);
+  }
 
   // Once hako answers again after the restart, the page starts afresh. The
   // hako before the restart still says the restore is pending, so an answer
@@ -216,19 +226,39 @@ function RestoreDialog({ copy, onClose }: RestoreDialogProps) {
         ) : (
           <>
             <p>{m.settings_backup_restore_explain({ when: formatWhen(copy.at) })}</p>
-            {restore.error && <p className="text-destructive">{errorMessage(restore.error)}</p>}
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={onClose}>
-                {m.common_cancel()}
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={restore.isPending}
-                onClick={() => restore.mutate({ body: { name: copy.name } })}
-              >
-                {m.settings_backup_restore_confirm()}
-              </Button>
-            </div>
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                restore.mutate({ body: { name: copy.name, passphrase: asksPassphrase ? passphrase : undefined } });
+              }}
+            >
+              {asksPassphrase ? (
+                <TextField
+                  label={m.settings_backup_passphrase_label()}
+                  type="password"
+                  autoComplete="off"
+                  autoFocus
+                  value={passphrase}
+                  onValueChange={setPassphrase}
+                  error={restore.error ? errorMessage(restore.error) : undefined}
+                />
+              ) : (
+                restore.error && <p className="text-destructive">{errorMessage(restore.error)}</p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onClose}>
+                  {m.common_cancel()}
+                </Button>
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={restore.isPending || (asksPassphrase && !passphrase)}
+                >
+                  {m.settings_backup_restore_confirm()}
+                </Button>
+              </div>
+            </form>
           </>
         )}
       </DialogContent>
@@ -260,6 +290,103 @@ function ResourceMirror({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupI
       </p>
       {r.on && r.error && <p className="pl-7.5 text-destructive">{failureMessage(r.error)}</p>}
       {toggle.error && <p className="pl-7.5 text-destructive">{errorMessage(toggle.error)}</p>}
+    </div>
+  );
+}
+
+/** The backup password, which lets the copies be restored on another computer. */
+function BackupPassphrase({ b, onSaved }: { b: BackupInfo; onSaved: (data: BackupInfo) => void }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [passphrase, setPassphrase] = useState('');
+  const [again, setAgain] = useState('');
+  // Copies made after removing it no longer leave this computer: the first tap asks.
+  const [confirming, setConfirming] = useArmed<true>();
+  const close = () => {
+    setEditing(false);
+    setPassphrase('');
+    setAgain('');
+  };
+  const save = $api.useMutation('put', '/admin/backup/passphrase', {
+    onSuccess: (data) => {
+      onSaved(data);
+      close();
+      // The copy that carries it has started: show it running.
+      void queryClient.invalidateQueries({ queryKey: backupQuery.queryKey });
+    },
+  });
+  const remove = $api.useMutation('delete', '/admin/backup/passphrase', { onSuccess: onSaved });
+  const mismatch = again !== '' && again !== passphrase;
+
+  return (
+    <div className="mt-1 flex w-full flex-col items-start gap-2">
+      <p className={b.passphrase ? 'text-foreground' : 'text-destructive'}>
+        {b.passphrase ? m.settings_backup_passphrase_set() : m.settings_backup_passphrase_unset()}
+        <InfoTip>{m.settings_backup_passphrase_more()}</InfoTip>
+      </p>
+      {editing ? (
+        <form
+          className="flex w-full max-w-md flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate({ body: { passphrase } });
+          }}
+        >
+          <TextField
+            label={m.settings_backup_passphrase_label()}
+            type="password"
+            autoComplete="new-password"
+            autoFocus
+            value={passphrase}
+            onValueChange={setPassphrase}
+            hint={m.settings_backup_passphrase_hint()}
+          />
+          <TextField
+            label={m.settings_backup_passphrase_again()}
+            type="password"
+            autoComplete="new-password"
+            value={again}
+            onValueChange={setAgain}
+            error={
+              mismatch ? m.settings_backup_passphrase_mismatch() : save.isError ? errorMessage(save.error) : undefined
+            }
+          />
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={!passphrase || again !== passphrase || save.isPending}>
+              {save.isPending ? m.common_saving() : m.common_save()}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                save.reset();
+                close();
+              }}
+            >
+              {m.common_cancel()}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            {b.passphrase ? m.settings_backup_passphrase_change() : m.settings_backup_passphrase_add()}
+          </Button>
+          {b.passphrase && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={remove.isPending}
+              onClick={() => (confirming ? remove.mutate({}) : setConfirming(true))}
+              onBlur={() => setConfirming(undefined)}
+            >
+              {confirming ? m.common_confirm_remove() : m.settings_backup_passphrase_remove()}
+            </Button>
+          )}
+        </div>
+      )}
+      {remove.error && <p className="text-destructive">{errorMessage(remove.error)}</p>}
     </div>
   );
 }

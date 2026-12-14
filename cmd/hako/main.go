@@ -37,7 +37,9 @@ const usage = `hako %s
 用法：
   hako service start|stop|restart             啟動、停止或重新啟動 hako 服務（需系統管理員）
   hako two-factor off 帳號 [--data …]         關掉這個帳號的兩步驟驗證（手機和復原碼都不見時）
-  hako restore 備份資料夾 [--data …]          把資料庫換回這份備份（先停掉 hako 服務）
+  hako restore 備份資料夾 [--password 備份密碼] [--data …]
+                                              把資料庫換回這份備份（先停掉 hako 服務；
+                                              別台電腦或重灌前的備份要加上備份密碼）
   hako openapi                                輸出 API 的 OpenAPI 文件
   hako version                                顯示版本
   hako run [--data 資料夾] [--addr 位址] [--https-addr 位址]
@@ -104,9 +106,12 @@ func run(args []string) error {
 	}
 }
 
-func parseConfig(name string, args []string) (config.Config, error) {
+func parseConfig(name string, args []string, more ...func(*flag.FlagSet)) (config.Config, error) {
 	cfg := config.Default()
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	for _, f := range more {
+		f(fs)
+	}
 	fs.StringVar(&cfg.DataDir, "data", cfg.DataDir, "資料庫、快取與紀錄檔的資料夾")
 	fs.StringVar(&cfg.Addr, "addr", cfg.Addr, "網站監聽的位址（這台電腦、家中網路、Tailscale）")
 	fs.StringVar(&cfg.HTTPSAddr, "https-addr", cfg.HTTPSAddr, "對外 HTTPS 監聽的位址；空字串表示不開")
@@ -234,9 +239,12 @@ func twoFactorCmd(args []string) error {
 // cannot start to do it from the admin page.
 func restoreCmd(args []string) error {
 	if len(args) < 1 || args[0] == "" || args[0][0] == '-' {
-		return errors.New("用法：hako restore 備份資料夾 [--data 資料夾]（備份資料夾像 D:\\hako 備份\\database\\2026-12-11_040000-daily）")
+		return errors.New("用法：hako restore 備份資料夾 [--password 備份密碼] [--data 資料夾]（備份資料夾像 D:\\hako 備份\\database\\2026-12-11_040000-daily）")
 	}
-	cfg, err := parseConfig("restore", args[1:])
+	var passphrase string
+	cfg, err := parseConfig("restore", args[1:], func(fs *flag.FlagSet) {
+		fs.StringVar(&passphrase, "password", "", "備份密碼（別台電腦或重灌前做的備份才需要）")
+	})
 	if err != nil {
 		return err
 	}
@@ -247,7 +255,14 @@ func restoreCmd(args []string) error {
 	if _, err := os.Stat(filepath.Join(from, "hako.db")); err != nil {
 		return fmt.Errorf("%s 裡沒有 hako.db，請指定 database 底下的某一份備份", from)
 	}
-	if err := backup.SchedulePending(context.Background(), cfg.DataDir, from, filepath.Base(from)); err != nil {
+	switch err := backup.SchedulePending(context.Background(), cfg.DataDir, from, filepath.Base(from), passphrase); {
+	case errors.Is(err, backup.ErrPassphraseNeeded):
+		return errors.New("這份備份是在別台電腦（或重灌前）做的，請加上 --password 備份密碼")
+	case errors.Is(err, backup.ErrPassphraseWrong):
+		return errors.New("備份密碼不對")
+	case errors.Is(err, backup.ErrKeyElsewhere):
+		return errors.New("這份備份是在別台電腦（或重灌前）做的，而且當時還沒設定備份密碼，這台電腦打不開它的金鑰")
+	case err != nil:
 		return fmt.Errorf("這份備份不能用：%w", err)
 	}
 	r, err := backup.ApplyPending(cfg.DataDir, cfg.CertDir(), cfg.CoverDir())

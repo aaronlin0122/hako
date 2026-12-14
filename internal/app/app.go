@@ -75,8 +75,12 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		return err
 	}
 	defer conn.Close()
+	box, err := secret.OpenBox(cfg.DataDir)
+	if err != nil {
+		return err
+	}
 	lib := library.NewService(conn)
-	backups := backup.New(backup.Options{DB: conn, DataDir: cfg.DataDir, CertDir: cfg.CertDir(), CoverDir: cfg.CoverDir(),
+	backups := backup.New(backup.Options{DB: conn, DataDir: cfg.DataDir, CertDir: cfg.CertDir(), CoverDir: cfg.CoverDir(), Box: box,
 		Library: func(ctx context.Context) string {
 			st, _ := lib.Status(ctx)
 			return st.Root
@@ -95,10 +99,6 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		return err
 	}
 
-	box, err := secret.OpenBox(cfg.DataDir)
-	if err != nil {
-		return err
-	}
 	runner := jobs.New(conn)
 	// A job a crash left running resumes now, or fails if it keeps
 	// crashing hako.

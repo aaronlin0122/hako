@@ -10,6 +10,14 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/secret"
+)
+
+// Keys as secret.key holds them outside Windows, where it is not sealed.
+const (
+	testKey = "key-key-key-key-key-key-key-key!"
+	newKey  = "new-new-new-new-new-new-new-key!"
+	liveKey = "live-live-live-live-live-livekey"
 )
 
 type fixture struct {
@@ -27,14 +35,18 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	os.WriteFile(filepath.Join(data, secretFile), []byte("key"), 0o600)
+	os.WriteFile(filepath.Join(data, secretFile), []byte(testKey), 0o600)
 	os.MkdirAll(filepath.Join(data, "certs"), 0o700)
 	os.WriteFile(filepath.Join(data, "certs", "example.com"), []byte("cert"), 0o600)
 	os.MkdirAll(filepath.Join(data, "covers"), 0o700)
 	os.WriteFile(filepath.Join(data, "covers", "1.jpg"), []byte("cover"), 0o600)
+	box, err := secret.OpenBox(data)
+	if err != nil {
+		t.Fatal(err)
+	}
 	f := &fixture{conn: conn, data: data, now: time.Date(2026, 12, 11, 4, 0, 0, 0, time.Local)}
 	f.svc = New(Options{DB: conn, DataDir: data, CertDir: filepath.Join(data, "certs"), CoverDir: filepath.Join(data, "covers"),
-		Now: func() time.Time { return f.now }})
+		Box: box, Now: func() time.Time { return f.now }})
 	return f
 }
 
@@ -64,7 +76,7 @@ func TestSnapshot(t *testing.T) {
 		t.Errorf("copy = %+v", c)
 	}
 	copyDir := filepath.Join(dir, DatabaseDir, c.Name)
-	if b, _ := os.ReadFile(filepath.Join(copyDir, secretFile)); string(b) != "key" {
+	if b, _ := os.ReadFile(filepath.Join(copyDir, secretFile)); string(b) != testKey {
 		t.Errorf("secret.key = %q", b)
 	}
 	if b, _ := os.ReadFile(filepath.Join(copyDir, "covers", "1.jpg")); string(b) != "cover" {

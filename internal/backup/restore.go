@@ -11,9 +11,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/secret"
 )
 
 // Restoring a copy replaces the open database, so it happens at the next
@@ -46,6 +48,9 @@ type pending struct {
 	From string    `json:"from"`
 	Name string    `json:"name"`
 	At   time.Time `json:"at"`
+	// Key is true when the copy's key comes from pendingKeyFile: the
+	// copy's own cannot be opened on this computer.
+	Key bool `json:"key,omitempty"`
 }
 
 // Restored is the last restore: which copy, and when it was put in place.
@@ -57,8 +62,9 @@ type Restored struct {
 }
 
 // ScheduleRestore checks the copy named name and records it to be put in
-// place at the next start. The caller then restarts hako.
-func (s *Service) ScheduleRestore(ctx context.Context, name string) error {
+// place at the next start. The caller then restarts hako. passphrase is the
+// backup passphrase, needed for a copy made on another computer.
+func (s *Service) ScheduleRestore(ctx context.Context, name, passphrase string) error {
 	dir := s.Dir(ctx)
 	if dir == "" {
 		return ErrNoDir
@@ -70,32 +76,60 @@ func (s *Service) ScheduleRestore(ctx context.Context, name string) error {
 	if _, err := os.Stat(filepath.Join(from, dbFile)); err != nil {
 		return ErrNoSuchCopy
 	}
-	return SchedulePending(ctx, s.opts.DataDir, from, name)
+	return SchedulePending(ctx, s.opts.DataDir, from, name, passphrase)
 }
 
 // SchedulePending checks the copy in from and records it to be put in place
-// when ApplyPending next runs for dataDir.
-func SchedulePending(ctx context.Context, dataDir, from, name string) error {
+// when ApplyPending next runs for dataDir. A copy whose secret key does not
+// open on this computer needs its backup passphrase; its key is then
+// written for this computer, to go in place of the copy's.
+func SchedulePending(ctx context.Context, dataDir, from, name, passphrase string) error {
+	// Two restores asked for at once must not mix one's record with the
+	// other's key.
+	scheduling.Lock()
+	defer scheduling.Unlock()
 	if _, err := os.Stat(filepath.Join(dataDir, pendingFile)); err == nil {
 		return ErrRestorePending
 	}
 	if err := check(ctx, filepath.Join(from, dbFile)); err != nil {
 		return errors.Join(ErrCheckFailed, err)
 	}
-	data, err := json.Marshal(pending{From: from, Name: name, At: time.Now()})
+	key, err := keyFor(ctx, from, passphrase)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dataDir, pendingFile), data, 0o600)
+	p := pending{From: from, Name: name, At: time.Now(), Key: key != nil}
+	if p.Key {
+		if err := secret.WriteKey(filepath.Join(dataDir, pendingKeyFile), key); err != nil {
+			return err
+		}
+	}
+	data, err := json.Marshal(p)
+	if err == nil {
+		err = os.WriteFile(filepath.Join(dataDir, pendingFile), data, 0o600)
+	}
+	if err != nil {
+		forgetPending(dataDir)
+	}
+	return err
 }
+
+var scheduling sync.Mutex
 
 // CancelPending forgets a restore that was recorded but has not happened.
 func (s *Service) CancelPending() error {
-	err := os.Remove(filepath.Join(s.opts.DataDir, pendingFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+	return forgetPending(s.opts.DataDir)
+}
+
+// forgetPending removes the record of a restore and the key it brings.
+func forgetPending(dataDir string) error {
+	var errs []error
+	for _, name := range []string{pendingFile, pendingKeyFile} {
+		if err := os.Remove(filepath.Join(dataDir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
 	}
-	return err
+	return errors.Join(errs...)
 }
 
 // ApplyPending puts the recorded copy in place of the database, the secret
@@ -121,7 +155,7 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 		if keep {
 			return
 		}
-		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := forgetPending(dataDir); err != nil {
 			slog.Error("restore: could not forget the recorded restore", "err", err)
 		}
 	}()
@@ -147,8 +181,12 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 		err = copyFile(ctx, filepath.Join(p.From, dbFile), filepath.Join(stage, dbFile))
 	}
 	if err == nil {
-		err = copyFile(ctx, filepath.Join(p.From, secretFile), filepath.Join(stage, secretFile))
-		if errors.Is(err, fs.ErrNotExist) {
+		key := filepath.Join(p.From, secretFile)
+		if p.Key {
+			key = filepath.Join(dataDir, pendingKeyFile)
+		}
+		err = copyFile(ctx, key, filepath.Join(stage, secretFile))
+		if errors.Is(err, fs.ErrNotExist) && !p.Key {
 			err = nil
 		}
 	}
@@ -156,6 +194,11 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 		if err == nil {
 			err = copyTree(ctx, filepath.Join(p.From, t.name), filepath.Join(stage, t.name))
 		}
+	}
+	// A key this computer cannot open would leave a hako that does not
+	// start; the copy's own was checked when the restore was asked for.
+	if err == nil && exists(filepath.Join(stage, secretFile)) && !secret.KeyOpens(filepath.Join(stage, secretFile)) {
+		err = errors.New("the key to restore does not open on this computer")
 	}
 	if err != nil {
 		return nil, errors.Join(ErrRestoreFailed, err)

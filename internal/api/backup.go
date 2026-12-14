@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -35,6 +36,7 @@ type Backup struct {
 	RestoreError   *Failure        `json:"restoreError,omitempty"`
 	RestorePending bool            `json:"restorePending"`
 	Resources      BackupResources `json:"resources"`
+	Passphrase     bool            `json:"passphrase" doc:"A backup password is set: the copies made since can be restored on another computer"`
 }
 
 // BackupResources is the copy of the resource files kept in the backup folder.
@@ -60,7 +62,14 @@ type BackupRestored struct {
 
 type restoreInput struct {
 	Body struct {
-		Name string `json:"name" maxLength:"100" doc:"The copy's folder name"`
+		Name       string `json:"name" maxLength:"100" doc:"The copy's folder name"`
+		Passphrase string `json:"passphrase,omitempty" maxLength:"1024" doc:"The backup password, for a copy made on another computer"`
+	}
+}
+
+type backupPassphraseInput struct {
+	Body struct {
+		Passphrase string `json:"passphrase" minLength:"1" maxLength:"1024"`
 	}
 }
 
@@ -87,6 +96,7 @@ func toBackup(st backup.Status) Backup {
 		out.Copies = append(out.Copies, BackupCopy{Name: c.Name, Kind: c.Kind, At: c.At, Size: c.Size})
 	}
 	out.RestoreError, out.RestorePending = failure(st.RestoreError), st.RestorePending
+	out.Passphrase = st.Passphrase
 	if r := st.Restored; r != nil {
 		out.Restored = &BackupRestored{Name: r.Name, At: r.At, Aside: r.Aside}
 	}
@@ -164,6 +174,51 @@ func (s *server) registerBackup() {
 	})
 
 	huma.Register(s.api, huma.Operation{
+		OperationID: "setBackupPassphrase",
+		Method:      http.MethodPut,
+		Path:        "/admin/backup/passphrase",
+		Summary:     "Set the backup password, which lets copies be restored on another computer",
+		Description: "The secret key, sealed with the password, goes into every copy made from now on; " +
+			"one is made now when a backup folder is chosen.",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, in *backupPassphraseInput) (*backupOutput, error) {
+		if err := s.deps.Backup.SetPassphrase(ctx, in.Body.Passphrase); err != nil {
+			return nil, toHTTP(err)
+		}
+		// A copy that carries it, made now rather than at the next daily
+		// one, after the copy being made if there is one. How it went shows
+		// as the last backup's.
+		if s.deps.Backup.Dir(ctx) != "" {
+			go func() {
+				ctx := context.WithoutCancel(ctx)
+				for {
+					_, err := s.deps.Backup.Snapshot(ctx, backup.Manual)
+					if !errors.Is(err, backup.ErrBusy) {
+						return
+					}
+					time.Sleep(5 * time.Second)
+				}
+			}()
+		}
+		return &backupOutput{Body: toBackup(s.deps.Backup.Status(ctx))}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "removeBackupPassphrase",
+		Method:      http.MethodDelete,
+		Path:        "/admin/backup/passphrase",
+		Summary:     "Remove the backup password: copies made from now on restore only on this computer",
+		Tags:        tags,
+		Middlewares: admin,
+	}, func(ctx context.Context, _ *struct{}) (*backupOutput, error) {
+		if err := s.deps.Backup.SetPassphrase(ctx, ""); err != nil {
+			return nil, toHTTP(err)
+		}
+		return &backupOutput{Body: toBackup(s.deps.Backup.Status(ctx))}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
 		OperationID: "restoreBackup",
 		Method:      http.MethodPost,
 		Path:        "/admin/backup/restore",
@@ -173,7 +228,7 @@ func (s *server) registerBackup() {
 		Tags:        tags,
 		Middlewares: admin,
 	}, func(ctx context.Context, in *restoreInput) (*restoreOutput, error) {
-		if err := s.deps.Backup.ScheduleRestore(ctx, in.Body.Name); err != nil {
+		if err := s.deps.Backup.ScheduleRestore(ctx, in.Body.Name, in.Body.Passphrase); err != nil {
 			return nil, toHTTP(err)
 		}
 		out := &restoreOutput{}

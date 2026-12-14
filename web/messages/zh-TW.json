@@ -1316,5 +1316,20 @@
   "resource_continue_hide": "從繼續閱讀移除",
   "upload_file_changed": "選好之後檔案被改過或移走了，請重新選一次",
   "resource_text_part_failed": "下一段載入失敗，請再按一次。",
-  "error_share_no_download": "這個分享連結只能線上看，不能下載。"
+  "error_share_no_download": "這個分享連結只能線上看，不能下載。",
+  "error_backup_passphrase_too_short": "備份密碼至少要 {min} 個字",
+  "error_backup_passphrase_too_long": "備份密碼最多 {max} 個字",
+  "error_backup_passphrase_needed": "這份備份是在別台電腦（或重灌前）做的，請輸入當時設定的備份密碼。",
+  "error_backup_passphrase_wrong": "備份密碼不對",
+  "error_backup_key_elsewhere": "這份備份是在別台電腦（或重灌前）做的，當時還沒設定備份密碼，這台電腦打不開它的金鑰，所以無法還原。",
+  "settings_backup_passphrase_set": "已設定備份密碼：重灌或換電腦後也能還原。",
+  "settings_backup_passphrase_unset": "還沒設定備份密碼：重灌或換電腦後，備份無法還原。",
+  "settings_backup_passphrase_more": "hako 的金鑰只有這台電腦解得開。設定備份密碼後，每份備份都會多存一份用這組密碼加密的金鑰，在別台電腦還原時輸入密碼即可。設定之前做的備份仍然只能在這台電腦還原，所以設定後會馬上備份一次。更改或移除密碼後，之前的備份仍要用當時的密碼還原。",
+  "settings_backup_passphrase_add": "設定備份密碼",
+  "settings_backup_passphrase_change": "更改備份密碼",
+  "settings_backup_passphrase_remove": "移除備份密碼",
+  "settings_backup_passphrase_label": "備份密碼",
+  "settings_backup_passphrase_again": "再輸入一次",
+  "settings_backup_passphrase_mismatch": "兩次輸入的密碼不一樣",
+  "settings_backup_passphrase_hint": "至少 12 個字。忘記的話沒有辦法找回，請記在安全的地方。"
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/secret"
 )
 
 // Kinds of backup, by what made them.
@@ -127,6 +128,9 @@ type Status struct {
 	RestorePending bool
 	// Resources is the mirror of the resource files.
 	Resources MirrorStatus
+	// Passphrase is true when a backup passphrase is set: the copies made
+	// since can be restored on another computer.
+	Passphrase bool
 }
 
 // Options configure a Service.
@@ -138,7 +142,9 @@ type Options struct {
 	// Library returns the library root, for the same-disk warning; empty
 	// when none is set.
 	Library func(ctx context.Context) string
-	Now     func() time.Time
+	// Box seals the secret key with the backup passphrase.
+	Box *secret.Box
+	Now func() time.Time
 }
 
 // Service makes and lists backups.
@@ -228,6 +234,7 @@ func (s *Service) Status(ctx context.Context) Status {
 	st.Restored = s.restored(ctx)
 	_, err := os.Stat(filepath.Join(s.opts.DataDir, pendingFile))
 	st.RestorePending = err == nil
+	st.Passphrase = s.hasPassphrase(ctx)
 	st.Dir = s.Dir(ctx)
 	if st.Dir == "" {
 		return st
