@@ -153,11 +153,17 @@ func (s *server) registerAuth() {
 		Tags:          []string{"auth"},
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *logoutInput) (*logoutOutput, error) {
-		if u, c, err := s.authenticate(ctx, in.Cookie); err == nil {
+		u, c, err := s.authenticate(ctx, in.Cookie)
+		switch {
+		case err == nil:
 			s.recordAs(ctx, u.ID, u.DisplayName, activity.Logout, "", activity.Detail{})
 			if err := s.deps.Auth.Logout(ctx, c.token); err != nil {
 				return nil, toHTTP(err)
 			}
+		case !errors.Is(err, auth.ErrNotAuthenticated):
+			// The session may still be live: say so, rather than clear the
+			// cookie and leave it working for whoever has it.
+			return nil, toHTTP(err)
 		}
 		return &logoutOutput{SetCookie: clearedSessionCookies(reqInfo(ctx).tls)}, nil
 	})

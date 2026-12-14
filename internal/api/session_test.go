@@ -128,4 +128,14 @@ func TestUnreadableSessionIsNotLoggedOut(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
+
+	// Nor does logging out claim to have ended it.
+	req = httptest.NewRequest(http.MethodPost, Prefix+"/auth/logout", nil)
+	req.RemoteAddr = "127.0.0.1:50000"
+	req.Header.Set("Cookie", "hako_session="+token)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError || len(rec.Result().Cookies()) != 0 {
+		t.Fatalf("logout: status %d, cookies %v", rec.Code, rec.Result().Cookies())
+	}
 }
