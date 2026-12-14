@@ -18,9 +18,9 @@ export function SharedWork({ token, work, expiresAt, sharedBy }: SharedWorkProps
   const base = `/api/s/${encodeURIComponent(token)}`;
   return (
     <>
-      <div className="absolute top-0 left-0 z-10 px-5 pt-6 md:px-10 md:pt-8">
+      <header className="absolute top-0 left-0 z-10 px-5 pt-6 md:px-10 md:pt-8">
         <Logo />
-      </div>
+      </header>
       <WorkView
         // Shown to one who said they are an adult.
         work={{ ...work, r18: false }}

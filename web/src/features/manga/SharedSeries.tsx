@@ -17,9 +17,9 @@ export function SharedSeries({ token, series, expiresAt, sharedBy }: SharedSerie
   const base = `/api/s/${encodeURIComponent(token)}`;
   return (
     <>
-      <div className="absolute top-0 left-0 z-10 px-5 pt-6 md:px-10 md:pt-8">
+      <header className="absolute top-0 left-0 z-10 px-5 pt-6 md:px-10 md:pt-8">
         <Logo />
-      </div>
+      </header>
       <SeriesView
         // Shown to one who said they are an adult.
         series={{ ...series, r18: false }}
