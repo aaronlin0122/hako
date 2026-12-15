@@ -412,6 +412,8 @@ export function PlayerStage({
                 {onPrevious && (
                   <button
                     type="button"
+                    // Not focused by a click: Space would press it again instead of pausing.
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={onPrevious}
                     aria-label={m.player_previous()}
                     className={`${button} max-sm:hidden`}
@@ -432,7 +434,13 @@ export function PlayerStage({
                   )}
                 />
                 {onNext && (
-                  <button type="button" onClick={onNext} aria-label={m.player_next()} className={button}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={onNext}
+                    aria-label={m.player_next()}
+                    className={button}
+                  >
                     <SkipForward size={18} fill="currentColor" aria-hidden />
                   </button>
                 )}

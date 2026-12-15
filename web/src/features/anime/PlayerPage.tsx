@@ -403,11 +403,24 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
               <KeysTip />
             </span>
             <CopyMoment link={momentLink} />
-            <Button variant="outline" size="sm" disabled={!previous} onClick={() => previous && goTo(previous.id)}>
+            {/* Not focused by a click: Space would press it again instead of pausing. */}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!previous}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => previous && goTo(previous.id)}
+            >
               <ChevronLeft />
               {m.player_previous()}
             </Button>
-            <Button variant="outline" size="sm" disabled={!next} onClick={() => next && goTo(next.id)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!next}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => next && goTo(next.id)}
+            >
               {m.player_next()}
               <ChevronRight />
             </Button>
