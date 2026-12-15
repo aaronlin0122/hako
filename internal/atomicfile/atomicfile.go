@@ -1,8 +1,10 @@
-// Package atomicfile writes files so a reader sees the old content or the
-// new, never part of it, even when two writers race.
+// Package atomicfile writes files, and replaces folders, so a reader sees
+// the old content or the new, never part of it, even when two writers race.
 package atomicfile
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -49,15 +51,35 @@ func write(path string, data []byte, mod time.Time) error {
 			return err
 		}
 	}
-	// On Windows a file someone is reading cannot be replaced; a poster or
-	// subtitle is read in moments, so try again for a little while.
-	for range renameTries - 1 {
-		if err := os.Rename(tmp.Name(), path); err == nil {
-			return nil
-		}
-		time.Sleep(renameWait)
+	return rename(tmp.Name(), path)
+}
+
+// SwapDir puts the folder tmp in dir's place. The old folder, if any, is
+// moved aside first and removed last, so a failure leaves it whole.
+func SwapDir(tmp, dir string) error {
+	old := dir + ".old"
+	_ = os.RemoveAll(old)
+	if err := rename(dir, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err := rename(tmp, dir); err != nil {
+		_ = os.Rename(old, dir)
+		return err
+	}
+	_ = os.RemoveAll(old)
+	return nil
+}
+
+// rename is os.Rename, tried again for a little while: on Windows a file
+// someone is reading cannot be replaced, nor can the folder holding it be
+// moved, and a poster, subtitle or page is read in moments.
+func rename(from, to string) error {
+	err := os.Rename(from, to)
+	for i := 1; i < renameTries && err != nil && !errors.Is(err, fs.ErrNotExist); i++ {
+		time.Sleep(renameWait)
+		err = os.Rename(from, to)
+	}
+	return err
 }
 
 const (

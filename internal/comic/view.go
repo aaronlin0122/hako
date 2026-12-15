@@ -163,10 +163,7 @@ func BuildView(ctx context.Context, v *Volume, dir string, progress func(done, t
 	if err := atomicfile.Write(filepath.Join(tmp, manifest), list); err != nil {
 		return nil, err
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		return nil, err
-	}
-	if err := os.Rename(tmp, dir); err != nil {
+	if err := atomicfile.SwapDir(tmp, dir); err != nil {
 		return nil, err
 	}
 	ok = true

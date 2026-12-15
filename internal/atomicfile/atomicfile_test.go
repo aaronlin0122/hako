@@ -46,3 +46,51 @@ func TestWriteStamped(t *testing.T) {
 		t.Fatalf("modified %v, want %v (%v)", fi.ModTime(), mod, err)
 	}
 }
+
+func TestSwapDir(t *testing.T) {
+	base := t.TempDir()
+	dir, tmp := filepath.Join(base, "view"), filepath.Join(base, "view.new")
+	write := func(folder, content string) {
+		t.Helper()
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, "p"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(dir, "p"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+
+	write(tmp, "first")
+	if err := SwapDir(tmp, dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); got != "first" {
+		t.Errorf("got %q, want first", got)
+	}
+	write(tmp, "second")
+	if err := SwapDir(tmp, dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); got != "second" {
+		t.Errorf("got %q, want second", got)
+	}
+	// A new folder that is not there leaves the old one whole.
+	if err := SwapDir(tmp, dir); err == nil {
+		t.Error("swapped in a missing folder")
+	}
+	if got := read(); got != "second" {
+		t.Errorf("got %q after a failed swap, want second", got)
+	}
+	entries, _ := os.ReadDir(base)
+	if len(entries) != 1 {
+		t.Errorf("left %d entries, want only the folder", len(entries))
+	}
+}

@@ -213,10 +213,7 @@ func (t *Tools) Storyboard(ctx context.Context, src string, info *Info, dir stri
 		os.RemoveAll(tmp)
 		return err
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		return err
-	}
-	return os.Rename(tmp, dir)
+	return atomicfile.SwapDir(tmp, dir)
 }
 
 func vttTime(sec float64) string {
