@@ -144,11 +144,9 @@ func forgetPending(dataDir string) error {
 func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 	folders := trees(certDir, coverDir)
 	path := filepath.Join(dataDir, pendingFile)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
-	}
-	if err != nil {
+	} else if err != nil {
 		return nil, err
 	}
 	// Tried once, whatever happens: a copy that cannot be restored is not
@@ -183,6 +181,11 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 		if !ok {
 			return nil, errors.Join(ErrRestoreFailed, fmt.Errorf("%s was written by another account", name))
 		}
+	}
+	// Read once it is known to be the record hako wrote.
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, errors.Join(ErrRestoreFailed, err)
 	}
 	var p pending
 	if err := json.Unmarshal(data, &p); err != nil {
