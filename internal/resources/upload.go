@@ -237,7 +237,7 @@ func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id
 	s.roomMu.Lock()
 	defer s.roomMu.Unlock()
 	name := up.Name
-	if err := s.checkRoom(ctx, u, root, id, name, up.Size-existing); err != nil {
+	if err := s.checkRoom(ctx, u, root, id, name, up.Size, existing); err != nil {
 		return 0, err
 	}
 	// Empty files cost no quota, but each is a row, a file and folders,
@@ -268,11 +268,13 @@ func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id
 	return res.LastInsertId()
 }
 
-// checkRoom refuses an upload that would go over the user's quota, counting
-// uploads still under way, or fill the disk with what they all have still
-// to send. grow is how much the resource grows by.
-func (s *Service) checkRoom(ctx context.Context, u *auth.User, root string, id int64, name string, grow int64) error {
-	// The upload of the name being started again counts as grow alone.
+// checkRoom refuses an upload of size bytes, in place of a file of
+// existing bytes, that would go over the user's quota, counting uploads
+// still under way, or fill the disk with what they all have still to send.
+func (s *Service) checkRoom(ctx context.Context, u *auth.User, root string, id int64, name string, size, existing int64) error {
+	grow := size - existing
+	// The upload of the name being started again counts as grow alone:
+	// UsedBytes holds it as its size less the file it replaces.
 	var own, coming int64
 	if err := s.db.QueryRowContext(ctx, `SELECT
 		COALESCE(SUM(CASE WHEN user_id = ? AND resource_id = ? AND fold(name) = fold(?) THEN size_bytes END), 0),
@@ -285,7 +287,7 @@ func (s *Service) checkRoom(ctx context.Context, u *auth.User, root string, id i
 		if err != nil {
 			return err
 		}
-		if used-own+grow > u.UploadQuotaBytes {
+		if used-max(0, own-existing)+grow > u.UploadQuotaBytes {
 			return ErrQuotaExceeded
 		}
 	}

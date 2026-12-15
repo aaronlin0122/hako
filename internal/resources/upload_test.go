@@ -404,3 +404,38 @@ func TestSubmitWhileAFileComesIn(t *testing.T) {
 		t.Fatalf("submitted twice: got %v", err)
 	}
 }
+
+// A file being replaced counts once: the upload in its place holds only
+// what it adds.
+func TestReplacingCountsOnce(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	f.friend.UploadQuotaBytes = 10
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "換檔", Category: Software})
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.bin", 8, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.WriteChunk(ctx, f.friend, r.ID, up.ID, 0, 8, strings.NewReader("aaaaaaaa")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.bin", 9, ""); err != nil {
+		t.Fatal(err)
+	}
+	if used, err := f.s.UsedBytes(ctx, f.friend.ID); err != nil || used != 9 {
+		t.Fatalf("used = %d %v, want 9", used, err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "b.bin", 1, ""); err != nil {
+		t.Fatalf("a file that fits: %v", err)
+	}
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "c.bin", 1, ""); !errors.Is(err, ErrQuotaExceeded) {
+		t.Fatalf("over the quota: %v", err)
+	}
+	// Started again, the replacement still fits.
+	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "a.bin", 9, ""); err != nil {
+		t.Fatalf("resumed: %v", err)
+	}
+}
