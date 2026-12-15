@@ -592,13 +592,20 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 		storage, err = place.Place(ctx, it.Source, dst, mode, copied)
 		if errors.Is(err, place.ErrTaken) && slices.Contains(old, rel) {
 			// A better file of the same type takes the old one's name: the
-			// old one goes to the trash first. Cut short after that, the
-			// episode is placed again on the next run.
+			// old one goes to the trash first, and comes back if the new
+			// one cannot be put in (a copy that runs out of room). Cut
+			// short after that, the episode is placed again on the next run.
 			what := "anime-work-" + strconv.FormatInt(w.id, 10) + "-" + filepath.Base(dst)
-			if err := s.toTrash(ctx, dst, what); err != nil {
+			var trash string
+			if trash, err = s.toTrash(ctx, dst, what); err != nil {
 				return err
 			}
-			storage, err = place.Place(ctx, it.Source, dst, mode, copied)
+			if storage, err = place.Place(ctx, it.Source, dst, mode, copied); err != nil && trash != "" {
+				if _, statErr := os.Lstat(dst); errors.Is(statErr, fs.ErrNotExist) {
+					_ = os.Rename(trash, dst)
+				}
+				return err
+			}
 		}
 		if err != nil {
 			return err
@@ -651,7 +658,7 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 			continue
 		}
 		what := "anime-episode-" + strconv.FormatInt(episodeID, 10) + "-" + filepath.Base(abs)
-		if err := s.toTrash(ctx, abs, what); err != nil {
+		if _, err := s.toTrash(ctx, abs, what); err != nil {
 			slog.Warn("replaced file not put away", "episode", episodeID, "err", err)
 		}
 	}

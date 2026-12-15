@@ -364,6 +364,34 @@ func TestReplacedSameType(t *testing.T) {
 	}
 }
 
+// A better file that cannot be put in leaves the old one where it was.
+func TestReplacedSameTypeFails(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	id := f.importOne(t, "Frieren - 01.mp4")
+	w, err := f.svc.workByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := f.svc.animeRoot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	better := filepath.Join(f.src, "Frieren - 01 BD.mp4")
+	writeFile(t, better, "episode one, better")
+	// The copy stops once it has begun, the old file already put away.
+	stopped, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := func(int64) { cancel() }
+	if err := f.svc.importOne(stopped, root, w, place.ModeCopy, ImportItem{Source: better, Number: 1}, stop); !errors.Is(err, context.Canceled) {
+		t.Fatalf("copy that was stopped: %v", err)
+	}
+	first := filepath.Join(root, filepath.FromSlash(targetPath(w.folder, w.title, 1, "x.mp4")))
+	if b, err := os.ReadFile(first); err != nil || string(b) == "episode one, better" {
+		t.Fatalf("episode file = %q, %v", b, err)
+	}
+}
+
 // One episode's file goes to the trash; the episode stays, without a file,
 // and so does its watch progress.
 func TestRemoveEpisodeFile(t *testing.T) {

@@ -383,13 +383,13 @@ func (s *Service) RemoveEpisodeFile(ctx context.Context, id int64) error {
 	// stays behind, unlisted, as when an import replaces them.
 	what := "anime-episode-" + strconv.FormatInt(id, 10) + "-"
 	if rel := filepath.FromSlash(path.String); filepath.IsLocal(rel) {
-		if err := s.toTrash(ctx, filepath.Join(root, rel), what+filepath.Base(rel)); err != nil {
+		if _, err := s.toTrash(ctx, filepath.Join(root, rel), what+filepath.Base(rel)); err != nil {
 			return err
 		}
 	}
 	for _, p := range subs {
 		if rel := filepath.FromSlash(p); filepath.IsLocal(rel) {
-			if err := s.toTrash(ctx, filepath.Join(root, rel), what+filepath.Base(rel)); err != nil {
+			if _, err := s.toTrash(ctx, filepath.Join(root, rel), what+filepath.Base(rel)); err != nil {
 				slog.Warn("subtitle file not put away", "episode", id, "err", err)
 			}
 		}
@@ -523,20 +523,23 @@ func (s *Service) workFiles(ctx context.Context, root string, id int64) ([]strin
 }
 
 // toTrash moves what was removed, a work's folder or a replaced file, into
-// the library's trash, where the resource cleanup deletes it after 30 days.
-func (s *Service) toTrash(ctx context.Context, path, what string) error {
+// the library's trash, where the resource cleanup deletes it after 30 days,
+// and says where it went: "" when nothing was there.
+func (s *Service) toTrash(ctx context.Context, path, what string) (string, error) {
 	st, err := s.lib.Status(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	trash := st.Trash(what)
 	if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
-		return err
+		return "", err
 	}
-	if err := os.Rename(path, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return place.InUse(err)
+	if err := os.Rename(path, trash); errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	} else if err != nil {
+		return "", place.InUse(err)
 	}
-	return nil
+	return trash, nil
 }
 
 // Reanalyze reads the work's files again, those that failed before too,
