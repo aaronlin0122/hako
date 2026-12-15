@@ -147,8 +147,9 @@ export function PlayerStage({
   const guessSkip = !opening && early;
   const [autoSkip, setAutoSkip] = useState(autoSkipOpening);
   // Skipped once per episode, so a viewer who goes back to it can watch it;
-  // nor when the episode starts in it, resumed there or sent there by a link.
-  const autoSkipped = useRef(startedInside(opening, startAt));
+  // nor when the episode starts in it or past it, resumed or sent there by a
+  // link: going back to it then is on purpose too.
+  const autoSkipped = useRef(startedPast(opening, startAt));
   // The episode whose video has loaded: until the next one's has, what the
   // element reports is still the last one's.
   const loaded = useRef<string>(undefined);
@@ -169,7 +170,7 @@ export function PlayerStage({
     setEarly(startAt < OPENING_WINDOW);
     setInEnding(false);
     seekTo.current = startAt;
-    autoSkipped.current = startedInside(opening, startAt);
+    autoSkipped.current = startedPast(opening, startAt);
   }
 
   useLandscapeFullscreen();
@@ -523,9 +524,9 @@ export function PlayerStage({
   );
 }
 
-/** Whether an episode starts inside its opening, which is then not skipped by itself: resumed or linked there. */
-function startedInside(opening: Playback['opening'], startAt: number) {
-  return startAt > 0 && within(opening, startAt);
+/** Whether an episode starts in or past its opening, which is then not skipped by itself: resumed or linked there. */
+function startedPast(opening: Playback['opening'], startAt: number) {
+  return startAt > 0 && opening != null && startAt >= opening.start;
 }
 
 /**

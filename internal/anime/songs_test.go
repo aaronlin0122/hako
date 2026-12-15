@@ -305,3 +305,48 @@ func TestOpeningSharedWithOne(t *testing.T) {
 		}
 	}
 }
+
+// TestOpeningAndASceneShared: two episodes also share the scene after the
+// opening (one's recap replays the other's first scene). Their openings
+// still end where the song does.
+func TestOpeningAndASceneShared(t *testing.T) {
+	s := sound{rand.New(rand.NewPCG(1, 2))}
+	op, scene := s.song(90), s.song(15)
+	var eps []printedEpisode
+	for i := range 7 {
+		head := fingerprint(s.talk(20), op, s.talk(75))
+		if i == 2 || i == 3 {
+			head = fingerprint(s.talk(20), op, scene, s.talk(60))
+		}
+		eps = append(eps, printedEpisode{id: int64(i + 1), head: head, tail: fingerprint(s.talk(30)), tailStart: 1000})
+	}
+	for i, f := range findAll(t, eps) {
+		if f.opening == nil || math.Abs(f.opening.Start-20) > 0.5 || math.Abs(f.opening.End-110) > 0.5 || !f.openingAuto {
+			t.Errorf("episode %d opening %+v auto %v, want 20–110 auto", i+1, f.opening, f.openingAuto)
+		}
+	}
+}
+
+// TestTwoOpenings: the opening changes halfway, to a shorter one after a
+// long cold open. Both are skipped without asking.
+func TestTwoOpenings(t *testing.T) {
+	s := sound{rand.New(rand.NewPCG(5, 9))}
+	op1, op2 := s.song(90), s.song(70)
+	var eps []printedEpisode
+	for i := range 12 {
+		head := fingerprint(s.talk(20), op1, s.talk(60))
+		if i >= 6 {
+			head = fingerprint(s.talk(150), op2, s.talk(20))
+		}
+		eps = append(eps, printedEpisode{id: int64(i + 1), head: head, tail: fingerprint(s.talk(30)), tailStart: 1000})
+	}
+	for i, f := range findAll(t, eps) {
+		start, end := 20.0, 110.0
+		if i >= 6 {
+			start, end = 150, 220
+		}
+		if f.opening == nil || math.Abs(f.opening.Start-start) > 0.5 || math.Abs(f.opening.End-end) > 0.5 || !f.openingAuto {
+			t.Errorf("episode %d opening %+v auto %v, want %v–%v auto", i+1, f.opening, f.openingAuto, start, end)
+		}
+	}
+}

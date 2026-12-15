@@ -78,13 +78,15 @@ func (s *Service) printSongs(ctx context.Context, f *episodeFile, info *media.In
 			head, tail = nil, nil
 		}
 	}
+	// Not for an episode whose file was taken away while it was read: the
+	// record would say the file it gets again was read.
 	_, err = s.db.ExecContext(ctx, `INSERT INTO episode_songs (episode_id, file_size, file_mtime, head, tail, tail_start)
-		VALUES (?, ?, ?, ?, ?, ?)
+		SELECT id, ?, ?, ?, ?, ? FROM episodes WHERE id = ? AND path IS NOT NULL
 		ON CONFLICT (episode_id) DO UPDATE SET file_size = excluded.file_size, file_mtime = excluded.file_mtime,
 			head = excluded.head, tail = excluded.tail, tail_start = excluded.tail_start, pending = 1,
 			opening_start = NULL, opening_end = NULL, opening_auto = 0, opening_shared = 0,
 			ending_start = NULL, ending_end = NULL`,
-		f.id, f.size, f.mtime, packPrint(head), packPrint(tail), tailStart)
+		f.size, f.mtime, packPrint(head), packPrint(tail), tailStart, f.id)
 	return err
 }
 
@@ -387,46 +389,68 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 			snap(found[i].ending, eps[i].cuts)
 		}
 	}
-	// The usual opening is of those shared widely enough: music under one
-	// cold open says nothing of the opening song.
-	var lengths, starts []float64
-	for i := range found {
-		if o := found[i].opening; o != nil && found[i].openingShared >= autoShared {
-			lengths = append(lengths, o.End-o.Start)
-			starts = append(starts, o.Start)
-		}
-	}
-	usual, usualStart := median(lengths), median(starts)
+	// The usual opening is of those near the episode shared widely enough:
+	// music under one cold open says nothing of the opening song, and a
+	// work whose opening changes halfway has two usual ones.
 	for i := range found {
 		f := &found[i]
-		f.openingAuto = f.opening != nil && f.openingShared >= autoShared &&
-			math.Abs(f.opening.End-f.opening.Start-usual) <= usual*autoSpread &&
+		if f.opening == nil || f.openingShared < autoShared {
+			f.openingAuto = false
+			continue
+		}
+		var lengths, starts []float64
+		for j := max(0, i-songNeighbours); j < len(found) && j <= i+songNeighbours; j++ {
+			if o := found[j].opening; o != nil && found[j].openingShared >= autoShared {
+				lengths = append(lengths, o.End-o.Start)
+				starts = append(starts, o.Start)
+			}
+		}
+		usual, usualStart := median(lengths), median(starts)
+		f.openingAuto = math.Abs(f.opening.End-f.opening.Start-usual) <= usual*autoSpread &&
 			math.Abs(f.opening.Start-usualStart) <= autoShift
 	}
 	return nil
 }
 
 // mostShared picks, of what an episode shares with each episode near it,
-// the stretch the most of them share, the longest of those, and how many
-// share it; nil where it shares nothing. Two stretches are the same when
-// they overlap by at least half the shorter.
+// the stretch the most of them share, and how many share it; nil where it
+// shares nothing. Two stretches are the same when they overlap by at least
+// half the shorter. Of those the same, it keeps what most agree on: one
+// that also shares the scene after the song (its recap begins with this
+// episode's first scene) must not carry the opening into the story.
 func mostShared(spans []Span) (*Span, int) {
-	var (
-		best   *Span
-		shared int
-	)
+	same := func(a, b Span) bool {
+		return min(a.End, b.End)-max(a.Start, b.Start) >= min(a.End-a.Start, b.End-b.Start)/2
+	}
+	best, shared := -1, 0
 	for i, a := range spans {
 		n := 0
 		for _, b := range spans {
-			if min(a.End, b.End)-max(a.Start, b.Start) >= min(a.End-a.Start, b.End-b.Start)/2 {
+			if same(a, b) {
 				n++
 			}
 		}
-		if n > shared || n == shared && a.End-a.Start > best.End-best.Start {
-			best, shared = &spans[i], n
+		if n > shared || n == shared && a.End-a.Start > spans[best].End-spans[best].Start {
+			best, shared = i, n
 		}
 	}
-	return best, shared
+	if best < 0 {
+		return nil, 0
+	}
+	var starts, ends []float64
+	for _, b := range spans {
+		if same(spans[best], b) {
+			starts, ends = append(starts, b.Start), append(ends, b.End)
+		}
+	}
+	slices.Sort(starts)
+	slices.Sort(ends)
+	// Of two in the middle, the later start and the earlier end.
+	agreed := Span{Start: starts[len(starts)/2], End: ends[(len(ends)-1)/2]}
+	if agreed.End <= agreed.Start {
+		agreed = spans[best]
+	}
+	return &agreed, shared
 }
 
 func median(xs []float64) float64 {
