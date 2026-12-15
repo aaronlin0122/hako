@@ -144,6 +144,10 @@ func (s *Service) insert(ctx context.Context, userID int64, d Details, status St
 // Update changes what the uploader filled in. A published resource whose
 // name or category changes moves to its new folder.
 func (s *Service) Update(ctx context.Context, u *auth.User, id int64, d Details) (*Resource, error) {
+	// Read and changed under moveMu: a review, an undo or another edit
+	// between would leave the row naming a folder its files are not in.
+	s.moveMu.Lock()
+	defer s.moveMu.Unlock()
 	r, err := s.editable(ctx, u, id)
 	if err != nil {
 		return nil, err
@@ -155,8 +159,6 @@ func (s *Service) Update(ctx context.Context, u *auth.User, id int64, d Details)
 		return nil, err
 	}
 	if r.Status == Published && (d.Title != r.Title || d.Category != r.Category) {
-		s.moveMu.Lock()
-		defer s.moveMu.Unlock()
 		root, err := s.root(ctx)
 		if err != nil {
 			return nil, err
@@ -213,12 +215,31 @@ func (s *Service) Delete(ctx context.Context, u *auth.User, id int64) error {
 	if err := s.jobs.Idle(ctx, importJobKind, "resourceId", id); err != nil {
 		return err
 	}
-	return s.remove(ctx, r, true)
+	return s.remove(ctx, id, true, func(r *Resource) error {
+		if !CanDelete(u, r) {
+			return ErrForbidden // approved since
+		}
+		return nil
+	})
 }
 
-func (s *Service) remove(ctx context.Context, r *Resource, toTrash bool) error {
+// errChanged is a resource's answer to still when it is no longer what
+// was read before moveMu.
+var errChanged = errors.New("resource changed since it was read")
+
+// remove deletes the resource id once still, given it as it stands with
+// moveMu held, allows it: read before, it may have been approved, submitted
+// or moved since.
+func (s *Service) remove(ctx context.Context, id int64, toTrash bool, still func(*Resource) error) error {
 	s.moveMu.Lock()
 	defer s.moveMu.Unlock()
+	r, err := s.byID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := still(r); err != nil {
+		return err
+	}
 	root, err := s.root(ctx)
 	if err != nil {
 		return err

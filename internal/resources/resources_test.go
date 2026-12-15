@@ -606,3 +606,31 @@ func TestOpenDraftsCapped(t *testing.T) {
 		t.Fatalf("the admin is capped: %v", err)
 	}
 }
+
+// A removal looks at the resource again once it holds the lock: one
+// submitted (or approved) since it was read is not the one to remove.
+func TestRemoveLooksAgain(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.friend, Details{Title: "draft", Category: Software})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := r.ID
+	// Submitted after a cleanup listed it as an idle draft.
+	if _, err := f.s.db.Exec(`UPDATE resources SET status = 'pending' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	onlyDraft := func(r *Resource) error {
+		if r.Status != Draft {
+			return errChanged
+		}
+		return nil
+	}
+	if err := f.s.remove(ctx, id, false, onlyDraft); !errors.Is(err, errChanged) {
+		t.Fatalf("remove: %v", err)
+	}
+	if _, err := f.s.byID(ctx, id); err != nil {
+		t.Fatalf("submitted upload removed: %v", err)
+	}
+}

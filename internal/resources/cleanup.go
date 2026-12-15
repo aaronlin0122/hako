@@ -29,14 +29,24 @@ const (
 // left for the next time; the rest still goes.
 func (s *Service) Cleanup(ctx context.Context) error {
 	now := s.now()
+	draftBefore, rejectedBefore := now.Add(-draftTTL), now.Add(-rejectedTTL)
 	stale, err := s.query(ctx, `WHERE (r.status = 'draft' AND r.updated_at < ?)
-		OR (r.status = 'rejected' AND r.reviewed_at < ?)`, now.Add(-draftTTL).Unix(), now.Add(-rejectedTTL).Unix())
+		OR (r.status = 'rejected' AND r.reviewed_at < ?)`, draftBefore.Unix(), rejectedBefore.Unix())
 	var errs []error
 	if err != nil {
 		errs = append(errs, err)
 	}
-	for i := range stale {
-		if err := s.remove(ctx, &stale[i], false); err != nil {
+	// Each is looked at again as it goes: a draft submitted or added to
+	// since the list, or a rejection undone, stays.
+	stillStale := func(r *Resource) error {
+		if (r.Status == Draft && r.UpdatedAt.Before(draftBefore)) ||
+			(r.Status == Rejected && r.ReviewedAt != nil && r.ReviewedAt.Before(rejectedBefore)) {
+			return nil
+		}
+		return errChanged
+	}
+	for _, r := range stale {
+		if err := s.remove(ctx, r.ID, false, stillStale); err != nil && !errors.Is(err, errChanged) && !errors.Is(err, ErrNotFound) {
 			errs = append(errs, err)
 		}
 	}

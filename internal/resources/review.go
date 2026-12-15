@@ -115,7 +115,12 @@ func (s *Service) FinishMangaUpload(ctx context.Context, id int64) error {
 	if !r.Manga {
 		return ErrNotFound
 	}
-	return s.remove(ctx, r, true)
+	return s.remove(ctx, r.ID, true, func(r *Resource) error {
+		if r.Status != Pending {
+			return ErrNotPending
+		}
+		return nil
+	})
 }
 
 // Reject turns a friend's upload down with a reason they will see. Its
@@ -150,6 +155,9 @@ func (s *Service) Reject(ctx context.Context, admin *auth.User, id int64, reason
 // Undo puts a recently approved or rejected upload back in review. An
 // approved one leaves the card wall, and its share links stop working.
 func (s *Service) Undo(ctx context.Context, id int64) error {
+	// Read and moved under moveMu, like an edit.
+	s.moveMu.Lock()
+	defer s.moveMu.Unlock()
 	r, err := s.byID(ctx, id)
 	if err != nil {
 		return err
@@ -159,20 +167,12 @@ func (s *Service) Undo(ctx context.Context, id int64) error {
 	}
 	back := map[string]any{"status": Pending, "reject_reason": "", "reviewed_by": nil, "reviewed_at": nil,
 		"published_at": nil}
-	if r.Status == Rejected {
-		s.moveMu.Lock()
-		defer s.moveMu.Unlock()
-		root, err := s.root(ctx)
-		if err != nil {
-			return err
-		}
-		return s.moveFolder(ctx, root, r, r.folder, back)
-	}
-	s.moveMu.Lock()
-	defer s.moveMu.Unlock()
 	root, err := s.root(ctx)
 	if err != nil {
 		return err
+	}
+	if r.Status == Rejected {
+		return s.moveFolder(ctx, root, r, r.folder, back)
 	}
 	// Links go only once it has: a move that fails (a file in use) leaves it
 	// published, links and all.
