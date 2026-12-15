@@ -13,17 +13,23 @@ import (
 // cannot take the server's goroutines and sockets for itself.
 const perAddressConns = 64
 
-// addressLimit closes a connection from an address that already holds max.
+// publicConns is how many connections the public port holds open in all:
+// an IPv6 client can hold many addresses, a /48 thousands of /64s.
+const publicConns = 1024
+
+// addressLimit closes a connection from an address that already holds max,
+// and any while total are open.
 type addressLimit struct {
 	net.Listener
-	max int
+	max, total int
 
 	mu   sync.Mutex
 	open map[string]int
+	all  int
 }
 
-func limitPerAddress(l net.Listener, max int) net.Listener {
-	return &addressLimit{Listener: l, max: max, open: map[string]int{}}
+func limitPerAddress(l net.Listener, max, total int) net.Listener {
+	return &addressLimit{Listener: l, max: max, total: total, open: map[string]int{}}
 }
 
 func (l *addressLimit) Accept() (net.Conn, error) {
@@ -37,9 +43,10 @@ func (l *addressLimit) Accept() (net.Conn, error) {
 			key = netpolicy.AddressKey(host)
 		}
 		l.mu.Lock()
-		full := l.open[key] >= l.max
+		full := l.open[key] >= l.max || l.all >= l.total
 		if !full {
 			l.open[key]++
+			l.all++
 		}
 		l.mu.Unlock()
 		if full {
@@ -53,6 +60,7 @@ func (l *addressLimit) Accept() (net.Conn, error) {
 func (l *addressLimit) release(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.all--
 	if l.open[key]--; l.open[key] <= 0 {
 		delete(l.open, key)
 	}

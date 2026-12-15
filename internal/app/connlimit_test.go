@@ -11,7 +11,7 @@ func TestLimitPerAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := limitPerAddress(inner, 2)
+	l := limitPerAddress(inner, 2, 100)
 	defer l.Close()
 	accepted := make(chan net.Conn, 4)
 	go func() {
@@ -64,4 +64,42 @@ func TestLimitPerAddress(t *testing.T) {
 		c.Close()
 	}
 	second.Close()
+}
+
+func TestLimitInAll(t *testing.T) {
+	inner, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := limitPerAddress(inner, 2, 3)
+	defer l.Close()
+	accepted := make(chan net.Conn, 4)
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			accepted <- c
+		}
+	}()
+	for i, from := range []string{"127.0.0.1", "127.0.0.2", "127.0.0.3", "127.0.0.4"} {
+		d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP(from)}}
+		c, err := d.Dial("tcp", inner.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		select {
+		case got := <-accepted:
+			defer got.Close()
+			if i == 3 {
+				t.Fatal("a fourth connection was accepted past the total")
+			}
+		case <-time.After(time.Second):
+			if i < 3 {
+				t.Fatalf("connection %d from %s was not accepted", i+1, from)
+			}
+		}
+	}
 }

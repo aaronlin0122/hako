@@ -323,7 +323,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 			public.SetListenError(publicnet.ErrPortUnavailable.With("addr", cfg.HTTPSAddr, "error", err.Error()))
 		} else {
 			slog.Info("https listening", "addr", tlsLn.Addr().String(), "host", public.Host())
-			go func() { errc <- tlsSrv.ServeTLS(limitPerAddress(tlsLn, perAddressConns), "", "") }()
+			go func() { errc <- tlsSrv.ServeTLS(limitPerAddress(tlsLn, perAddressConns, publicConns), "", "") }()
 			go public.Prefetch()
 		}
 	} else {
