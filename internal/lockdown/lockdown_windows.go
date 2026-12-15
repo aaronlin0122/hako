@@ -55,7 +55,7 @@ func Folder(dir string) (removed []string, err error) {
 		return nil, &fs.PathError{Op: "mkdir", Path: dir, Err: err}
 	}
 
-	h, err := open(dir, itemAccess&^windows.DELETE)
+	h, err := open(dir, itemAccess|windows.FILE_LIST_DIRECTORY)
 	if errors.Is(err, windows.ERROR_ACCESS_DENIED) {
 		return nil, ErrForeign // hako's own lets the service in
 	}
@@ -106,10 +106,12 @@ func Folder(dir string) (removed []string, err error) {
 	return removed, mark(dir)
 }
 
-// itemAccess is what an item is opened for: to judge it, list it, set it
-// and, if it must go, delete it.
+// itemAccess is what an item is opened for: to judge it and set it. What
+// more a folder to go into or an item to delete needs is asked for only
+// then (again), as each is one more way for a program that has the file
+// open to refuse.
 const itemAccess = windows.READ_CONTROL | windows.WRITE_DAC | windows.WRITE_OWNER |
-	windows.FILE_READ_ATTRIBUTES | windows.FILE_LIST_DIRECTORY | windows.DELETE | windows.SYNCHRONIZE
+	windows.FILE_READ_ATTRIBUTES | windows.SYNCHRONIZE
 
 // sweep puts right everything in the folder at dir, whose path is path, and
 // in the folders below it. A folder is set before it is listed, which closes
@@ -122,62 +124,90 @@ func sweep(dir windows.Handle, path string, removed *[]string, errs *[]error) {
 	}
 	for _, name := range names {
 		child := filepath.Join(path, name)
-		h, err := openAt(dir, name)
-		if errors.Is(err, windows.STATUS_OBJECT_NAME_NOT_FOUND) {
-			continue
-		}
-		if err != nil {
-			*errs = append(*errs, &fs.PathError{Op: "open", Path: child, Err: err})
-			continue
-		}
-		gone, into, err := clear(h, child)
+		gone, err := clear(dir, name, child, removed, errs)
 		if err != nil {
 			*errs = append(*errs, err)
 		}
 		if gone {
 			*removed = append(*removed, child)
 		}
-		if into {
-			sweep(h, child, removed, errs)
-		}
-		windows.CloseHandle(h)
 	}
 }
 
-// clear puts the item at h right, and reports whether it went and whether
-// it is a folder to go into.
-func clear(h windows.Handle, path string) (gone, into bool, err error) {
+// clear puts right the item named name in the folder at dir, and what is
+// in it, and reports whether it went.
+func clear(dir windows.Handle, name, path string, removed *[]string, errs *[]error) (gone bool, err error) {
+	h, err := openAt(dir, name, itemAccess)
+	if errors.Is(err, windows.STATUS_OBJECT_NAME_NOT_FOUND) {
+		return false, nil
+	}
+	if err != nil {
+		return false, &fs.PathError{Op: "open", Path: path, Err: err}
+	}
+	defer windows.CloseHandle(h)
 	info, err := attributes(h)
 	if err != nil {
-		return false, false, &fs.PathError{Op: "lockdown", Path: path, Err: err}
+		return false, &fs.PathError{Op: "lockdown", Path: path, Err: err}
 	}
 	isDir := info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0
 	link := info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
 	if link || (!isDir && info.NumberOfLinks > 1) {
 		ok, err := ownedByUs(h)
 		if err != nil {
-			return false, false, &fs.PathError{Op: "lockdown", Path: path, Err: err}
+			return false, &fs.PathError{Op: "lockdown", Path: path, Err: err}
 		}
 		if ok {
 			// The administrators' link, or one of hako's own files with
 			// another name elsewhere (a library inside the folder, say):
 			// its permissions are that other name's too. Left as it is.
-			return false, false, nil
+			return false, nil
 		}
 		// Deleting the link or the name itself, never what it points at.
-		if err := remove(h, path); err != nil {
-			return false, false, err
+		d, err := again(dir, name, windows.DELETE, info)
+		if err != nil {
+			return false, &fs.PathError{Op: "remove", Path: path, Err: err}
 		}
-		return true, false, nil
+		defer windows.CloseHandle(d)
+		if err := remove(d, path); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
 	sd := fileSD
 	if isDir {
 		sd = dirSD
 	}
 	if err := set(h, sd); err != nil {
-		return false, false, &fs.PathError{Op: "lockdown", Path: path, Err: err}
+		return false, &fs.PathError{Op: "lockdown", Path: path, Err: err}
 	}
-	return false, isDir, nil
+	if isDir {
+		l, err := again(dir, name, windows.FILE_LIST_DIRECTORY, info)
+		if err != nil {
+			return false, &fs.PathError{Op: "readdir", Path: path, Err: err}
+		}
+		defer windows.CloseHandle(l)
+		sweep(l, path, removed, errs)
+	}
+	return false, nil
+}
+
+// again opens the item named name in the folder at dir once more for
+// access, and makes sure it is the one judged, described by info.
+func again(dir windows.Handle, name string, access uint32, info windows.ByHandleFileInformation) (windows.Handle, error) {
+	h, err := openAt(dir, name, access|windows.FILE_READ_ATTRIBUTES|windows.SYNCHRONIZE)
+	if err != nil {
+		return 0, err
+	}
+	now, err := attributes(h)
+	if err == nil && (now.VolumeSerialNumber != info.VolumeSerialNumber ||
+		now.FileIndexHigh != info.FileIndexHigh || now.FileIndexLow != info.FileIndexLow) {
+		err = errors.New("changed while it was looked at")
+	}
+	if err != nil {
+		windows.CloseHandle(h)
+		return 0, err
+	}
+	return h, nil
 }
 
 // list names what is in the folder at h, read through h.
@@ -194,7 +224,7 @@ func list(h windows.Handle, path string) ([]string, error) {
 
 // openAt opens the item named name in the folder at dir as itself, a link
 // included rather than followed.
-func openAt(dir windows.Handle, name string) (windows.Handle, error) {
+func openAt(dir windows.Handle, name string, access uint32) (windows.Handle, error) {
 	objectName, err := windows.NewNTUnicodeString(name)
 	if err != nil {
 		return 0, err
@@ -203,7 +233,7 @@ func openAt(dir windows.Handle, name string) (windows.Handle, error) {
 	oa.Length = uint32(unsafe.Sizeof(oa))
 	var h windows.Handle
 	var iosb windows.IO_STATUS_BLOCK
-	err = windows.NtCreateFile(&h, itemAccess, &oa, &iosb, nil, 0,
+	err = windows.NtCreateFile(&h, access, &oa, &iosb, nil, 0,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.FILE_OPEN,
 		windows.FILE_OPEN_REPARSE_POINT|windows.FILE_OPEN_FOR_BACKUP_INTENT|windows.FILE_SYNCHRONOUS_IO_NONALERT, 0, 0)
 	if err != nil {
