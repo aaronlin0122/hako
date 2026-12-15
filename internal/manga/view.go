@@ -140,8 +140,10 @@ func (s *Service) saveCover(ctx context.Context, mangaID int64, url string) {
 
 // writeCover keeps data, scaled down to coverWidth, as the series' cover.
 func (s *Service) writeCover(ctx context.Context, mangaID int64, data []byte) {
-	if scaled, ok := picture.Shrink(data, coverWidth, math.MaxInt); ok {
+	if scaled, ok := picture.Shrink(ctx, data, coverWidth, math.MaxInt); ok {
 		data = scaled
+	} else if ctx.Err() != nil {
+		return // stopping: the cover stays as it was
 	}
 	if err := atomicfile.Write(s.coverPath(mangaID), data); err != nil {
 		slog.Warn("manga cover not written", "manga", mangaID, "err", err)

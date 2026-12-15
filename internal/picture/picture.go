@@ -4,6 +4,7 @@ package picture
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -13,6 +14,10 @@ import (
 // maxPixels is the largest picture Shrink decodes: a 50-megapixel scan,
 // some 200 MB once decoded.
 const maxPixels = 50_000_000
+
+// maxScans is the most scans Shrink decodes a JPEG of: a progressive one
+// from a camera or an editor has about ten.
+const maxScans = 64
 
 // decoding holds a place for each picture being decoded: a few hundred
 // kilobytes can claim maxPixels, and friends can send covers in parallel.
@@ -24,7 +29,8 @@ var decoding = make(chan struct{}, 2)
 // shrunk only when too wide, PNG being no smaller at the same size).
 // Otherwise, as for an image it cannot read or one too large to decode
 // safely, it returns false.
-func Shrink(data []byte, width, maxBytes int) ([]byte, bool) {
+// A wait for a place to decode ends with ctx, as when the one asking goes.
+func Shrink(ctx context.Context, data []byte, width, maxBytes int) ([]byte, bool) {
 	// A few kilobytes of PNG can claim to be 60000 pixels square; decoding it
 	// would take gigabytes.
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
@@ -37,11 +43,30 @@ func Shrink(data []byte, width, maxBytes int) ([]byte, bool) {
 	switch cfg.ColorModel {
 	case color.RGBA64Model, color.NRGBA64Model, color.Gray16Model:
 		limit /= 2 // 16 bits a channel: twice the memory a pixel
+	case color.CMYKModel:
+		limit /= 4 // four channels, each kept whole while decoding
+	}
+	if format == "jpeg" {
+		// A progressive JPEG keeps every coefficient until its last scan,
+		// and each scan, a few bytes when empty, walks the whole picture:
+		// a small file of thousands takes the decoder hours. A marker of
+		// a scan cannot appear inside one's coded data, so counting its
+		// bytes counts the scans (and those of an embedded thumbnail).
+		if bytes.Contains(data, []byte{0xFF, 0xC2}) {
+			limit /= 2
+		}
+		if bytes.Count(data, []byte{0xFF, 0xDA}) > maxScans {
+			return nil, false
+		}
 	}
 	if cfg.Width*cfg.Height > limit {
 		return nil, false
 	}
-	decoding <- struct{}{}
+	select {
+	case decoding <- struct{}{}:
+	case <-ctx.Done():
+		return nil, false
+	}
 	defer func() { <-decoding }()
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {

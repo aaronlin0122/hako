@@ -487,8 +487,10 @@ func (s *Service) saveCover(ctx context.Context, id int64, body io.Reader, keep 
 		return ErrBadCover
 	}
 	// A phone photo is megabytes; the page shows it a few hundred pixels wide.
-	if scaled, ok := picture.Shrink(data, coverWidth, coverKeepBytes); ok {
+	if scaled, ok := picture.Shrink(ctx, data, coverWidth, coverKeepBytes); ok {
 		data = scaled
+	} else if err := ctx.Err(); err != nil {
+		return err
 	}
 	if keep {
 		var has bool

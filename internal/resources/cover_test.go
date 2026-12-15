@@ -145,7 +145,7 @@ func TestCoverIsScaled(t *testing.T) {
 	if w := widthOf(t, full); w != coverWidth {
 		t.Errorf("stored cover is %d wide, want %d", w, coverWidth)
 	}
-	small, err := f.s.SmallCoverFile(r)
+	small, err := f.s.SmallCoverFile(context.Background(), r)
 	if err != nil {
 		t.Fatal(err)
 	}

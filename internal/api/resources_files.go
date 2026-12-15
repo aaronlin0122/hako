@@ -110,7 +110,7 @@ func (s *server) registerResourceFiles() {
 			return nil, toHTTP(err)
 		}
 		if in.Size == "small" {
-			return s.coverAt(s.deps.Resources.SmallCoverFile(r))
+			return s.coverAt(s.deps.Resources.SmallCoverFile(ctx, r))
 		}
 		return s.cover(r)
 	})

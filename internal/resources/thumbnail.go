@@ -131,7 +131,11 @@ func (s *Service) Scaled(ctx context.Context, r *Resource, fileID int64, size Si
 	if err != nil {
 		return "", "", ErrFileNotFound
 	}
-	scaled, ok := picture.Shrink(data, size.width, size.maxBytes)
+	scaled, ok := picture.Shrink(ctx, data, size.width, size.maxBytes)
+	// Gone while it waited: nothing is known of the picture yet.
+	if err := ctx.Err(); err != nil {
+		return "", "", err
+	}
 	out := thumb
 	if !ok {
 		out = mark

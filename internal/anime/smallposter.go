@@ -35,7 +35,7 @@ func (s *Service) SmallPosterFile(ctx context.Context, workID int64) (string, er
 	if err != nil {
 		return "", err
 	}
-	scaled, ok := picture.Shrink(data, smallPosterWidth, math.MaxInt)
+	scaled, ok := picture.Shrink(ctx, data, smallPosterWidth, math.MaxInt)
 	if !ok {
 		return full, nil
 	}
