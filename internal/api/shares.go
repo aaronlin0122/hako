@@ -64,10 +64,11 @@ func toShareLink(ctx context.Context, l *share.Link, revocable bool) ShareLink {
 
 // mayManage says whether the viewer may see l's address and change it: its
 // maker and the admin at home. A link to an anime or manga work is made on
-// an admin page, and like admin pages it is handled only from home.
+// an admin page, and like admin pages it is handled only from home; so is
+// a public link, which only the admin's choice to make it public made.
 func mayManage(ctx context.Context, l *share.Link) bool {
 	u := currentUser(ctx)
-	if l.Target.Kind != share.KindResource {
+	if l.Target.Kind != share.KindResource || l.Public {
 		return u.Manages()
 	}
 	return l.CreatedBy == u.ID || u.Manages()
