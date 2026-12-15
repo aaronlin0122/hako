@@ -310,9 +310,10 @@ func canEdit(u *auth.User, r *Resource) bool {
 }
 
 // CanShare reports whether u may make share links to r once it is
-// published: the admin at home, or the uploader.
+// published: the admin at home, or the uploader while still let use
+// resources.
 func CanShare(u *auth.User, r *Resource) bool {
-	return r.Status == Published && (u.Manages() || u.ID == r.CreatedBy)
+	return r.Status == Published && (u.Manages() || (u.ID == r.CreatedBy && u.Can(auth.KindResources, auth.AccessView)))
 }
 
 func (s *Service) viewable(ctx context.Context, u *auth.User, id int64) (*Resource, error) {

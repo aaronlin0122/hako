@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
 
@@ -322,11 +323,14 @@ func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 		expires, revoke sql.NullInt64
 	)
 	// A link stops with its maker's account: deleted, it takes its links
-	// along; disabled, they wait until it is enabled again.
+	// along; disabled, or no longer let use what it opens, they wait until
+	// the maker is let in again.
 	err := s.db.QueryRowContext(ctx, `SELECT l.id, l.target_kind, l.target_id, l.password_hash, l.can_download,
 			l.created_by, l.created_at, l.expires_at, l.revoked_at
 		FROM share_links l JOIN users u ON u.id = l.created_by
-		WHERE l.token_hash = ? AND u.disabled_at IS NULL`, secret.HashToken(token)).
+		WHERE l.token_hash = ? AND u.disabled_at IS NULL AND (u.role = 'admin' OR CASE l.target_kind
+			WHEN ? THEN u.resources_access WHEN ? THEN u.anime_access WHEN ? THEN u.manga_access END >= ?)`,
+		secret.HashToken(token), KindResource, KindAnime, KindManga, auth.AccessView).
 		Scan(&r.ID, &r.Target.Kind, &r.Target.ID, &pw, &r.CanDownload, &r.CreatedBy, &created, &expires, &revoke)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInvalid

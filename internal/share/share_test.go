@@ -216,6 +216,39 @@ func TestDisabledMaker(t *testing.T) {
 	}
 }
 
+func TestMakerWithoutAccess(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	if _, err := s.db.Exec(`INSERT INTO users (id, username, display_name, password_hash, role, created_at,
+			resources_access) VALUES (2, 'mika', 'Mika', 'x', 'friend', 0, 2)`); err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := s.Create(ctx, 2, target, "never", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); err != nil {
+		t.Fatalf("a friend's link: %v", err)
+	}
+	if _, err := s.db.Exec(`UPDATE users SET resources_access = 0 WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("link of a friend no longer let use resources: got %v", err)
+	}
+	if _, err := s.db.Exec(`UPDATE users SET resources_access = 1 WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); err != nil {
+		t.Fatalf("let in again: %v", err)
+	}
+	// The admin's links do not depend on levels.
+	admin, _, _ := s.Create(ctx, 1, Target{Kind: KindAnime, ID: 3}, "7d", "", true)
+	if _, err := s.Open(ctx, admin, ""); err != nil {
+		t.Fatalf("the admin's link: %v", err)
+	}
+}
+
 func TestDeleteFor(t *testing.T) {
 	s, _ := newTestService(t)
 	ctx := context.Background()
