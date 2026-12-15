@@ -5,12 +5,15 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
+	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/resources"
 	"github.com/aaronlin0122/hako/internal/secret"
 	"github.com/aaronlin0122/hako/internal/share"
@@ -48,7 +51,12 @@ func setup(t *testing.T) *fixture {
 	runner := jobs.New(conn)
 	res := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner,
 		Shares: share.NewService(conn, box), CoverDir: filepath.Join(dir, "covers")})
-	return &fixture{s: NewService(conn, lib, res, runner), res: res, jobs: runner, root: root,
+	animeSvc := anime.NewService(conn, anime.Options{Library: lib, Jobs: runner,
+		PosterDir: filepath.Join(dir, "posters"), BackdropDir: filepath.Join(dir, "backdrops"), MediaDir: filepath.Join(dir, "media")})
+	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Jobs: runner,
+		CoverDir: filepath.Join(dir, "manga-covers"), ViewDir: filepath.Join(dir, "views")})
+	return &fixture{s: NewService(conn, Options{Library: lib, Resources: res, Anime: animeSvc, Manga: mangaSvc, Jobs: runner}),
+		res: res, jobs: runner, root: root,
 		admin: &auth.User{ID: 1, Role: auth.RoleAdmin}}
 }
 
@@ -278,33 +286,160 @@ func TestOpen(t *testing.T) {
 
 // A work's folder, what is in it and what holds it stay where they are
 // until anime moves to the new layout.
-func TestWorksLocked(t *testing.T) {
+func TestWorksFollow(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	f.write(t, "動漫/芙莉蓮/01.mkv", "v")
+	f.write(t, "動漫/芙莉蓮/Season 01/01.mkv", "v")
+	f.write(t, "動漫/芙莉蓮/Season 01/01.ass", "s")
+	f.write(t, "動漫/芙莉蓮外傳/01.mkv", "v") // a name that starts the same
+	f.write(t, "漫畫/Nana/01.cbz", "z")
 	f.write(t, "動漫/待整理/01.mkv", "v")
-	if _, err := f.s.db.Exec(`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (7, '芙莉蓮', '動漫/芙莉蓮', 0, 0)`); err != nil {
-		t.Fatal(err)
+	for _, q := range []string{
+		`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (7, '芙莉蓮', '動漫/芙莉蓮', 0, 0)`,
+		`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (8, '外傳', '動漫/芙莉蓮外傳', 0, 0)`,
+		`INSERT INTO episodes (id, work_id, number, path) VALUES (70, 7, 1, '動漫/芙莉蓮/Season 01/01.mkv')`,
+		`INSERT INTO episodes (id, work_id, number, path) VALUES (71, 7, 2, NULL)`,
+		`INSERT INTO episodes (id, work_id, number, path) VALUES (80, 8, 1, '動漫/芙莉蓮外傳/01.mkv')`,
+		`INSERT INTO episode_subtitles (episode_id, position, path) VALUES (70, 0, '動漫/芙莉蓮/Season 01/01.ass')`,
+		`INSERT INTO watch_progress (user_id, episode_id, position_seconds, duration_seconds, updated_at) VALUES (1, 70, 60, 1400, 0)`,
+		`INSERT INTO manga (id, title, folder, created_at, updated_at) VALUES (9, 'Nana', '漫畫/Nana', 0, 0)`,
+		`INSERT INTO manga_volumes (id, manga_id, name, path, format, size_bytes, storage, added_at)
+			VALUES (90, 9, '01', '漫畫/Nana/01.cbz', 'zip', 1, 'move', 0)`,
+	} {
+		if _, err := f.s.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
 	}
+	paths := func() []string {
+		t.Helper()
+		var out []string
+		for _, c := range keptPaths {
+			rows, err := f.s.db.Query(`SELECT ` + c.column + ` FROM ` + c.table + ` WHERE ` + c.column + ` IS NOT NULL ORDER BY 1`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for rows.Next() {
+				var p string
+				if err := rows.Scan(&p); err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, p)
+			}
+			rows.Close()
+		}
+		return out
+	}
+	want := func(what string, w ...string) {
+		t.Helper()
+		if got := paths(); !slices.Equal(got, w) {
+			t.Fatalf("%s:\n got %q\nwant %q", what, got, w)
+		}
+		for _, p := range w {
+			if !f.has(p) {
+				t.Fatalf("%s: %s not on disk", what, p)
+			}
+		}
+	}
+
 	l, err := f.s.List(ctx, "動漫")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range l.Entries {
-		if work := e.Name == "芙莉蓮"; e.Locked != work || work && (e.Tag != Anime || e.ItemID != 7) {
+		if e.Locked || e.Name == "芙莉蓮" && (e.Tag != Anime || e.ItemID != 7) {
 			t.Errorf("%+v", e)
 		}
 	}
-	if _, err := f.s.Rename(ctx, "動漫/芙莉蓮/01.mkv", "x.mkv"); !errors.Is(err, ErrLocked) {
+	// What is in a work is the work's to change, and nothing goes in.
+	if _, err := f.s.Rename(ctx, "動漫/芙莉蓮/Season 01/01.mkv", "x.mkv"); !errors.Is(err, ErrLocked) {
 		t.Errorf("rename in a work: %v", err)
 	}
 	if _, err := f.s.Move(ctx, []string{"動漫/待整理/01.mkv"}, "動漫/芙莉蓮"); !errors.Is(err, ErrLocked) {
 		t.Errorf("move into a work: %v", err)
 	}
-	if _, err := f.s.Tag(ctx, "動漫/芙莉蓮", General, f.admin); !errors.Is(err, ErrLocked) {
+	if _, err := f.s.Tag(ctx, "動漫/芙莉蓮", General, f.admin); !errors.Is(err, resources.ErrTagged) {
 		t.Errorf("tag a work: %v", err)
 	}
-	if _, err := f.s.Move(ctx, []string{"動漫/待整理"}, ""); err != nil {
-		t.Errorf("move a plain folder out: %v", err)
+	if _, err := f.s.Tag(ctx, "動漫", General, f.admin); !errors.Is(err, ErrLocked) {
+		t.Errorf("tag the anime folder: %v", err)
+	}
+
+	// Renamed, the work's paths follow; the work beside it keeps its own.
+	if _, err := f.s.Rename(ctx, "動漫/芙莉蓮", "葬送的芙莉蓮"); err != nil {
+		t.Fatal(err)
+	}
+	want("rename",
+		"動漫/芙莉蓮外傳", "動漫/葬送的芙莉蓮",
+		"動漫/芙莉蓮外傳/01.mkv", "動漫/葬送的芙莉蓮/Season 01/01.mkv",
+		"動漫/葬送的芙莉蓮/Season 01/01.ass",
+		"漫畫/Nana", "漫畫/Nana/01.cbz")
+
+	// A folder holding works and series moves them all.
+	if _, err := f.s.MakeFolder(ctx, "", "收藏"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Move(ctx, []string{"動漫/葬送的芙莉蓮", "漫畫/Nana"}, "收藏"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Rename(ctx, "收藏", "最愛"); err != nil {
+		t.Fatal(err)
+	}
+	want("move",
+		"動漫/芙莉蓮外傳", "最愛/葬送的芙莉蓮",
+		"動漫/芙莉蓮外傳/01.mkv", "最愛/葬送的芙莉蓮/Season 01/01.mkv",
+		"最愛/葬送的芙莉蓮/Season 01/01.ass",
+		"最愛/Nana", "最愛/Nana/01.cbz")
+	l, err = f.s.List(ctx, "最愛")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Entries) != 2 || l.Entries[0].Tag != Manga || l.Entries[1].Tag != Anime {
+		t.Errorf("tags moved with the folders: %+v", l.Entries)
+	}
+	if l.Entries[0].Holds || l.Entries[1].Holds {
+		t.Errorf("an item does not hold itself: %+v", l.Entries)
+	}
+	if l, err = f.s.List(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range l.Entries {
+		if holds := e.Name == "最愛" || e.Name == "動漫"; e.Holds != holds {
+			t.Errorf("holds: %+v", e)
+		}
+	}
+
+	// Not while an import still places files into a work in it.
+	if _, err := f.jobs.Enqueue(ctx, "anime.import", "", map[string]any{"workId": 7}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Rename(ctx, "最愛", "x"); !errors.Is(err, jobs.ErrImporting) {
+		t.Errorf("rename while importing: %v", err)
+	}
+	if err := f.s.Trash(ctx, []string{"最愛"}, 1); !errors.Is(err, jobs.ErrImporting) {
+		t.Errorf("trash while importing: %v", err)
+	}
+	if _, err := f.s.db.Exec(`UPDATE jobs SET status = 'done'`); err != nil {
+		t.Fatal(err)
+	}
+
+	// In the trash, the work and series are forgotten with their progress;
+	// back from it, the folder is a plain one.
+	if err := f.s.Trash(ctx, []string{"最愛"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	want("trash", "動漫/芙莉蓮外傳", "動漫/芙莉蓮外傳/01.mkv")
+	var progress int
+	if err := f.s.db.QueryRow(`SELECT count(*) FROM watch_progress`).Scan(&progress); err != nil || progress != 0 {
+		t.Errorf("progress = %d, %v", progress, err)
+	}
+	trash, err := f.s.ListTrash(ctx)
+	if err != nil || len(trash) != 1 {
+		t.Fatalf("trash = %+v, %v", trash, err)
+	}
+	if _, err := f.s.Restore(ctx, trash[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if l, err = f.s.List(ctx, "最愛"); err != nil || len(l.Entries) != 2 || l.Entries[0].Tag != "" || l.Entries[1].Tag != "" {
+		t.Errorf("restored: %+v, %v", l, err)
 	}
 }

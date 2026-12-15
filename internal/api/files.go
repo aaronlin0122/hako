@@ -24,6 +24,7 @@ type FileEntry struct {
 	Tag      string    `json:"tag,omitempty" enum:"anime,manga,general" doc:"The category of the item the folder is"`
 	ItemID   int64     `json:"itemId,omitempty"`
 	Locked   bool      `json:"locked" doc:"It cannot be renamed, moved or put in the trash"`
+	Holds    bool      `json:"holds" doc:"A folder with tagged folders somewhere in it"`
 }
 
 // FileItem is a tagged folder.
@@ -145,7 +146,7 @@ func (s *server) registerFiles() {
 		out := &fileListingOutput{Body: FileListing{Path: l.Path, Entries: make([]FileEntry, len(l.Entries)), Closed: l.Closed}}
 		for i, e := range l.Entries {
 			out.Body.Entries[i] = FileEntry{Name: e.Name, Path: e.Path, Dir: e.Dir, Size: e.Size, Modified: e.Modified,
-				Tag: string(e.Tag), ItemID: e.ItemID, Locked: e.Locked}
+				Tag: string(e.Tag), ItemID: e.ItemID, Locked: e.Locked, Holds: e.Holds}
 		}
 		if it := l.Inside; it != nil {
 			out.Body.Inside = &FileItem{Tag: string(it.Tag), ID: it.ID, Path: it.Path}

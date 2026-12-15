@@ -185,7 +185,7 @@ func (s *Service) RemoveSeries(ctx context.Context, id int64, deleteFiles bool) 
 		return err
 	}
 	// An import still placing volumes would put them back in the folder.
-	if err := s.jobs.Idle(ctx, importJobKind, "mangaId", id); err != nil {
+	if err := s.Settled(ctx, id); err != nil {
 		return err
 	}
 	ids, err := s.volumeIDs(ctx, id)
@@ -294,4 +294,11 @@ func (s *Service) toTrash(ctx context.Context, p, what string) error {
 		return place.InUse(err)
 	}
 	return nil
+}
+
+// Settled returns jobs.ErrImporting while an import is still placing
+// volumes into series id: its folder and files must stay where they are
+// until then.
+func (s *Service) Settled(ctx context.Context, id int64) error {
+	return s.jobs.Idle(ctx, importJobKind, "mangaId", id)
 }

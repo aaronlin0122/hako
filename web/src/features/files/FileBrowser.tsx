@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, Download, Ellipsis, File, Folder, FolderPlus, Lock, Trash2 } from 'lucide-react';
-import { $api, api, errorMessage, type FileEntry } from '@/api/client';
+import { $api, api, errorMessage, type FileEntry, type FileItem } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -78,7 +78,7 @@ export function FileBrowser({ dir }: { dir: string }) {
 
       {data?.inside && (
         <p className="rounded-lg border border-border-soft bg-muted px-4 py-3 text-[14px] text-muted-foreground">
-          {data.inside.tag === 'general' ? m.files_inside_general() : m.files_inside_locked()}{' '}
+          {insideText[data.inside.tag]()}{' '}
           <ItemLink item={data.inside} className="text-primary underline underline-offset-4" />
         </p>
       )}
@@ -135,7 +135,9 @@ export function FileBrowser({ dir }: { dir: string }) {
       {open?.kind === 'trash' && (
         <ConfirmDialog
           title={m.files_trash_confirm({ name: open.entry.name })}
-          explain={open.entry.tag ? m.files_trash_tagged() : m.files_trash_explain()}
+          explain={
+            open.entry.tag ? m.files_trash_tagged() : open.entry.holds ? m.files_trash_holds() : m.files_trash_explain()
+          }
           action={m.files_trash_one()}
           onClose={close}
           onDone={changed}
@@ -208,6 +210,12 @@ type EntryMenuProps = {
   onOpen: (kind: 'rename' | 'move' | 'trash' | 'untag') => void;
 };
 
+const insideText = {
+  anime: m.files_inside_anime,
+  manga: m.files_inside_manga,
+  general: m.files_inside_general,
+} satisfies Record<FileItem['tag'], () => string>;
+
 function EntryMenu({ entry, closed, onOpen }: EntryMenuProps) {
   const changed = useFilesChanged();
   const tag = $api.useMutation('post', '/files/tag', { onSuccess: changed });
@@ -249,7 +257,7 @@ function EntryMenu({ entry, closed, onOpen }: EntryMenuProps) {
             <DropdownMenuItem onClick={() => onOpen('trash')}>{m.files_trash_one()}</DropdownMenuItem>
           </>
         )}
-        {entry.locked && !entry.tag && entry.dir && (
+        {entry.locked && !closed && (
           <p className="max-w-[240px] px-3 py-1.5 text-[13px] text-subtle-foreground">{m.files_locked_hint()}</p>
         )}
         {tag.error && <p className="px-3 py-1.5 text-[13px] text-destructive">{errorMessage(tag.error)}</p>}

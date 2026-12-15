@@ -16,10 +16,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
+	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/resources"
 )
@@ -28,7 +31,7 @@ import (
 var (
 	ErrNotFound = apperr.New(apperr.NotFound, "file_not_found")
 	// ErrLocked: hako keeps it where it is, as the category folders and
-	// the anime and manga folders until they move to the new layout.
+	// the files inside a tagged folder.
 	ErrLocked      = apperr.New(apperr.Conflict, "file_locked")
 	ErrNameTaken   = apperr.New(apperr.Conflict, "name_taken")
 	ErrIntoItself  = apperr.New(apperr.Invalid, "move_into_itself")
@@ -59,6 +62,8 @@ type Entry struct {
 	ItemID int64
 	// Locked: it cannot be renamed, moved or put in the trash.
 	Locked bool
+	// Holds: a tagged folder is somewhere in it, not counting itself.
+	Holds bool
 }
 
 // Item is a tagged folder.
@@ -80,19 +85,31 @@ type Listing struct {
 
 // Service reads and changes the library's folders.
 type Service struct {
-	db   *sql.DB
-	lib  *library.Service
-	res  *resources.Service
-	jobs *jobs.Runner
-	now  func() time.Time
+	db    *sql.DB
+	lib   *library.Service
+	res   *resources.Service
+	anime *anime.Service
+	manga *manga.Service
+	jobs  *jobs.Runner
+	now   func() time.Time
 	// mu makes each change one step: a folder read as free is still free
 	// when it moves.
 	mu sync.Mutex
 }
 
+// Options are what a Service keeps in step with the folders.
+type Options struct {
+	Library   *library.Service
+	Resources *resources.Service
+	Anime     *anime.Service
+	Manga     *manga.Service
+	Jobs      *jobs.Runner
+}
+
 // NewService returns a Service.
-func NewService(db *sql.DB, lib *library.Service, res *resources.Service, runner *jobs.Runner) *Service {
-	return &Service{db: db, lib: lib, res: res, jobs: runner, now: time.Now}
+func NewService(db *sql.DB, opts Options) *Service {
+	return &Service{db: db, lib: opts.Library, res: opts.Resources, anime: opts.Anime, manga: opts.Manga,
+		jobs: opts.Jobs, now: time.Now}
 }
 
 // clean checks rel, a path relative to the root from the client: '/'
@@ -193,9 +210,8 @@ func (r rules) tag(rel string) *Item {
 }
 
 // locked: rel cannot be renamed, moved or put in the trash. The root and
-// the category folders are hako's; works and series, what is in them and
-// what holds them stay until they move to the new layout; a resource's
-// own files are its to change.
+// the category folders are hako's; the files in a tagged folder are its
+// item's to change.
 func (r rules) locked(rel string) bool {
 	if rel == "" || !strings.Contains(rel, "/") && slices.ContainsFunc(library.Folders, func(f string) bool {
 		return strings.EqualFold(f, rel)
@@ -203,14 +219,22 @@ func (r rules) locked(rel string) bool {
 		return true
 	}
 	for _, it := range r.items {
-		switch {
-		case it.Tag != General && (within(it.Path, rel) || within(rel, it.Path)):
-			return true
-		case it.Tag == General && within(it.Path, rel) && !strings.EqualFold(it.Path, rel):
+		if within(it.Path, rel) && !strings.EqualFold(it.Path, rel) {
 			return true
 		}
 	}
 	return false
+}
+
+// under lists the items at or under rel.
+func (r rules) under(rel string) []Item {
+	var out []Item
+	for _, it := range r.items {
+		if within(rel, it.Path) {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 // closed: nothing can be made in or moved into rel, an item's folder or
@@ -258,6 +282,10 @@ func (s *Service) List(ctx context.Context, rel string) (*Listing, error) {
 			}
 		}
 		entry := Entry{Name: e.Name(), Path: p, Dir: dir, Modified: info.ModTime(), Locked: r.locked(p)}
+		if dir {
+			under := r.under(p)
+			entry.Holds = len(under) > 1 || len(under) == 1 && !strings.EqualFold(under[0].Path, p)
+		}
 		if !dir {
 			entry.Size = info.Size()
 		}
@@ -327,6 +355,9 @@ func (s *Service) MakeFolder(ctx context.Context, parentRel, name string) (strin
 // free checks that rel may be changed: it is there, not locked, and no
 // job is placing files from or into it.
 func (s *Service) free(ctx context.Context, root string, r rules, rel string) error {
+	if err := s.settled(ctx, r, rel); err != nil {
+		return err
+	}
 	if rel == "" || r.locked(rel) {
 		return ErrLocked
 	}
@@ -416,8 +447,26 @@ func (s *Service) Move(ctx context.Context, rels []string, dest string) ([]strin
 	return moved, nil
 }
 
-// relocate renames rel to to, both in the library, and the resources in
-// it with it. mu must be held.
+// settled returns jobs.ErrImporting while an import still places files
+// into a work or series at or under rel. Resources check their own.
+func (s *Service) settled(ctx context.Context, r rules, rel string) error {
+	for _, it := range r.under(rel) {
+		var err error
+		switch it.Tag {
+		case Anime:
+			err = s.anime.Settled(ctx, it.ID)
+		case Manga:
+			err = s.manga.Settled(ctx, it.ID)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// relocate renames rel to to, both in the library, and the works, series
+// and resources in it with it. mu must be held.
 func (s *Service) relocate(ctx context.Context, root string, r rules, rel, to string) error {
 	if err := s.free(ctx, root, r, rel); err != nil {
 		return err
@@ -427,7 +476,48 @@ func (s *Service) relocate(ctx context.Context, root string, r rules, rel, to st
 	if !strings.EqualFold(rel, to) && exists(dst) {
 		return ErrNameTaken
 	}
+	back := func() error {
+		return errors.Join(s.repath(ctx, to, rel), os.Rename(dst, from))
+	}
 	return s.res.Relocate(ctx, rel, to,
-		func() error { return place.InUse(os.Rename(from, dst)) },
-		func() error { return os.Rename(dst, from) })
+		func() error {
+			if err := os.Rename(from, dst); err != nil {
+				return place.InUse(err)
+			}
+			if err := s.repath(ctx, rel, to); err != nil {
+				return errors.Join(err, os.Rename(dst, from))
+			}
+			return nil
+		}, back)
+}
+
+// keptPaths are the columns that hold paths of works and series, relative
+// to the root and '/'-separated.
+var keptPaths = []struct{ table, column string }{
+	{"works", "folder"},
+	{"episodes", "path"},
+	{"episode_subtitles", "path"},
+	{"manga", "folder"},
+	{"manga_volumes", "path"},
+}
+
+// repath records that what was at from, a folder relative to the root, is
+// at to now: every path of a work or series at or under it, in one step.
+func (s *Service) repath(ctx context.Context, from, to string) error {
+	ctx = context.WithoutCancel(ctx) // half a move is worse than a late one
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// SQLite counts characters, not bytes.
+	n := utf8.RuneCountInString(from)
+	for _, c := range keptPaths {
+		if _, err := tx.ExecContext(ctx, `UPDATE `+c.table+` SET `+c.column+` = ? || substr(`+c.column+`, ?)
+			WHERE fold(`+c.column+`) = fold(?) OR fold(substr(`+c.column+`, 1, ?)) = fold(?)`,
+			to, n+1, from, n+1, from+"/"); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

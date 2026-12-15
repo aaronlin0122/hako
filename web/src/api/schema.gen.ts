@@ -3753,6 +3753,8 @@ export interface components {
     };
     FileEntry: {
       dir: boolean;
+      /** @description A folder with tagged folders somewhere in it */
+      holds: boolean;
       /** Format: int64 */
       itemId?: number;
       /** @description It cannot be renamed, moved or put in the trash */

@@ -222,7 +222,7 @@ func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) 
 	if !exists {
 		return 0, ErrWorkNotFound
 	}
-	if err := s.jobs.Idle(ctx, importJobKind, "workId", workID); err != nil {
+	if err := s.Settled(ctx, workID); err != nil {
 		return 0, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, path FROM episodes WHERE work_id = ? AND path IS NOT NULL`, workID)
@@ -368,7 +368,7 @@ func (s *Service) RemoveEpisodeFile(ctx context.Context, id int64) error {
 	} else if err != nil {
 		return err
 	}
-	if err := s.jobs.Idle(ctx, importJobKind, "workId", workID); err != nil {
+	if err := s.Settled(ctx, workID); err != nil {
 		return err
 	}
 	// Not while its file is being read for playback.
@@ -450,7 +450,7 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 	} else if err != nil {
 		return err
 	}
-	if err := s.jobs.Idle(ctx, importJobKind, "workId", id); err != nil {
+	if err := s.Settled(ctx, id); err != nil {
 		return err
 	}
 	var episodes []int64
@@ -686,4 +686,10 @@ func (s *Service) WatchingNow(ctx context.Context) ([]Watching, error) {
 		out = append(out, w)
 	}
 	return out, rows.Err()
+}
+
+// Settled returns jobs.ErrImporting while an import is still placing files
+// into work id: its folder and files must stay where they are until then.
+func (s *Service) Settled(ctx context.Context, id int64) error {
+	return s.jobs.Idle(ctx, importJobKind, "workId", id)
 }

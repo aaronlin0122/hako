@@ -54,8 +54,27 @@ func (s *Service) Trash(ctx context.Context, rels []string, userID int64) error 
 		if err := s.trashOne(ctx, root, rel, userID); err != nil {
 			return err
 		}
+		if err := s.drop(ctx, r.under(rel)); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// drop forgets the works and series whose folders went to the trash, with
+// everyone's progress in them. Resources forget their own.
+func (s *Service) drop(ctx context.Context, items []Item) error {
+	ctx = context.WithoutCancel(ctx) // the folders are gone already
+	var errs []error
+	for _, it := range items {
+		switch it.Tag {
+		case Anime:
+			errs = append(errs, s.anime.RemoveWork(ctx, it.ID, false))
+		case Manga:
+			errs = append(errs, s.manga.RemoveSeries(ctx, it.ID, false))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (s *Service) trashOne(ctx context.Context, root, rel string, userID int64) error {
@@ -243,7 +262,7 @@ func (s *Service) Open(ctx context.Context, rel string) (string, error) {
 }
 
 // Tag makes the folder rel an item of category tag, where it is. Only
-// General so far: anime and manga folders come with the new layout.
+// General so far.
 func (s *Service) Tag(ctx context.Context, rel string, tag Tag, admin *auth.User) (int64, error) {
 	rel, err := clean(rel)
 	if err != nil {
@@ -264,6 +283,12 @@ func (s *Service) Tag(ctx context.Context, rel string, tag Tag, admin *auth.User
 	}
 	if err := s.free(ctx, root, r, rel); err != nil {
 		return 0, err
+	}
+	if r.item(rel) != nil {
+		return 0, resources.ErrTagged
+	}
+	if len(r.under(rel)) > 0 {
+		return 0, resources.ErrHoldsTagged
 	}
 	if !isDir(abs(root, rel)) {
 		return 0, ErrNotFound
