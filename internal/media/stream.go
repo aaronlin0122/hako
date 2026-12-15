@@ -16,10 +16,16 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/disk"
 )
 
-// ErrSegmentRange means a segment index past the end of the stream.
-var ErrSegmentRange = apperr.New(apperr.NotFound, "segment_out_of_range")
+var (
+	// ErrSegmentRange means a segment index past the end of the stream.
+	ErrSegmentRange = apperr.New(apperr.NotFound, "segment_out_of_range")
+	// ErrStreamNoSpace is a run not started for want of room for its
+	// segments: filling the disk would stop the database too.
+	ErrStreamNoSpace = apperr.New(apperr.Unavailable, "stream_no_space")
+)
 
 // Streamer turns files into HLS segments on demand. Each (file, rendition,
 // audio track) gets a session, whose ffmpeg runs write segments into its
@@ -71,6 +77,8 @@ const (
 	failedFor = 20 * time.Second
 	// recheck is how often a waiting request looks again, e.g. for room.
 	recheck = time.Second
+	// minFree is the room on the segments' disk below which no run starts.
+	minFree = 1 << 30
 	// stallAfter is how long a run may go without finishing a segment
 	// before it counts as hung and is stopped: a segment takes seconds.
 	stallAfter = 90 * time.Second
@@ -269,6 +277,10 @@ func (s *Streamer) next(key string, src StreamSource, index int) (path string, w
 
 // start starts an ffmpeg run for ss at segment first. s.mu is held.
 func (s *Streamer) start(ss *session, first int) (*run, error) {
+	if free, err := disk.Free(s.dir); err == nil && free < minFree {
+		slog.Warn("stream not started: disk nearly full", "dir", s.dir, "free", free)
+		return nil, ErrStreamNoSpace
+	}
 	// Each run writes into its own folder, so a run never rewrites a
 	// segment that is already being served.
 	ss.started++
