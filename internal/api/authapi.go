@@ -243,9 +243,6 @@ func (s *server) registerAuth() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		if u.Disabled {
-			return nil, toHTTP(auth.ErrInvalidCredentials)
-		}
 		s.recordAs(ctx, u.ID, u.DisplayName, activity.PasswordReset, u.DisplayName, activity.Detail{})
 		// A link stands in for the password, not for the code: an account
 		// with two-factor logs in as usual with the new password.

@@ -39,11 +39,13 @@ func (s *Service) CreatePasswordReset(ctx context.Context, createdBy, userID int
 }
 
 // LookupPasswordReset returns the user a usable reset link is for, or
-// ErrResetInvalid without saying why it is not usable.
+// ErrResetInvalid without saying why it is not usable: used, expired, or
+// for an account that is disabled.
 func (s *Service) LookupPasswordReset(ctx context.Context, token string) (*User, error) {
 	var userID int64
-	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM password_resets
-		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`, secret.HashToken(token), s.now().Unix()).Scan(&userID)
+	err := s.db.QueryRowContext(ctx, `SELECT r.user_id FROM password_resets r JOIN users u ON u.id = r.user_id
+		WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > ? AND u.disabled_at IS NULL`,
+		secret.HashToken(token), s.now().Unix()).Scan(&userID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrResetInvalid
 	}
@@ -54,7 +56,8 @@ func (s *Service) LookupPasswordReset(ctx context.Context, token string) (*User,
 }
 
 // ResetPassword sets a new password through a reset link, uses the link up
-// and logs the user out everywhere. A disabled account stays disabled.
+// and logs the user out everywhere. A disabled account's link is not
+// usable.
 func (s *Service) ResetPassword(ctx context.Context, token, password string) (*User, error) {
 	if err := checkPasswordStrength(password); err != nil {
 		return nil, err
@@ -62,8 +65,9 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (*U
 	// A link that is no good is refused before the costly hash, and again
 	// below, once it is about to be used up.
 	var live bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM password_resets
-		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?)`, secret.HashToken(token), s.now().Unix()).Scan(&live); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM password_resets r JOIN users u ON u.id = r.user_id
+		WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > ? AND u.disabled_at IS NULL)`,
+		secret.HashToken(token), s.now().Unix()).Scan(&live); err != nil {
 		return nil, err
 	}
 	if !live {
@@ -80,8 +84,11 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (*U
 	defer tx.Rollback()
 	now := s.now().Unix()
 	var resetID, userID int64
-	err = tx.QueryRowContext(ctx, `SELECT id, user_id FROM password_resets
-		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`, secret.HashToken(token), now).Scan(&resetID, &userID)
+	// A disabled account's link changes nothing: the account could not use
+	// the password anyway.
+	err = tx.QueryRowContext(ctx, `SELECT r.id, r.user_id FROM password_resets r JOIN users u ON u.id = r.user_id
+		WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > ? AND u.disabled_at IS NULL`,
+		secret.HashToken(token), now).Scan(&resetID, &userID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrResetInvalid
 	}

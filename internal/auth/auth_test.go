@@ -265,6 +265,24 @@ func TestPermissionsAndPasswordReset(t *testing.T) {
 		t.Fatalf("link reused: %v", err)
 	}
 
+	// A disabled account's link changes nothing.
+	off, _, _ := s.CreatePasswordReset(ctx, admin.ID, friend.ID)
+	if err := s.SetDisabled(ctx, friend.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.LookupPasswordReset(ctx, off); !errors.Is(err, ErrResetInvalid) {
+		t.Fatalf("disabled account's link looked up: %v", err)
+	}
+	if _, err := s.ResetPassword(ctx, off, "another-good-pass-42"); !errors.Is(err, ErrResetInvalid) {
+		t.Fatalf("disabled account's link used: %v", err)
+	}
+	if err := s.SetDisabled(ctx, friend.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := login(s, ctx, "mei", newPassword, Client{}); err != nil {
+		t.Fatalf("password changed through a disabled account's link: %v", err)
+	}
+
 	again, _, _ := s.CreatePasswordReset(ctx, admin.ID, friend.ID)
 	*now = now.Add(24 * time.Hour)
 	if _, err := s.LookupPasswordReset(ctx, again); !errors.Is(err, ErrResetInvalid) {
