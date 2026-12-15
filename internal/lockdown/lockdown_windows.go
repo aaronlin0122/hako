@@ -25,20 +25,23 @@ const (
 // so a start that could not finish tries again.
 const done = ".private"
 
-var errLink = errors.New("the folder is a link; left as it is")
-
 // Folder makes dir private, once. A new folder is made private from the
 // start. One that is there already is closed to other accounts first, so
 // nothing can be added while it is gone through; then what another account
 // may have put there to steer the service elsewhere goes, as removed lists
-// (every link, as hako makes none there, and a second name another
-// account gave a file), and everything else becomes the administrators'
-// with the folder's permissions. A folder that is itself a link is left
-// alone, as are hako's own files that have a second name elsewhere.
+// (its links, and a second name it gave a file), and everything else
+// becomes the administrators' with the folder's permissions. A link the
+// administrators made, there or in place of the folder, is theirs to keep
+// and is left as it is, as are hako's own files with a second name
+// elsewhere. ErrForeign means the folder is another account's and must not
+// be used.
 //
 // Nothing here follows a link: the service runs as SYSTEM, and changing
-// what a link points at would change something outside the folder.
+// what a link points at would change something outside the folder. Each
+// item is opened from the folder it was listed in, as itself, and judged
+// and changed through that one handle.
 func Folder(dir string) (removed []string, err error) {
+	defer privileged()()
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return nil, err
 	}
@@ -48,7 +51,7 @@ func Folder(dir string) (removed []string, err error) {
 		return nil, &fs.PathError{Op: "mkdir", Path: dir, Err: err}
 	}
 
-	h, err := open(dir, windows.READ_CONTROL|windows.WRITE_DAC|windows.WRITE_OWNER|windows.FILE_READ_ATTRIBUTES)
+	h, err := open(dir, itemAccess&^windows.DELETE)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +61,14 @@ func Folder(dir string) (removed []string, err error) {
 		return nil, err
 	}
 	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-		return nil, errLink
+		ok, err := ownedByUs(h)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, ErrForeign
+		}
+		return nil, nil
 	}
 	if info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY == 0 {
 		return nil, &fs.PathError{Op: "lockdown", Path: dir, Err: errors.New("not a folder")}
@@ -68,88 +78,166 @@ func Folder(dir string) (removed []string, err error) {
 	}
 
 	if err := set(h, folderSD); err != nil {
+		if ok, _ := ownedByUs(h); !ok {
+			return nil, ErrForeign
+		}
 		return nil, &fs.PathError{Op: "lockdown", Path: dir, Err: err}
 	}
 	if ok, err := private(h); err != nil || !ok {
+		if ok, _ := ownedByUs(h); !ok {
+			return nil, ErrForeign
+		}
 		return nil, &fs.PathError{Op: "lockdown", Path: dir, Err: errors.Join(errors.New("permissions did not take"), err)}
 	}
 
 	var errs []error
-	walkErr := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			errs = append(errs, err)
-			return nil
-		}
-		if path == dir {
-			return nil
-		}
-		gone, isDir, err := clear(path)
-		if err != nil {
-			errs = append(errs, err)
-		}
-		if gone {
-			removed = append(removed, path)
-		}
-		// Only into a folder that is one, and now closed to others.
-		if d.IsDir() && (gone || !isDir || err != nil) {
-			return fs.SkipDir
-		}
-		return nil
-	})
-	if walkErr != nil {
-		errs = append(errs, walkErr)
-	}
+	sweep(h, dir, &removed, &errs)
 	if len(errs) > 0 {
 		return removed, errors.Join(errs...)
 	}
 	return removed, mark(dir)
 }
 
-// clear puts one item below the folder right. It is opened as itself, never
-// through a link, and judged and changed through that one handle, so
-// another name swapped in meanwhile is not what is changed. A folder is set
-// before the walk goes into it, which closes it to other accounts first.
-func clear(path string) (gone, isDir bool, err error) {
-	h, err := open(path, windows.READ_CONTROL|windows.WRITE_DAC|windows.WRITE_OWNER|windows.FILE_READ_ATTRIBUTES|windows.DELETE)
-	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
-		return false, false, nil
-	}
+// itemAccess is what an item is opened for: to judge it, list it, set it
+// and, if it must go, delete it.
+const itemAccess = windows.READ_CONTROL | windows.WRITE_DAC | windows.WRITE_OWNER |
+	windows.FILE_READ_ATTRIBUTES | windows.FILE_LIST_DIRECTORY | windows.DELETE | windows.SYNCHRONIZE
+
+// sweep puts right everything in the folder at dir, whose path is path, and
+// in the folders below it. A folder is set before it is listed, which closes
+// it to other accounts first.
+func sweep(dir windows.Handle, path string, removed *[]string, errs *[]error) {
+	names, err := list(dir, path)
 	if err != nil {
-		return false, false, err
+		*errs = append(*errs, err)
+		return
 	}
-	defer windows.CloseHandle(h)
+	for _, name := range names {
+		child := filepath.Join(path, name)
+		h, err := openAt(dir, name)
+		if errors.Is(err, windows.STATUS_OBJECT_NAME_NOT_FOUND) {
+			continue
+		}
+		if err != nil {
+			*errs = append(*errs, &fs.PathError{Op: "open", Path: child, Err: err})
+			continue
+		}
+		gone, into, err := clear(h, child)
+		if err != nil {
+			*errs = append(*errs, err)
+		}
+		if gone {
+			*removed = append(*removed, child)
+		}
+		if into {
+			sweep(h, child, removed, errs)
+		}
+		windows.CloseHandle(h)
+	}
+}
+
+// clear puts the item at h right, and reports whether it went and whether
+// it is a folder to go into.
+func clear(h windows.Handle, path string) (gone, into bool, err error) {
 	info, err := attributes(h)
 	if err != nil {
 		return false, false, &fs.PathError{Op: "lockdown", Path: path, Err: err}
 	}
-	isDir = info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0
-	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-		// Deleting the link itself, never what it points at.
-		err := remove(h, path)
-		return err == nil, isDir, err
-	}
-	if !isDir && info.NumberOfLinks > 1 {
+	isDir := info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0
+	link := info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
+	if link || (!isDir && info.NumberOfLinks > 1) {
 		ok, err := ownedByUs(h)
 		if err != nil {
 			return false, false, &fs.PathError{Op: "lockdown", Path: path, Err: err}
 		}
-		if !ok {
-			err := remove(h, path)
-			return err == nil, false, err
+		if ok {
+			// The administrators' link, or one of hako's own files with
+			// another name elsewhere (a library inside the folder, say):
+			// its permissions are that other name's too. Left as it is.
+			return false, false, nil
 		}
-		// One of hako's own with another name elsewhere (a library inside
-		// the folder, say): its permissions are the other name's too, so
-		// they are left as they are.
-		return false, false, nil
+		// Deleting the link or the name itself, never what it points at.
+		if err := remove(h, path); err != nil {
+			return false, false, err
+		}
+		return true, false, nil
 	}
 	sd := fileSD
 	if isDir {
 		sd = dirSD
 	}
 	if err := set(h, sd); err != nil {
-		return false, isDir, &fs.PathError{Op: "lockdown", Path: path, Err: err}
+		return false, false, &fs.PathError{Op: "lockdown", Path: path, Err: err}
 	}
 	return false, isDir, nil
+}
+
+// list names what is in the folder at h, read through h.
+func list(h windows.Handle, path string) ([]string, error) {
+	var dup windows.Handle
+	self := windows.CurrentProcess()
+	if err := windows.DuplicateHandle(self, h, self, &dup, 0, false, windows.DUPLICATE_SAME_ACCESS); err != nil {
+		return nil, &fs.PathError{Op: "readdir", Path: path, Err: err}
+	}
+	f := os.NewFile(uintptr(dup), path)
+	defer f.Close()
+	return f.Readdirnames(-1)
+}
+
+// openAt opens the item named name in the folder at dir as itself, a link
+// included rather than followed.
+func openAt(dir windows.Handle, name string) (windows.Handle, error) {
+	objectName, err := windows.NewNTUnicodeString(name)
+	if err != nil {
+		return 0, err
+	}
+	oa := windows.OBJECT_ATTRIBUTES{RootDirectory: dir, ObjectName: objectName, Attributes: windows.OBJ_CASE_INSENSITIVE}
+	oa.Length = uint32(unsafe.Sizeof(oa))
+	var h windows.Handle
+	var iosb windows.IO_STATUS_BLOCK
+	err = windows.NtCreateFile(&h, itemAccess, &oa, &iosb, nil, 0,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.FILE_OPEN,
+		windows.FILE_OPEN_REPARSE_POINT|windows.FILE_OPEN_FOR_BACKUP_INTENT|windows.FILE_SYNCHRONOUS_IO_NONALERT, 0, 0)
+	if err != nil {
+		return 0, err
+	}
+	return h, nil
+}
+
+// privileged turns on the rights to read, set and take over any file's
+// permissions, which the service account holds but keeps off, so another
+// account's permissions cannot keep it out; it returns what turns them off
+// again.
+func privileged() (restore func()) {
+	var token windows.Token
+	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_ADJUST_PRIVILEGES|windows.TOKEN_QUERY, &token); err != nil {
+		return func() {}
+	}
+	var undo []windows.Tokenprivileges
+	for _, name := range []string{"SeBackupPrivilege", "SeRestorePrivilege", "SeTakeOwnershipPrivilege"} {
+		p, err := windows.UTF16PtrFromString(name)
+		if err != nil {
+			continue
+		}
+		var luid windows.LUID
+		if err := windows.LookupPrivilegeValue(nil, p, &luid); err != nil {
+			continue
+		}
+		on := windows.Tokenprivileges{PrivilegeCount: 1}
+		on.Privileges[0] = windows.LUIDAndAttributes{Luid: luid, Attributes: windows.SE_PRIVILEGE_ENABLED}
+		var was windows.Tokenprivileges
+		var n uint32
+		// was lists it only if this turned it on.
+		if err := windows.AdjustTokenPrivileges(token, false, &on, uint32(unsafe.Sizeof(was)), &was, &n); err == nil && was.PrivilegeCount == 1 {
+			undo = append(undo, was)
+		}
+	}
+	return func() {
+		for i := range undo {
+			_ = windows.AdjustTokenPrivileges(token, false, &undo[i], 0, nil, nil)
+		}
+		token.Close()
+	}
 }
 
 // remove deletes the name h was opened by.

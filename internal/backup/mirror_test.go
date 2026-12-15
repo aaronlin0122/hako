@@ -217,9 +217,8 @@ func TestMirrorLater(t *testing.T) {
 	if err := f.svc.SetMirror(ctx, true); err != nil {
 		t.Fatal(err)
 	}
-	if !f.svc.Status(ctx).Resources.Running {
-		t.Fatal("not running once asked")
-	}
+	// One file is mirrored at once, maybe before Status is asked: whether
+	// it ran shows in what it left.
 	for deadline := time.Now().Add(10 * time.Second); f.svc.Status(ctx).Resources.Running; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("mirror still running after 10 s")

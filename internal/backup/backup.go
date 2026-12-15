@@ -369,7 +369,9 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 	// privately; not on a share, whose computer may not know the
 	// accounts named, nor on a drive without permissions (FAT32, exFAT).
 	if !strings.HasPrefix(root, `\\`) {
-		if _, err := lockdown.Folder(root); err != nil {
+		if _, err := lockdown.Folder(root); errors.Is(err, lockdown.ErrForeign) {
+			return Copy{}, errors.Join(ErrDirUnwritable, err)
+		} else if err != nil {
 			slog.Debug("backup folder not made private", "dir", root, "err", err)
 		}
 	}

@@ -59,6 +59,9 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	// is new: a link another account left there could send even the log
 	// elsewhere.
 	removed, lockErr := lockdown.Folder(cfg.DataDir)
+	if errors.Is(lockErr, lockdown.ErrForeign) {
+		return fmt.Errorf("data folder %s: %w", cfg.DataDir, lockErr)
+	}
 	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
 		return err
 	}
