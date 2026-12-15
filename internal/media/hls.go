@@ -173,6 +173,10 @@ func (t *Tools) segmentArgs(src string, info *Info, v Variant, audio int, first 
 		if v.Height < info.Video.Height {
 			filter = fmt.Sprintf("scale=%d:%d,format=yuv420p", v.Width, v.Height)
 		}
+		if info.Video.Interlaced() {
+			// One frame per frame, so the timing stays the file's.
+			filter = "bwdif=mode=send_frame," + filter
+		}
 		// Keep every frame at its own time: left to itself, ffmpeg makes
 		// the segment muxer's output constant-rate at the file's nominal
 		// rate, and drops the frames of a 60 fps stretch in a 24 fps file.

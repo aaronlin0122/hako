@@ -135,8 +135,17 @@ func TestProbe(t *testing.T) {
 	if len(info.Chapters) != 3 || info.Chapters[1] != (Chapter{Start: 4, End: 13, Title: "Opening"}) {
 		t.Errorf("chapters = %+v", info.Chapters)
 	}
-	if only, err := tools.Chapters(t.Context(), filepath.Join(dir, "h264.mkv")); err != nil || len(only) != 3 {
-		t.Errorf("Chapters = %+v, %v", only, err)
+	if info.Stale() || info.Video.Interlaced() {
+		t.Errorf("fresh info: stale %v, interlaced %v (%q)", info.Stale(), info.Video.Interlaced(), info.Video.FieldOrder)
+	}
+	old := *info
+	old.Chapters, old.Video.FieldOrder = nil, ""
+	if !old.Stale() {
+		t.Error("info without chapters and field order is not stale")
+	}
+	if err := tools.FillIn(t.Context(), filepath.Join(dir, "h264.mkv"), &old); err != nil || len(old.Chapters) != 3 ||
+		old.Video.FieldOrder != info.Video.FieldOrder || old.Stale() {
+		t.Errorf("FillIn = %+v, %q, %v", old.Chapters, old.Video.FieldOrder, err)
 	}
 	want := []float64{0, 2.3, 4.1, 9.7, 13, 15.5, 21, 22.2, 27}
 	if len(info.Keyframes) != len(want) {
@@ -157,6 +166,29 @@ func TestProbe(t *testing.T) {
 	}
 	if hevc.Chapters == nil || len(hevc.Chapters) != 0 {
 		t.Errorf("no chapters must be empty, not nil: %#v", hevc.Chapters)
+	}
+}
+
+func TestInterlaced(t *testing.T) {
+	tools, _ := fixtures(t)
+	src := filepath.Join(t.TempDir(), "tv.mkv")
+	if _, err := tools.run(t.Context(), tools.FFmpeg, "-v", "error", "-nostdin", "-f", "lavfi", "-t", "2",
+		"-i", "testsrc2=size=320x240:rate=25", "-c:v", "libx264", "-flags", "+ildct+ilme", "-top", "1", src); err != nil {
+		t.Fatal(err)
+	}
+	info, err := tools.Probe(t.Context(), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Video.Interlaced() || info.CanCopyVideo() {
+		t.Fatalf("field order %q: interlaced %v, copied %v", info.Video.FieldOrder, info.Video.Interlaced(), info.CanCopyVideo())
+	}
+	vs := Ladder(info)
+	if len(vs) == 0 || vs[0].Copy {
+		t.Fatalf("ladder = %+v", vs)
+	}
+	if args := strings.Join(tools.segmentArgs(src, info, vs[0], -1, 0, t.TempDir()), " "); !strings.Contains(args, "bwdif") {
+		t.Errorf("no deinterlacing in %s", args)
 	}
 }
 

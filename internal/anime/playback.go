@@ -179,7 +179,7 @@ func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, e
 	if err == nil && size == f.size && mtime == f.mtime {
 		var info media.Info
 		if err := json.Unmarshal([]byte(raw), &info); err == nil {
-			return s.withChapters(ctx, f, &info)
+			return s.filledIn(ctx, f, &info)
 		}
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -215,18 +215,17 @@ func (s *Service) mediaInfo(ctx context.Context, f *episodeFile) (*media.Info, e
 	return info, err
 }
 
-// withChapters reads the chapters of info stored before probes read them,
-// without probing again: a new probe would throw away the stream cache.
-func (s *Service) withChapters(ctx context.Context, f *episodeFile, info *media.Info) (*media.Info, error) {
-	if info.Chapters != nil || s.tools() == nil {
+// filledIn reads what info, stored by an older probe, lacks (its chapters
+// and field order), without probing again: a new probe would throw away
+// the stream cache.
+func (s *Service) filledIn(ctx context.Context, f *episodeFile, info *media.Info) (*media.Info, error) {
+	if !info.Stale() || s.tools() == nil {
 		return info, nil
 	}
-	chapters, err := s.tools().Chapters(ctx, f.video)
-	if err != nil {
-		slog.Warn("reading chapters", "episode", f.id, "err", err)
+	if err := s.tools().FillIn(ctx, f.video, info); err != nil {
+		slog.Warn("reading chapters and field order", "episode", f.id, "err", err)
 		return info, nil
 	}
-	info.Chapters = chapters
 	data, err := json.Marshal(info)
 	if err != nil {
 		return nil, err

@@ -639,11 +639,11 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 			// As the player reads them, chapters of a file analysed before
 			// chapters were read included.
 			if statErr == nil {
-				withChapters, err := s.withChapters(ctx, &episodeFile{id: e.EpisodeID, video: video}, &info)
+				filled, err := s.filledIn(ctx, &episodeFile{id: e.EpisodeID, video: video}, &info)
 				if err != nil {
 					return nil, err
 				}
-				info = *withChapters
+				info = *filled
 			}
 			e.Opening, e.Ending = songOf(&info, openingTitle), songOf(&info, endingTitle)
 		}

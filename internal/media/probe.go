@@ -47,6 +47,19 @@ type Video struct {
 	PixFmt  string `json:"pixFmt"`
 	Width   int    `json:"width"`
 	Height  int    `json:"height"`
+	// FieldOrder is ffprobe's: progressive, tt, bb, tb, bt or unknown.
+	// Info stored before probes read it has none.
+	FieldOrder string `json:"fieldOrder,omitempty"`
+}
+
+// Interlaced reports whether the video is stored as fields, as TV
+// recordings and some DVDs are: browsers show it combed.
+func (v Video) Interlaced() bool {
+	switch v.FieldOrder {
+	case "tt", "bb", "tb", "bt":
+		return true
+	}
+	return false
 }
 
 // Track is an audio or subtitle stream.
@@ -73,9 +86,11 @@ var textSubtitleCodecs = []string{"ass", "ssa", "subrip", "webvtt", "mov_text", 
 var fontExts = []string{".ttf", ".otf", ".ttc", ".woff", ".woff2"}
 
 // CanCopyVideo reports whether browsers decode the video stream as it is:
-// 8-bit H.264 in 4:2:0. Such a stream is remuxed, never re-encoded.
+// 8-bit H.264 in 4:2:0, and not interlaced. Such a stream is remuxed,
+// never re-encoded.
 func (i *Info) CanCopyVideo() bool {
-	return i.Video.Codec == "h264" && (i.Video.PixFmt == "yuv420p" || i.Video.PixFmt == "yuvj420p")
+	return i.Video.Codec == "h264" && (i.Video.PixFmt == "yuv420p" || i.Video.PixFmt == "yuvj420p") &&
+		!i.Video.Interlaced()
 }
 
 // CanPlayDirectly reports whether the file itself plays in a browser.
@@ -104,6 +119,7 @@ type probeOutput struct {
 		CodecName   string            `json:"codec_name"`
 		Profile     string            `json:"profile"`
 		PixFmt      string            `json:"pix_fmt"`
+		FieldOrder  string            `json:"field_order"`
 		Width       int               `json:"width"`
 		Height      int               `json:"height"`
 		Channels    int               `json:"channels"`
@@ -157,7 +173,7 @@ func (t *Tools) Probe(ctx context.Context, path string) (*Info, error) {
 				continue
 			}
 			info.Video = Video{Index: s.Index, Codec: s.CodecName, Profile: s.Profile, PixFmt: s.PixFmt,
-				Width: s.Width, Height: s.Height}
+				Width: s.Width, Height: s.Height, FieldOrder: fieldOrder(s.FieldOrder)}
 		case "audio":
 			track.Channels = s.Channels
 			info.Audio = append(info.Audio, track)
@@ -182,18 +198,39 @@ func (t *Tools) Probe(ctx context.Context, path string) (*Info, error) {
 	return info, nil
 }
 
-// Chapters reads only path's chapter marks, for info stored before Probe
-// read them.
-func (t *Tools) Chapters(ctx context.Context, path string) ([]Chapter, error) {
-	out, err := t.run(ctx, t.FFprobe, "-v", "error", "-print_format", "json", "-show_chapters", path)
+// Stale reports whether info was stored before Probe read all it reads
+// now; FillIn reads the rest.
+func (i *Info) Stale() bool { return i.Chapters == nil || i.Video.FieldOrder == "" }
+
+// FillIn reads what info, stored by an older Probe, lacks: the chapter
+// marks and the video's field order.
+func (t *Tools) FillIn(ctx context.Context, path string, info *Info) error {
+	out, err := t.run(ctx, t.FFprobe, "-v", "error", "-print_format", "json", "-show_chapters",
+		"-show_entries", "stream=index,field_order", path)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var p probeOutput
 	if err := json.Unmarshal(out, &p); err != nil {
-		return nil, fmt.Errorf("ffprobe output: %w", err)
+		return fmt.Errorf("ffprobe output: %w", err)
 	}
-	return chaptersOf(p.Chapters), nil
+	info.Chapters = chaptersOf(p.Chapters)
+	info.Video.FieldOrder = "unknown"
+	for _, s := range p.Streams {
+		if s.Index == info.Video.Index {
+			info.Video.FieldOrder = fieldOrder(s.FieldOrder)
+		}
+	}
+	return nil
+}
+
+// fieldOrder is ffprobe's field order, never empty: that marks Info
+// stored before it was read.
+func fieldOrder(s string) string {
+	if s == "" {
+		return "unknown"
+	}
+	return s
 }
 
 // keyframes lists the video keyframe times by reading packets only, without
