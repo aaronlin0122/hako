@@ -25,6 +25,7 @@ export const actionLabel: Record<Entry['action'], string> = {
   invite_accepted: m.activity_invite_accepted(),
   permissions_changed: m.activity_permissions_changed(),
   user_disabled: m.activity_user_disabled(),
+  user_passkeys_removed: m.activity_user_passkeys_removed(),
   user_enabled: m.activity_user_enabled(),
   reset_link_created: m.activity_reset_link_created(),
   password_reset: m.activity_password_reset(),

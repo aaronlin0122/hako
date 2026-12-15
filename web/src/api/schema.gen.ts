@@ -1205,6 +1205,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/users/{id}/passkeys': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove every passkey of an account that may have been taken over */
+    delete: operations['removeUserPasskeys'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/users/{id}/password-reset': {
     parameters: {
       query?: never;
@@ -2840,6 +2857,7 @@ export interface components {
         | 'permissions_changed'
         | 'user_disabled'
         | 'user_enabled'
+        | 'user_passkeys_removed'
         | 'reset_link_created'
         | 'password_reset'
         | 'password_changed'
@@ -2938,6 +2956,11 @@ export interface components {
       id: number;
       /** Format: date-time */
       lastLoginAt?: string;
+      /**
+       * Format: int64
+       * @description Passkeys the account can sign in with
+       */
+      passkeys: number;
       /** @description What a friend may do; the admin may do everything whatever these say */
       permissions: components['schemas']['Permissions'];
       /** @enum {string} */
@@ -7768,6 +7791,35 @@ export interface operations {
     };
   };
   enableUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  removeUserPasskeys: {
     parameters: {
       query?: never;
       header?: never;

@@ -47,8 +47,9 @@ type User struct {
 	Disabled    bool
 	CreatedAt   time.Time
 	LastLoginAt *time.Time
-	// ActiveSessions is filled in by ListUsers only.
+	// ActiveSessions and Passkeys are filled in by ListUsers only.
 	ActiveSessions int
+	Passkeys       int
 	// Away says the request comes from the internet, not from this
 	// computer, the home network or Tailscale. The API sets it per request.
 	Away bool
@@ -412,7 +413,8 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 // sessions.
 func (s *Service) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := s.db.QueryContext(ctx, userSelect+`,
-		(SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?)
+		(SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?),
+		(SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id)
 		FROM users u ORDER BY u.role = 'admin' DESC, u.created_at`, s.now().Unix())
 	if err != nil {
 		return nil, err
@@ -489,7 +491,7 @@ func scanUser(r scanner, withSessions bool) (*User, error) {
 	dest := []any{&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Anime, &u.Resources, &u.Manga, &u.R18, &u.CanUpload,
 		&u.UploadQuotaBytes, &u.BlurR18, &disabled, &created, &lastSeen}
 	if withSessions {
-		dest = append(dest, &u.ActiveSessions)
+		dest = append(dest, &u.ActiveSessions, &u.Passkeys)
 	}
 	if err := r.Scan(dest...); err != nil {
 		return nil, err

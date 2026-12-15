@@ -30,6 +30,9 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
     },
   });
   const reset = $api.useMutation('post', '/admin/users/{id}/password-reset');
+  const removePasskeys = $api.useMutation('delete', '/admin/users/{id}/passkeys', {
+    onSuccess: () => invalidatePaths(queryClient, '/admin/users'),
+  });
   const { base, reach } = useLinkBase();
   const resetLink = reset.data ? `${base}/reset/${reset.data.token}` : '';
 
@@ -104,6 +107,36 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
             </p>
           )}
         </section>
+
+        {/* Whoever took over an account may have added a passkey, which a new password does not stop. */}
+        {(user.passkeys > 0 || removePasskeys.isSuccess) && (
+          <section className="flex flex-col gap-3 border-t border-border-soft pt-5">
+            <h3 className="font-medium">{m.user_passkeys_title()}</h3>
+            {removePasskeys.isSuccess ? (
+              <p role="status" className="text-muted-foreground">
+                {m.user_passkeys_removed({ name: user.displayName })}
+              </p>
+            ) : (
+              <div className="flex items-center gap-3">
+                <span className="flex-1 text-muted-foreground">
+                  {m.user_passkeys_explain({ name: user.displayName, count: user.passkeys })}
+                </span>
+                <Button
+                  variant="outline"
+                  disabled={removePasskeys.isPending}
+                  onClick={() => removePasskeys.mutate({ params: { path: { id: user.id } } })}
+                >
+                  {m.user_passkeys_remove()}
+                </Button>
+              </div>
+            )}
+            {removePasskeys.isError && (
+              <p role="alert" className="text-destructive">
+                {errorMessage(removePasskeys.error)}
+              </p>
+            )}
+          </section>
+        )}
       </DialogContent>
     </Dialog>
   );

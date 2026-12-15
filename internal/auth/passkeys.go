@@ -313,6 +313,20 @@ func (s *Service) RemovePasskey(ctx context.Context, userID, id int64) (string, 
 	return name, err
 }
 
+// RemovePasskeys deletes all of a user's passkeys, for the admin when the
+// account may have been taken over: whoever took it may have added one,
+// which a new password does not stop. It returns how many there were.
+func (s *Service) RemovePasskeys(ctx context.Context, userID int64) (int64, error) {
+	if _, err := s.userByID(ctx, userID); err != nil {
+		return 0, err
+	}
+	res, err := s.db.ExecContext(ctx, `DELETE FROM passkeys WHERE user_id = ?`, userID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // BeginPasskeyLogin starts a login where the passkey says who the user is.
 // It returns the options for navigator.credentials.get and the token
 // FinishPasskeyLogin needs.

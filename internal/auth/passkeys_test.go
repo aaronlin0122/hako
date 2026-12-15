@@ -137,3 +137,33 @@ func TestCeremoniesPerAddress(t *testing.T) {
 		t.Errorf("%d logins open from one address", n)
 	}
 }
+
+// The admin can take away every passkey of an account that may have been
+// taken over; the list of users counts them.
+func TestRemovePasskeys(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	admin, err := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []int64{admin.ID, admin.ID} {
+		if _, err := s.db.Exec(`INSERT INTO passkeys (user_id, name, rp_id, credential_id, credential, created_at)
+			VALUES (?, 'x', 'localhost', ?, '{}', 0)`, id, []byte{byte(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	users, err := s.ListUsers(ctx)
+	if err != nil || users[0].Passkeys != 2 {
+		t.Fatalf("users: %+v %v", users, err)
+	}
+	if n, err := s.RemovePasskeys(ctx, admin.ID); err != nil || n != 2 {
+		t.Fatalf("removed %d: %v", n, err)
+	}
+	if list, err := s.Passkeys(ctx, admin.ID); err != nil || len(list) != 0 {
+		t.Fatalf("left: %+v %v", list, err)
+	}
+	if _, err := s.RemovePasskeys(ctx, admin.ID+99); err == nil {
+		t.Fatal("removed the passkeys of nobody")
+	}
+}

@@ -14,6 +14,7 @@ import (
 type AdminUser struct {
 	User
 	ActiveSessions int   `json:"activeSessions" doc:"Devices currently logged in"`
+	Passkeys       int   `json:"passkeys" doc:"Passkeys the account can sign in with"`
 	UploadedBytes  int64 `json:"uploadedBytes" doc:"What the account uploaded that counts against its quota"`
 }
 
@@ -100,7 +101,8 @@ func (s *server) registerAdmin() {
 			if err != nil {
 				return nil, toHTTP(err)
 			}
-			out.Body = append(out.Body, AdminUser{User: toUser(&users[i]), ActiveSessions: users[i].ActiveSessions, UploadedBytes: used})
+			out.Body = append(out.Body, AdminUser{User: toUser(&users[i]), ActiveSessions: users[i].ActiveSessions,
+				Passkeys: users[i].Passkeys, UploadedBytes: used})
 		}
 		return out, nil
 	})
@@ -132,6 +134,22 @@ func (s *server) registerAdmin() {
 			return nil, nil
 		})
 	}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID:   "removeUserPasskeys",
+		Method:        http.MethodDelete,
+		Path:          "/admin/users/{id}/passkeys",
+		Summary:       "Remove every passkey of an account that may have been taken over",
+		Tags:          tags,
+		Middlewares:   admin,
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *userIDInput) (*struct{}, error) {
+		if _, err := s.deps.Auth.RemovePasskeys(ctx, in.ID); err != nil {
+			return nil, toHTTP(err)
+		}
+		s.recordUser(ctx, activity.UserPasskeysRemoved, in.ID)
+		return nil, nil
+	})
 
 	huma.Register(s.api, huma.Operation{
 		OperationID: "setPermissions",

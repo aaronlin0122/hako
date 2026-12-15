@@ -26,18 +26,19 @@ const (
 	SessionEnded Action = "session_ended"
 
 	// Accounts and permissions.
-	Setup              Action = "setup"
-	InviteCreated      Action = "invite_created"
-	InviteRevoked      Action = "invite_revoked"
-	InviteAccepted     Action = "invite_accepted"
-	PermissionsChanged Action = "permissions_changed"
-	UserDisabled       Action = "user_disabled"
-	UserEnabled        Action = "user_enabled"
-	ResetLinkCreated   Action = "reset_link_created"
-	PasswordReset      Action = "password_reset"
-	PasswordChanged    Action = "password_changed"
-	DisplayNameChanged Action = "display_name_changed"
-	LockLifted         Action = "lock_lifted"
+	Setup               Action = "setup"
+	InviteCreated       Action = "invite_created"
+	InviteRevoked       Action = "invite_revoked"
+	InviteAccepted      Action = "invite_accepted"
+	PermissionsChanged  Action = "permissions_changed"
+	UserDisabled        Action = "user_disabled"
+	UserPasskeysRemoved Action = "user_passkeys_removed"
+	UserEnabled         Action = "user_enabled"
+	ResetLinkCreated    Action = "reset_link_created"
+	PasswordReset       Action = "password_reset"
+	PasswordChanged     Action = "password_changed"
+	DisplayNameChanged  Action = "display_name_changed"
+	LockLifted          Action = "lock_lifted"
 
 	SessionLifetimesChanged Action = "session_lifetimes_changed"
 	TwoFactorEnabled        Action = "two_factor_enabled"
@@ -74,7 +75,7 @@ const (
 
 var groups = map[Group][]Action{
 	GroupLogins: {Login, LoginFailed, LoginLocked, Logout, SessionEnded},
-	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, UserDisabled, UserEnabled, ResetLinkCreated, PasswordReset, PasswordChanged, DisplayNameChanged, LockLifted, SessionLifetimesChanged,
+	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, UserDisabled, UserEnabled, UserPasskeysRemoved, ResetLinkCreated, PasswordReset, PasswordChanged, DisplayNameChanged, LockLifted, SessionLifetimesChanged,
 		TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRenewed, PasskeyAdded, PasskeyRemoved},
 	GroupMedia: {Watch, Download, Zip},
 	GroupResources: {ResourceSubmitted, ResourceApproved, ResourceRejected, ReviewUndone, ResourceDeleted,
