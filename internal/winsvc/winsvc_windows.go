@@ -314,7 +314,25 @@ func netsh(args string) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `"` + path + `" ` + args, HideWindow: true,
 		CreationFlags: windows.CREATE_NO_WINDOW}
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("netsh %s: %w: %s", args, err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("netsh %s: %w: %s", args, err, strings.TrimSpace(oemText(out)))
 	}
 	return nil
+}
+
+// oemText decodes what a console program wrote in the OEM code page (950
+// on a Traditional Chinese Windows), which read as UTF-8 is garbled.
+func oemText(b []byte) string {
+	const cpOEM = 1 // CP_OEMCP
+	if len(b) == 0 {
+		return ""
+	}
+	n, err := windows.MultiByteToWideChar(cpOEM, 0, &b[0], int32(len(b)), nil, 0)
+	if err != nil || n <= 0 {
+		return string(b)
+	}
+	w := make([]uint16, n)
+	if _, err := windows.MultiByteToWideChar(cpOEM, 0, &b[0], int32(len(b)), &w[0], n); err != nil {
+		return string(b)
+	}
+	return windows.UTF16ToString(w)
 }
