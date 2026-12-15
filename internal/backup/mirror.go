@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -346,7 +347,7 @@ func moveAside(dst, aside string, want map[string]bool) (removed int, err error)
 		if strings.HasPrefix(d.Name(), ".hako-copy-") { // left by an interrupted copy
 			return os.Remove(p)
 		}
-		to := filepath.Join(aside, rel)
+		to := freeName(filepath.Join(aside, rel))
 		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 			return err
 		}
@@ -357,6 +358,19 @@ func moveAside(dst, aside string, want map[string]bool) (removed int, err error)
 		os.Remove(dirs[i]) // only empty ones go
 	}
 	return removed, err
+}
+
+// freeName is p, or when something is there already, as when the day set
+// a file's earlier version aside, p with a number before its extension:
+// both versions are kept.
+func freeName(p string) string {
+	ext := filepath.Ext(p)
+	for n, try := 2, p; ; n++ {
+		if _, err := os.Lstat(try); errors.Is(err, fs.ErrNotExist) {
+			return try
+		}
+		try = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(p, ext), n, ext)
+	}
 }
 
 // pruneRemoved deletes the days set aside more than keepRemoved ago.

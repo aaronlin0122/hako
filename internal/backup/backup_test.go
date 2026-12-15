@@ -189,6 +189,37 @@ func TestPrune(t *testing.T) {
 	}
 }
 
+func TestPruneKeepsTheMorningsCopy(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	dir := t.TempDir()
+	if _, err := f.svc.SetDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	f.now = time.Date(2026, 12, 11, 4, 0, 0, 0, time.Local)
+	morning, err := f.svc.Snapshot(ctx, Daily)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Later that day, after a mistake, one made by hand to be safe.
+	f.now = f.now.Add(6 * time.Hour)
+	if _, err := f.svc.Snapshot(ctx, Manual); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, DatabaseDir, morning.Name)); err != nil {
+		t.Fatalf("the morning's copy went: %v", err)
+	}
+	// The clock set back years: the copy just made is not the one to go.
+	f.now = time.Date(2020, 1, 1, 4, 0, 0, 0, time.Local)
+	old, err := f.svc.Snapshot(ctx, Daily)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, DatabaseDir, old.Name)); err != nil {
+		t.Fatalf("the copy just made went: %v", err)
+	}
+}
+
 func TestUntilNext(t *testing.T) {
 	f := newFixture(t)
 	f.now = time.Date(2026, 12, 11, 3, 30, 0, 0, time.Local)

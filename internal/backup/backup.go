@@ -10,6 +10,7 @@ package backup
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -97,6 +98,8 @@ const (
 	// Copies made before an update are kept this long whatever the rules
 	// above say: they hold the database as it was before its migrations.
 	keepUpdates = 30 * 24 * time.Hour
+	// Every copy this new is kept, however many a day.
+	keepRecent = 48 * time.Hour
 )
 
 // Copy is one backup.
@@ -484,13 +487,20 @@ func integrity(ctx context.Context, conn *sql.DB) error {
 	return nil
 }
 
-// prune removes the copies the keep rules no longer want.
+// prune removes the copies the keep rules no longer want, never the one a
+// restore waits for.
 func (s *Service) prune(root string) {
 	copies, err := list(root)
 	if err != nil {
 		return
 	}
 	keep := keepSet(copies, s.opts.Now())
+	if data, err := os.ReadFile(filepath.Join(s.opts.DataDir, pendingFile)); err == nil {
+		var p pending
+		if json.Unmarshal(data, &p) == nil {
+			keep[filepath.Base(p.From)] = true
+		}
+	}
 	for _, c := range copies {
 		if !keep[c.Name] {
 			if err := os.RemoveAll(filepath.Join(root, c.Name)); err != nil {
@@ -501,11 +511,19 @@ func (s *Service) prune(root string) {
 	}
 }
 
-// keepSet picks, from copies newest first, the last copy of each of the
-// latest keepDays days, keepWeeks weeks and keepMonths months, and every
-// copy made before an update within keepUpdates.
+// keepSet picks, from copies newest first, every copy of the last
+// keepRecent, the last copy of each of the latest keepDays days, keepWeeks
+// weeks and keepMonths months, and every copy made before an update within
+// keepUpdates. A copy made later the same day does not take the place of
+// the morning's, which may be the one wanted back; nor, with the clock set
+// back, is the copy just made the oldest and gone at once.
 func keepSet(copies []Copy, now time.Time) map[string]bool {
 	keep := map[string]bool{}
+	for _, c := range copies {
+		if now.Sub(c.At) < keepRecent {
+			keep[c.Name] = true
+		}
+	}
 	pick := func(limit int, period func(time.Time) string) {
 		seen := map[string]bool{}
 		for _, c := range copies {

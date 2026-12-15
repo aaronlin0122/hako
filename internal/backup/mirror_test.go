@@ -230,3 +230,38 @@ func TestMirrorLater(t *testing.T) {
 	stop()
 	<-ran
 }
+
+func TestMirrorKeepsEveryVersionSetAside(t *testing.T) {
+	ctx := context.Background()
+	src, dst, aside := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "day")
+	p := filepath.Join(src, "a.bin")
+	if err := os.WriteFile(p, []byte("good"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(p, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := mirror(ctx, src, dst, aside); err != nil {
+		t.Fatal(err)
+	}
+	// Overwritten by mistake, then deleted, the same day.
+	if err := os.WriteFile(p, []byte("bad, longer"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := mirror(ctx, src, dst, aside); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := mirror(ctx, src, dst, aside); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(aside, "a.bin")); err != nil || string(b) != "good" {
+		t.Errorf("first version: %q %v", b, err)
+	}
+	if b, err := os.ReadFile(filepath.Join(aside, "a (2).bin")); err != nil || string(b) != "bad, longer" {
+		t.Errorf("second version: %q %v", b, err)
+	}
+}
