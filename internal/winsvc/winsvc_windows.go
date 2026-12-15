@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
+	"golang.org/x/sys/windows/svc/eventlog"
 	"golang.org/x/sys/windows/svc/mgr"
 )
 
@@ -45,6 +46,7 @@ func (h *handler) Execute(_ []string, reqs <-chan svc.ChangeRequest, status chan
 			// Exiting with an error makes the service manager apply the
 			// restart-on-failure actions set by Install.
 			if err != nil {
+				reportFailure(err)
 				return true, 1
 			}
 			return false, 0
@@ -62,6 +64,19 @@ func (h *handler) Execute(_ []string, reqs <-chan svc.ChangeRequest, status chan
 			}
 		}
 	}
+}
+
+// reportFailure writes why the service stopped to the Windows event log
+// (Windows Logs > Application, source hako): a failure before hako's own
+// log is open, such as a data folder another account owns, is seen
+// nowhere else.
+func reportFailure(err error) {
+	l, lerr := eventlog.Open(Name)
+	if lerr != nil {
+		return
+	}
+	defer l.Close()
+	_ = l.Error(1, "hako stopped: "+err.Error())
 }
 
 // Install registers exe as hako's automatic-start service, run with args,
@@ -99,7 +114,14 @@ func Install(exe string, args []string) error {
 	}
 	// Without this only a crash counts: a hako that stops with an error,
 	// such as at a boot where its port is not free yet, would stay down.
-	return s.SetRecoveryActionsOnNonCrashFailures(true)
+	if err := s.SetRecoveryActionsOnNonCrashFailures(true); err != nil {
+		return err
+	}
+	// The event log source for reportFailure, so its lines read plainly in
+	// the Event Viewer. Already there after the first install; without it
+	// the lines are still written.
+	_ = eventlog.InstallAsEventCreate(Name, eventlog.Error|eventlog.Warning|eventlog.Info)
+	return nil
 }
 
 // Installed returns the program and arguments the service runs, and false
@@ -146,6 +168,7 @@ func Remove() error {
 	if err := stopAndWait(s, stopWait); err != nil {
 		return err
 	}
+	_ = eventlog.Remove(Name)
 	return s.Delete()
 }
 

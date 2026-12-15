@@ -8,7 +8,7 @@
    hako 會裝到 `C:\Program Files\hako`，以 Windows 服務執行：開機自動啟動，當掉會自己重開。右下角會出現 hako 圖示，開始選單也搜得到 hako。
 3. 裝好後按「開啟 hako」，在瀏覽器建立管理員帳號並選好媒體庫的位置。下載的 `hako.exe` 可以刪掉。
 
-之後 hako 會在後台的「設定 → 系統」自己更新。資料（資料庫、紀錄檔）放在 `%ProgramData%\hako`，只有系統管理員打得開。
+之後 hako 會在後台的「設定 → 系統」自己更新。資料（資料庫、紀錄檔）放在 `%ProgramData%\hako`，只有系統管理員打得開。hako 沒辦法啟動時，原因會寫在「事件檢視器 → Windows 記錄 → 應用程式」，來源是 hako。
 
 後台只能在家裡開：用這台電腦、家中網路或 Tailscale。從家裡用 http 開時，網址請用這台電腦的 IP、電腦名稱、`localhost` 或 Tailscale 名稱，例如 `http://192.168.1.20:8080`，不要用網域名稱。
 
