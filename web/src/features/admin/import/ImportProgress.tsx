@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
-import { failureMessage } from '@/api/client';
+import { errorMessage, failureMessage, isProblemCode } from '@/api/client';
 import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -61,6 +61,11 @@ export function ImportProgress({ jobId, title, area, open, onAgain }: ImportProg
       {job.data?.error && (
         <p role="alert" className="text-destructive">
           {failureMessage(job.data.error)}
+        </p>
+      )}
+      {isProblemCode(job.error, 'job_not_found') && (
+        <p role="alert" className="text-destructive">
+          {errorMessage(job.error)}
         </p>
       )}
       <div className="flex gap-2">

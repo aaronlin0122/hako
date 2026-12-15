@@ -446,6 +446,9 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (mangaID, 
 		if rarParts(it.Source) {
 			return 0, 0, ErrRarParts
 		}
+		if err := library.CheckWriting(ctx, it.Source); err != nil {
+			return 0, 0, err
+		}
 	}
 	md, err := s.lookUp(ctx, req.SubjectID, req.Title)
 	if err != nil {

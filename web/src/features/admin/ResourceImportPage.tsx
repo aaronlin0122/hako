@@ -2,7 +2,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { $api, errorMessage, failureMessage, type Category } from '@/api/client';
+import { $api, errorMessage, failureMessage, isProblemCode, type Category } from '@/api/client';
 import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -157,6 +157,11 @@ function ImportStatus({ resourceId, jobId, onAgain }: { resourceId: number; jobI
       {job.data?.error && (
         <p role="alert" className="text-destructive">
           {failureMessage(job.data.error)}
+        </p>
+      )}
+      {isProblemCode(job.error, 'job_not_found') && (
+        <p role="alert" className="text-destructive">
+          {errorMessage(job.error)}
         </p>
       )}
       <div className="flex gap-2">

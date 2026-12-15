@@ -187,6 +187,9 @@ func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportR
 	if len(files) == 0 {
 		return 0, 0, ErrNoFiles
 	}
+	if err := library.CheckWriting(ctx, source); err != nil {
+		return 0, 0, err
+	}
 	root, err := s.root(ctx)
 	if err != nil {
 		return 0, 0, err

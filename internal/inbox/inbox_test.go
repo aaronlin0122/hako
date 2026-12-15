@@ -139,6 +139,15 @@ func TestList(t *testing.T) {
 		t.Fatal("still skipped")
 	}
 
+	// Dated ahead of the clock: no copy is going on.
+	write(t, filepath.Join(st.Root, "其他", "未來.zip"), "x", now.Add(24*time.Hour))
+	list, _ = s.List(ctx)
+	for _, e := range list {
+		if e.Path == "其他/未來.zip" && e.Settling {
+			t.Error("a file dated ahead stays settling")
+		}
+	}
+
 	// A skipped entry that is gone is forgotten, so a new one of that name shows.
 	if err := s.Skip(ctx, "其他/雜物.zip", true); err != nil {
 		t.Fatal(err)

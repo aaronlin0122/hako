@@ -190,7 +190,10 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 			return nil
 		})
 	}
-	e.Settling = s.now().Sub(e.ModifiedAt) < settleTime
+	// A time ahead of the clock (a drive written in another time zone, an
+	// archive's dates) is no sign of a copy going on.
+	age := s.now().Sub(e.ModifiedAt)
+	e.Settling = age >= 0 && age < settleTime
 	return e, e.Files > 0
 }
 

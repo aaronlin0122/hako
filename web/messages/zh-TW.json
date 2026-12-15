@@ -1114,6 +1114,7 @@
   "error_share_too_many_attempts": "密碼錯太多次，請 {minutes} 分鐘後再試。錯越多次要等越久。",
   "error_share_wrong_password": "密碼不對",
   "error_source_is_library": "這是 hako 管理的資料夾，不能拿來匯入",
+  "error_source_writing": "有檔案還在複製或下載中，等它完成再匯入",
   "error_source_holds_library": "媒體庫就在這個資料夾裡，請改選裡面放新檔案的資料夾",
   "error_source_not_found": "找不到這個位置",
   "error_too_large": "送出的內容太大了",

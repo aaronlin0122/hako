@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import { $api, api, type User } from './client';
+import { $api, api, isProblemCode, type User } from './client';
 
 /** Shared queries with options of their own; everything else uses $api at the call site. */
 
@@ -38,14 +38,19 @@ export const meQuery = queryOptions({
   staleTime: 5 * 60_000,
 });
 
-/** A background job, polled until it ends. */
+/** A background job, polled until it ends or is gone (removed with what it was for). */
 export const jobQuery = (id: number) =>
   $api.queryOptions(
     'get',
     '/admin/jobs/{id}',
     { params: { path: { id } } },
     {
-      refetchInterval: (q) => (q.state.data?.status === 'done' || q.state.data?.status === 'failed' ? false : 1000),
+      refetchInterval: (q) =>
+        q.state.data?.status === 'done' ||
+        q.state.data?.status === 'failed' ||
+        isProblemCode(q.state.error, 'job_not_found')
+          ? false
+          : 1000,
     },
   );
 

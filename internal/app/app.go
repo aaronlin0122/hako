@@ -53,6 +53,9 @@ func Handler(deps api.Deps) http.Handler {
 	return httpsFromInternet(deps.Public, securityHeaders(sameOrigin(mux)))
 }
 
+// errDataDirInUse: another hako runs on the data folder.
+var errDataDirInUse = errors.New("another hako is running on it")
+
 // Run opens the data directory and serves until ctx is cancelled.
 func Run(ctx context.Context, cfg config.Config, version string) error {
 	// Private before anything is written in it, and from the start when it
@@ -65,6 +68,13 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
 		return err
 	}
+	// One hako to a data folder: a second would run the same jobs on the
+	// same files.
+	held, err := holdDataDir(filepath.Join(cfg.DataDir, "hako.lock"))
+	if err != nil {
+		return fmt.Errorf("data folder %s: %w", cfg.DataDir, err)
+	}
+	defer held.Close()
 	if err := os.MkdirAll(cfg.LogDir(), 0o755); err != nil {
 		return err
 	}

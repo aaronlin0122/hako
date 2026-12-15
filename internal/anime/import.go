@@ -426,6 +426,9 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 		if !IsVideo(it.Source) || slices.ContainsFunc(it.Subtitles, func(p string) bool { return !IsSubtitle(p) }) {
 			return 0, 0, ErrNoVideos
 		}
+		if err := library.CheckWriting(ctx, append([]string{it.Source}, it.Subtitles...)...); err != nil {
+			return 0, 0, err
+		}
 	}
 
 	subj, err := s.bgm.Subject(ctx, req.SubjectID)
