@@ -59,7 +59,15 @@ func writeShortcut(path, target string) error {
 	}
 	defer call(link, slotRelease)
 
-	str := func(s string) uintptr { p, _ := windows.UTF16PtrFromString(s); return uintptr(unsafe.Pointer(p)) }
+	// The strings stay reachable until the calls are done: as uintptrs
+	// alone, the collector could free them first.
+	var keep []*uint16
+	defer runtime.KeepAlive(&keep)
+	str := func(s string) uintptr {
+		p, _ := windows.UTF16PtrFromString(s)
+		keep = append(keep, p)
+		return uintptr(unsafe.Pointer(p))
+	}
 	if err := call(link, slotSetPath, str(target)); err != nil {
 		return err
 	}

@@ -230,6 +230,7 @@ func Install(version string, cfg config.Config) error {
 		return err
 	}
 	exe := filepath.Join(dir, "hako.exe")
+	var firewallErr error
 	instruction := textInstalling
 	if _, _, ok, _ := winsvc.Installed(); ok {
 		instruction = textUpdating
@@ -259,27 +260,37 @@ func Install(version string, cfg config.Config) error {
 			}
 		}
 		next()
-		if err := winsvc.Install(exe, []string{"run", "--data", cfg.DataDir, "--addr", cfg.Addr, "--https-addr", cfg.HTTPSAddr}); err != nil {
+		// A step that fails from here on leaves hako as it was, running:
+		// the file it replaced back in place, the service started again.
+		undo := func(err error) error {
+			if previous != "" {
+				if rerr := errors.Join(os.Rename(exe, update.FailedName(exe)), os.Rename(previous, exe)); rerr != nil {
+					return errors.Join(err, rerr)
+				}
+				err = fmt.Errorf("%s：%w", textRolledBack, err)
+			}
+			if _, _, ok, _ := winsvc.Installed(); ok {
+				_ = winsvc.Start()
+			}
 			return err
+		}
+		if err := winsvc.Install(exe, []string{"run", "--data", cfg.DataDir, "--addr", cfg.Addr, "--https-addr", cfg.HTTPSAddr}); err != nil {
+			return undo(err)
 		}
 		if err := writeUninstallEntry(exe, version); err != nil {
-			return err
+			return undo(err)
 		}
 		next()
-		if err := winsvc.AllowThroughFirewall(exe); err != nil {
-			return err
-		}
+		// Without the rule hako still runs, for this computer at least:
+		// said once it has started, not a reason to stop.
+		firewallErr = winsvc.AllowThroughFirewall(exe)
 		next()
 		if err := startAndWait(cfg, version); err != nil {
 			if previous == "" {
 				return err
 			}
 			_ = winsvc.Stop()
-			if rerr := errors.Join(os.Rename(exe, update.FailedName(exe)), os.Rename(previous, exe)); rerr != nil {
-				return errors.Join(err, rerr)
-			}
-			_ = winsvc.Start()
-			return fmt.Errorf("%s：%w", textRolledBack, err)
+			return undo(err)
 		}
 		if previous != "" {
 			_ = os.Remove(previous) // the tray may still run it: then a later start removes it
@@ -288,8 +299,12 @@ func Install(version string, cfg config.Config) error {
 	})
 	if err != nil {
 		fail(textInstallFailed, err)
+		return err
 	}
-	return err
+	if firewallErr != nil {
+		fail(textFirewallFailed, firewallErr)
+	}
+	return nil
 }
 
 // startAndWait starts the service and waits for this version to answer. A
@@ -300,13 +315,32 @@ func startAndWait(cfg config.Config, version string) error {
 	if err := winsvc.Start(); err != nil {
 		return err
 	}
+	if !answersAs(cfg, version) {
+		return fmt.Errorf(textNoAnswer, cfg.LogDir())
+	}
+	return nil
+}
+
+// answersAs waits for the service to answer as version, up to five minutes,
+// and reports whether it did; a service that stops first did not.
+func answersAs(cfg config.Config, version string) bool {
 	port := portOf(cfg.Addr)
 	for deadline := time.Now().Add(5 * time.Minute); time.Now().Before(deadline) && !winsvc.Stopped(); time.Sleep(500 * time.Millisecond) {
 		if v, ok := hakoAt(port); ok && v == version {
-			return nil
+			return true
 		}
 	}
-	return fmt.Errorf(textNoAnswer, cfg.LogDir())
+	return false
+}
+
+// Answers waits for the installed service, just started, to answer as
+// version: an update's restart keeps the new file only then.
+func Answers(version string) bool {
+	cfg := config.Default()
+	if _, args, ok, err := winsvc.Installed(); err == nil && ok {
+		cfg = fromArgs(args, cfg)
+	}
+	return answersAs(cfg, version)
 }
 
 // Uninstall is what Settings → Apps runs: it asks, then hands over to a
@@ -356,6 +390,10 @@ func Uninstall(cfg config.Config) error {
 		return err
 	}
 	windows.CloseHandle(proc)
+	// The tray icon at login and the Start menu entry are this person's:
+	// with someone else's password typed at the prompt, the administrator
+	// part runs as that someone and reaches only theirs.
+	removeUserItems()
 	return nil
 }
 
@@ -379,6 +417,7 @@ func Remove(waitPID int, purge bool, dataDir string) error {
 		names = append(names, textStepRemoveData)
 	}
 	var kept string
+	var onReboot bool
 	err = steps(textUninstalling, names, func(next func()) error {
 		if err := winsvc.Remove(); err != nil {
 			return err
@@ -401,7 +440,11 @@ func Remove(waitPID int, purge bool, dataDir string) error {
 			time.Sleep(500 * time.Millisecond)
 		}
 		if err != nil {
-			return err
+			// Still open in a process this one may not end, such as
+			// another account's tray icon: gone at the next restart. The
+			// service and the Apps entry are gone already.
+			deleteTreeOnReboot(dir)
+			onReboot = true
 		}
 		if !purge {
 			return nil
@@ -417,14 +460,17 @@ func Remove(waitPID int, purge bool, dataDir string) error {
 		fail(textUninstallFailed, err)
 		return err
 	}
+	icon, body := uintptr(iconHako), textDataRemoved
 	switch {
 	case !purge:
-		tell(iconHako, textUninstalled, fmt.Sprintf(textDataKept, dataDir))
+		body = fmt.Sprintf(textDataKept, dataDir)
 	case kept != "":
-		tell(iconWarning, textUninstalled, kept)
-	default:
-		tell(iconHako, textUninstalled, textDataRemoved)
+		icon, body = iconWarning, kept
 	}
+	if onReboot {
+		body += "\n\n" + fmt.Sprintf(textFilesOnReboot, dir)
+	}
+	tell(icon, textUninstalled, body)
 	return nil
 }
 

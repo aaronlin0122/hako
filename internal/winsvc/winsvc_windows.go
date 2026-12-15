@@ -46,7 +46,7 @@ func (h *handler) Execute(_ []string, reqs <-chan svc.ChangeRequest, status chan
 			// Exiting with an error makes the service manager apply the
 			// restart-on-failure actions set by Install.
 			if err != nil {
-				reportFailure(err)
+				reportFailure(fmt.Errorf("stopped: %w", err))
 				return true, 1
 			}
 			return false, 0
@@ -76,12 +76,12 @@ func reportFailure(err error) {
 		return
 	}
 	defer l.Close()
-	_ = l.Error(1, "hako stopped: "+err.Error())
+	_ = l.Error(1, "hako: "+err.Error())
 }
 
 // Install registers exe as hako's automatic-start service, run with args,
-// that restarts itself after a crash or when it stops with an error, or points the service there already
-// at exe and args.
+// that restarts itself after a crash or when it stops with an error; or
+// points the service that is there already at exe and args.
 func Install(exe string, args []string) error {
 	m, err := mgr.Connect()
 	if err != nil {
@@ -187,10 +187,17 @@ func Start() error {
 	return s.Start()
 }
 
-// Restart stops the service and starts it again. With rollback, it then
-// watches the service for a while; if it stops, rollback puts the previous
-// hako.exe back and the service is started on that.
-func Restart(rollback func() error) error {
+// Restart stops the service and starts it again. With rollback, ready
+// then says whether the new hako came up; if not, rollback puts the
+// previous hako.exe back and the service is started on that. A failure is
+// also written to the event log: a restart runs detached, with no window
+// to say it in.
+func Restart(ready func() bool, rollback func() error) (err error) {
+	defer func() {
+		if err != nil {
+			reportFailure(fmt.Errorf("restart: %w", err))
+		}
+	}()
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
@@ -207,8 +214,11 @@ func Restart(rollback func() error) error {
 		return err
 	}
 	err = s.Start()
-	if rollback == nil || (err == nil && staysRunning(s, 30*time.Second)) {
+	if rollback == nil || (err == nil && ready()) {
 		return err
+	}
+	if err == nil {
+		err = errors.New("the new version did not come up")
 	}
 	_ = stopAndWait(s, stopWait)
 	if rerr := rollback(); rerr != nil {
@@ -232,17 +242,6 @@ func stopAndWait(s *mgr.Service, wait time.Duration) error {
 		}
 	}
 	return fmt.Errorf("service %q did not stop", Name)
-}
-
-// staysRunning reports whether the service does not stop within d: a hako
-// that cannot start stops right away. A query that fails proves nothing.
-func staysRunning(s *mgr.Service, d time.Duration) bool {
-	for deadline := time.Now().Add(d); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
-		if st, err := s.Query(); err == nil && st.State == svc.Stopped {
-			return false
-		}
-	}
-	return true
 }
 
 // Stopped reports whether the service is stopped; false when it cannot be

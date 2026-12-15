@@ -9,9 +9,9 @@ import (
 	"syscall"
 )
 
-// holdDataDir locks path for as long as hako runs: a second hako on the
+// holdFile locks path for as long as hako runs: a second hako on the
 // same data folder cannot.
-func holdDataDir(path string) (io.Closer, error) {
+func holdFile(path string) (io.Closer, error) {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
 		return nil, err
@@ -19,7 +19,7 @@ func holdDataDir(path string) (io.Closer, error) {
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		f.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, errDataDirInUse
+			return nil, ErrDataDirInUse
 		}
 		return nil, err
 	}

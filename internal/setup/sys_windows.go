@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -120,14 +122,24 @@ func portOwner(port int) (uint32, bool) {
 		{windows.AF_INET, 24, 8, 20},
 		{windows.AF_INET6, 56, 20, 52},
 	} {
+		// The table can grow between asking its size and reading it: then
+		// the call says so with the new size, and is made again.
 		var size uint32
 		procGetTCPTable.Call(0, uintptr(unsafe.Pointer(&size)), 0, uintptr(af.family), tcpTableOwnerPIDListener, 0)
-		if size == 0 {
-			continue
+		var buf []byte
+		for try := 0; size > 0 && try < 5; try++ {
+			buf = make([]byte, size)
+			r, _, _ := procGetTCPTable.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0,
+				uintptr(af.family), tcpTableOwnerPIDListener, 0)
+			if r == 0 {
+				break
+			}
+			buf = nil
+			if syscall.Errno(r) != windows.ERROR_INSUFFICIENT_BUFFER {
+				break
+			}
 		}
-		buf := make([]byte, size)
-		if r, _, _ := procGetTCPTable.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0,
-			uintptr(af.family), tcpTableOwnerPIDListener, 0); r != 0 {
+		if len(buf) < 4 {
 			continue
 		}
 		n := int(binary.LittleEndian.Uint32(buf))
@@ -285,6 +297,21 @@ func copyFile(src, dst string) error {
 
 // deleteOnReboot has Windows remove path the next time it starts: a program
 // cannot remove its own file while it runs.
+// deleteTreeOnReboot marks dir and everything in it for deleting at the
+// next restart, what is in a folder before the folder.
+func deleteTreeOnReboot(dir string) {
+	var paths []string
+	_ = filepath.WalkDir(dir, func(p string, _ fs.DirEntry, err error) error {
+		if err == nil {
+			paths = append(paths, p)
+		}
+		return nil
+	})
+	for _, p := range slices.Backward(paths) {
+		deleteOnReboot(p)
+	}
+}
+
 func deleteOnReboot(path string) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err == nil {

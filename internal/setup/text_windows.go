@@ -34,6 +34,7 @@ const (
 	textInstallFailed  = "hako 沒有裝好"
 	textNoAnswer       = "hako 啟動後沒有回應。紀錄檔在 %s。可以再雙擊 hako.exe 試一次。"
 	textRolledBack     = "新版啟動不了，已經換回原本的版本"
+	textFirewallFailed = "hako 裝好了，但防火牆沒有開放：家中網路和 Tailscale 上的朋友可能連不進來，這台電腦自己不受影響"
 	textLaunchFailed   = "hako 打不開"
 
 	textUserItemsFailed = "右下角圖示或開始選單捷徑沒有加好"
@@ -57,6 +58,7 @@ const (
 	textAnotherProgram   = "另一個程式"
 
 	textUninstallAsk      = "要解除安裝 hako 嗎？"
+	textFilesOnReboot     = "%s 裡還有檔案被其他程式開著，重新開機後會刪掉。"
 	textUninstallBody     = "會移除 hako 的程式、Windows 服務、右下角圖示和開始選單捷徑。\n\n你媒體庫裡的動漫和檔案不會被刪。"
 	textPurgeCheck        = "同時刪除 hako 的資料：帳號、觀看紀錄和設定（%s）"
 	textUninstalling      = "正在解除安裝 hako…"

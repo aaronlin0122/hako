@@ -20,7 +20,7 @@ func Start() error { return errors.ErrUnsupported }
 func Stop() error { return errors.ErrUnsupported }
 
 // Restart is only supported on Windows.
-func Restart(func() error) error { return errors.ErrUnsupported }
+func Restart(func() bool, func() error) error { return errors.ErrUnsupported }
 
 // Detach is only supported on Windows.
 func Detach(string, ...string) error { return errors.ErrUnsupported }

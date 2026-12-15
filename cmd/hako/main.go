@@ -175,7 +175,10 @@ func restartCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := winsvc.Restart(rollbackTo(exe, *previous)); err != nil {
+	// The new file stays once the site answers as this version, which may
+	// take minutes after an update changes the database.
+	ready := func() bool { return setup.Answers(version) }
+	if err := winsvc.Restart(ready, rollbackTo(exe, *previous)); err != nil {
 		return err
 	}
 	// The new one stays running, or the previous one is back in its place:
@@ -273,6 +276,16 @@ func restoreCmd(args []string) error {
 	case err != nil:
 		return fmt.Errorf("這份備份不能用：%w", err)
 	}
+	held, err := app.HoldDataDir(cfg.DataDir)
+	switch {
+	case errors.Is(err, app.ErrDataDirInUse):
+		return errors.New("hako 還在執行，請先用 hako service stop 停掉服務，再還原一次")
+	case errors.Is(err, fs.ErrPermission):
+		return errNeedsAdmin
+	case err != nil:
+		return err
+	}
+	defer held.Close()
 	r, err := backup.ApplyPending(cfg.DataDir, cfg.CertDir(), cfg.CoverDir())
 	if err != nil {
 		return fmt.Errorf("沒有還原（hako 還在執行嗎？請先用 hako service stop 停掉服務）：%w", err)

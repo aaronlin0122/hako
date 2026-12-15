@@ -25,3 +25,6 @@ func NoteVersion(string) {}
 
 // KeepShortcut does nothing outside Windows.
 func KeepShortcut() {}
+
+// Answers is only supported on Windows.
+func Answers(string) bool { return false }

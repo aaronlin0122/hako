@@ -81,6 +81,7 @@ func (l live) send(msg, w, p uintptr) { procSendMessage.Call(l.hwnd, msg, w, p) 
 func (l live) setContent(s string) {
 	p, _ := windows.UTF16PtrFromString(s)
 	l.send(tdmSetElementText, tdeContent, uintptr(unsafe.Pointer(p)))
+	runtime.KeepAlive(p) // only a uintptr reaches the call
 }
 
 func (l live) setProgress(percent int) { l.send(tdmSetProgressPos, uintptr(percent), 0) }
