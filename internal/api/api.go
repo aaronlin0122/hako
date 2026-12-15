@@ -155,9 +155,16 @@ type requestInfo struct {
 // whose address it turned to this computer's (DNS rebinding): such a
 // request counts as from the internet, so it reaches no admin page and its
 // wrong passwords lock as a stranger's do; foreign says so. Over HTTPS the
-// certificate names hako's own address, so no other name gets that far.
+// certificate names hako's own address, so no other name gets that far;
+// and HTTPS from this computer is a tunnel passing on a request for that
+// name, from the internet even when it added no header to say so (a
+// forwarded port, a site's rules stripping Cloudflare's), since a browser
+// here reaches hako on its home names over plain HTTP.
 func (s *server) origin(ctx huma.Context, header http.Header) (o netpolicy.Origin, foreign bool) {
 	o = netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context()), header)
+	if o == netpolicy.Loopback && ctx.TLS() != nil {
+		return netpolicy.Public, false
+	}
 	if o == netpolicy.Public || ctx.TLS() != nil || netpolicy.HomeHost(ctx.Host()) {
 		return o, false
 	}

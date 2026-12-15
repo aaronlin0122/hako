@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/tls"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -88,6 +89,7 @@ func TestAccessRules(t *testing.T) {
 	)
 	param := regexp.MustCompile(`\{[^}]+\}`)
 	host := "localhost:8080"
+	tunnel := false
 	// A handler reached here meets services the test left out and panics:
 	// that reads as status 0.
 	send := func(method, path, from, token string, payload ...string) (code int, body string) {
@@ -105,8 +107,12 @@ func TestAccessRules(t *testing.T) {
 			req.Header.Set("Content-Type", "application/json")
 		}
 		req.RemoteAddr, req.Host = from, host
+		cookie := sessionCookie
+		if tunnel {
+			req.TLS, cookie = &tls.ConnectionState{}, hostSessionCookie
+		}
 		if token != "" {
-			req.Header.Set("Cookie", sessionCookie+"="+token)
+			req.Header.Set("Cookie", cookie+"="+token)
 		}
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
@@ -130,6 +136,13 @@ func TestAccessRules(t *testing.T) {
 					t.Errorf("%s under another site's name: %d %s", name, code, body)
 				}
 				host = "localhost:8080"
+				// HTTPS from this computer is a tunnel passing on a
+				// request from the internet, headers or none.
+				tunnel = true
+				if code, body := send(method, path, loopback, adminToken); code != http.StatusForbidden || !strings.Contains(body, "admin_origin") {
+					t.Errorf("%s through a tunnel: %d %s", name, code, body)
+				}
+				tunnel = false
 				if code, body := send(method, path, loopback, friend); code != http.StatusForbidden || !strings.Contains(body, "admin_only") {
 					t.Errorf("%s as a friend: %d %s", name, code, body)
 				}

@@ -75,8 +75,11 @@ func peer(remoteAddr, localAddr string) Origin {
 }
 
 // forwardHeaders are what a program that passes requests on adds: a
-// reverse proxy, cloudflared, Tailscale serve or Funnel.
-var forwardHeaders = []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip", "Cf-Connecting-Ip", "Tailscale-Funnel-Request"}
+// reverse proxy, cloudflared, Tailscale serve or Funnel. Cloudflare's own
+// marks are among them: a site's rules can strip the visitor's address
+// before cloudflared, but not Cdn-Loop.
+var forwardHeaders = []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip",
+	"Cf-Connecting-Ip", "Cdn-Loop", "Cf-Ray", "Cf-Visitor", "Tailscale-Funnel-Request"}
 
 func forwarded(header http.Header) bool {
 	for _, k := range forwardHeaders {
@@ -108,9 +111,9 @@ func passedOn(header http.Header) Origin {
 }
 
 // ClientIP is the address a request is counted by, as in lockouts: the
-// TCP peer's, but for a request a program on this computer passed on from
-// the internet (cloudflared, Funnel), whose peer is this computer for
-// every client alike, the last X-Forwarded-For entry: the one that
+// TCP peer's, but for a request a program here or elsewhere at home passed
+// on from the internet (cloudflared, Funnel), whose peer is that program
+// for every client alike, the last X-Forwarded-For entry: the one that
 // program, or Cloudflare before it, added. Headers a client sends itself
 // (Cf-Connecting-Ip, earlier entries) are not taken: through Funnel they
 // arrive as sent, and a fresh made-up address each try would slip any
@@ -120,7 +123,7 @@ func ClientIP(remoteAddr, localAddr string, header http.Header) string {
 	if err != nil {
 		ip = remoteAddr
 	}
-	if peer(remoteAddr, localAddr) != Loopback || Classify(remoteAddr, localAddr, header) != Public {
+	if peer(remoteAddr, localAddr) == Public || Classify(remoteAddr, localAddr, header) != Public {
 		return ip
 	}
 	if xff := header.Values("X-Forwarded-For"); len(xff) > 0 {

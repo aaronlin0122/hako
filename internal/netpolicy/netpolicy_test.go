@@ -53,6 +53,7 @@ func TestClassifyPassedOn(t *testing.T) {
 		{"none", http.Header{"User-Agent": {"x"}}, Loopback},
 		{"Funnel", http.Header{"Tailscale-Funnel-Request": {"?1"}, "X-Forwarded-For": {"203.0.113.9"}}, Public},
 		{"cloudflared", http.Header{"Cf-Connecting-Ip": {"203.0.113.9"}}, Public},
+		{"cloudflared, the visitor's address stripped", http.Header{"Cdn-Loop": {"cloudflare"}, "Cf-Ray": {"8f00-LAX"}}, Public},
 		{"a reverse proxy", http.Header{"X-Forwarded-For": {"203.0.113.9"}}, Public},
 		{"Forwarded", http.Header{"Forwarded": {"for=203.0.113.9"}}, Public},
 		{"tailnet through serve", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"100.101.102.103"},
@@ -77,6 +78,9 @@ func TestClassifyPassedOn(t *testing.T) {
 	if got := Classify("100.101.102.104:5000", "100.101.102.103:8080", http.Header{"Tailscale-User-Login": {"me@example.com"},
 		"X-Forwarded-For": {"100.101.102.105"}}); got != Public {
 		t.Errorf("serve on another tailnet computer: %s", got)
+	}
+	if got := Classify("192.168.1.20:5000", "192.168.1.5:8080", http.Header{"Cdn-Loop": {"cloudflare"}}); got != Public {
+		t.Errorf("cloudflared elsewhere at home: %s", got)
 	}
 	if got := Classify("192.168.1.20:5000", "192.168.1.5:8080", http.Header{"User-Agent": {"x"}}); got != LAN {
 		t.Errorf("LAN: %s", got)
@@ -151,7 +155,7 @@ func TestClientIP(t *testing.T) {
 		want   string
 	}{
 		{"203.0.113.9:5000", h("Cf-Connecting-Ip", "198.51.100.1"), "203.0.113.9"},                                   // straight from the internet
-		{"192.168.1.20:5000", h("X-Forwarded-For", "198.51.100.1"), "192.168.1.20"},                                  // a proxy elsewhere at home
+		{"192.168.1.20:5000", h("X-Forwarded-For", "198.51.100.1"), "198.51.100.1"},                                  // a proxy elsewhere at home
 		{"127.0.0.1:5000", nil, "127.0.0.1"},                                                                         // this computer itself
 		{"127.0.0.1:5000", h("Cf-Connecting-Ip", "198.51.100.1"), "127.0.0.1"},                                       // a client's own header
 		{"127.0.0.1:5000", h("Cf-Connecting-Ip", "198.51.100.9", "X-Forwarded-For", "198.51.100.1"), "198.51.100.1"}, // cloudflared
