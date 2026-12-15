@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/library"
@@ -61,6 +62,17 @@ func mayUpload(u *auth.User, manga bool) error {
 	return nil
 }
 
+// Limits on a friend's uploads beyond the quota's bytes: files in one
+// resource, and drafts and resources waiting for review.
+const (
+	maxFiles = 10000
+	maxOpen  = 20
+)
+
+// ErrTooManyOpen: a friend has maxOpen drafts and resources waiting for
+// review already.
+var ErrTooManyOpen = apperr.New(apperr.Conflict, "resource_too_many_open").With("max", maxOpen)
+
 // Create starts a draft that files can then be uploaded to.
 func (s *Service) Create(ctx context.Context, u *auth.User, d Details) (*Resource, error) {
 	if err := mayUpload(u, d.Manga); err != nil {
@@ -74,6 +86,16 @@ func (s *Service) Create(ctx context.Context, u *auth.User, d Details) (*Resourc
 	}
 	if _, err := s.root(ctx); err != nil {
 		return nil, err
+	}
+	if !u.IsAdmin() {
+		var open int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM resources WHERE created_by = ? AND status IN (?, ?)`,
+			u.ID, Draft, Pending).Scan(&open); err != nil {
+			return nil, err
+		}
+		if open >= maxOpen {
+			return nil, ErrTooManyOpen
+		}
 	}
 	id, err := s.insert(ctx, u.ID, d, Draft, "")
 	if err != nil {

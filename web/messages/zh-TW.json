@@ -1368,5 +1368,7 @@
   "works_files_list": "查看各集檔案",
   "works_file_remove": "刪除",
   "works_file_remove_confirm": "確定刪除？",
-  "error_backup_restart_failed": "hako 沒辦法自己重新啟動，這次還原已經取消，資料沒有變動。可以再還原一次。"
+  "error_backup_restart_failed": "hako 沒辦法自己重新啟動，這次還原已經取消，資料沒有變動。可以再還原一次。",
+  "error_resource_too_many_files": "一個資源最多只能有 {max} 個檔案",
+  "error_resource_too_many_open": "草稿和等待審核的資源最多 {max} 個，請先送出或刪除一些草稿"
 }

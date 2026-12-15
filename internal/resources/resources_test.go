@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -586,5 +587,22 @@ func TestDeleteWaitsForImport(t *testing.T) {
 	}
 	if _, err := f.jobs.Get(ctx, jobID); !errors.Is(err, jobs.ErrNotFound) {
 		t.Errorf("failed import kept: %v", err)
+	}
+}
+
+// A friend keeps at most maxOpen drafts and resources waiting for review.
+func TestOpenDraftsCapped(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	for i := range maxOpen {
+		if _, err := f.s.Create(ctx, f.friend, Details{Title: fmt.Sprintf("d%d", i), Category: Software}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.s.Create(ctx, f.friend, Details{Title: "one more", Category: Software}); !errors.Is(err, ErrTooManyOpen) {
+		t.Fatalf("Create past the cap = %v", err)
+	}
+	if _, err := f.s.Create(ctx, f.admin, Details{Title: "admin's", Category: Software}); err != nil {
+		t.Fatalf("the admin is capped: %v", err)
 	}
 }

@@ -37,6 +37,8 @@ const (
 var (
 	ErrUploadNotFound = apperr.New(apperr.NotFound, "upload_not_found")
 	ErrUploadBusy     = apperr.New(apperr.Conflict, "upload_busy")
+	// ErrTooManyFiles: a friend's resource holds maxFiles already.
+	ErrTooManyFiles = apperr.New(apperr.TooLarge, "resource_too_many_files").With("max", maxFiles)
 	// ErrUploadTaken: someone else is sending a file of that name.
 	ErrUploadTaken = apperr.New(apperr.Conflict, "upload_taken")
 	// ErrNameClash: a folder and a file cannot share a name.
@@ -235,6 +237,18 @@ func (s *Service) startUpload(ctx context.Context, u *auth.User, root string, id
 	name := up.Name
 	if err := s.checkRoom(ctx, u, root, id, name, up.Size-existing); err != nil {
 		return 0, err
+	}
+	// Empty files cost no quota, but each is a row, a file and folders,
+	// and each start reads through the names of all.
+	if !u.IsAdmin() {
+		var files int
+		if err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM resource_files WHERE resource_id = ?)
+			+ (SELECT COUNT(*) FROM uploads WHERE resource_id = ?)`, id, id).Scan(&files); err != nil {
+			return 0, err
+		}
+		if files >= maxFiles {
+			return 0, ErrTooManyFiles
+		}
 	}
 	// Under this lock fold() sees every other start of the name, in any
 	// script's case (the unique index folds ASCII only).
