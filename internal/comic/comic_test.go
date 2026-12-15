@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -103,6 +104,25 @@ func TestZip(t *testing.T) {
 	}
 	if _, err := Open(context.Background(), filepath.Join(dir, "vol.tar")); !errors.Is(err, ErrUnknownFormat) {
 		t.Errorf("Open(.tar) = %v", err)
+	}
+
+	// Pages whose headers add up past maxUnpacked: refused before a byte
+	// is unpacked.
+	big := filepath.Join(dir, "big.zip")
+	f, err := os.Create(big)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := zip.NewWriter(f)
+	for i := range 3 {
+		if _, err := w.CreateRaw(&zip.FileHeader{Name: fmt.Sprintf("p%d.png", i), UncompressedSize64: maxUnpacked / 2}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Close()
+	f.Close()
+	if _, err := Open(context.Background(), big); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("Open(too large) = %v", err)
 	}
 }
 

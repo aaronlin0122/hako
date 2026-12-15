@@ -23,11 +23,22 @@ func sevenZipPages(p string) ([]string, error) {
 	}
 	defer r.Close()
 	var names []string
+	// unpacked is what walkSevenZip unpacks to reach the last page so
+	// far: in a solid 7z, every file before it as well.
+	var unpacked, sofar uint64
 	for _, f := range r.File {
-		if f.FileInfo().IsDir() || skipped(f.Name) || !IsPicture(f.Name) {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		sofar += f.UncompressedSize
+		if skipped(f.Name) || !IsPicture(f.Name) {
 			continue
 		}
 		names = append(names, f.Name)
+		unpacked = sofar
+	}
+	if unpacked > maxUnpacked {
+		return nil, ErrTooLarge
 	}
 	sortPages(names)
 	return names, nil

@@ -44,6 +44,7 @@ type Service struct {
 	// lie outside the library: they are made from it.
 	coverDir string
 	viewDir  string
+	viewExe  string
 }
 
 // Uploads are friends' manga uploads waiting for the admin, each a folder
@@ -63,12 +64,15 @@ type Options struct {
 	Uploads  Uploads
 	CoverDir string
 	ViewDir  string
+	// ViewExe is the hako that makes volumes' views, each in a process of
+	// its own (comic.BuildViewApart); empty makes them in this one.
+	ViewExe string
 }
 
 // NewService returns a Service and registers its jobs with opts.Jobs.
 func NewService(db *sql.DB, opts Options) *Service {
 	s := &Service{db: db, lib: opts.Library, bgm: opts.Bangumi, jobs: opts.Jobs, uploads: opts.Uploads,
-		coverDir: opts.CoverDir, viewDir: opts.ViewDir}
+		coverDir: opts.CoverDir, viewDir: opts.ViewDir, viewExe: opts.ViewExe}
 	s.jobs.Handle(importJobKind, s.runImport)
 	s.jobs.Handle(viewJobKind, s.runView)
 	s.jobs.OnRetry(viewJobKind, s.retryView)

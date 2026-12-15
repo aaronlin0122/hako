@@ -14,6 +14,7 @@ func zipPages(p string) ([]string, error) {
 	}
 	defer r.Close()
 	var names []string
+	var unpacked uint64
 	for _, f := range r.File {
 		if f.FileInfo().IsDir() || skipped(f.Name) || !IsPicture(f.Name) {
 			continue
@@ -22,6 +23,12 @@ func zipPages(p string) ([]string, error) {
 			return nil, ErrEncrypted
 		}
 		names = append(names, f.Name)
+		// archive/zip refuses an entry that unpacks past the size its
+		// header gives, so the headers' sum holds.
+		unpacked += f.UncompressedSize64
+	}
+	if unpacked > maxUnpacked {
+		return nil, ErrTooLarge
 	}
 	sortPages(names)
 	return names, nil

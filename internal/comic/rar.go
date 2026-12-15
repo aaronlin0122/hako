@@ -29,14 +29,30 @@ func rarPages(p string) ([]string, error) {
 		return nil, rarError(err)
 	}
 	var names []string
+	// unpacked is what walkRar unpacks to reach the last page so far: in
+	// a solid RAR, every file before it as well.
+	var unpacked, sofar uint64
 	for _, f := range files {
-		if f.IsDir || skipped(f.Name) || !IsPicture(f.Name) {
+		if f.IsDir {
+			continue
+		}
+		page := !skipped(f.Name) && IsPicture(f.Name)
+		if f.UnKnownSize && !page {
+			sofar = maxUnpacked + 1
+		} else if !f.UnKnownSize {
+			sofar += uint64(max(f.UnPackedSize, 0))
+		}
+		if !page {
 			continue
 		}
 		if f.Encrypted {
 			return nil, ErrEncrypted
 		}
 		names = append(names, f.Name)
+		unpacked = sofar
+	}
+	if unpacked > maxUnpacked {
+		return nil, ErrTooLarge
 	}
 	sortPages(names)
 	return names, nil

@@ -247,9 +247,15 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	shares := share.NewService(conn, box)
 	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 		CoverDir: cfg.CoverDir()})
+	// Volumes are opened in a process of their own: one made to exhaust
+	// memory must not take hako down.
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
 	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
 		Uploads:  resourceSvc,
-		CoverDir: cfg.MangaCoverDir(), ViewDir: cfg.MangaPageDir()})
+		CoverDir: cfg.MangaCoverDir(), ViewDir: cfg.MangaPageDir(), ViewExe: self})
 	public, err := publicnet.New(ctx, conn, publicnet.Options{CertDir: cfg.CertDir(), Box: box})
 	if err != nil {
 		return err

@@ -20,6 +20,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/app"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/backup"
+	"github.com/aaronlin0122/hako/internal/comic"
 	"github.com/aaronlin0122/hako/internal/config"
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/setup"
@@ -93,6 +94,8 @@ func run(args []string) error {
 		return twoFactorCmd(args)
 	case "restore":
 		return restoreCmd(args)
+	case comic.ChildCommand: // hako's own, to make a manga volume's view apart
+		return comic.RunChild(args)
 	case "openapi":
 		return printOpenAPI()
 	case "version":

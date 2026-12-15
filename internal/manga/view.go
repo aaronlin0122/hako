@@ -111,6 +111,9 @@ func (s *Service) buildView(ctx context.Context, path string, volumeID int64, pr
 	if _, err := os.Stat(path); err != nil {
 		return nil, library.ErrFileMissing
 	}
+	if s.viewExe != "" {
+		return comic.BuildViewApart(ctx, s.viewExe, path, s.viewPath(volumeID), progress)
+	}
 	v, err := comic.Open(ctx, path)
 	if err != nil {
 		return nil, err

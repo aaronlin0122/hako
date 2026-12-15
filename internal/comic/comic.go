@@ -38,12 +38,17 @@ var (
 	ErrUnreadable    = apperr.New(apperr.Invalid, "comic_unreadable")
 	ErrPageTooLarge  = apperr.New(apperr.TooLarge, "comic_page_too_large")
 	ErrPDFTooLarge   = apperr.New(apperr.TooLarge, "comic_pdf_too_large")
+	// ErrTooLarge is a volume that would unpack to more than maxUnpacked.
+	ErrTooLarge = apperr.New(apperr.TooLarge, "comic_too_large")
 )
 
 // Limits on what a volume may hold: a page's file, and the number of pages.
 const (
 	maxPageBytes = 64 << 20
 	maxPages     = 5000
+	// maxUnpacked is the most an archive may unpack to on the way to its
+	// last page, pages and whatever lies between them.
+	maxUnpacked = 4 << 30
 )
 
 // formats maps a file's extension to its form.

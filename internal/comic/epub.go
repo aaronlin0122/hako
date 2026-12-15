@@ -50,7 +50,14 @@ func epubPages(p string) ([]string, error) {
 	for _, it := range opf.Items {
 		items[it.ID] = item{resolve(path.Dir(opfPath), it.Href), it.Type}
 	}
+	// A reading order far longer than a volume may be is refused before
+	// its pages are opened one by one.
+	if len(opf.Spine) > 2*maxPages {
+		return nil, ErrUnreadable
+	}
 	var pages []string
+	shows := map[string]string{}
+	budget := int64(maxMarkup)
 	for _, ref := range opf.Spine {
 		it, ok := items[ref.IDRef]
 		if !ok {
@@ -60,7 +67,12 @@ func epubPages(p string) ([]string, error) {
 			pages = append(pages, it.href)
 			continue
 		}
-		if src := pictureIn(files[it.href]); src != "" {
+		src, seen := shows[it.href]
+		if !seen {
+			src = pictureIn(files[it.href], &budget)
+			shows[it.href] = src
+		}
+		if src != "" {
 			pages = append(pages, resolve(path.Dir(it.href), src))
 		}
 	}
@@ -68,10 +80,15 @@ func epubPages(p string) ([]string, error) {
 	if len(pages) == 0 || len(pages)*2 < len(opf.Spine) {
 		return nil, ErrNotPictures
 	}
+	var unpacked uint64
 	for _, pg := range pages {
 		if files[pg] == nil || !IsPicture(pg) {
 			return nil, ErrNotPictures
 		}
+		unpacked += files[pg].UncompressedSize64
+	}
+	if unpacked > maxUnpacked {
+		return nil, ErrTooLarge
 	}
 	if locked(files["META-INF/encryption.xml"], pages) {
 		return nil, ErrEncrypted
@@ -100,10 +117,15 @@ func readXML(f *zip.File, v any) error {
 	return xml.NewDecoder(io.LimitReader(rc, 8<<20)).Decode(v)
 }
 
+// maxMarkup is the most of an EPUB's pages read, all together, to find
+// the pictures they show: a page that shows one is a few hundred bytes.
+const maxMarkup = 256 << 20
+
 // pictureIn returns the first picture a page of an EPUB shows: an <img>,
-// or an <image> inside an <svg>, as fixed-layout books draw theirs.
-func pictureIn(f *zip.File) string {
-	if f == nil {
+// or an <image> inside an <svg>, as fixed-layout books draw theirs. What
+// it reads is taken from budget; a page past it shows nothing.
+func pictureIn(f *zip.File, budget *int64) string {
+	if f == nil || *budget <= 0 {
 		return ""
 	}
 	rc, err := f.Open()
@@ -111,7 +133,9 @@ func pictureIn(f *zip.File) string {
 		return ""
 	}
 	defer rc.Close()
-	d := xml.NewDecoder(io.LimitReader(rc, 8<<20))
+	lr := &io.LimitedReader{R: rc, N: min(*budget, 1<<20)}
+	defer func(n int64) { *budget -= n - lr.N }(lr.N)
+	d := xml.NewDecoder(lr)
 	d.Strict = false
 	d.AutoClose = xml.HTMLAutoClose
 	d.Entity = xml.HTMLEntity
@@ -152,11 +176,13 @@ func locked(f *zip.File, pages []string) bool {
 	if readXML(f, &enc) != nil {
 		return true
 	}
+	hidden := make(map[string]bool, len(enc.Data))
 	for _, d := range enc.Data {
-		for _, pg := range pages {
-			if resolve("", d.CipherData.CipherReference.URI) == pg {
-				return true
-			}
+		hidden[resolve("", d.CipherData.CipherReference.URI)] = true
+	}
+	for _, pg := range pages {
+		if hidden[pg] {
+			return true
 		}
 	}
 	return false
