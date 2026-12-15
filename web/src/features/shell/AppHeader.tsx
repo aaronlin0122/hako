@@ -141,7 +141,10 @@ function SearchButton() {
       >
         <Search size={18} />
         <span className="flex-1 text-left text-[14px] max-md:sr-only">{m.search_title()}</span>
-        <kbd aria-hidden className="hidden rounded border border-border px-1.5 text-[11px] md:inline">
+        <kbd
+          aria-hidden
+          className="hidden rounded border border-border px-1.5 text-[11px] md:inline pointer-coarse:hidden"
+        >
           {m.search_shortcut()}
         </kbd>
       </Button>

@@ -147,7 +147,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               placeholder={m.search_placeholder()}
               className="h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-subtle-foreground"
             />
-            <kbd className="hidden rounded-md border border-border px-1.5 py-0.5 text-[11px] text-subtle-foreground sm:block">
+            <kbd className="hidden rounded-md border border-border px-1.5 py-0.5 text-[11px] text-subtle-foreground sm:block pointer-coarse:hidden">
               {m.search_close_key()}
             </kbd>
             {/* A phone has no Esc, and with the keyboard up the backdrop is hard to reach. */}

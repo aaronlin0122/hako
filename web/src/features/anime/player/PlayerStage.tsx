@@ -112,7 +112,7 @@ const button =
   'grid size-10 shrink-0 pointer-coarse:size-tap cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
 /** A button over the picture, above the controls: skip the opening, or the next episode at the ending. */
 const overlayButton =
-  'absolute right-4 bottom-24 h-auto rounded-md border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80 hover:text-player-fg';
+  'absolute right-4 bottom-24 pointer-coarse:bottom-28 h-auto rounded-md border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80 hover:text-player-fg';
 
 /** The video with its subtitles and controls, kept from one episode to the next. */
 export function PlayerStage({
@@ -300,7 +300,7 @@ export function PlayerStage({
             the browser's own ring (blue on iOS) would only draw a line along its bottom edge. */}
         <Container
           className={cn(
-            'group/player relative aspect-video overflow-hidden bg-scrim outline-none not-data-controls-visible:cursor-none [&_.JASSUB]:transition-transform [&_.JASSUB]:duration-200 data-controls-visible:[&_.JASSUB]:-translate-y-14 pointer-coarse:data-controls-visible:[&_.JASSUB]:-translate-y-[4.5rem]',
+            'group/player relative aspect-video overflow-hidden bg-scrim outline-none not-data-controls-visible:cursor-none [&_.JASSUB]:transition-transform [&_.JASSUB]:duration-200 data-controls-visible:[&_.JASSUB]:-translate-y-14 pointer-coarse:data-controls-visible:[&_.JASSUB]:-translate-y-[7.5rem]',
             filled && 'aspect-auto flex-1',
           )}
         >
