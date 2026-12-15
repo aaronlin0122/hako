@@ -40,11 +40,12 @@ type Service struct {
 	jobs *jobs.Runner
 	// uploads are friends' manga uploads, which the admin imports.
 	uploads Uploads
-	// coverDir holds each series' cover, viewDir each volume's view. Both
-	// lie outside the library: they are made from it.
-	coverDir string
-	viewDir  string
-	viewExe  string
+	// coverDir holds each series' cover, outside the library: it is made
+	// from it. Volumes' views are in the library's PagesDir; oldViewDir is
+	// where they were made before, which MovePages empties.
+	coverDir   string
+	oldViewDir string
+	viewExe    string
 }
 
 // Uploads are friends' manga uploads waiting for the admin, each a folder
@@ -63,7 +64,9 @@ type Options struct {
 	Jobs     *jobs.Runner
 	Uploads  Uploads
 	CoverDir string
-	ViewDir  string
+	// OldViewDir is where volumes' views were kept before they moved to
+	// the library's drive.
+	OldViewDir string
 	// ViewExe is the hako that makes volumes' views, each in a process of
 	// its own (comic.BuildViewApart); empty makes them in this one.
 	ViewExe string
@@ -72,7 +75,7 @@ type Options struct {
 // NewService returns a Service and registers its jobs with opts.Jobs.
 func NewService(db *sql.DB, opts Options) *Service {
 	s := &Service{db: db, lib: opts.Library, bgm: opts.Bangumi, jobs: opts.Jobs, uploads: opts.Uploads,
-		coverDir: opts.CoverDir, viewDir: opts.ViewDir, viewExe: opts.ViewExe}
+		coverDir: opts.CoverDir, oldViewDir: opts.OldViewDir, viewExe: opts.ViewExe}
 	s.jobs.Handle(importJobKind, s.runImport)
 	s.jobs.Handle(viewJobKind, s.runView)
 	s.jobs.OnRetry(viewJobKind, s.retryView)

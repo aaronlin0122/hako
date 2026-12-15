@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"math"
@@ -31,9 +32,171 @@ type viewPayload struct {
 	VolumeID int64 `json:"volumeId"`
 }
 
-// viewPath is the folder of a volume's view.
-func (s *Service) viewPath(volumeID int64) string {
-	return filepath.Join(s.viewDir, strconv.FormatInt(volumeID, 10))
+// viewDir is the folder of every volume's view, on the library's drive.
+func (s *Service) viewDir(ctx context.Context) (string, error) {
+	root, err := s.root(ctx)
+	if err != nil {
+		return "", err
+	}
+	return abs(root, library.PagesDir), nil
+}
+
+// viewPath is the folder a volume's view is made in.
+func (s *Service) viewPath(ctx context.Context, volumeID int64) (string, error) {
+	dir, err := s.viewDir(ctx)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, strconv.FormatInt(volumeID, 10)), nil
+}
+
+// oldViewPath is where a volume's view was made before views moved to the
+// library's drive; "" for none.
+func (s *Service) oldViewPath(volumeID int64) string {
+	if s.oldViewDir == "" {
+		return ""
+	}
+	return filepath.Join(s.oldViewDir, strconv.FormatInt(volumeID, 10))
+}
+
+// madeView is the folder of a volume's view as it is: in the library, or
+// where it was made before, until MovePages has moved it.
+func (s *Service) madeView(ctx context.Context, volumeID int64) (string, error) {
+	p, err := s.viewPath(ctx, volumeID)
+	if err != nil {
+		return "", err
+	}
+	if old := s.oldViewPath(volumeID); old != "" {
+		if _, err := os.Stat(p); errors.Is(err, fs.ErrNotExist) {
+			if _, err := os.Stat(old); err == nil {
+				return old, nil
+			}
+		}
+	}
+	return p, nil
+}
+
+// dropView removes a volume's view, wherever it is.
+func (s *Service) dropView(ctx context.Context, volumeID int64) {
+	if p, err := s.viewPath(ctx, volumeID); err == nil {
+		_ = os.RemoveAll(p)
+	}
+	if old := s.oldViewPath(volumeID); old != "" {
+		_ = os.RemoveAll(old)
+	}
+}
+
+// MovePages moves the views made before views lived on the library's drive
+// into it, and removes their old folder once it is empty. Until a view is
+// moved it is read where it is; one that cannot be moved stays there for
+// the next start to try again.
+func (s *Service) MovePages(ctx context.Context) error {
+	if s.oldViewDir == "" {
+		return nil
+	}
+	entries, err := os.ReadDir(s.oldViewDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	dir, err := s.viewDir(ctx)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		from := filepath.Join(s.oldViewDir, e.Name())
+		id, err := strconv.ParseInt(e.Name(), 10, 64)
+		if err != nil || !e.IsDir() {
+			_ = os.RemoveAll(from) // a view cut short while it was made
+			continue
+		}
+		to := filepath.Join(dir, e.Name())
+		if err := movePages(from, to); err != nil {
+			slog.Warn("manga pages not moved", "volume", id, "err", err)
+			continue
+		}
+		// Taken out while it moved: it goes.
+		var kept bool
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM manga_volumes WHERE id = ?)`, id).Scan(&kept); err == nil && !kept {
+			_ = os.RemoveAll(to)
+		}
+	}
+	_ = os.Remove(s.oldViewDir) // only once empty
+	return nil
+}
+
+// movePages moves the view at from to to: renamed on one drive, else
+// copied whole beside it, put in place, and removed from where it was. A
+// view already at to, made again since, wins.
+func movePages(from, to string) error {
+	if _, err := os.Stat(to); err == nil {
+		return os.RemoveAll(from)
+	}
+	if err := os.Rename(from, to); err == nil {
+		return nil
+	}
+	tmp := to + ".moving"
+	if err := os.RemoveAll(tmp); err != nil {
+		return err
+	}
+	if err := copyTree(from, tmp); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, to); err != nil {
+		_ = os.RemoveAll(tmp)
+		if _, statErr := os.Stat(to); statErr != nil {
+			return err
+		}
+	}
+	return os.RemoveAll(from)
+}
+
+// copyTree copies the folder from, and the files in it, to the new folder
+// to.
+func copyTree(from, to string) error {
+	return filepath.WalkDir(from, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(from, p)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(to, rel)
+		switch {
+		case d.IsDir():
+			return os.MkdirAll(dst, 0o755)
+		case d.Type().IsRegular():
+			return copyFile(p, dst)
+		}
+		return nil
+	})
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(to)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 func (s *Service) coverPath(mangaID int64) string {
@@ -101,11 +264,17 @@ func (s *Service) runView(ctx context.Context, job *jobs.Job, progress jobs.Prog
 	if n, err := res.RowsAffected(); err == nil && n == 0 {
 		// Taken out while its pages were made: they go with it, and there
 		// is nothing more to do.
-		return os.RemoveAll(s.viewPath(p.VolumeID))
+		s.dropView(ctx, p.VolumeID)
+		return nil
+	}
+	if old := s.oldViewPath(p.VolumeID); old != "" {
+		_ = os.RemoveAll(old) // made again in the library
 	}
 	var hasCover bool
 	if err := s.db.QueryRowContext(ctx, `SELECT has_cover FROM manga WHERE id = ?`, mangaID).Scan(&hasCover); err == nil && !hasCover {
-		if data, err := os.ReadFile(comic.PagePath(s.viewPath(p.VolumeID), 0)); err == nil {
+		if dir, err := s.viewPath(ctx, p.VolumeID); err != nil {
+			slog.Warn("manga cover not made", "volume", p.VolumeID, "err", err)
+		} else if data, err := os.ReadFile(comic.PagePath(dir, 0)); err == nil {
 			s.writeCover(ctx, mangaID, data)
 		}
 	}
@@ -116,15 +285,19 @@ func (s *Service) buildView(ctx context.Context, path string, volumeID int64, pr
 	if _, err := os.Stat(path); err != nil {
 		return nil, library.ErrFileMissing
 	}
+	dir, err := s.viewPath(ctx, volumeID)
+	if err != nil {
+		return nil, err
+	}
 	if s.viewExe != "" {
-		return comic.BuildViewApart(ctx, s.viewExe, path, s.viewPath(volumeID), progress)
+		return comic.BuildViewApart(ctx, s.viewExe, path, dir, progress)
 	}
 	v, err := comic.Open(ctx, path)
 	if err != nil {
 		return nil, err
 	}
 	progress(0, v.Pages())
-	return comic.BuildView(ctx, v, s.viewPath(volumeID), progress)
+	return comic.BuildView(ctx, v, dir, progress)
 }
 
 // saveCover sets the series' cover from a picture on Bangumi. A failure is
@@ -172,13 +345,24 @@ func (s *Service) Recheck(ctx context.Context) error {
 	// A view is made in a folder of its own and renamed into place only once
 	// it is whole: one listing tells which volumes have theirs, without
 	// reading thousands of page lists.
-	entries, err := os.ReadDir(s.viewDir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	// Views not yet moved to the library count as made: the old folder is
+	// listed first, so one moved between the two listings is still seen.
+	dir, err := s.viewDir(ctx)
+	if err != nil {
 		return err
 	}
-	made := make(map[string]bool, len(entries))
-	for _, e := range entries {
-		made[e.Name()] = e.IsDir()
+	made := map[string]bool{}
+	for _, d := range []string{s.oldViewDir, dir} {
+		if d == "" {
+			continue
+		}
+		entries, err := os.ReadDir(d)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for _, e := range entries {
+			made[e.Name()] = made[e.Name()] || e.IsDir()
+		}
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, view FROM manga_volumes WHERE view != 'failed'`)
 	if err != nil {

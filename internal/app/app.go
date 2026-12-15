@@ -286,7 +286,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
 		Uploads:  resourceSvc,
-		CoverDir: cfg.MangaCoverDir(), ViewDir: cfg.MangaPageDir(), ViewExe: self})
+		CoverDir: cfg.MangaCoverDir(), OldViewDir: cfg.OldMangaPageDir(), ViewExe: self})
 	public, err := publicnet.New(ctx, conn, publicnet.Options{CertDir: cfg.CertDir(), Box: box})
 	if err != nil {
 		return err
@@ -323,6 +323,11 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 			slog.Warn("manga pages not checked", "err", err)
 		}
 		runner.Run(bgCtx)
+	})
+	background.Go(func() {
+		if err := mangaSvc.MovePages(bgCtx); err != nil && bgCtx.Err() == nil {
+			slog.Warn("manga pages not moved to the library", "err", err)
+		}
 	})
 	background.Go(func() { resourceSvc.RunCleanup(bgCtx) })
 	background.Go(func() { backups.Run(bgCtx) })

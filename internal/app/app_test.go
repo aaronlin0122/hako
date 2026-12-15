@@ -156,7 +156,7 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 		Library:  lib,
 		Anime:    anime.NewService(conn, opts),
 		Manga: manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
-			Uploads: resourceSvc, CoverDir: filepath.Join(cache, "manga-covers"), ViewDir: filepath.Join(cache, "manga-pages")}),
+			Uploads: resourceSvc, CoverDir: filepath.Join(cache, "manga-covers"), OldViewDir: filepath.Join(cache, "manga-pages")}),
 		TMDB:      tm,
 		Jobs:      runner,
 		Resources: resourceSvc,

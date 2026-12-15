@@ -30,6 +30,9 @@ const (
 	// TrashDir holds what hako deleted, named <unix time>-<what>, for 30
 	// days before it is deleted for good.
 	TrashDir = ".hako/trash"
+	// PagesDir holds the pages made of each manga volume to read online,
+	// one folder per volume, named by its id.
+	PagesDir = ".hako/manga-pages"
 )
 
 // ResourceDirs are the resource categories' folders.

@@ -51,8 +51,9 @@ func (c Config) StreamDir() string { return filepath.Join(c.DataDir, "cache", "s
 // MangaCoverDir caches manga covers, from Bangumi or a volume's first page.
 func (c Config) MangaCoverDir() string { return filepath.Join(c.DataDir, "cache", "manga-covers") }
 
-// MangaPageDir caches the pages of each manga volume made to read online.
-func (c Config) MangaPageDir() string { return filepath.Join(c.DataDir, "cache", "manga-pages") }
+// OldMangaPageDir is where the pages of each manga volume made to read
+// online were kept before they moved to the library's drive.
+func (c Config) OldMangaPageDir() string { return filepath.Join(c.DataDir, "cache", "manga-pages") }
 
 // CoverDir holds the cover images of resources.
 func (c Config) CoverDir() string { return filepath.Join(c.DataDir, "covers") }

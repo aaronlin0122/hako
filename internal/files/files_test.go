@@ -54,7 +54,7 @@ func setup(t *testing.T) *fixture {
 	animeSvc := anime.NewService(conn, anime.Options{Library: lib, Jobs: runner,
 		PosterDir: filepath.Join(dir, "posters"), BackdropDir: filepath.Join(dir, "backdrops"), MediaDir: filepath.Join(dir, "media")})
 	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Jobs: runner,
-		CoverDir: filepath.Join(dir, "manga-covers"), ViewDir: filepath.Join(dir, "views")})
+		CoverDir: filepath.Join(dir, "manga-covers"), OldViewDir: filepath.Join(dir, "views")})
 	return &fixture{s: NewService(conn, Options{Library: lib, Resources: res, Anime: animeSvc, Manga: mangaSvc, Jobs: runner}),
 		res: res, jobs: runner, root: root,
 		admin: &auth.User{ID: 1, Role: auth.RoleAdmin}}

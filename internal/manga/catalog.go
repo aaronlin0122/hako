@@ -349,7 +349,11 @@ func (s *Service) Volume(ctx context.Context, id, userID int64) (*Reader, error)
 	if i+1 < len(vols) {
 		r.Next = &vols[i+1].VolumeRef
 	}
-	if r.Pages, err = comic.ReadView(s.viewPath(id)); err != nil {
+	dir, err := s.madeView(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if r.Pages, err = comic.ReadView(dir); err != nil {
 		return nil, ErrNotReady
 	}
 	return &r, nil
@@ -372,7 +376,11 @@ func (s *Service) PageFile(ctx context.Context, volumeID int64, n int) (string, 
 	if n < 0 || n >= pages {
 		return "", ErrPageNotFound
 	}
-	p := comic.PagePath(s.viewPath(volumeID), n)
+	dir, err := s.madeView(ctx, volumeID)
+	if err != nil {
+		return "", err
+	}
+	p := comic.PagePath(dir, n)
 	if _, err := os.Stat(p); err != nil {
 		return "", ErrPageNotFound
 	}

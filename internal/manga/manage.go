@@ -212,7 +212,7 @@ func (s *Service) RemoveSeries(ctx context.Context, id int64, deleteFiles bool) 
 		return err
 	}
 	for _, v := range ids {
-		_ = os.RemoveAll(s.viewPath(v))
+		s.dropView(ctx, v)
 	}
 	_ = os.Remove(s.coverPath(id))
 	return nil
@@ -240,7 +240,7 @@ func (s *Service) RemoveVolume(ctx context.Context, id int64, deleteFile bool) e
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM manga_volumes WHERE id = ?`, id); err != nil {
 		return err
 	}
-	_ = os.RemoveAll(s.viewPath(id))
+	s.dropView(ctx, id)
 	return nil
 }
 
