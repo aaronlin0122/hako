@@ -23,7 +23,16 @@ import { dropped, forgetHandOff, handedTo, picked, quotaNote, uploadFile, type P
 import { m } from '@/paraglide/messages';
 import { baseName } from './tree';
 
-type Item = Picked & { key: number; sent: number; state: 'waiting' | 'sending' | 'done' | 'failed'; error?: string };
+type Item = Picked & {
+  key: number;
+  sent: number;
+  state: 'waiting' | 'sending' | 'done' | 'failed';
+  error?: string;
+  /** Sent whole, and since shown among the resource's files. */
+  listed?: boolean;
+};
+
+const fileKey = (name: string, size: number) => `${name.toLowerCase()}\0${size}`;
 
 /** Pick or drop files; they are sent one at a time with progress. */
 type FileUploaderProps = {
@@ -41,6 +50,18 @@ export function FileUploader({ resourceId, existing, unfinished, onBusy }: FileU
   const [items, setItems] = useState<Item[]>(() => toItems(handedTo(resourceId) ?? [], nextKey));
   useEffect(() => forgetHandOff(resourceId), [resourceId]);
   const [skipped, setSkipped] = useState(0);
+  // A file sent whole counts as the resource's until its list shows it;
+  // from then on the list says, so one deleted since can be sent again.
+  const [listedFrom, setListedFrom] = useState(existing);
+  if (listedFrom !== existing) {
+    setListedFrom(existing);
+    const now = new Set(existing.map((f) => fileKey(f.name, f.size)));
+    setItems((list) =>
+      list.map((it) =>
+        it.state === 'done' && !it.listed && now.has(fileKey(it.name, it.file.size)) ? { ...it, listed: true } : it,
+      ),
+    );
+  }
   const { data: mine } = $api.useQuery('get', '/resources/mine');
   const queryClient = useQueryClient();
   const busy = useRef(false);
@@ -88,11 +109,11 @@ export function FileUploader({ resourceId, existing, unfinished, onBusy }: FileU
     // Picking a folder again resumes it: what already arrived whole is left
     // out, and so is what is still queued. One that failed is tried again,
     // as the file picked now.
-    const key = (name: string, size: number) => `${name.toLowerCase()}\0${size}`;
-    // Sent whole by this page since the resource was last read count as arrived.
+    const key = fileKey;
+    // Sent whole by this page and not yet in the resource's list count as arrived.
     const have = new Set([
       ...existing.map((f) => key(f.name, f.size)),
-      ...items.filter((it) => it.state === 'done').map((it) => key(it.name, it.file.size)),
+      ...items.filter((it) => it.state === 'done' && !it.listed).map((it) => key(it.name, it.file.size)),
     ]);
     const queued = new Set(items.filter((it) => it.state !== 'done').map((it) => key(it.name, it.file.size)));
     const fresh = files.filter((f) => !have.has(key(f.name, f.file.size)));

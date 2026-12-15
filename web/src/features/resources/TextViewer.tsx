@@ -34,7 +34,7 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
   const file = useLast(open);
   const url = file && href(file);
   const size = file?.size ?? 0;
-  const { text, sampleFailed, simplified, traditional, setTraditional } = useTextParts(file, url);
+  const { text, sampleFailed, simplified, traditional, setTraditional } = useTextParts(file, url, open !== undefined);
   const pages = text.data?.pages;
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = text;
   const more = () => {
@@ -236,7 +236,7 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
               </DialogTitle>
               {tools}
             </div>
-            {sampleFailed || (text.isError && !pages) ? (
+            {sampleFailed || (text.isError && !text.isFetching && !pages) ? (
               <p role="alert" className="text-destructive">
                 {m.resource_text_unreadable()}
               </p>

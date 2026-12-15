@@ -57,7 +57,13 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
           {r.canEdit && <CoverPicker id={r.id} />}
         </div>
         <div className="flex flex-col gap-6">
-          <h1 className="text-[28px] leading-tight font-bold tracking-tight break-words md:text-[34px]">{r.title}</h1>
+          <h1
+            id={titleId}
+            tabIndex={-1}
+            className="text-[28px] leading-tight font-bold tracking-tight break-words outline-none md:text-[34px]"
+          >
+            {r.title}
+          </h1>
           <FactTable
             rows={[
               [m.fact_size(), formatBytes(r.sizeBytes)],
@@ -123,6 +129,9 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
 }
 
 const statusNoteId = 'resource-status';
+const titleId = 'resource-title';
+// What a resource being reviewed is counted in besides the lists.
+const reviewPaths = ['/resources', '/admin/reviews', '/admin/attention'];
 
 function StatusNote({ r, admin }: { r: ResourceDetail; admin: boolean }) {
   const text = {
@@ -150,9 +159,10 @@ function SubmitBar({ r, user, uploading }: { r: ResourceDetail; user: User; uplo
   const submit = $api.useMutation('post', '/resources/{id}/submit', {
     onSuccess: (detail) => {
       queryClient.setQueryData(detailQuery(r.id).queryKey, detail);
-      void invalidatePaths(queryClient, '/resources');
-      // The button goes with the draft: keyboard focus moves to what the page now says.
-      requestAnimationFrame(() => document.getElementById(statusNoteId)?.focus());
+      void invalidatePaths(queryClient, ...reviewPaths);
+      // The button goes with the draft: keyboard focus moves to what the page
+      // now says, or, published with nothing to say, to its title.
+      requestAnimationFrame(() => (document.getElementById(statusNoteId) ?? document.getElementById(titleId))?.focus());
     },
   });
   const admin = user.role === 'admin';
@@ -195,7 +205,7 @@ function EditForm({ r, user, onDone }: { r: ResourceDetail; user: User; onDone: 
       onSubmit={async (fields) => {
         const detail = await update.mutateAsync({ params: { path: { id: r.id } }, body: fields });
         queryClient.setQueryData(detailQuery(r.id).queryKey, detail);
-        void invalidatePaths(queryClient, '/resources');
+        void invalidatePaths(queryClient, ...reviewPaths);
         onDone();
       }}
     />
@@ -209,7 +219,7 @@ function DeleteButton({ r }: { r: ResourceDetail }) {
   const remove = $api.useMutation('delete', '/resources/{id}', {
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: detailQuery(r.id).queryKey });
-      await invalidatePaths(queryClient, '/resources');
+      await invalidatePaths(queryClient, ...reviewPaths);
       await navigate({ to: r.status === 'published' ? '/resources' : '/resources/mine' });
     },
   });

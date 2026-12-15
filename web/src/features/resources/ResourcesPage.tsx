@@ -62,7 +62,9 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
     'get',
     '/resources',
     { params: { query: { category, q: deferredQ.trim() || undefined, sort } } },
-    { placeholderData: (prev) => prev },
+    // Kept while a resource is read, however long: drawn again empty on
+    // the way back, the list would lose its place.
+    { placeholderData: (prev) => prev, gcTime: 60 * 60_000 },
   );
   // The counts are of everything published: beside a search they would not add up.
   const counts = deferredQ.trim() ? undefined : list.data?.counts;

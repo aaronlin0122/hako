@@ -14,10 +14,11 @@ const PARTS = 64;
  * Simplified Chinese comes in Traditional characters unless the reader asks
  * for the original, which holds for this file until another opens.
  */
-export function useTextParts(file: ResourceFile | undefined, url: string | undefined) {
+export function useTextParts(file: ResourceFile | undefined, url: string | undefined, shown: boolean) {
   const sample = useQuery({
     queryKey: ['file-text-sample', url, file?.addedAt],
-    enabled: url !== undefined,
+    // Shown again, a file that failed is asked for again.
+    enabled: url !== undefined && shown,
     staleTime: Infinity,
     // A file that is gone stays gone: say so at once.
     retry: false,
@@ -36,7 +37,7 @@ export function useTextParts(file: ResourceFile | undefined, url: string | undef
   const size = file?.size ?? 0;
   const text = useInfiniteQuery({
     queryKey: ['file-text', url, file?.addedAt, view, sample.data?.charset],
-    enabled: sample.data !== undefined,
+    enabled: sample.data !== undefined && shown,
     staleTime: Infinity,
     retry: false,
     initialPageParam: 0,
@@ -52,7 +53,7 @@ export function useTextParts(file: ResourceFile | undefined, url: string | undef
 
   return {
     text,
-    sampleFailed: sample.isError,
+    sampleFailed: sample.isError && !sample.isFetching,
     simplified,
     traditional,
     setTraditional: (traditional: boolean) => {
