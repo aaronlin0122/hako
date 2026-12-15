@@ -27,6 +27,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/config"
 	"github.com/aaronlin0122/hako/internal/db"
 	"github.com/aaronlin0122/hako/internal/ffmpeg"
+	"github.com/aaronlin0122/hako/internal/files"
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
@@ -288,6 +289,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Manga:     mangaSvc,
 		Jobs:      runner,
 		Resources: resourceSvc,
+		Files:     files.NewService(conn, lib, resourceSvc, runner),
 		Inbox:     inbox.NewService(conn, lib),
 		Shares:    shares,
 		Public:    public,

@@ -29,7 +29,7 @@ const (
 	textStepFirewall   = "開放防火牆，讓好友連得進來"
 	textStepStart      = "啟動 hako"
 	textInstalled      = "hako 已經裝好了"
-	textInstalledBody  = "右下角會出現 hako 的圖示，開始選單也搜得到 hako。接下來在瀏覽器建立管理員帳號、選好媒體庫的位置。"
+	textInstalledBody  = "右下角會出現 hako 的圖示，開始選單也搜得到 hako。接下來在瀏覽器建立管理員帳號、選好資源資料夾的位置。"
 	textDeleteDownload = "關掉這個視窗後，下載的這個 hako.exe 會自己刪除。"
 	textInstallFailed  = "hako 沒有裝好"
 	textNoAnswer       = "hako 啟動後沒有回應。紀錄檔在 %s。可以再雙擊 hako.exe 試一次。"
@@ -59,7 +59,7 @@ const (
 
 	textUninstallAsk      = "要解除安裝 hako 嗎？"
 	textFilesOnReboot     = "%s 裡還有檔案被其他程式開著，重新開機後會刪掉。"
-	textUninstallBody     = "會移除 hako 的程式、Windows 服務、右下角圖示和開始選單捷徑。\n\n你媒體庫裡的動漫和檔案不會被刪。"
+	textUninstallBody     = "會移除 hako 的程式、Windows 服務、右下角圖示和開始選單捷徑。\n\n資源資料夾裡的動漫和檔案不會被刪。"
 	textPurgeCheck        = "同時刪除 hako 的資料：帳號、觀看紀錄和設定（%s）"
 	textUninstalling      = "正在解除安裝 hako…"
 	textStepRemoveService = "停止並移除 Windows 服務"
@@ -68,8 +68,8 @@ const (
 	textStepRemoveData    = "刪除資料"
 	textUninstalled       = "hako 已解除安裝"
 	textDataKept          = "資料留在 %s，之後重新安裝 hako 就會接著用。不需要的話，可以自己刪掉這個資料夾。"
-	textDataRemoved       = "資料也一併刪除了。媒體庫裡的檔案都還在。"
+	textDataRemoved       = "資料也一併刪除了。資源資料夾裡的檔案都還在。"
 	textPurgeSkipped      = "%s 看起來不是 hako 自己的資料夾，所以沒有刪，請自己確認後再刪。"
-	textPurgeLibrary      = "媒體庫在 %s 裡面，所以資料沒有刪，免得連媒體庫一起刪掉。"
+	textPurgeLibrary      = "資源資料夾在 %s 裡面，所以資料沒有刪，免得連資源一起刪掉。"
 	textUninstallFailed   = "hako 沒有解除安裝完"
 )

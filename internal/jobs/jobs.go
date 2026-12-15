@@ -252,6 +252,27 @@ func (r *Runner) Idle(ctx context.Context, kind, field string, id any) error {
 	return nil
 }
 
+// Sources lists the paths that queued and running jobs place files from.
+func (r *Runner) Sources(ctx context.Context) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT json_extract(payload, '$.source') FROM jobs
+		WHERE status IN (?, ?) AND json_valid(payload) AND json_type(payload, '$.source') = 'text'`, Queued, Running)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out, rows.Err()
+}
+
 // Recover queues again the jobs a crash left running; a stop queues its
 // job itself. A job found running maxCrashes times fails instead. Call it
 // at start, before Run and before anything enqueues, so a job that is

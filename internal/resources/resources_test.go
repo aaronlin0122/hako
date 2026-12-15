@@ -274,8 +274,9 @@ func TestAdminPublishRenameDelete(t *testing.T) {
 	if _, err := f.s.Update(ctx, f.admin, b.ID, Details{Title: "新工具", Category: Music}); err != nil {
 		t.Fatal(err)
 	}
-	if !exists(filepath.Join(f.root, "音樂", "新工具", "setup.exe")) {
-		t.Fatal("rename did not move the folder")
+	// Renamed, it stays where it is.
+	if !exists(filepath.Join(f.root, "軟體", "工具 (2)", "setup.exe")) {
+		t.Fatal("rename moved the folder")
 	}
 	wall, err := f.s.List(ctx, f.viewer, "", "新", SortNewest)
 	if err != nil || len(wall.Resources) != 1 || wall.Counts[Software] != 1 || wall.Counts[Music] != 1 {
@@ -308,7 +309,7 @@ func TestAdminPublishRenameDelete(t *testing.T) {
 	if len(trash) != 2 || exists(filepath.Join(f.root, "軟體", "工具")) {
 		t.Fatalf("delete did not go to the trash: %v", trash)
 	}
-	*f.now = f.now.Add(trashTTL + time.Hour)
+	*f.now = f.now.Add(TrashKept + time.Hour)
 	if err := f.s.Cleanup(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -536,7 +537,7 @@ func TestTrashCountsAgainstQuota(t *testing.T) {
 		t.Fatalf("over quota: got %v", err)
 	}
 
-	*f.now = f.now.Add(trashTTL + time.Hour)
+	*f.now = f.now.Add(TrashKept + time.Hour)
 	if err := f.s.Cleanup(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -607,10 +608,7 @@ func TestDeleteWaitsForImport(t *testing.T) {
 	if err := f.s.Delete(ctx, f.admin, id); !errors.Is(err, jobs.ErrImporting) {
 		t.Fatalf("delete while importing: %v", err)
 	}
-	// Nor does it move to another folder meanwhile; a note can change.
-	if _, err := f.s.Update(ctx, f.admin, id, Details{Title: "改名", Category: Software}); !errors.Is(err, jobs.ErrImporting) {
-		t.Fatalf("rename while importing: %v", err)
-	}
+	// Its name and note can change meanwhile: its folder stays.
 	if _, err := f.s.Update(ctx, f.admin, id, Details{Title: "工具", Category: Software, Note: "新"}); err != nil {
 		t.Fatalf("note while importing: %v", err)
 	}

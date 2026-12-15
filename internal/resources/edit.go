@@ -141,8 +141,8 @@ func (s *Service) insert(ctx context.Context, userID int64, d Details, status St
 	return id, tx.Commit()
 }
 
-// Update changes what the uploader filled in. A published resource whose
-// name or category changes moves to its new folder.
+// Update changes what the uploader filled in. A published resource stays
+// in its folder whatever its name or category becomes.
 func (s *Service) Update(ctx context.Context, u *auth.User, id int64, d Details) (*Resource, error) {
 	// Read and changed under moveMu: a review, an undo or another edit
 	// between would leave the row naming a folder its files are not in.
@@ -157,24 +157,6 @@ func (s *Service) Update(ctx context.Context, u *auth.User, id int64, d Details)
 	}
 	if err := d.clean(); err != nil {
 		return nil, err
-	}
-	if r.Status == Published && (d.Title != r.Title || d.Category != r.Category) {
-		// An import still placing files would go on putting them in the
-		// old folder.
-		if err := s.jobs.Idle(ctx, importJobKind, "resourceId", id); err != nil {
-			return nil, err
-		}
-		root, err := s.root(ctx)
-		if err != nil {
-			return nil, err
-		}
-		folder, err := s.publishedFolder(ctx, root, d.Category, d.Title, r.ID)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.moveFolder(ctx, root, r, folder, nil); err != nil {
-			return nil, err
-		}
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE resources SET title = ?, category = ?, description = ?, note = ?,
 		r18 = ?, updated_at = ? WHERE id = ?`, d.Title, d.Category, d.Description, d.Note, d.R18, s.now().Unix(), id); err != nil {
@@ -279,21 +261,7 @@ func (s *Service) remove(ctx context.Context, id int64, toTrash bool, still func
 	} else if err := os.RemoveAll(dir); err != nil {
 		return place.InUse(err)
 	}
-	// Its share links go with the row (migration 0037).
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM resources WHERE id = ?`, r.ID); err != nil {
-		return err
-	}
-	// The resource is gone; a picture of it someone is still fetching
-	// (Windows will not delete it then) is only left behind.
-	for _, path := range []string{s.coverPath(r.ID), s.smallCoverPath(r.ID)} {
-		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			slog.Warn("cover not removed", "resource", r.ID, "err", err)
-		}
-	}
-	if err := os.RemoveAll(s.thumbDir(r.ID)); err != nil {
-		slog.Warn("thumbnails not removed", "resource", r.ID, "err", err)
-	}
-	return nil
+	return s.dropRow(ctx, r.ID)
 }
 
 // filesEditable: the uploader adds files to a draft; the admin at home also

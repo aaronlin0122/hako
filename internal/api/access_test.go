@@ -125,7 +125,8 @@ func TestAccessRules(t *testing.T) {
 			seen++
 			name := method + " " + path
 			switch {
-			case strings.HasPrefix(path, "/admin/"):
+			// The library's files are the admin's until roles share them.
+			case strings.HasPrefix(path, "/admin/") || strings.HasPrefix(path, "/files"):
 				if code, body := send(method, path, internet, adminToken); code != http.StatusForbidden || !strings.Contains(body, "admin_origin") {
 					t.Errorf("%s from the internet as admin: %d %s", name, code, body)
 				}

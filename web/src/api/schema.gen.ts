@@ -1937,6 +1937,177 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List a folder of the library */
+    get: operations['listFiles'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/files/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download a file of the library, with Range support for resuming */
+    get: operations['downloadLibraryFile'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/files/folders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Make a folder in the library */
+    post: operations['makeFileFolder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/files/move': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Move folders and files into another folder of the library; it stops at the first that cannot move */
+    post: operations['moveFiles'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/files/rename': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Rename a folder or file of the library */
+    post: operations['renameFile'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/files/tag': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Make a folder an item of a category where it is */
+    post: operations['tagFolder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/files/trash': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What is in the trash, newest first */
+    get: operations['listTrash'];
+    put?: never;
+    /** Put folders and files in the trash for 30 days; a tagged folder stops being its item */
+    post: operations['trashFiles'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/files/trash/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete something in the trash for good */
+    delete: operations['purgeTrashed'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/files/trash/{id}/restore': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Put something from the trash back where it was */
+    post: operations['restoreTrashed'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/files/untag': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Make a folder plain again; its files stay */
+    post: operations['untagFolder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/invites/{token}': {
     parameters: {
       query?: never;
@@ -3445,12 +3616,17 @@ export interface components {
         | 'ffmpeg_not_managed'
         | 'ffmpeg_series_gone'
         | 'file_in_use'
+        | 'file_locked'
         | 'file_missing'
         | 'file_name_clash'
+        | 'file_not_found'
         | 'files_not_imported'
         | 'folder_exists'
+        | 'folder_holds_tagged'
         | 'folder_name_invalid'
         | 'folder_not_found'
+        | 'folder_not_tagged'
+        | 'folder_tagged'
         | 'folder_unreadable'
         | 'https_off'
         | 'https_port_unavailable'
@@ -3485,7 +3661,9 @@ export interface components {
         | 'manga_source_not_absolute'
         | 'manga_title_required'
         | 'manga_upload'
+        | 'move_into_itself'
         | 'move_only'
+        | 'name_taken'
         | 'no_ffmpeg'
         | 'no_files'
         | 'no_such_track'
@@ -3517,6 +3695,7 @@ export interface components {
         | 'resource_source_not_absolute'
         | 'resource_too_many_files'
         | 'resource_too_many_open'
+        | 'restore_target_exists'
         | 'segment_out_of_range'
         | 'session_not_found'
         | 'setup_local_only'
@@ -3540,6 +3719,7 @@ export interface components {
         | 'tmdb_key_rejected'
         | 'tmdb_unavailable'
         | 'too_large'
+        | 'trashed_not_found'
         | 'two_factor_admin_only'
         | 'two_factor_not_set_up'
         | 'two_factor_off'
@@ -3570,6 +3750,47 @@ export interface components {
       params?: {
         [key: string]: unknown;
       };
+    };
+    FileEntry: {
+      dir: boolean;
+      /** Format: int64 */
+      itemId?: number;
+      /** @description It cannot be renamed, moved or put in the trash */
+      locked: boolean;
+      /** Format: date-time */
+      modified: string;
+      name: string;
+      /** @description Relative to the library, '/'-separated */
+      path: string;
+      /**
+       * Format: int64
+       * @description Bytes; 0 for a folder
+       */
+      size: number;
+      /**
+       * @description The category of the item the folder is
+       * @enum {string}
+       */
+      tag?: 'anime' | 'manga' | 'general';
+    };
+    FileItem: {
+      /** Format: int64 */
+      id: number;
+      path: string;
+      /** @enum {string} */
+      tag: 'anime' | 'manga' | 'general';
+    };
+    FileListing: {
+      /** @description Nothing can be made or moved into it */
+      closed: boolean;
+      entries: components['schemas']['FileEntry'][];
+      /** @description The item the folder is or sits in */
+      inside?: components['schemas']['FileItem'];
+      /** @description Empty for the library itself */
+      path: string;
+    };
+    FilePathOutputBody: {
+      path: string;
     };
     FindOutputBody: {
       /** @description Empty for users who may not read manga */
@@ -3821,6 +4042,10 @@ export interface components {
       /** @description The logged-in user; missing when a code is needed */
       user?: components['schemas']['User'];
     };
+    MakeFileFolderInputBody: {
+      name: string;
+      parent: string;
+    };
     MakeFolderInputBody: {
       name: string;
       /** @description An absolute path */
@@ -4038,6 +4263,14 @@ export interface components {
     MatchingWorksOutputBody: {
       /** @description The works that match, in no order */
       ids: number[];
+    };
+    MoveFilesInputBody: {
+      paths: string[];
+      to: string;
+    };
+    MoveFilesOutputBody: {
+      /** @description Where they are now */
+      paths: string[];
     };
     MyResourcesOutputBody: {
       /**
@@ -4345,12 +4578,17 @@ export interface components {
         | 'ffmpeg_not_managed'
         | 'ffmpeg_series_gone'
         | 'file_in_use'
+        | 'file_locked'
         | 'file_missing'
         | 'file_name_clash'
+        | 'file_not_found'
         | 'files_not_imported'
         | 'folder_exists'
+        | 'folder_holds_tagged'
         | 'folder_name_invalid'
         | 'folder_not_found'
+        | 'folder_not_tagged'
+        | 'folder_tagged'
         | 'folder_unreadable'
         | 'https_off'
         | 'https_port_unavailable'
@@ -4385,7 +4623,9 @@ export interface components {
         | 'manga_source_not_absolute'
         | 'manga_title_required'
         | 'manga_upload'
+        | 'move_into_itself'
         | 'move_only'
+        | 'name_taken'
         | 'no_ffmpeg'
         | 'no_files'
         | 'no_such_track'
@@ -4417,6 +4657,7 @@ export interface components {
         | 'resource_source_not_absolute'
         | 'resource_too_many_files'
         | 'resource_too_many_open'
+        | 'restore_target_exists'
         | 'segment_out_of_range'
         | 'session_not_found'
         | 'setup_local_only'
@@ -4440,6 +4681,7 @@ export interface components {
         | 'tmdb_key_rejected'
         | 'tmdb_unavailable'
         | 'too_large'
+        | 'trashed_not_found'
         | 'two_factor_admin_only'
         | 'two_factor_not_set_up'
         | 'two_factor_off'
@@ -4526,6 +4768,10 @@ export interface components {
     RejectInputBody: {
       /** @description Shown to the uploader */
       reason: string;
+    };
+    RenameFileInputBody: {
+      name: string;
+      path: string;
     };
     RenameWorkInputBody: {
       /** @description Empty goes back to the title from TMDB or Bangumi */
@@ -4981,9 +5227,41 @@ export interface components {
       /** Format: int64 */
       votes: number;
     };
+    TagFolderInputBody: {
+      path: string;
+      /** @enum {string} */
+      tag: 'general';
+    };
+    TagFolderOutputBody: {
+      /** Format: int64 */
+      itemId: number;
+    };
     TokenInputBody: {
       /** @description A fine-grained token that may read hako's contents; empty removes it */
       token: string;
+    };
+    TrashFilesInputBody: {
+      paths: string[];
+    };
+    TrashListOutputBody: {
+      items: components['schemas']['TrashedFile'][];
+    };
+    TrashedFile: {
+      /** Format: date-time */
+      deletedAt: string;
+      dir: boolean;
+      /**
+       * Format: date-time
+       * @description When it is deleted for good
+       */
+      goneAt: string;
+      /** Format: int64 */
+      id: number;
+      name: string;
+      /** @description Where it was */
+      original: string;
+      /** Format: int64 */
+      size: number;
     };
     TwoFactor: {
       /** @description Whether this account may turn it on (the admin only, for now) */
@@ -5020,6 +5298,9 @@ export interface components {
     };
     UnlockShareInputBody: {
       password: string;
+    };
+    UntagFolderInputBody: {
+      path: string;
     };
     Update: {
       /**
@@ -9249,6 +9530,351 @@ export interface operations {
         content: {
           'application/json': components['schemas']['TwoFactorSetupOutputBody'];
         };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listFiles: {
+    parameters: {
+      query?: {
+        path?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FileListing'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  downloadLibraryFile: {
+    parameters: {
+      query?: {
+        path?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  makeFileFolder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MakeFileFolderInputBody'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FilePathOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  moveFiles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MoveFilesInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MoveFilesOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  renameFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RenameFileInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FilePathOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  tagFolder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TagFolderInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TagFolderOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listTrash: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrashListOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  trashFiles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TrashFilesInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  purgeTrashed: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  restoreTrashed: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FilePathOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  untagFolder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UntagFolderInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error */
       default: {

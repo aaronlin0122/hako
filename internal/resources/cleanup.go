@@ -19,7 +19,7 @@ import (
 const (
 	draftTTL    = 2 * 24 * time.Hour
 	rejectedTTL = 7 * 24 * time.Hour
-	trashTTL    = 30 * 24 * time.Hour
+	TrashKept   = 30 * 24 * time.Hour
 	partTTL     = 24 * time.Hour
 )
 
@@ -62,9 +62,11 @@ func (s *Service) Cleanup(ctx context.Context) error {
 		errs = append(errs, err)
 	}
 	// Stamped as the trash entries are, so they go together.
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM upload_trash WHERE deleted_at <= ?`,
-		now.Add(-trashTTL).Unix()); err != nil {
-		errs = append(errs, err)
+	for _, table := range []string{"upload_trash", "trashed"} {
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM `+table+` WHERE deleted_at <= ?`,
+			now.Add(-TrashKept).Unix()); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	entries, err := os.ReadDir(abs(root, library.TrashDir))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -74,7 +76,7 @@ func (s *Service) Cleanup(ctx context.Context) error {
 		// Named <unix time deleted>-<what>, from resources and anime alike.
 		stamp, _, _ := strings.Cut(e.Name(), "-")
 		at, err := strconv.ParseInt(stamp, 10, 64)
-		if err != nil || now.Sub(time.Unix(at, 0)) < trashTTL {
+		if err != nil || now.Sub(time.Unix(at, 0)) < TrashKept {
 			continue
 		}
 		if err := os.RemoveAll(abs(root, library.TrashDir+"/"+e.Name())); err != nil {

@@ -4,7 +4,6 @@ import { cn } from 'cn';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, X } from 'lucide-react';
 import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
-import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import type { User } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -24,6 +23,7 @@ import { hideReading, readingResources } from '@/features/resources/reading';
 import { ResourceTile } from '@/features/resources/ResourcesPage';
 import { formatPercent } from '@/lib/format';
 import { m } from '@/paraglide/messages';
+import { FileBrowser } from '@/features/files/FileBrowser';
 import { homeQueries } from './queries';
 
 /** At most this many in each of the latest rows. */
@@ -32,9 +32,10 @@ const latestShown = 12;
 /**
  * The way in: everything left part way, whether an episode, a volume or a
  * book, then the latest of each area the user may use, each with a way to
- * the whole area.
+ * the whole area. Below them the admin has the library itself, one folder
+ * at a time.
  */
-export function HomePage({ user }: { user: User }) {
+export function HomePage({ user, dir }: { user: User; dir: string }) {
   useTitle(m.nav_home());
   const q = homeQueries(user);
   const anime = useQuery({ ...q.anime, enabled: q.allowed.anime }).data;
@@ -130,51 +131,39 @@ export function HomePage({ user }: { user: User }) {
   const latestResources = resources ?? [];
   const loading = (q.allowed.anime && !anime) || (q.allowed.manga && !manga) || (q.allowed.resources && !resources);
   const empty = resume.length + latestWorks.length + latestSeries.length + latestResources.length === 0;
+  const admin = user.role === 'admin';
+  // Down in a folder, the library is what the page is about.
+  const browsing = admin && dir !== '';
 
   return (
     <main id="main" className={cn(pageFrame, 'flex flex-col gap-12 pt-5 pb-24 md:pt-8')}>
       <h1 className="sr-only">{m.nav_home()}</h1>
-      {!loading && empty && (
+      {!loading && empty && !admin && (
         <div className="flex flex-col items-start gap-3 pt-14">
           <p className="text-[28px] font-bold">{m.home_nothing()}</p>
-          <p className="max-w-[560px] leading-relaxed text-muted-foreground">
-            {user.role === 'admin' ? (
-              <ParaglideMessage
-                message={m.home_nothing_admin}
-                markup={{
-                  link: ({ children }) => (
-                    <Link to="/admin" className="mx-1 text-primary underline underline-offset-4">
-                      {children}
-                    </Link>
-                  ),
-                }}
-              />
-            ) : (
-              m.home_nothing_friend()
-            )}
-          </p>
+          <p className="max-w-[560px] leading-relaxed text-muted-foreground">{m.home_nothing_friend()}</p>
         </div>
       )}
-      {resume.length > 0 && (
+      {!browsing && resume.length > 0 && (
         <Row title={m.home_resume()} className="gap-4">
           {resume}
         </Row>
       )}
-      {latestWorks.length > 0 && (
+      {!browsing && latestWorks.length > 0 && (
         <Row title={m.home_latest_anime()} action={<SeeAll to="/anime" />} className="gap-3 sm:gap-5">
           {latestWorks.slice(0, latestShown).map(({ work, badge }) => (
             <WorkTile key={work.id} work={work} badge={badge} className="w-[30%] shrink-0 snap-start sm:w-[160px]" />
           ))}
         </Row>
       )}
-      {latestSeries.length > 0 && (
+      {!browsing && latestSeries.length > 0 && (
         <Row title={m.home_latest_manga()} action={<SeeAll to="/manga" />} className="gap-3 sm:gap-5">
           {latestSeries.slice(0, latestShown).map((s) => (
             <SeriesTile key={s.id} series={s} className="w-[30%] shrink-0 snap-start sm:w-[160px]" />
           ))}
         </Row>
       )}
-      {latestResources.length > 0 && (
+      {!browsing && latestResources.length > 0 && (
         <Row title={m.home_latest_resources()} action={<SeeAll to="/resources" />} className="gap-3 sm:gap-5">
           {latestResources.slice(0, latestShown).map((r) => (
             <div key={r.id} className="w-[85%] shrink-0 snap-start sm:w-[260px]">
@@ -183,6 +172,7 @@ export function HomePage({ user }: { user: User }) {
           ))}
         </Row>
       )}
+      {admin && <FileBrowser dir={dir} />}
     </main>
   );
 }

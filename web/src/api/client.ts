@@ -49,6 +49,9 @@ export type AdminManga = components['schemas']['AdminManga'];
 export type BangumiBook = components['schemas']['BangumiBook'];
 export type PreviewVolume = components['schemas']['PreviewVolume'];
 export type Category = ResourceCard['category'];
+export type FileEntry = components['schemas']['FileEntry'];
+export type FileItem = components['schemas']['FileItem'];
+export type TrashedFile = components['schemas']['TrashedFile'];
 
 /** Typed fetch client for the Go API; types come from `vp run gen:api`. */
 export const api = createClient<paths>({ baseUrl: '/api', credentials: 'same-origin' });
