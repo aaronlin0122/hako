@@ -243,6 +243,11 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 			return err
 		}
 	}
+	// The source is read again now: what came into it since the import was
+	// asked for may not be done yet.
+	if err := library.CheckWriting(ctx, p.Source); err != nil {
+		return err
+	}
 	files, err := scan(p.Source)
 	// A move finished on an earlier run took the source along. A source not
 	// there before anything was placed is away (a drive not mounted yet):

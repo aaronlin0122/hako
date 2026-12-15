@@ -62,7 +62,7 @@ type Entry struct {
 	Size       int64
 	ModifiedAt time.Time
 	// Settling is true while something in it changed within the last
-	// minute: it may still be copying.
+	// minute, as it may still be copying, or a download in it is not done.
 	Settling bool
 	Skipped  bool
 	// More: a folder with more than walkLimit files was only read that
@@ -184,6 +184,8 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 	var (
 		changed time.Time
 		recent  []string
+		// A download program's file for a download not yet done.
+		downloading = library.Downloading(fi.Name())
 	)
 	since := s.now().Add(-recentWrite)
 	note := func(p string, fi fs.FileInfo) {
@@ -223,6 +225,7 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 			}
 			note(p, fi)
 			if !d.IsDir() {
+				downloading = downloading || library.Downloading(d.Name())
 				e.Files++
 				e.Size += fi.Size()
 				e.More = e.Files >= walkLimit
@@ -233,7 +236,7 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 	// A time ahead of the clock (a drive written in another time zone, an
 	// archive's dates) is no sign of a copy going on.
 	age := s.now().Sub(changed)
-	e.Settling = age >= 0 && age < settleTime || slices.ContainsFunc(recent, writing)
+	e.Settling = age >= 0 && age < settleTime || downloading || slices.ContainsFunc(recent, writing)
 	return e, e.Files > 0
 }
 
