@@ -111,11 +111,13 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	}
 
 	// A file where a folder of that name is, or the other way round, could
-	// not be put in place once it had all come.
+	// not be put in place once it had all come: whichever came second
+	// would never finish, the first already there or still coming.
 	var clash bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM resource_files WHERE resource_id = ?
-		AND (fold(substr(name, 1, length(?) + 1)) = fold(?) || '/' OR fold(substr(?, 1, length(name) + 1)) = fold(name) || '/'))`,
-		id, name, name, name).Scan(&clash); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM (
+		SELECT name FROM resource_files WHERE resource_id = ? UNION ALL SELECT name FROM uploads WHERE resource_id = ?)
+		WHERE fold(substr(name, 1, length(?) + 1)) = fold(?) || '/' OR fold(substr(?, 1, length(name) + 1)) = fold(name) || '/')`,
+		id, id, name, name, name).Scan(&clash); err != nil {
 		return nil, err
 	}
 	if clash {
@@ -431,7 +433,11 @@ func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, u
 		return nil, err
 	}
 	src := partialPath(root, up.ID)
-	if err := os.Truncate(src, up.Size); err != nil {
+	// Gone: moved into place before a crash cut the recording short.
+	placed := false
+	if err := os.Truncate(src, up.Size); errors.Is(err, fs.ErrNotExist) {
+		placed = true
+	} else if err != nil {
 		return nil, err
 	}
 
@@ -446,12 +452,20 @@ func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, u
 		return nil, s.letGo(ctx, up.ID, err)
 	}
 	dst := abs(root, r.folder+"/"+up.Name)
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return nil, err
-	}
-	// On Windows a file being downloaded or watched cannot be replaced.
-	if err := os.Rename(src, dst); err != nil {
-		return nil, place.InUse(err)
+	if placed {
+		// What is there is recorded only if it is the whole file; else
+		// the upload goes, for the client to send it again from the start.
+		if fi, err := os.Stat(dst); err != nil || !fi.Mode().IsRegular() || fi.Size() != up.Size {
+			return nil, s.letGo(ctx, up.ID, ErrUploadNotFound)
+		}
+	} else {
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return nil, err
+		}
+		// On Windows a file being downloaded or watched cannot be replaced.
+		if err := os.Rename(src, dst); err != nil {
+			return nil, place.InUse(err)
+		}
 	}
 	// The file is recorded before the upload goes, so its bytes count
 	// against the quota all the while.
