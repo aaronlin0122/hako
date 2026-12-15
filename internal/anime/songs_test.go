@@ -389,3 +389,26 @@ func TestTwoOpenings(t *testing.T) {
 		}
 	}
 }
+
+// An opening cut off where the stretch heard ends, after a long cold open,
+// is offered but not skipped without asking: its end is not known.
+func TestOpeningCutOffNotAuto(t *testing.T) {
+	t.Parallel()
+	s := sound{rand.New(rand.NewPCG(7, 8))}
+	op := s.song(30)
+	cut := op[:len(op)*2/3]
+	const tailStart = 1200
+	var eps []printedEpisode
+	for i := range 4 {
+		eps = append(eps, printedEpisode{id: int64(i + 1), head: fingerprint(s.talk(40), cut),
+			tail: fingerprint(s.talk(45)), tailStart: tailStart})
+	}
+	for i, f := range findAll(t, eps) {
+		if f.opening == nil {
+			t.Fatalf("episode %d: no opening", i+1)
+		}
+		if f.openingAuto {
+			t.Errorf("episode %d: opening %+v cut off at the end of what was heard skipped without asking", i+1, f.opening)
+		}
+	}
+}

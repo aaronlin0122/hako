@@ -50,6 +50,9 @@ const (
 	// one may start and still be skipped without asking: cold opens differ,
 	// but the opening song played over a finale's climax is not the opening.
 	autoShift = 120.0
+	// heardEdge is how near the end of the stretch heard an opening may
+	// end before it counts as cut off there.
+	heardEdge = 1.0
 )
 
 // printSongs fingerprints the start and end of an episode's sound, unless
@@ -181,6 +184,13 @@ type foundSongs struct {
 	openingAuto   bool
 }
 
+// cutShort says whether an opening runs to the end of the stretch of the
+// episode that was heard: after a long cold open the song goes on past it,
+// so its end is not known, and skipping to it would land inside the song.
+func cutShort(o *Span, ep printedEpisode) bool {
+	return math.Abs(o.End-audioprint.Seconds(len(ep.head))) <= heardEdge
+}
+
 // matchSongs finds the opening and ending of the work's episodes that
 // were fingerprinted since they were last compared, and of the episodes
 // near them, by comparing fingerprints with the episodes near each; the
@@ -238,7 +248,13 @@ func (s *Service) matchSongs(ctx context.Context, workID int64) error {
 	}
 	for i := range eps {
 		if near(redo, i) {
-			if err := s.readPrint(ctx, &eps[i]); err != nil {
+			err := s.readPrint(ctx, &eps[i])
+			if errors.Is(err, sql.ErrNoRows) {
+				// Forgotten since it was listed: the others were marked to
+				// be compared again, by the next analysis.
+				return nil
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -451,7 +467,7 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 	// work whose opening changes halfway has two usual ones.
 	for i := range found {
 		f := &found[i]
-		if f.opening == nil || f.openingShared < autoShared {
+		if f.opening == nil || f.openingShared < autoShared || cutShort(f.opening, eps[i]) {
 			f.openingAuto = false
 			continue
 		}
