@@ -272,7 +272,7 @@ func (s *Streamer) next(key string, src StreamSource, index int) (path string, w
 		}
 	}
 	if r == nil {
-		if !s.makeRoomFor(src.Viewer) || !s.makeRoom(now) {
+		if !s.makeRoomFor(src.Viewer) || !s.makeRoomForGuests(src.Viewer) || !s.makeRoom(now) {
 			return "", ss.changed, nil, nil
 		}
 		if r, err = s.start(ss, index); err != nil {
@@ -380,6 +380,43 @@ func (s *Streamer) makeRoomFor(viewer string) bool {
 		}
 	}
 	if running < perViewer {
+		return true
+	}
+	if oldest != nil {
+		oldest.stop()
+		return true
+	}
+	return false
+}
+
+// GuestPrefix starts the viewer of one watching through a link, without an
+// account: such viewers are told apart only by their address.
+const GuestPrefix = "ip:"
+
+// makeRoomForGuests reports whether viewer may start another run: guests
+// together keep at most MaxRunning-1 encoding, stopping their least
+// recently watched one nobody waits on, so a few addresses with a link
+// cannot take every run from those signed in. s.mu is held.
+func (s *Streamer) makeRoomForGuests(viewer string) bool {
+	if !strings.HasPrefix(viewer, GuestPrefix) {
+		return true
+	}
+	var (
+		running int
+		oldest  *run
+	)
+	for _, ss := range s.sessions {
+		for _, r := range ss.runs {
+			if r.exited || r.stopped || !strings.HasPrefix(r.viewer, GuestPrefix) {
+				continue
+			}
+			running++
+			if r.waiters == 0 && (oldest == nil || r.wanted.Before(oldest.wanted)) {
+				oldest = r
+			}
+		}
+	}
+	if running < max(1, s.MaxRunning-1) {
 		return true
 	}
 	if oldest != nil {

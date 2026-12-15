@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/share"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -169,7 +170,7 @@ func (s *server) hlsSegment(ctx context.Context, id int64, variant, segment stri
 	n, _ := strconv.Atoi(strings.TrimSuffix(segment, ".ts"))
 	// Through a link the address asks; signed in, the account, on
 	// whatever devices.
-	viewer := "ip:" + share.Sender(reqInfo(ctx).ip)
+	viewer := media.GuestPrefix + share.Sender(reqInfo(ctx).ip)
 	if u := currentUser(ctx); u != nil {
 		viewer = fmt.Sprintf("user:%d", u.ID)
 	}

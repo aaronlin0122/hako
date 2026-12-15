@@ -564,3 +564,24 @@ func TestRunsPerViewer(t *testing.T) {
 		t.Error("a run someone waits on was stopped")
 	}
 }
+
+// Guests together leave a run for those signed in: past MaxRunning-1 the
+// oldest guest run nobody waits on stops, and with none such a guest waits.
+func TestRunsForGuests(t *testing.T) {
+	now := time.Now()
+	mk := func(viewer string, wanted time.Duration, waiters int) *run {
+		return &run{viewer: viewer, wanted: now.Add(-wanted), waiters: waiters, cancel: func() {}}
+	}
+	g1, g2, user := mk(GuestPrefix+"1", time.Minute, 0), mk(GuestPrefix+"2", time.Second, 1), mk("user:1", time.Hour, 0)
+	s := &Streamer{MaxRunning: 3, sessions: map[string]*session{"k": {runs: []*run{g1, g2, user}}}}
+	if !s.makeRoomForGuests("user:2") || g1.stopped {
+		t.Error("one signed in was held back by guests")
+	}
+	if !s.makeRoomForGuests(GuestPrefix+"3") || !g1.stopped || g2.stopped || user.stopped {
+		t.Errorf("stopped: g1 %v, g2 %v, user %v", g1.stopped, g2.stopped, user.stopped)
+	}
+	g1.stopped, g1.waiters = false, 1
+	if s.makeRoomForGuests(GuestPrefix + "3") {
+		t.Error("a guest started a run past the guests' share")
+	}
+}
