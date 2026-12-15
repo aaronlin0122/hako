@@ -13,6 +13,7 @@ import { formatBytes, formatWhen } from '@/lib/format';
 import { useArmed } from '@/lib/use-armed';
 import { PathPicker } from './PathPicker';
 import { m } from '@/paraglide/messages';
+import { useAttentionAfter } from './use-attention-after';
 import { backupQuery } from './settingsQueries';
 
 const kindLabel = {
@@ -25,6 +26,7 @@ const kindLabel = {
 export function BackupStatus() {
   const { data: b } = useSuspenseQuery(backupQuery);
   const queryClient = useQueryClient();
+  useAttentionAfter(Number(b.running) + Number(b.resources.running));
   const [picking, setPicking] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [restoring, setRestoring] = useState<BackupCopy>();

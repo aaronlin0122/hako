@@ -1,5 +1,4 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
 import { Card } from '@/components/ui/card';
 import { $api, errorMessage, failureMessage, type Job } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
@@ -11,6 +10,7 @@ import { formatWhen } from '@/lib/format';
 import { m } from '@/paraglide/messages';
 import { pageTitle } from '@/components/ui/headings';
 import { jobProgress } from './jobProgress';
+import { useAttentionAfter } from './use-attention-after';
 
 // While something is queued or running, look again every two seconds.
 const jobsQuery = $api.queryOptions('get', '/admin/jobs', undefined, {
@@ -24,13 +24,7 @@ const jobsQuery = $api.queryOptions('get', '/admin/jobs', undefined, {
  */
 export function useJobs() {
   const { data } = useSuspenseQuery(jobsQuery);
-  const queryClient = useQueryClient();
-  const active = data.jobs.filter((j) => j.status === 'queued' || j.status === 'running').length;
-  const before = useRef(active);
-  useEffect(() => {
-    if (active < before.current) void invalidatePaths(queryClient, '/admin/attention');
-    before.current = active;
-  }, [active, queryClient]);
+  useAttentionAfter(data.jobs.filter((j) => j.status === 'queued' || j.status === 'running').length);
   return data;
 }
 

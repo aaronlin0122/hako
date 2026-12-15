@@ -16,6 +16,7 @@ import { SecuritySection } from './SecuritySection';
 import { TmdbSection } from './TmdbSection';
 import { UpdateStatus, UpdateToken } from './UpdateStatus';
 import { m } from '@/paraglide/messages';
+import { useAttentionAfter } from './use-attention-after';
 import { ffmpegQuery } from './settingsQueries';
 import { pageTitle, sectionTitle } from '@/components/ui/headings';
 
@@ -100,6 +101,7 @@ function DataFolder() {
 function FFmpegStatus() {
   const { data: ffmpeg } = useSuspenseQuery(ffmpegQuery);
   const queryClient = useQueryClient();
+  useAttentionAfter(Number(ffmpeg.state === 'downloading'));
   const update = $api.useMutation('post', '/admin/ffmpeg/update', {
     onSuccess: (data) => {
       queryClient.setQueryData(ffmpegQuery.queryKey, data);

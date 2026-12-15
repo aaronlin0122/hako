@@ -26,7 +26,11 @@ export function MangaDialog({ series: s, onClose }: MangaDialogProps) {
   const [removing, setRemoving] = useState(false);
   // Kept here: saving reloads the details, which starts the form afresh.
   const [saved, setSaved] = useState(false);
-  const detail = useQuery($api.queryOptions('get', '/manga/series/{id}', { params: { path: { id: s.id } } }));
+  const detail = useQuery({
+    ...$api.queryOptions('get', '/manga/series/{id}', { params: { path: { id: s.id } } }),
+    // Pages being made show as made, or failed, without opening it again.
+    refetchInterval: (q) => (q.state.data?.volumes.some((v) => v.view === 'pending') ? 3000 : false),
+  });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-[640px]">
@@ -214,7 +218,7 @@ function VolumeRow({ volume: v }: { volume: MangaVolume }) {
           {m.common_save()}
         </Button>
       )}
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 flex-1 flex-col max-sm:basis-full max-sm:order-first">
         <span className="truncate text-[13px]">{v.number > 0 ? volumeLabel(v) : v.name}</span>
         <span className="truncate text-[12px] text-subtle-foreground">
           {[v.name, formatBytes(v.sizeBytes), state].join(m.common_title_separator())}

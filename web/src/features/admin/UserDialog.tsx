@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { copyLabel, useCopy } from '@/lib/clipboard';
 import { useState } from 'react';
+import { useArmed } from '@/lib/use-armed';
 import { $api, errorMessage, type AdminUser, type Permissions } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,9 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
     },
   });
   const reset = $api.useMutation('post', '/admin/users/{id}/password-reset');
+  // Passkeys cannot be put back, and a friend who only ever used them may
+  // not know their password: a second tap confirms.
+  const [confirmingRemove, setConfirmingRemove] = useArmed<true>();
   const removePasskeys = $api.useMutation('delete', '/admin/users/{id}/passkeys', {
     onSuccess: () => invalidatePaths(queryClient, '/admin/users'),
   });
@@ -124,9 +128,14 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
                 <Button
                   variant="outline"
                   disabled={removePasskeys.isPending}
-                  onClick={() => removePasskeys.mutate({ params: { path: { id: user.id } } })}
+                  onClick={() =>
+                    confirmingRemove
+                      ? removePasskeys.mutate({ params: { path: { id: user.id } } })
+                      : setConfirmingRemove(true)
+                  }
+                  onBlur={() => setConfirmingRemove(undefined)}
                 >
-                  {m.user_passkeys_remove()}
+                  {confirmingRemove ? m.common_confirm_remove() : m.user_passkeys_remove()}
                 </Button>
               </div>
             )}

@@ -66,7 +66,9 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
     placeholderData: keepPreviousData,
   });
   const found = needle && matching.data ? new Set(matching.data.ids) : undefined;
-  const shown = (onlyTrouble ? trouble : works).filter((w) => !found || found.has(w.id)).toSorted(compare(sort));
+  // Once the last problem is fixed the pills go: so does the filter.
+  const showTrouble = onlyTrouble && trouble.length > 0;
+  const shown = (showTrouble ? trouble : works).filter((w) => !found || found.has(w.id)).toSorted(compare(sort));
 
   return (
     <div className="flex flex-col gap-5">
@@ -100,7 +102,7 @@ export function WorksPage({ manage, onManaged }: WorksPageProps) {
                 { value: 'all', label: m.common_all(), count: works.length },
                 { value: 'trouble', label: m.works_show_trouble(), count: trouble.length },
               ]}
-              value={onlyTrouble && trouble.length > 0 ? 'trouble' : 'all'}
+              value={showTrouble ? 'trouble' : 'all'}
               onChange={(v) => setOnlyTrouble(v === 'trouble')}
             />
           )}

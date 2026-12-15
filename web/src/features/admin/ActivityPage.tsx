@@ -131,9 +131,9 @@ export function ActivityPage({ group, user, onFilter }: ActivityPageProps) {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="py-2.5 whitespace-nowrap text-muted-foreground max-md:col-span-2 max-md:text-[13px]">
+                    <TableCell className="py-2.5 text-muted-foreground max-md:col-span-2 max-md:text-[13px] md:whitespace-nowrap">
                       {originLabel[e.origin]}
-                      <span className="ml-2 font-mono text-[12.5px] text-subtle-foreground">{e.ip}</span>
+                      <span className="ml-2 font-mono text-[12.5px] wrap-anywhere text-subtle-foreground">{e.ip}</span>
                     </TableCell>
                   </TableRow>
                 </Fragment>
