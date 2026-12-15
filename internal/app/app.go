@@ -219,9 +219,6 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
 		Uploads:  resourceSvc,
 		CoverDir: cfg.MangaCoverDir(), ViewDir: cfg.MangaPageDir()})
-	if err := mangaSvc.Recheck(ctx); err != nil {
-		slog.Warn("manga pages not checked", "err", err)
-	}
 	public, err := publicnet.New(ctx, conn, publicnet.Options{CertDir: cfg.CertDir()})
 	if err != nil {
 		return err
@@ -248,7 +245,14 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Version:   version,
 	})
 
-	background.Go(func() { runner.Run(bgCtx) })
+	background.Go(func() {
+		// Reads every volume's page list: done before the jobs run, which
+		// it queues, but not before the site answers.
+		if err := mangaSvc.Recheck(bgCtx); err != nil && bgCtx.Err() == nil {
+			slog.Warn("manga pages not checked", "err", err)
+		}
+		runner.Run(bgCtx)
+	})
 	background.Go(func() { resourceSvc.RunCleanup(bgCtx) })
 	background.Go(func() { backups.Run(bgCtx) })
 	background.Go(func() { animeSvc.RunRefresh(bgCtx) })
