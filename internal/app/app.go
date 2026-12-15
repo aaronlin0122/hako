@@ -55,12 +55,13 @@ func Handler(deps api.Deps) http.Handler {
 
 // Run opens the data directory and serves until ctx is cancelled.
 func Run(ctx context.Context, cfg config.Config, version string) error {
-	// Private before anything is written in it: a link another account left
-	// there could send even the log elsewhere.
+	// Private before anything is written in it, and from the start when it
+	// is new: a link another account left there could send even the log
+	// elsewhere.
+	removed, lockErr := lockdown.Folder(cfg.DataDir)
 	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
 		return err
 	}
-	removed, lockErr := lockdown.Folder(cfg.DataDir)
 	if err := os.MkdirAll(cfg.LogDir(), 0o755); err != nil {
 		return err
 	}

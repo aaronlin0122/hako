@@ -365,9 +365,6 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 	}()
 
 	root := filepath.Join(dir, DatabaseDir)
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		return Copy{}, errors.Join(ErrDirUnwritable, err)
-	}
 	// The copies hold what the data folder does, so they are kept as
 	// privately; not on a share, whose computer may not know the
 	// accounts named, nor on a drive without permissions (FAT32, exFAT).
@@ -375,6 +372,9 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 		if _, err := lockdown.Folder(root); err != nil {
 			slog.Debug("backup folder not made private", "dir", root, "err", err)
 		}
+	}
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return Copy{}, errors.Join(ErrDirUnwritable, err)
 	}
 	removeUnfinished(root)
 	at := s.opts.Now()
