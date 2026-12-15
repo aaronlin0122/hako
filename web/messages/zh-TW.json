@@ -638,6 +638,7 @@
   "works_remove_confirm": "移除",
   "works_remove_with_files": "移除並刪除檔案",
   "tasks_jobs_none": "還沒有背景任務。匯入和分析影片的進度會顯示在這裡。",
+  "tasks_more_queued": "還有 {count} 個排隊中的任務沒列出，會依序執行。",
   "tasks_kind_anime_import": "匯入動漫",
   "tasks_kind_manga_import": "匯入漫畫",
   "tasks_kind_manga_view": "整理漫畫頁面",

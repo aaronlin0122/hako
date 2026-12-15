@@ -155,7 +155,7 @@ func TestListRetryDismissPrune(t *testing.T) {
 	fail = true
 	failed, _ := r.Enqueue(ctx, "flaky", "芙莉蓮", nil)
 	waitFor(t, r, failed, Failed)
-	list, err := r.List(ctx, 10)
+	list, _, err := r.List(ctx, 10, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,6 +279,25 @@ func TestIdle(t *testing.T) {
 	waitFor(t, r, 1, Done)
 	if err := r.Idle(ctx, "item.import", "itemId", 3); err != nil {
 		t.Errorf("finished import: %v", err)
+	}
+}
+
+// The list shows the queued jobs next to run, and counts the rest.
+func TestListQueued(t *testing.T) {
+	r := newRunner(t)
+	ctx := context.Background()
+	r.Handle("item.import", func(context.Context, *Job, Progress) error { return nil })
+	for range 3 {
+		if _, err := r.Enqueue(ctx, "item.import", "", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, more, err := r.List(ctx, 2, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[0].ID != 2 || list[1].ID != 1 || more != 1 {
+		t.Fatalf("list %+v, %d more", list, more)
 	}
 }
 

@@ -6,6 +6,9 @@ import { keepRecentHitsFor } from '@/features/search/recent';
 
 export const statusQuery = $api.queryOptions('get', '/system/status', undefined, { staleTime: 60_000 });
 
+/** The admin's list of works: it looks at every episode's file, so not again on every visit. */
+export const adminWorksQuery = $api.queryOptions('get', '/admin/anime/works', undefined, { staleTime: 30_000 });
+
 let loadedVersion: string | undefined;
 
 /**

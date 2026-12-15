@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { $api } from '@/api/client';
+import { adminWorksQuery } from '@/api/queries';
 import { BookOpen, Box, TvMinimalPlay, User } from 'lucide-react';
 import { formatBytes, formatClock, formatEpisode, formatWhen } from '@/lib/format';
 import { getLocale } from '@/paraglide/runtime';
@@ -105,7 +106,7 @@ const count = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleSt
 
 /** Five numbers that say how the server is doing; each loads on its own. */
 function Stats() {
-  const works = useQuery($api.queryOptions('get', '/admin/anime/works'));
+  const works = useQuery(adminWorksQuery);
   const manga = useQuery($api.queryOptions('get', '/admin/manga'));
   const resources = useQuery($api.queryOptions('get', '/resources', { params: { query: {} } }));
   const users = useQuery($api.queryOptions('get', '/admin/users'));

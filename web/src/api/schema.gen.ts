@@ -3709,8 +3709,13 @@ export interface components {
       totalUnits: number;
     };
     JobsOutputBody: {
-      /** @description Newest first: all that are queued, running or failed, and the latest finished */
+      /** @description Newest first: all that are running or failed, the next queued and the latest finished */
       jobs: components['schemas']['Job'][];
+      /**
+       * Format: int64
+       * @description Queued jobs left out of the list
+       */
+      moreQueued: number;
     };
     Library: {
       configured: boolean;

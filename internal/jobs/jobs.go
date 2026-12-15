@@ -115,25 +115,33 @@ func (r *Runner) poke() {
 	}
 }
 
-// List returns the latest jobs, newest first: everything queued, running
-// or failed, and up to limit finished ones.
-func (r *Runner) List(ctx context.Context, limit int) ([]*Job, error) {
-	rows, err := r.db.QueryContext(ctx, selectJob+` WHERE status != ?
+// List returns the latest jobs, newest first: everything running or
+// failed, the next queued ones to run, up to queued of them, and the latest
+// finished, up to finished. more is how many queued ones it leaves out: a
+// large import queues thousands.
+func (r *Runner) List(ctx context.Context, queued, finished int) (list []*Job, more int, err error) {
+	rows, err := r.db.QueryContext(ctx, selectJob+` WHERE status NOT IN (?, ?)
+		UNION ALL SELECT * FROM (`+selectJob+` WHERE status = ? ORDER BY id LIMIT ?)
 		UNION ALL SELECT * FROM (`+selectJob+` WHERE status = ? ORDER BY id DESC LIMIT ?)
-		ORDER BY id DESC`, Done, Done, limit)
+		ORDER BY id DESC`, Done, Queued, Queued, queued, Done, finished)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
-	var out []*Job
 	for rows.Next() {
 		j, err := scanJob(rows)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
-		out = append(out, j)
+		list = append(list, j)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE status = ?`, Queued).Scan(&more); err != nil {
+		return nil, 0, err
+	}
+	return list, max(0, more-queued), nil
 }
 
 // CountFailed returns how many jobs failed and wait for the admin.

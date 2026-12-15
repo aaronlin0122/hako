@@ -24,7 +24,7 @@ const jobsQuery = $api.queryOptions('get', '/admin/jobs', undefined, {
  */
 export function useJobs() {
   const { data } = useSuspenseQuery(jobsQuery);
-  useAttentionAfter(data.jobs.filter((j) => j.status === 'queued' || j.status === 'running').length);
+  useAttentionAfter(data.jobs.filter((j) => j.status === 'queued' || j.status === 'running').length + data.moreQueued);
   return data;
 }
 
@@ -34,6 +34,9 @@ export function TasksPage() {
   return (
     <section className="flex flex-col gap-3">
       <h1 className={pageTitle}>{m.admin_tab_tasks()}</h1>
+      {data.moreQueued > 0 && (
+        <p className="text-subtle-foreground">{m.tasks_more_queued({ count: data.moreQueued })}</p>
+      )}
       {data.jobs.length === 0 ? (
         <p className="text-subtle-foreground">{m.tasks_jobs_none()}</p>
       ) : (

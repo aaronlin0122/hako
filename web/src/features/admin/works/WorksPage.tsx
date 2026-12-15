@@ -6,6 +6,7 @@ import { keepPreviousData, useQuery, useSuspenseQuery } from '@tanstack/react-qu
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue, useState } from 'react';
 import { $api, type AdminWork } from '@/api/client';
+import { adminWorksQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Pills } from '@/components/ui/pills';
 import { Poster } from '@/features/anime/Poster';
@@ -50,7 +51,7 @@ type WorksPageProps = {
 
 /** Every work in the library, to rename, refresh, re-read or remove. */
 export function WorksPage({ manage, onManaged }: WorksPageProps) {
-  const { data: works } = useSuspenseQuery($api.queryOptions('get', '/admin/anime/works'));
+  const { data: works } = useSuspenseQuery(adminWorksQuery);
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<WorkSort>('added');
   const [onlyTrouble, setOnlyTrouble] = useState(false);

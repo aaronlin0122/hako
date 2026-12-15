@@ -30,7 +30,8 @@ type jobOutput struct {
 
 type jobsOutput struct {
 	Body struct {
-		Jobs []Job `json:"jobs" doc:"Newest first: all that are queued, running or failed, and the latest finished"`
+		Jobs       []Job `json:"jobs" doc:"Newest first: all that are running or failed, the next queued and the latest finished"`
+		MoreQueued int   `json:"moreQueued" doc:"Queued jobs left out of the list"`
 	}
 }
 
@@ -40,8 +41,11 @@ func toJob(j *jobs.Job) Job {
 		FinishedAt: j.FinishedAt}
 }
 
-// finishedShown is how many finished jobs the list shows.
-const finishedShown = 30
+// How many queued and finished jobs the list shows.
+const (
+	queuedShown   = 50
+	finishedShown = 30
+)
 
 func (s *server) registerJobs() {
 	admin := huma.Middlewares{s.requireAdmin}
@@ -55,11 +59,12 @@ func (s *server) registerJobs() {
 		Tags:        tags,
 		Middlewares: admin,
 	}, func(ctx context.Context, _ *struct{}) (*jobsOutput, error) {
-		list, err := s.deps.Jobs.List(ctx, finishedShown)
+		list, more, err := s.deps.Jobs.List(ctx, queuedShown, finishedShown)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
 		out := &jobsOutput{}
+		out.Body.MoreQueued = more
 		out.Body.Jobs = make([]Job, 0, len(list))
 		for _, j := range list {
 			out.Body.Jobs = append(out.Body.Jobs, toJob(j))
