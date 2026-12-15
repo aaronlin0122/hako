@@ -2450,6 +2450,146 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/music/albums': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every album the viewer may play, newest first */
+    get: operations['listAlbums'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/music/albums/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** An album with its tracks, as its folder holds them now */
+    get: operations['getAlbum'];
+    /** Change an album's title, artist and R18 mark */
+    put: operations['updateAlbum'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/music/albums/{id}/cover': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The album's picture from its folder */
+    get: operations['albumCover'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/music/playlists': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The viewer's playlists, the last changed first */
+    get: operations['listPlaylists'];
+    put?: never;
+    /** Start an empty playlist */
+    post: operations['createPlaylist'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/music/playlists/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One of the viewer's playlists, with the tracks they may play */
+    get: operations['getPlaylist'];
+    /** Rename a playlist and set its tracks, in order */
+    put: operations['setPlaylist'];
+    post?: never;
+    /** Delete a playlist */
+    delete: operations['deletePlaylist'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/music/playlists/{id}/tracks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Put tracks at the end of a playlist */
+    post: operations['addToPlaylist'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/music/tracks/{id}/audio': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Play a track, with Range support */
+    get: operations['trackAudio'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/music/tracks/{id}/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Save a track's file */
+    get: operations['downloadTrack'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/password-resets/{token}': {
     parameters: {
       query?: never;
@@ -3209,6 +3349,9 @@ export interface components {
        */
       userId: number;
     };
+    AddToPlaylistInputBody: {
+      tracks: number[];
+    };
     AdminEpisodeFile: {
       /**
        * Format: int64
@@ -3333,6 +3476,34 @@ export interface components {
        * @description Episodes whose file could not be read
        */
       unreadable: number;
+    };
+    AlbumCard: {
+      artist: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: int64 */
+      id: number;
+      r18: boolean;
+      title: string;
+      /** Format: int64 */
+      trackCount: number;
+    };
+    AlbumDetail: {
+      artist: string;
+      canEdit: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** @description The viewer may save the files */
+      download: boolean;
+      /** @description In the library, relative to its root; for the admin only */
+      folder: string;
+      /** Format: int64 */
+      id: number;
+      r18: boolean;
+      title: string;
+      /** Format: int64 */
+      trackCount: number;
+      tracks: components['schemas']['MusicTrack'][];
     };
     Attention: {
       /** Format: int64 */
@@ -3560,6 +3731,9 @@ export interface components {
       /** @description Goes into the invite link; shown only once */
       token: string;
     };
+    CreatePlaylistInputBody: {
+      name: string;
+    };
     CreateShareInputBody: {
       /** @enum {string} */
       expires: '1d' | '7d' | '30d' | 'never';
@@ -3702,6 +3876,8 @@ export interface components {
         | 'admin_host'
         | 'admin_only'
         | 'admin_origin'
+        | 'album_no_tracks'
+        | 'album_not_found'
         | 'already_set_up'
         | 'analysis_failed'
         | 'analysis_failed_one'
@@ -3744,6 +3920,7 @@ export interface components {
         | 'cannot_trash'
         | 'cannot_undo'
         | 'cannot_upload'
+        | 'cannot_use_music'
         | 'cannot_use_resources'
         | 'cannot_watch_anime'
         | 'challenge_invalid'
@@ -3786,6 +3963,7 @@ export interface components {
         | 'import_busy'
         | 'inbox_not_listed'
         | 'internal'
+        | 'invalid_album_title'
         | 'invalid_category'
         | 'invalid_credentials'
         | 'invalid_credentials_near_lock'
@@ -3797,6 +3975,7 @@ export interface components {
         | 'invalid_mode'
         | 'invalid_note'
         | 'invalid_passkey_name'
+        | 'invalid_playlist_name'
         | 'invalid_resource_title'
         | 'invalid_role_name'
         | 'invalid_username'
@@ -3839,6 +4018,8 @@ export interface components {
         | 'passkeys_not_here'
         | 'password_too_long'
         | 'password_too_short'
+        | 'playlist_not_found'
+        | 'playlist_too_long'
         | 'previews_not_ready'
         | 'quota_exceeded'
         | 'reason_too_long'
@@ -3877,6 +4058,7 @@ export interface components {
         | 'tmdb_key_rejected'
         | 'tmdb_unavailable'
         | 'too_large'
+        | 'track_not_found'
         | 'trashed_not_found'
         | 'two_factor_admin_only'
         | 'two_factor_not_set_up'
@@ -3932,14 +4114,14 @@ export interface components {
        * @description The category of the item the folder is
        * @enum {string}
        */
-      tag?: 'anime' | 'manga' | 'general';
+      tag?: 'anime' | 'manga' | 'general' | 'music';
     };
     FileItem: {
       /** Format: int64 */
       id: number;
       path: string;
       /** @enum {string} */
-      tag: 'anime' | 'manga' | 'general';
+      tag: 'anime' | 'manga' | 'general' | 'music';
     };
     FileListing: {
       /** @description Nothing can be made or moved into it */
@@ -4442,6 +4624,28 @@ export interface components {
       /** @description Where they are now */
       paths: string[];
     };
+    MusicTrack: {
+      /** Format: int64 */
+      albumId: number;
+      albumTitle: string;
+      /**
+       * Format: int64
+       * @description 0 when the file name gives none
+       */
+      disc: number;
+      /** Format: int64 */
+      id: number;
+      /**
+       * Format: int64
+       * @description 0 when the file name gives none
+       */
+      number: number;
+      /** @description Relative to the album's folder, '/'-separated */
+      path: string;
+      /** Format: int64 */
+      size: number;
+      title: string;
+    };
     MyResourcesOutputBody: {
       /**
        * Format: int64
@@ -4556,6 +4760,11 @@ export interface components {
        * @enum {string}
        */
       manga: 'none' | 'view' | 'download';
+      /**
+       * @description Listen on the site; download the files too
+       * @enum {string}
+       */
+      music: 'none' | 'view' | 'download';
       /** @description Sees what is marked R18 */
       r18: boolean;
       /**
@@ -4608,6 +4817,25 @@ export interface components {
       /** @description Scrubbing previews are ready at storyboard/storyboard.vtt */
       storyboard: boolean;
       subtitles: components['schemas']['SubtitleTrack'][];
+    };
+    PlaylistCard: {
+      /** Format: int64 */
+      id: number;
+      name: string;
+      /** Format: int64 */
+      trackCount: number;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PlaylistDetail: {
+      /** Format: int64 */
+      id: number;
+      name: string;
+      /** Format: int64 */
+      trackCount: number;
+      tracks: components['schemas']['MusicTrack'][];
+      /** Format: date-time */
+      updatedAt: string;
     };
     PreviewFile: {
       /**
@@ -4695,6 +4923,8 @@ export interface components {
         | 'admin_host'
         | 'admin_only'
         | 'admin_origin'
+        | 'album_no_tracks'
+        | 'album_not_found'
         | 'already_set_up'
         | 'analysis_failed'
         | 'analysis_failed_one'
@@ -4737,6 +4967,7 @@ export interface components {
         | 'cannot_trash'
         | 'cannot_undo'
         | 'cannot_upload'
+        | 'cannot_use_music'
         | 'cannot_use_resources'
         | 'cannot_watch_anime'
         | 'challenge_invalid'
@@ -4779,6 +5010,7 @@ export interface components {
         | 'import_busy'
         | 'inbox_not_listed'
         | 'internal'
+        | 'invalid_album_title'
         | 'invalid_category'
         | 'invalid_credentials'
         | 'invalid_credentials_near_lock'
@@ -4790,6 +5022,7 @@ export interface components {
         | 'invalid_mode'
         | 'invalid_note'
         | 'invalid_passkey_name'
+        | 'invalid_playlist_name'
         | 'invalid_resource_title'
         | 'invalid_role_name'
         | 'invalid_username'
@@ -4832,6 +5065,8 @@ export interface components {
         | 'passkeys_not_here'
         | 'password_too_long'
         | 'password_too_short'
+        | 'playlist_not_found'
+        | 'playlist_too_long'
         | 'previews_not_ready'
         | 'quota_exceeded'
         | 'reason_too_long'
@@ -4870,6 +5105,7 @@ export interface components {
         | 'tmdb_key_rejected'
         | 'tmdb_unavailable'
         | 'too_large'
+        | 'track_not_found'
         | 'trashed_not_found'
         | 'two_factor_admin_only'
         | 'two_factor_not_set_up'
@@ -5248,6 +5484,11 @@ export interface components {
       /** @description Host name only, no scheme or path; empty turns the public address off */
       host: string;
     };
+    SetPlaylistInputBody: {
+      name: string;
+      /** @description Every track, in order */
+      tracks: number[];
+    };
     SetPublicInputBody: {
       public: boolean;
     };
@@ -5450,7 +5691,7 @@ export interface components {
     TagFolderInputBody: {
       path: string;
       /** @enum {string} */
-      tag: 'general';
+      tag: 'general' | 'music';
     };
     TagFolderOutputBody: {
       /** Format: int64 */
@@ -5568,6 +5809,11 @@ export interface components {
       update: boolean;
       /** @description The newest release's page */
       url: string;
+    };
+    UpdateAlbumInputBody: {
+      artist: string;
+      r18: boolean;
+      title: string;
     };
     UpdateShareInputBody: {
       /** @description Whether a link to a series or a work lets its visitor save the files; absent keeps it */
@@ -10799,6 +11045,386 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listAlbums: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AlbumCard'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getAlbum: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AlbumDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateAlbum: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateAlbumInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AlbumDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  albumCover: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/jpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listPlaylists: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlaylistCard'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createPlaylist: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreatePlaylistInputBody'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlaylistDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPlaylist: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlaylistDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setPlaylist: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetPlaylistInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlaylistDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  deletePlaylist: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  addToPlaylist: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AddToPlaylistInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlaylistDetail'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  trackAudio: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'audio/mpeg': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  downloadTrack: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': unknown;
+        };
       };
       /** @description Error */
       default: {

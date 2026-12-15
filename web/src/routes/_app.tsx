@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { requireLogin } from '@/features/auth/guard';
 import { AppHeader, MobileNav } from '@/features/shell/AppHeader';
 import { NewVersionBar } from '@/features/shell/NewVersionBar';
+import { MusicBar } from '@/features/music/MusicBar';
 import { SkipLink } from '@/features/shell/SkipLink';
 
 export const Route = createFileRoute('/_app')({
@@ -10,14 +11,17 @@ export const Route = createFileRoute('/_app')({
   component: function AppShell() {
     const { user } = Route.useRouteContext();
     return (
-      <div className="min-h-dvh pb-20 md:pb-0">
+      <div className="flex min-h-dvh flex-col pb-20 md:pb-0">
         <SkipLink />
         <AppHeader user={user} />
         <NewVersionBar />
         {/* Data a page fetches as it draws hides only the page, never the header. */}
-        <Suspense>
-          <Outlet />
-        </Suspense>
+        <div className="flex flex-1 flex-col">
+          <Suspense>
+            <Outlet />
+          </Suspense>
+        </div>
+        <MusicBar />
         <MobileNav user={user} />
       </div>
     );

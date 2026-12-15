@@ -23,6 +23,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/manga"
+	"github.com/aaronlin0122/hako/internal/music"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/resources"
 )
@@ -48,6 +49,7 @@ const (
 	Anime   Tag = "anime"
 	Manga   Tag = "manga"
 	General Tag = "general"
+	Music   Tag = "music"
 )
 
 // Entry is a folder or file in a listing.
@@ -90,6 +92,7 @@ type Service struct {
 	res   *resources.Service
 	anime *anime.Service
 	manga *manga.Service
+	music *music.Service
 	jobs  *jobs.Runner
 	now   func() time.Time
 	// mu makes each change one step: a folder read as free is still free
@@ -103,13 +106,14 @@ type Options struct {
 	Resources *resources.Service
 	Anime     *anime.Service
 	Manga     *manga.Service
+	Music     *music.Service
 	Jobs      *jobs.Runner
 }
 
 // NewService returns a Service.
 func NewService(db *sql.DB, opts Options) *Service {
 	return &Service{db: db, lib: opts.Library, res: opts.Resources, anime: opts.Anime, manga: opts.Manga,
-		jobs: opts.Jobs, now: time.Now}
+		music: opts.Music, jobs: opts.Jobs, now: time.Now}
 }
 
 // clean checks rel, a path relative to the root from the client: '/'
@@ -171,7 +175,8 @@ func parent(rel string) string {
 func (s *Service) items(ctx context.Context) ([]Item, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT 'anime', id, folder FROM works
 		UNION ALL SELECT 'manga', id, folder FROM manga
-		UNION ALL SELECT 'general', id, folder FROM resources WHERE folder NOT LIKE '.hako/%' AND manga = 0`)
+		UNION ALL SELECT 'general', id, folder FROM resources WHERE folder NOT LIKE '.hako/%' AND manga = 0
+		UNION ALL SELECT 'music', id, folder FROM albums`)
 	if err != nil {
 		return nil, err
 	}
@@ -504,6 +509,7 @@ var keptPaths = []struct{ table, column string }{
 	{"episode_subtitles", "path"},
 	{"manga", "folder"},
 	{"manga_volumes", "path"},
+	{"albums", "folder"},
 }
 
 // repath records that what was at from, a folder relative to the root, is

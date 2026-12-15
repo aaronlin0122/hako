@@ -23,7 +23,7 @@ type FileEntry struct {
 	Dir      bool      `json:"dir"`
 	Size     int64     `json:"size" doc:"Bytes; 0 for a folder"`
 	Modified time.Time `json:"modified"`
-	Tag      string    `json:"tag,omitempty" enum:"anime,manga,general" doc:"The category of the item the folder is"`
+	Tag      string    `json:"tag,omitempty" enum:"anime,manga,general,music" doc:"The category of the item the folder is"`
 	ItemID   int64     `json:"itemId,omitempty"`
 	Locked   bool      `json:"locked" doc:"It cannot be renamed, moved or put in the trash"`
 	Holds    bool      `json:"holds" doc:"A folder with tagged folders somewhere in it"`
@@ -31,7 +31,7 @@ type FileEntry struct {
 
 // FileItem is a tagged folder.
 type FileItem struct {
-	Tag  string `json:"tag" enum:"anime,manga,general"`
+	Tag  string `json:"tag" enum:"anime,manga,general,music"`
 	ID   int64  `json:"id"`
 	Path string `json:"path"`
 }
@@ -103,7 +103,7 @@ type trashFilesInput struct {
 type tagFolderInput struct {
 	Body struct {
 		Path string `json:"path" minLength:"1" maxLength:"2000"`
-		Tag  string `json:"tag" enum:"general"`
+		Tag  string `json:"tag" enum:"general,music"`
 	}
 }
 

@@ -25,6 +25,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/manga"
+	"github.com/aaronlin0122/hako/internal/music"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 	"github.com/aaronlin0122/hako/internal/presence"
 	"github.com/aaronlin0122/hako/internal/publicnet"
@@ -41,6 +42,7 @@ type Deps struct {
 	Library   *library.Service
 	Anime     *anime.Service
 	Manga     *manga.Service
+	Music     *music.Service
 	Jobs      *jobs.Runner
 	Resources *resources.Service
 	Files     *files.Service
@@ -105,6 +107,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerAnimeAdmin()
 	s.registerManga()
 	s.registerMangaAdmin()
+	s.registerMusic()
 	s.registerWorksAdmin()
 	s.registerResources()
 	s.registerResourceUploads()
@@ -197,7 +200,7 @@ var transferOps = map[string]bool{
 	"downloadResourceFile": true, "downloadResourceZip": true, "shareFile": true, "shareZip": true,
 	"downloadEpisode": true, "zipWork": true, "downloadVolume": true, "zipManga": true,
 	"shareAnimeDownload": true, "shareAnimeZip": true, "shareMangaDownload": true, "shareMangaZip": true,
-	"shareAnimeVideo": true, "downloadLibraryFile": true, "downloadOwnLibraryFile": true,
+	"shareAnimeVideo": true, "downloadLibraryFile": true, "downloadOwnLibraryFile": true, "downloadTrack": true,
 }
 
 func (s *server) trackTransfers(ctx huma.Context, next func(huma.Context)) {

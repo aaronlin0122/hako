@@ -11,6 +11,7 @@ const friend = (permissions: Partial<User['permissions']>): User => ({
   permissions: {
     anime: 'view',
     manga: 'view',
+    music: 'view',
     resources: 'view',
     r18: false,
     canUpload: false,

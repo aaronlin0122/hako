@@ -74,6 +74,8 @@ func (s *Service) drop(ctx context.Context, items []Item) error {
 			errs = append(errs, s.anime.RemoveWork(ctx, it.ID, false))
 		case Manga:
 			errs = append(errs, s.manga.RemoveSeries(ctx, it.ID, false))
+		case Music:
+			errs = append(errs, s.music.Remove(ctx, it.ID))
 		}
 	}
 	return errors.Join(errs...)
@@ -263,14 +265,14 @@ func (s *Service) Open(ctx context.Context, rel string) (string, error) {
 	return full, nil
 }
 
-// Tag makes the folder rel an item of category tag, where it is. Only
-// General so far.
+// Tag makes the folder rel an item of category tag, where it is: 一般 or
+// 音樂. Anime and manga go through their imports, which choose the work.
 func (s *Service) Tag(ctx context.Context, rel string, tag Tag, admin *auth.User) (int64, error) {
 	rel, err := clean(rel)
 	if err != nil {
 		return 0, err
 	}
-	if tag != General {
+	if tag != General && tag != Music {
 		return 0, ErrLocked
 	}
 	s.mu.Lock()
@@ -285,6 +287,13 @@ func (s *Service) Tag(ctx context.Context, rel string, tag Tag, admin *auth.User
 	}
 	if err := s.taggable(ctx, root, r, rel); err != nil {
 		return 0, err
+	}
+	if tag == Music {
+		a, err := s.music.Adopt(ctx, rel)
+		if err != nil {
+			return 0, err
+		}
+		return a.ID, nil
 	}
 	res, err := s.res.Adopt(ctx, admin, rel)
 	if err != nil {
@@ -385,8 +394,11 @@ func (s *Service) Untag(ctx context.Context, rel string) error {
 		return err
 	}
 	it := r.tag(rel)
-	if it == nil || it.Tag != General {
-		return ErrNotTagged
+	switch {
+	case it != nil && it.Tag == General:
+		return s.res.Unadopt(ctx, it.ID)
+	case it != nil && it.Tag == Music:
+		return s.music.Remove(ctx, it.ID)
 	}
-	return s.res.Unadopt(ctx, it.ID)
+	return ErrNotTagged
 }

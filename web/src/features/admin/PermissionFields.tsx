@@ -6,12 +6,13 @@ import { Pills } from '@/components/ui/pills';
 import { quotaOptions } from './quota';
 import { m } from '@/paraglide/messages';
 
-type Kind = 'anime' | 'manga' | 'resources';
+type Kind = 'anime' | 'manga' | 'music' | 'resources';
 type Level = Permissions[Kind];
 
 const kinds: { kind: Kind; name: () => string }[] = [
   { kind: 'anime', name: m.nav_anime },
   { kind: 'manga', name: m.nav_manga },
+  { kind: 'music', name: m.nav_music },
   { kind: 'resources', name: m.nav_resources },
 ];
 

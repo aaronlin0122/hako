@@ -141,7 +141,7 @@ func TestInvites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Permissions{Anime: AccessDownload, Resources: AccessDownload, Manga: AccessDownload, R18: true,
+	want := Permissions{Anime: AccessDownload, Resources: AccessDownload, Manga: AccessDownload, Music: AccessDownload, R18: true,
 		CanUpload: true, UploadQuotaBytes: 20 << 30}
 	if inv.CreatedBy != "Aaron" || inv.Permissions != want || len(inv.Roles) != 1 {
 		t.Fatalf("unexpected invite %+v", inv)
@@ -350,7 +350,7 @@ func TestRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := Permissions{Anime: AccessDownload, Resources: AccessDownload, Manga: AccessDownload}
+	base := Permissions{Anime: AccessDownload, Resources: AccessDownload, Manga: AccessDownload, Music: AccessDownload}
 	if friend.Permissions != base {
 		t.Fatalf("base only: %+v", friend.Permissions)
 	}

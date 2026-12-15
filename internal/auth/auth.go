@@ -76,6 +76,7 @@ const (
 	KindAnime     Kind = "anime"
 	KindResources Kind = "resources"
 	KindManga     Kind = "manga"
+	KindMusic     Kind = "music"
 )
 
 // Access is how far a friend may go with one kind of content.
@@ -106,6 +107,8 @@ func (u *User) Can(k Kind, a Access) bool {
 		return u.Resources >= a
 	case KindManga:
 		return u.Manga >= a
+	case KindMusic:
+		return u.Music >= a
 	}
 	return false
 }
@@ -121,6 +124,9 @@ func (p Permissions) clean() Permissions {
 	if !p.Manga.Valid() {
 		p.Manga = AccessNone
 	}
+	if !p.Music.Valid() {
+		p.Music = AccessNone
+	}
 	p.UploadQuotaBytes = max(p.UploadQuotaBytes, 0)
 	return p
 }
@@ -134,6 +140,7 @@ type Permissions struct {
 	Anime     Access
 	Resources Access
 	Manga     Access
+	Music     Access
 	R18       bool
 	CanUpload bool
 	// UploadQuotaBytes is the most a friend may upload; 0 for no limit.
@@ -512,7 +519,7 @@ func insertUser(ctx context.Context, tx *sql.Tx, username, displayName, hash, ro
 // userSelect reads an account, users u, with what its roles let it do:
 // queries add FROM userFrom.
 const userSelect = `SELECT u.id, u.username, u.display_name, u.role, p.anime_access, p.resources_access, p.manga_access,
-	p.can_r18, p.can_upload, p.upload_quota_bytes, p.can_organize, p.can_trash, p.skip_review, p.can_share,
+	p.music_access, p.can_r18, p.can_upload, p.upload_quota_bytes, p.can_organize, p.can_trash, p.skip_review, p.can_share,
 	u.upload_quota_override, (SELECT group_concat(role_id) FROM user_roles WHERE user_id = u.id),
 	u.blur_r18, u.disabled_at, u.created_at, u.last_login_at`
 
@@ -527,7 +534,7 @@ func scanUser(r scanner, withSessions bool) (*User, error) {
 		roles                     sql.NullString
 		created                   int64
 	)
-	dest := []any{&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Anime, &u.Resources, &u.Manga, &u.R18, &u.CanUpload,
+	dest := []any{&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Anime, &u.Resources, &u.Manga, &u.Music, &u.R18, &u.CanUpload,
 		&u.UploadQuotaBytes, &u.CanOrganize, &u.CanTrash, &u.SkipReview, &u.CanShare, &quota, &roles,
 		&u.BlurR18, &disabled, &created, &lastSeen}
 	if withSessions {

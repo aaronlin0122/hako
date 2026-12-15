@@ -11,6 +11,8 @@ export function tagLabel(tag: Tag): string {
       return m.nav_anime();
     case 'manga':
       return m.nav_manga();
+    case 'music':
+      return m.nav_music();
     case 'general':
       return m.files_tag_general_name();
   }
@@ -29,6 +31,12 @@ export function ItemLink({ item, className }: { item: FileItem; className?: stri
     case 'manga':
       return (
         <Link to="/manga/$mangaId" params={{ mangaId: item.id }} className={className}>
+          {label}
+        </Link>
+      );
+    case 'music':
+      return (
+        <Link to="/music/$albumId" params={{ albumId: item.id }} className={className}>
           {label}
         </Link>
       );

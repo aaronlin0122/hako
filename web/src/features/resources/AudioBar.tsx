@@ -6,19 +6,7 @@ import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { keepAudioPlace } from './listening';
-import { useMediaPosition } from '@/lib/media-session';
-
-/** The <audio> whose track the lock screen shows, if any. */
-let sessionOwner: HTMLAudioElement | null = null;
-
-function release(audio: HTMLAudioElement | null) {
-  if (!audio || sessionOwner !== audio || !('mediaSession' in navigator)) return;
-  sessionOwner = null;
-  const session = navigator.mediaSession;
-  session.metadata = null;
-  session.setActionHandler('previoustrack', null);
-  session.setActionHandler('nexttrack', null);
-}
+import { ownsSession, releaseSession, useMediaPosition } from '@/lib/media-session';
 
 type AudioBarProps = {
   /** The one <audio> the music plays in, kept for the whole page: iOS lets an element play only once a tap has started it. */
@@ -84,7 +72,6 @@ export function AudioBar({
     const audio = audioRef.current;
     if (!track || !audio || !('mediaSession' in navigator)) return;
     const claim = () => {
-      sessionOwner = audio;
       const session = navigator.mediaSession;
       session.metadata = new MediaMetadata({
         title: track.name.slice(track.name.lastIndexOf('/') + 1),
@@ -94,7 +81,7 @@ export function AudioBar({
       session.setActionHandler('previoustrack', previous ? () => onPlay(previous) : null);
       session.setActionHandler('nexttrack', next ? () => onPlay(next) : null);
     };
-    if (sessionOwner === audio || !audio.paused) claim();
+    if (ownsSession(audio) || !audio.paused) claim();
     audio.addEventListener('play', claim);
     return () => audio.removeEventListener('play', claim);
   }, [audioRef, track, previous, next, onPlay, album?.title, album?.cover]);
@@ -102,9 +89,7 @@ export function AudioBar({
   // Closed, or gone with its page: the lock screen lets go of it.
   const closed = track === undefined;
   useEffect(() => {
-    const audio = audioRef.current;
-    if (closed) release(audio);
-    return () => release(audio);
+    if (closed) releaseSession(audioRef.current);
   }, [audioRef, closed]);
 
   return (

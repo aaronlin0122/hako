@@ -21,7 +21,7 @@ var (
 )
 
 // all is what the admin may do.
-var all = Permissions{Anime: AccessDownload, Resources: AccessDownload, Manga: AccessDownload, R18: true,
+var all = Permissions{Anime: AccessDownload, Resources: AccessDownload, Manga: AccessDownload, Music: AccessDownload, R18: true,
 	CanUpload: true, CanOrganize: true, CanTrash: true, SkipReview: true, CanShare: true}
 
 // Role is a set of permissions given to friends, as on Discord: a role only
@@ -35,7 +35,7 @@ type Role struct {
 	Members int
 }
 
-const roleSelect = `SELECT r.id, r.name, r.base, r.anime_access, r.resources_access, r.manga_access, r.can_r18,
+const roleSelect = `SELECT r.id, r.name, r.base, r.anime_access, r.resources_access, r.manga_access, r.music_access, r.can_r18,
 	r.can_upload, r.upload_quota_bytes, r.can_organize, r.can_trash, r.skip_review, r.can_share,
 	CASE WHEN r.base THEN (SELECT COUNT(*) FROM users WHERE role = 'friend')
 		ELSE (SELECT COUNT(*) FROM user_roles WHERE role_id = r.id) END
@@ -43,7 +43,7 @@ const roleSelect = `SELECT r.id, r.name, r.base, r.anime_access, r.resources_acc
 
 func scanRole(r scanner) (*Role, error) {
 	var x Role
-	err := r.Scan(&x.ID, &x.Name, &x.Base, &x.Anime, &x.Resources, &x.Manga, &x.R18, &x.CanUpload,
+	err := r.Scan(&x.ID, &x.Name, &x.Base, &x.Anime, &x.Resources, &x.Manga, &x.Music, &x.R18, &x.CanUpload,
 		&x.UploadQuotaBytes, &x.CanOrganize, &x.CanTrash, &x.SkipReview, &x.CanShare, &x.Members)
 	return &x, err
 }
@@ -90,10 +90,10 @@ func (s *Service) CreateRole(ctx context.Context, name string, p Permissions) (*
 	}
 	p = p.clean()
 	var id int64
-	err = s.db.QueryRowContext(ctx, `INSERT INTO roles (name, anime_access, resources_access, manga_access, can_r18,
-		can_upload, upload_quota_bytes, can_organize, can_trash, skip_review, can_share, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		name, p.Anime, p.Resources, p.Manga, p.R18, p.CanUpload, p.UploadQuotaBytes, p.CanOrganize, p.CanTrash,
+	err = s.db.QueryRowContext(ctx, `INSERT INTO roles (name, anime_access, resources_access, manga_access, music_access,
+		can_r18, can_upload, upload_quota_bytes, can_organize, can_trash, skip_review, can_share, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		name, p.Anime, p.Resources, p.Manga, p.Music, p.R18, p.CanUpload, p.UploadQuotaBytes, p.CanOrganize, p.CanTrash,
 		p.SkipReview, p.CanShare, s.now().Unix()).Scan(&id)
 	if err != nil {
 		return nil, nameTaken(err)
@@ -115,9 +115,9 @@ func (s *Service) UpdateRole(ctx context.Context, id int64, name string, p Permi
 	}
 	p = p.clean()
 	if _, err := s.db.ExecContext(ctx, `UPDATE roles SET name = ?, anime_access = ?, resources_access = ?,
-		manga_access = ?, can_r18 = ?, can_upload = ?, upload_quota_bytes = ?, can_organize = ?, can_trash = ?,
-		skip_review = ?, can_share = ? WHERE id = ?`,
-		name, p.Anime, p.Resources, p.Manga, p.R18, p.CanUpload, p.UploadQuotaBytes, p.CanOrganize, p.CanTrash,
+		manga_access = ?, music_access = ?, can_r18 = ?, can_upload = ?, upload_quota_bytes = ?, can_organize = ?,
+		can_trash = ?, skip_review = ?, can_share = ? WHERE id = ?`,
+		name, p.Anime, p.Resources, p.Manga, p.Music, p.R18, p.CanUpload, p.UploadQuotaBytes, p.CanOrganize, p.CanTrash,
 		p.SkipReview, p.CanShare, id); err != nil {
 		return nil, nameTaken(err)
 	}
@@ -187,6 +187,7 @@ func (s *Service) granted(ctx context.Context, roles []int64) (Permissions, erro
 			return p, err
 		}
 		p.Anime, p.Resources, p.Manga = max(p.Anime, r.Anime), max(p.Resources, r.Resources), max(p.Manga, r.Manga)
+		p.Music = max(p.Music, r.Music)
 		p.R18, p.CanOrganize, p.CanTrash = p.R18 || r.R18, p.CanOrganize || r.CanOrganize, p.CanTrash || r.CanTrash
 		p.SkipReview, p.CanShare = p.SkipReview || r.SkipReview, p.CanShare || r.CanShare
 		if r.CanUpload {

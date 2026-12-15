@@ -7,7 +7,7 @@ import type { User } from '@/api/client';
 import { statusQuery } from '@/api/queries';
 import { Logo } from '@/components/ui/logo';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Box, House, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
+import { BookOpen, Box, House, Music, Search, SlidersHorizontal, TvMinimalPlay, UserIcon } from 'lucide-react';
 import { SearchDialog, useSearchHotkey } from '@/features/search/SearchDialog';
 import { canUpload, canUse, startPage } from '@/features/auth/guard';
 import { initial } from '@/lib/text';
@@ -24,6 +24,7 @@ function useShell(user: User) {
   const anime = canUse(user, 'anime');
   const manga = canUse(user, 'manga');
   return {
+    music: canUse(user, 'music'),
     home: anime || manga || canUse(user, 'resources'),
     anime,
     manga,
@@ -35,7 +36,7 @@ function useShell(user: User) {
 
 /** The top bar: the name, where to go, and the account. */
 export function AppHeader({ user }: { user: User }) {
-  const { home, anime, manga, resources, admin } = useShell(user);
+  const { home, anime, manga, music, resources, admin } = useShell(user);
   return (
     <header className="sticky top-0 z-30 border-b border-border-soft bg-background/80 backdrop-blur-xl">
       <div className={cn(pageFrame, 'flex h-16 items-center gap-6')}>
@@ -56,6 +57,11 @@ export function AppHeader({ user }: { user: User }) {
           {manga && (
             <Link to="/manga" className={navLink}>
               {m.nav_manga()}
+            </Link>
+          )}
+          {music && (
+            <Link to="/music" className={navLink}>
+              {m.nav_music()}
             </Link>
           )}
           {resources && (
@@ -82,7 +88,7 @@ const tab =
 
 /** On a phone, the main places sit under the thumb; held sideways on the player page, the bar would cover the controls and is gone. */
 export function MobileNav({ user }: { user: User }) {
-  const { home, anime, manga, resources, admin } = useShell(user);
+  const { home, anime, manga, music, resources, admin } = useShell(user);
   return (
     <nav
       aria-label={m.nav_main()}
@@ -105,6 +111,12 @@ export function MobileNav({ user }: { user: User }) {
         <Link to="/manga" className={tab}>
           <BookOpen size={22} />
           {m.nav_manga()}
+        </Link>
+      )}
+      {music && (
+        <Link to="/music" className={tab}>
+          <Music size={22} />
+          {m.nav_music()}
         </Link>
       )}
       {resources && (

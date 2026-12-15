@@ -34,6 +34,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/lockdown"
 	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/music"
 	"github.com/aaronlin0122/hako/internal/presence"
 	"github.com/aaronlin0122/hako/internal/publicnet"
 	"github.com/aaronlin0122/hako/internal/resources"
@@ -284,6 +285,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	if err != nil {
 		return err
 	}
+	musicSvc := music.NewService(conn, lib)
 	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
 		Uploads:  resourceSvc,
 		CoverDir: cfg.MangaCoverDir(), OldViewDir: cfg.OldMangaPageDir(), ViewExe: self})
@@ -300,10 +302,11 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Library:   lib,
 		Anime:     animeSvc,
 		Manga:     mangaSvc,
+		Music:     musicSvc,
 		Jobs:      runner,
 		Resources: resourceSvc,
 		Files: files.NewService(conn, files.Options{Library: lib, Resources: resourceSvc, Anime: animeSvc,
-			Manga: mangaSvc, Jobs: runner}),
+			Manga: mangaSvc, Music: musicSvc, Jobs: runner}),
 		Inbox:   inbox.NewService(conn, lib),
 		Shares:  shares,
 		Public:  public,

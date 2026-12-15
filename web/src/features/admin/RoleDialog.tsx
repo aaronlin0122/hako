@@ -13,6 +13,7 @@ import { m } from '@/paraglide/messages';
 const nothing: Permissions = {
   anime: 'none',
   manga: 'none',
+  music: 'none',
   resources: 'none',
   r18: false,
   canUpload: false,

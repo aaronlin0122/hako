@@ -162,7 +162,7 @@ export function FileBrowser({ dir, own }: { dir: string; own?: Own }) {
       {open?.kind === 'untag' && (
         <ConfirmDialog
           title={m.files_untag_confirm({ name: open.entry.name })}
-          explain={m.files_untag_explain()}
+          explain={open.entry.tag === 'music' ? m.files_untag_explain_music() : m.files_untag_explain()}
           action={m.files_untag()}
           onClose={close}
           onDone={changed}
@@ -229,6 +229,7 @@ type EntryMenuProps = {
 const insideText = {
   anime: m.files_inside_anime,
   manga: m.files_inside_manga,
+  music: m.files_inside_music,
   general: m.files_inside_general,
 } satisfies Record<FileItem['tag'], () => string>;
 
@@ -275,7 +276,16 @@ function EntryMenu({ entry, closed, own, onOpen }: EntryMenuProps) {
             {m.files_tag_general()}
           </DropdownMenuItem>
         )}
-        {!own && entry.tag === 'general' && (
+        {canTag && (
+          <DropdownMenuItem
+            closeOnClick={false}
+            disabled={tag.isPending}
+            onClick={() => tag.mutate({ body: { path: entry.path, tag: 'music' } })}
+          >
+            {m.files_tag_music()}
+          </DropdownMenuItem>
+        )}
+        {!own && (entry.tag === 'general' || entry.tag === 'music') && (
           <DropdownMenuItem onClick={() => onOpen('untag')}>{m.files_untag()}</DropdownMenuItem>
         )}
         {organize && (

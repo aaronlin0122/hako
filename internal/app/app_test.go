@@ -24,6 +24,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/media"
+	"github.com/aaronlin0122/hako/internal/music"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 	"github.com/aaronlin0122/hako/internal/presence"
 	"github.com/aaronlin0122/hako/internal/publicnet"
@@ -153,6 +154,7 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 		CoverDir: filepath.Join(cache, "covers")})
 	animeSvc := anime.NewService(conn, opts)
+	musicSvc := music.NewService(conn, lib)
 	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
 		Uploads: resourceSvc, CoverDir: filepath.Join(cache, "manga-covers"), OldViewDir: filepath.Join(cache, "manga-pages")})
 	deps := api.Deps{
@@ -161,8 +163,9 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 		Library:  lib,
 		Anime:    animeSvc,
 		Manga:    mangaSvc,
+		Music:    musicSvc,
 		Files: files.NewService(conn, files.Options{Library: lib, Resources: resourceSvc, Anime: animeSvc,
-			Manga: mangaSvc, Jobs: runner}),
+			Manga: mangaSvc, Music: musicSvc, Jobs: runner}),
 		TMDB:      tm,
 		Jobs:      runner,
 		Resources: resourceSvc,
@@ -199,7 +202,7 @@ func setupAdmin(t *testing.T, h http.Handler) *client {
 // rolePermissions are p with what it leaves out: nothing, but share links
 // to what one may download, as friends could before roles.
 func rolePermissions(p map[string]any) map[string]any {
-	out := map[string]any{"anime": "none", "resources": "none", "manga": "none", "r18": false, "canUpload": false,
+	out := map[string]any{"anime": "none", "resources": "none", "manga": "none", "music": "none", "r18": false, "canUpload": false,
 		"uploadQuotaBytes": 0, "canOrganize": false, "canTrash": false, "skipReview": false, "canShare": p != nil}
 	for k, v := range p {
 		out[k] = v
