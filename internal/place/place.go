@@ -62,7 +62,13 @@ func Place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)
 	if dstInfo, err := os.Stat(dst); err == nil {
 		if os.SameFile(srcInfo, dstInfo) {
 			if mode == ModeMove {
-				return StorageMove, nil // already where it belongs
+				// Already where it belongs, though perhaps spelled in
+				// another case, which Windows sees as the same name; the
+				// rename gives it the one asked for.
+				if filepath.Base(src) != filepath.Base(dst) {
+					return StorageMove, rename(src, dst)
+				}
+				return StorageMove, nil
 			}
 			return linkKind(dst), nil
 		}

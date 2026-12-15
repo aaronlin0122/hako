@@ -280,7 +280,7 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		switch {
 		case rarParts(v.path):
 			pv.Skip, pv.Reason = true, reasonRarParts
-		case pv.Number > 0 && have[pv.Number], slices.Contains(taken, pv.Target):
+		case pv.Number > 0 && have[pv.Number], slices.ContainsFunc(taken, func(t string) bool { return strings.EqualFold(t, pv.Target) }):
 			pv.Skip, pv.Reason = true, reasonAlreadyHave
 		case pv.Number > 0 && seen[pv.Number]:
 			pv.Skip, pv.Reason = true, reasonDuplicate

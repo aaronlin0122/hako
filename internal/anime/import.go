@@ -298,8 +298,10 @@ func matchSubtitles(video string, number float64, subs []string, ova bool) []str
 	base := strings.TrimSuffix(video, filepath.Ext(video))
 	var byName []string
 	for _, s := range subs {
-		// "ep12.5.sc.ass" belongs to episode 12.5, not 12.
-		if rest, ok := strings.CutPrefix(s, base+"."); ok && rest != "" && (rest[0] < '0' || rest[0] > '9') {
+		// "ep12.5.sc.ass" belongs to episode 12.5, not 12. Names match
+		// in any case, as Windows matches them.
+		n := len(base) + 1
+		if len(s) > n && strings.EqualFold(s[:n], base+".") && (s[n] < '0' || s[n] > '9') {
 			byName = append(byName, s)
 		}
 	}
@@ -616,13 +618,16 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 	}
 	// A file of another type or name replaced: the old one would stay in
 	// the folder unlisted. It goes to the trash; one still open stays.
-	keep := map[string]bool{filepath.Clean(dst): true}
+	// Names compare in any case: on Windows one spelled otherwise is the
+	// very file just placed.
+	keepKey := func(p string) string { return strings.ToUpper(filepath.Clean(p)) }
+	keep := map[string]bool{keepKey(dst): true}
 	for _, sub := range subs {
-		keep[filepath.Clean(sub)] = true
+		keep[keepKey(sub)] = true
 	}
 	for _, p := range old {
 		abs := filepath.Join(animeRoot, filepath.FromSlash(p))
-		if keep[filepath.Clean(abs)] || !filepath.IsLocal(filepath.FromSlash(p)) {
+		if keep[keepKey(abs)] || !filepath.IsLocal(filepath.FromSlash(p)) {
 			continue
 		}
 		what := "anime-episode-" + strconv.FormatInt(episodeID, 10) + "-" + filepath.Base(abs)
