@@ -364,13 +364,24 @@ func (s *Service) RemoveEpisodeFile(ctx context.Context, id int64) error {
 	// Not while its file is being read for playback.
 	unlock := s.lock(id)
 	defer unlock()
-	// The file moves first: one in use stays, with its episode, and the
-	// admin can try again.
-	rel := filepath.FromSlash(path.String)
-	if filepath.IsLocal(rel) {
-		if err := s.toTrash(ctx, filepath.Join(root, rel),
-			"anime-"+strconv.FormatInt(workID, 10)+"-"+filepath.Base(rel)); err != nil {
+	subs, err := s.subtitlePaths(ctx, id)
+	if err != nil {
+		return err
+	}
+	// The video moves first: one in use stays, with its episode, and the
+	// admin can try again. Its subtitle files go along; one still open
+	// stays behind, unlisted, as when an import replaces them.
+	what := "anime-episode-" + strconv.FormatInt(id, 10) + "-"
+	if rel := filepath.FromSlash(path.String); filepath.IsLocal(rel) {
+		if err := s.toTrash(ctx, filepath.Join(root, rel), what+filepath.Base(rel)); err != nil {
 			return err
+		}
+	}
+	for _, p := range subs {
+		if rel := filepath.FromSlash(p); filepath.IsLocal(rel) {
+			if err := s.toTrash(ctx, filepath.Join(root, rel), what+filepath.Base(rel)); err != nil {
+				slog.Warn("subtitle file not put away", "episode", id, "err", err)
+			}
 		}
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -390,6 +401,25 @@ func (s *Service) RemoveEpisodeFile(ctx context.Context, id int64) error {
 		slog.Warn("analysis not queued", "work", workID, "err", err)
 	}
 	return nil
+}
+
+// subtitlePaths lists the subtitle files recorded for an episode, relative
+// to the anime folder.
+func (s *Service) subtitlePaths(ctx context.Context, id int64) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT path FROM episode_subtitles WHERE episode_id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 // RemoveWork takes the work out of the library: its episodes, everyone's

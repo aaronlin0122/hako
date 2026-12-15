@@ -156,12 +156,15 @@ func TestPasswordGrant(t *testing.T) {
 		t.Fatalf("record not cleared: got %v", err)
 	}
 
-	// One IPv6 /64 is one address.
+	// One IPv6 /56 is one address.
 	for i := range freeAttempts {
-		_, _ = s.Unlock(ctx, token, "nope", fmt.Sprintf("2001:db8::%x", i+1))
+		_, _ = s.Unlock(ctx, token, "nope", fmt.Sprintf("2001:db8:0:%x::1", i+1))
 	}
-	if _, err := s.Unlock(ctx, token, "secret", "2001:db8::ff"); !errors.Is(err, ErrTooManyAttempts) {
-		t.Fatalf("another address in the same /64: got %v", err)
+	if _, err := s.Unlock(ctx, token, "secret", "2001:db8:0:ff::1"); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("another /64 in the same /56: got %v", err)
+	}
+	if _, err := s.Unlock(ctx, token, "secret", "2001:db8:0:100::1"); err != nil {
+		t.Fatalf("the next /56: %v", err)
 	}
 	// Guesses sent together each count; many addresses at once lock only
 	// themselves.
@@ -175,6 +178,17 @@ func TestPasswordGrant(t *testing.T) {
 	}
 	if _, err := s.Unlock(ctx, token, "secret", "192.0.2.1"); err != nil {
 		t.Fatalf("link locked for everyone: %v", err)
+	}
+	// Past maxRecords addresses, the one that guessed longest ago goes.
+	for i := range maxRecords + 1 {
+		*now = now.Add(time.Millisecond)
+		s.reserve(failureKey{0, fmt.Sprint(i)})
+	}
+	if len(s.failures) != maxRecords {
+		t.Errorf("%d records kept, want at most %d", len(s.failures), maxRecords)
+	}
+	if _, ok := s.failures[failureKey{0, "0"}]; ok {
+		t.Error("the oldest record was kept")
 	}
 	// A day after its last wrong password, an address is forgotten.
 	*now = now.Add(failureMemory + maxLock)

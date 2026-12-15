@@ -117,7 +117,11 @@ func SchedulePending(ctx context.Context, dataDir, from, name, passphrase string
 var scheduling sync.Mutex
 
 // CancelPending forgets a restore that was recorded but has not happened.
+// It waits for one being recorded: the record would otherwise arrive after
+// its key was taken away.
 func (s *Service) CancelPending() error {
+	scheduling.Lock()
+	defer scheduling.Unlock()
 	return forgetPending(s.opts.DataDir)
 }
 

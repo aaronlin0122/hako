@@ -325,7 +325,24 @@ func TestReplacedFileGoesToTrash(t *testing.T) {
 func TestRemoveEpisodeFile(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	id := f.importOne(t, "Frieren - 01.mp4")
+	video, subtitle := filepath.Join(f.src, "Frieren - 01.mp4"), filepath.Join(f.src, "Frieren - 01.tc.ass")
+	writeFile(t, video, "episode one")
+	writeFile(t, subtitle, "sub-tc")
+	id, jobID, err := f.svc.StartImport(ctx, ImportRequest{
+		SubjectID: 400602, Title: "葬送的芙莉蓮", Source: f.src, Mode: place.ModeCopy,
+		Items: []ImportItem{{Source: video, Number: 1, Subtitles: []string{subtitle}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := f.runJobs(t, jobID); j.Status != jobs.Done {
+		t.Fatalf("import: %+v", j)
+	}
+	subs, err := f.svc.subtitlePaths(ctx, 1)
+	if err != nil || len(subs) != 1 {
+		t.Fatalf("subtitles imported = %v, %v", subs, err)
+	}
+	sub := filepath.Join(f.root, library.AnimeDir, filepath.FromSlash(subs[0]))
 	eps, err := f.svc.EpisodeFiles(ctx, id)
 	if err != nil || len(eps) != 1 || eps[0].Number != 1 || eps[0].Size != int64(len("episode one")) {
 		t.Fatalf("episode files = %+v, %v", eps, err)
@@ -352,12 +369,14 @@ func TestRemoveEpisodeFile(t *testing.T) {
 	if err := f.svc.RemoveEpisodeFile(ctx, ep.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("file still in the library: %v", err)
-	}
-	trashed, _ := filepath.Glob(filepath.Join(block, "*-anime-*"+filepath.Base(file)))
-	if len(trashed) != 1 {
-		t.Fatalf("not in the trash: %v", trashed)
+	for _, p := range []string{file, sub} {
+		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s still in the library: %v", filepath.Base(p), err)
+		}
+		trashed, _ := filepath.Glob(filepath.Join(block, "*-anime-episode-*"+filepath.Base(p)))
+		if len(trashed) != 1 {
+			t.Fatalf("%s not in the trash: %v", filepath.Base(p), trashed)
+		}
 	}
 	if eps, _ := f.svc.EpisodeFiles(ctx, id); len(eps) != 0 {
 		t.Fatalf("episode still has a file: %+v", eps)

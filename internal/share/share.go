@@ -12,13 +12,13 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
-	"github.com/aaronlin0122/hako/internal/netpolicy"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
 
@@ -96,16 +96,29 @@ const (
 
 // Wrong passwords lock the address that sends them, never the link: a
 // friend with the password still gets in while a stranger guesses. Each
-// address (an IPv6 address by its /64, what one home or server gets) has
-// freeAttempts tries per link; then it waits firstLock before the next,
-// twice as long after each further wrong one, up to maxLock. Its record is
-// forgotten a day after its last wrong password, or once it gets it right.
+// address has freeAttempts tries per link; then it waits firstLock before
+// the next, twice as long after each further wrong one, up to maxLock. Its
+// record is forgotten a day after its last wrong password, or once it gets
+// it right. An IPv6 address counts by its /56: a home or a rented server
+// gets one /56 or more, and a /64 each would hand one guesser thousands of
+// fresh starts.
 const (
 	freeAttempts  = 5
 	firstLock     = time.Minute
 	maxLock       = time.Hour
 	failureMemory = 24 * time.Hour
+	guesserPrefix = 56
 )
+
+// maxRecords bounds the addresses remembered at once: past it, the one
+// that guessed longest ago is forgotten, so guesses from ever new
+// addresses cannot fill the memory.
+const maxRecords = 10000
+
+// maxChecks is how many share passwords are checked at once: each takes
+// one of the few password hashing slots logins also wait for, and guesses
+// sent together must leave some for them.
+const maxChecks = 2
 
 // Service stores share links.
 type Service struct {
@@ -115,6 +128,7 @@ type Service struct {
 
 	mu       sync.Mutex
 	failures map[failureKey]*failures
+	checks   chan struct{}
 }
 
 // failureKey is a link and an address.
@@ -132,7 +146,8 @@ type failures struct {
 
 // NewService returns a Service using db, keeping tokens sealed with box.
 func NewService(db *sql.DB, box *secret.Box) *Service {
-	return &Service{db: db, box: box, now: time.Now, failures: map[failureKey]*failures{}}
+	return &Service{db: db, box: box, now: time.Now, failures: map[failureKey]*failures{},
+		checks: make(chan struct{}, maxChecks)}
 }
 
 // Create makes a link to t that lasts expiry (a key of Expiries), with an
@@ -360,13 +375,13 @@ func (s *Service) Unlock(ctx context.Context, token, password, ip string) (strin
 	if !r.HasPassword {
 		return "", nil
 	}
-	key := failureKey{r.ID, netpolicy.AddressKey(ip)}
+	key := failureKey{r.ID, guesser(ip)}
 	if until, ok := s.reserve(key); !ok {
 		return "", ErrTooManyAttempts.With("minutes", max(1, int(math.Ceil(until.Sub(s.now()).Minutes()))))
 	}
 	// A guess that could not be checked (the request was cut short) still
 	// counts: one cut short on purpose must not clear the address's record.
-	ok, err := secret.VerifyPassword(ctx, password, r.passwordHash)
+	ok, err := s.check(ctx, password, r.passwordHash)
 	if ok {
 		s.release(key)
 	}
@@ -377,6 +392,30 @@ func (s *Service) Unlock(ctx context.Context, token, password, ip string) (strin
 		return "", ErrWrongPassword
 	}
 	return grant(token, r.passwordHash), nil
+}
+
+// guesser is who sent a guess: an IPv4 address, or an IPv6 address's /56.
+func guesser(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	if a = a.Unmap(); a.Is4() {
+		return a.String()
+	}
+	p, _ := a.Prefix(guesserPrefix)
+	return p.String()
+}
+
+// check is secret.VerifyPassword, at most maxChecks at once.
+func (s *Service) check(ctx context.Context, password, hash string) (bool, error) {
+	select {
+	case s.checks <- struct{}{}:
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	defer func() { <-s.checks }()
+	return secret.VerifyPassword(ctx, password, hash)
 }
 
 // reserve counts a wrong password for key before the password is checked,
@@ -395,6 +434,9 @@ func (s *Service) reserve(key failureKey) (time.Time, bool) {
 	}
 	f := s.failures[key]
 	if f == nil {
+		if len(s.failures) >= maxRecords {
+			s.forgetOldest()
+		}
 		f = &failures{}
 		s.failures[key] = f
 	}
@@ -407,6 +449,20 @@ func (s *Service) reserve(key failureKey) (time.Time, bool) {
 		f.until = now.Add(min(firstLock<<min(f.n-freeAttempts, 16), maxLock))
 	}
 	return time.Time{}, true
+}
+
+// forgetOldest drops the record whose last wrong password is oldest.
+func (s *Service) forgetOldest() {
+	var (
+		oldest failureKey
+		at     time.Time
+	)
+	for k, f := range s.failures {
+		if at.IsZero() || f.last.Before(at) {
+			oldest, at = k, f.last
+		}
+	}
+	delete(s.failures, oldest)
 }
 
 // release forgets key's wrong passwords: the right one came.
