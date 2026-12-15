@@ -12,7 +12,9 @@ import { CoverThumb, coverURL } from '@/features/resources/Cover';
 import { formatBytes } from '@/lib/format';
 import { useSettled } from '@/lib/use-settled';
 import { m } from '@/paraglide/messages';
+import { meQuery } from '@/api/queries';
 import { recentHits, rememberHit, type Hit } from './recent';
+import { stillOpen } from './still-open';
 
 /** True while focus is in a place that takes typing, where "/" must stay a character. */
 function typing(e: KeyboardEvent): boolean {
@@ -56,10 +58,11 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
   const navigate = useNavigate();
   const visible = useVisibleHeight();
 
+  const { data: user } = useQuery(meQuery);
   const [recent, setRecent] = useState<Hit[]>([]);
   useEffect(() => {
-    if (open) setRecent(recentHits());
-  }, [open]);
+    if (open && user) setRecent(recentHits().filter((h) => stillOpen(h, user)));
+  }, [open, user]);
   // Emptied as it closes: opened again, it must not search the last words
   // before it has drawn the empty field.
   const close = () => {
