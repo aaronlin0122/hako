@@ -201,3 +201,26 @@ func TestSameSizeDifferentFile(t *testing.T) {
 		t.Fatalf("source: %q %v", b, err)
 	}
 }
+
+// Moved where a link to it is, the file takes the link's place.
+func TestMoveOntoLink(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "in", "a.mkv")
+	writeFile(t, src, "video")
+	dst := filepath.Join(dir, "lib", "a.mkv")
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := Place(context.Background(), src, dst, ModeMove, nil); err != nil || st != StorageMove {
+		t.Fatalf("move onto a link: %v %v", st, err)
+	}
+	if l, err := os.Lstat(dst); err != nil || !l.Mode().IsRegular() || readFile(t, dst) != "video" {
+		t.Fatalf("dst after move: %v %v", l, err)
+	}
+	if _, err := os.Lstat(src); err == nil {
+		t.Fatal("source kept")
+	}
+}
