@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -24,6 +25,14 @@ import (
 // settleTime is how long nothing in an entry must change before it is
 // taken as fully copied in.
 const settleTime = time.Minute
+
+// A file made or written within recentWrite may still be being copied in,
+// and is asked whether it is; at most maxRecent of an entry's, a Windows
+// call each, every half minute.
+const (
+	recentWrite = time.Hour
+	maxRecent   = 64
+)
 
 // ErrNotListed is returned for a path that is not something to sort.
 var ErrNotListed = apperr.New(apperr.NotFound, "inbox_not_listed")
@@ -169,21 +178,24 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 	e = Entry{Path: rel, Source: full, IsDir: fi.IsDir()}
 	// changed is the latest a file was written or made here: a copy keeps
 	// the original's write time, or marks a part done with a date long
-	// past (robocopy), but the file it makes is new. newest is the file
-	// made or written last, the one a copy going on writes.
+	// past (robocopy), but the file it makes is new. recent are the files
+	// made or written lately, those copies going on write: several at once
+	// (robocopy /MT, two windows copying, a download) finish in any order.
 	var (
 		changed time.Time
-		newest  string
+		recent  []string
 	)
+	since := s.now().Add(-recentWrite)
 	note := func(p string, fi fs.FileInfo) {
 		if t := fi.ModTime(); t.After(e.ModifiedAt) {
 			e.ModifiedAt = t
 		}
-		if t := latest(fi); t.After(changed) {
+		t := latest(fi)
+		if t.After(changed) {
 			changed = t
-			if !fi.IsDir() {
-				newest = p
-			}
+		}
+		if !fi.IsDir() && t.After(since) && len(recent) < maxRecent {
+			recent = append(recent, p)
 		}
 	}
 	note(full, fi)
@@ -221,7 +233,7 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 	// A time ahead of the clock (a drive written in another time zone, an
 	// archive's dates) is no sign of a copy going on.
 	age := s.now().Sub(changed)
-	e.Settling = age >= 0 && age < settleTime || newest != "" && writing(newest)
+	e.Settling = age >= 0 && age < settleTime || slices.ContainsFunc(recent, writing)
 	return e, e.Files > 0
 }
 
