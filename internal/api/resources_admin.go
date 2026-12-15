@@ -16,7 +16,8 @@ type ReviewItem struct {
 	ResourceCard
 	Description string         `json:"description"`
 	Files       []ResourceFile `json:"files"`
-	MangaSource string         `json:"mangaSource,omitempty" doc:"For a manga upload: its folder, to import from"`
+	MangaSource string         `json:"mangaSource,omitempty" doc:"For a manga upload in the staging folder: its folder, to import from"`
+	MangaHere   string         `json:"mangaHere,omitempty" doc:"For a manga upload in the friend's folder: its folder in the library, to make a series where it is"`
 }
 
 type reviewsOutput struct {
@@ -102,8 +103,13 @@ func (s *server) registerResourcesAdmin() {
 			r := &rev.Pending[i]
 			out.Body.Pending = append(out.Body.Pending, ReviewItem{
 				ResourceCard: toResourceCard(currentUser(ctx), r), Description: r.Description, Files: toResourceFiles(r.Files),
-				MangaSource: mangaUploads[r.ID],
 			})
+			item := &out.Body.Pending[len(out.Body.Pending)-1]
+			if here := r.InFriendFolder(); r.Manga && here != "" {
+				item.MangaHere = here
+			} else {
+				item.MangaSource = mangaUploads[r.ID]
+			}
 		}
 		out.Body.Recent = toResourceCards(currentUser(ctx), rev.Recent)
 		out.Body.StagingBytes, out.Body.FreeBytes = rev.StagingBytes, rev.FreeBytes

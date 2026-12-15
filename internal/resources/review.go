@@ -124,6 +124,30 @@ func (s *Service) FinishMangaUpload(ctx context.Context, id int64) error {
 	})
 }
 
+// SettleMangaUpload takes away a friend's manga upload that the admin made
+// a series where it is: its files are the series' now, and stay.
+func (s *Service) SettleMangaUpload(ctx context.Context, id int64) error {
+	s.moveMu.Lock()
+	defer s.moveMu.Unlock()
+	r, err := s.pending(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !r.Manga {
+		return ErrNotFound
+	}
+	return s.dropRow(ctx, r.ID)
+}
+
+// InFriendFolder is the folder of a friend's upload that is in their own
+// folder, relative to the root; "" for one in the staging folder.
+func (r *Resource) InFriendFolder() string {
+	if within(library.FriendsDir, r.folder) {
+		return r.folder
+	}
+	return ""
+}
+
 // Reject turns a friend's upload down with a reason they will see. Its
 // files are deleted after a week unless the decision is undone.
 func (s *Service) Reject(ctx context.Context, admin *auth.User, id int64, reason string) error {
@@ -175,7 +199,7 @@ func (s *Service) Undo(ctx context.Context, id int64) error {
 	// A friend's upload stays in their folder; one published from the
 	// staging folder goes back there.
 	folder := r.folder
-	if r.Status == Published && !within(library.FriendsDir, folder) {
+	if r.Status == Published && r.InFriendFolder() == "" {
 		folder = stagingFolder(r.ID)
 	}
 	if r.Status == Rejected {

@@ -617,6 +617,18 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if len(failed) > 0 {
 		return ErrVolumesFailed.With("count", len(failed), "volumes", apperr.Names(failed))
 	}
+	if p.Here {
+		// A friend's upload made a series where it is is done with too.
+		upload, err := s.uploadAt(ctx, p.Source)
+		switch {
+		case err != nil:
+			slog.Warn("manga upload not looked up", "source", p.Source, "err", err)
+		case upload != 0:
+			if err := s.uploads.SettleMangaUpload(ctx, upload); err != nil {
+				slog.Warn("manga upload not settled", "upload", upload, "err", err)
+			}
+		}
+	}
 	if p.Mode == place.ModeMove && !p.Here {
 		// A friend's upload is done with; what was dropped into 漫畫 is now sorted.
 		upload, err := s.uploadAt(ctx, p.Source)

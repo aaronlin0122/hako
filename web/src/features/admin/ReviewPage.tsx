@@ -156,11 +156,16 @@ function Pending({ r }: { r: ReviewItem }) {
           <Button variant="destructive" onClick={() => setRejecting(true)}>
             {m.review_reject()}
           </Button>
-          {r.mangaSource ? (
-            // A manga upload is not published: the admin imports it, choosing the book and the volumes.
+          {r.mangaSource || r.mangaHere ? (
+            // A manga upload is not published: the admin imports it, choosing the book and the volumes;
+            // one in the friend's folder becomes a series where it is.
             <Link
               to="/admin/manga/import"
-              search={{ source: r.mangaSource, title: r.title, r18: r.r18 || undefined }}
+              search={{
+                ...(r.mangaHere ? { here: r.mangaHere } : { source: r.mangaSource }),
+                title: r.title,
+                r18: r.r18 || undefined,
+              }}
               className={buttonVariants()}
             >
               {m.review_import_manga()}

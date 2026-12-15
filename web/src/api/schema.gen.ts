@@ -5173,7 +5173,9 @@ export interface components {
       id: number;
       /** @description A friend's manga upload: the admin imports it into the manga library rather than publishing it */
       manga: boolean;
-      /** @description For a manga upload: its folder, to import from */
+      /** @description For a manga upload in the friend's folder: its folder in the library, to make a series where it is */
+      mangaHere?: string;
+      /** @description For a manga upload in the staging folder: its folder, to import from */
       mangaSource?: string;
       /** @description The file whose name a search matched, when its title and description did not */
       matchedFile?: string;

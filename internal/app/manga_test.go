@@ -333,35 +333,34 @@ func TestMangaUpload(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `"code":"manga_upload"`) {
 		t.Fatalf("approve: %s", w.Body.String())
 	}
+	// It waits in the friend's folder, and becomes a series there.
 	reviews := decode[struct {
 		Pending []struct {
 			ID          int64
 			Manga       bool
 			MangaSource string
+			MangaHere   string
 		}
 	}](t, admin.do("GET", "/api/admin/reviews", nil))
-	if len(reviews.Pending) != 1 || !reviews.Pending[0].Manga || reviews.Pending[0].MangaSource == "" {
+	if len(reviews.Pending) != 1 || !reviews.Pending[0].Manga || reviews.Pending[0].MangaSource != "" ||
+		reviews.Pending[0].MangaHere != "好友/rin/测试漫画" {
 		t.Fatalf("reviews: %+v", reviews)
 	}
-	source := reviews.Pending[0].MangaSource
-	w = admin.do("POST", "/api/admin/manga/preview", map[string]any{"source": source, "subjectId": 2})
+	here := reviews.Pending[0].MangaHere
+	w = admin.do("POST", "/api/admin/manga/preview", map[string]any{"here": here, "subjectId": 2})
 	expect(t, w, http.StatusOK)
 	preview := decode[struct {
-		InLibrary bool
-		Volumes   []struct {
+		Volumes []struct {
 			Source string
 			Number float64
 		}
 	}](t, w)
-	if !preview.InLibrary || len(preview.Volumes) != 1 || preview.Volumes[0].Number != 3 {
+	if len(preview.Volumes) != 1 || preview.Volumes[0].Number != 3 {
 		t.Fatalf("preview: %s", w.Body.String())
 	}
-	body := map[string]any{"subjectId": 2, "title": "", "source": source, "mode": "copy",
-		"items": []map[string]any{{"source": preview.Volumes[0].Source, "number": 3}}}
-	expect(t, admin.do("POST", "/api/admin/manga/import", body), http.StatusUnprocessableEntity)
-	body["mode"] = "move"
 	// The friend marked it R18; a new series takes the mark.
-	body["r18"] = true
+	body := map[string]any{"subjectId": 2, "title": "", "here": here, "mode": "move", "r18": true,
+		"items": []map[string]any{{"source": preview.Volumes[0].Source, "number": 3}}}
 	w = admin.do("POST", "/api/admin/manga/import", body)
 	expect(t, w, http.StatusAccepted)
 	started := decode[struct{ MangaID, JobID int64 }](t, w)
@@ -378,9 +377,11 @@ func TestMangaUpload(t *testing.T) {
 	if !d.R18 || len(d.Volumes) != 1 || d.Volumes[0].Number != 3 || d.Volumes[0].View != "ready" {
 		t.Fatalf("series: %+v", d)
 	}
+	// The upload is done with; its file stays, the series'.
 	expect(t, friend.do("GET", base, nil), http.StatusNotFound)
-	if _, err := os.Stat(source); !os.IsNotExist(err) {
-		t.Fatalf("the upload's folder is still there: %v", err)
+	l := decode[struct{ Entries []struct{ Name, Tag string } }](t, admin.do("GET", "/api/files?path="+urlPath(here), nil))
+	if len(l.Entries) != 1 || l.Entries[0].Name != "测试漫画 第03卷.cbz" {
+		t.Fatalf("the upload's folder: %+v", l)
 	}
 	if r := decode[struct{ Pending []any }](t, admin.do("GET", "/api/admin/reviews", nil)); len(r.Pending) != 0 {
 		t.Fatalf("still waiting: %+v", r)

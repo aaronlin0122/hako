@@ -55,6 +55,9 @@ type Uploads interface {
 	MangaUploads(ctx context.Context) (map[int64]string, error)
 	// FinishMangaUpload takes away one whose volumes were imported.
 	FinishMangaUpload(ctx context.Context, id int64) error
+	// SettleMangaUpload takes away one made a series where it is, its
+	// files kept.
+	SettleMangaUpload(ctx context.Context, id int64) error
 }
 
 // Options are what a Service needs besides the database.
