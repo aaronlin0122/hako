@@ -249,6 +249,71 @@ func TestRestoreCutShortAndCopyGone(t *testing.T) {
 	}
 }
 
+// A restore cut short after it had put the copy's database in place, but
+// not yet the rest, is undone whole before it runs again: the live
+// database comes back, not a mix of the copy's database and the live key.
+func TestRestoreCutShortAfterPlacing(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	if _, err := f.conn.Exec(`INSERT INTO settings (key, value) VALUES ('marker', 'live')`); err != nil {
+		t.Fatal(err)
+	}
+	from := t.TempDir()
+	if err := copyFile(ctx, filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := SchedulePending(ctx, f.data, from, "x", ""); err != nil {
+		t.Fatal(err)
+	}
+	os.RemoveAll(from) // the copy cannot be brought in again
+	f.conn.Close()
+	aside := filepath.Join(f.data, AsidePrefix+"2026-12-11_040000")
+	os.MkdirAll(aside, 0o700)
+	record := filepath.Join(f.data, pendingFile)
+	var p pending
+	if data, err := os.ReadFile(record); err != nil || json.Unmarshal(data, &p) != nil {
+		t.Fatal(err)
+	}
+	p.Aside = aside
+	data, _ := json.Marshal(p)
+	if err := os.WriteFile(record, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	covers := filepath.Join(f.data, "covers")
+	os.MkdirAll(covers, 0o700)
+	os.WriteFile(filepath.Join(covers, "1.jpg"), []byte("cover"), 0o600)
+	for _, name := range []string{dbFile, secretFile, "covers"} {
+		if err := os.Rename(filepath.Join(f.data, name), filepath.Join(aside, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.Remove(filepath.Join(f.data, dbFile+"-wal"))
+	os.Remove(filepath.Join(f.data, dbFile+"-shm"))
+	// The copy's database went in; the key and covers had not yet.
+	if err := os.WriteFile(filepath.Join(f.data, dbFile), []byte("the copy's"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), covers); err == nil {
+		t.Fatal("a copy that is gone was restored")
+	}
+	if b, err := os.ReadFile(filepath.Join(covers, "1.jpg")); err != nil || string(b) != "cover" {
+		t.Errorf("covers not put back: %q %v", b, err)
+	}
+	conn, err := db.Open(filepath.Join(f.data, dbFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	var v string
+	if err := conn.QueryRow(`SELECT value FROM settings WHERE key = 'marker'`).Scan(&v); err != nil || v != "live" {
+		t.Errorf("marker = %q, %v; want the live database back", v, err)
+	}
+	if LiveMissing(f.data) || exists(aside) {
+		t.Error("live files missing, or the emptied folder left")
+	}
+}
+
 // A restore of a folder whose database is gone, that fails, does not
 // bring back another restore's replaced database, and says hako must not
 // start.
@@ -412,5 +477,30 @@ func TestRestoreOnAnotherComputer(t *testing.T) {
 	}
 	if exists(filepath.Join(f.data, pendingKeyFile)) {
 		t.Error("the restored key is left beside it")
+	}
+}
+
+// A copy a newer hako made is not restored: this one would run on a
+// database whose rules it does not know.
+func TestRestoreRefusesNewerCopy(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	from := t.TempDir()
+	if _, err := f.conn.Exec(`VACUUM INTO ?`, filepath.Join(from, dbFile)); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := db.Open(filepath.Join(from, dbFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO schema_migrations (version, applied_at) VALUES (999999, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	conn.Close()
+	if err := SchedulePending(ctx, f.data, from, "x", ""); !errors.Is(err, ErrCopyNewer) {
+		t.Fatalf("got %v, want ErrCopyNewer", err)
+	}
+	if exists(filepath.Join(f.data, pendingFile)) {
+		t.Error("a restore was recorded")
 	}
 }

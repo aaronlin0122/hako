@@ -288,6 +288,8 @@ func restoreCmd(args []string) error {
 		return errors.New("這份備份是在別台電腦（或重灌前）做的，請加上 --password 備份密碼")
 	case errors.Is(err, backup.ErrPassphraseWrong):
 		return errors.New("備份密碼不對")
+	case errors.Is(err, backup.ErrCopyNewer):
+		return errors.New("這份備份是比較新版的 hako 做的，請先把 hako 更新到最新版再還原")
 	case errors.Is(err, backup.ErrKeyElsewhere):
 		return errors.New("這份備份是在別台電腦（或重灌前）做的，而且當時還沒設定備份密碼，這台電腦打不開它的金鑰")
 	case err != nil:

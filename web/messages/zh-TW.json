@@ -1371,5 +1371,6 @@
   "error_backup_restart_failed": "hako 沒辦法自己重新啟動，這次還原已經取消，資料沒有變動。可以再還原一次。",
   "error_resource_too_many_files": "一個資源最多只能有 {max} 個檔案",
   "error_resource_too_many_open": "草稿和等待審核的資源最多 {max} 個，請先送出或刪除一些草稿",
-  "error_share_too_many_links": "有效的分享連結最多 {max} 個，請先停用一些用不到的連結"
+  "error_share_too_many_links": "有效的分享連結最多 {max} 個，請先停用一些用不到的連結",
+  "error_backup_copy_newer": "這份備份是比較新版的 hako 做的，請先把 hako 更新到最新版再還原"
 }

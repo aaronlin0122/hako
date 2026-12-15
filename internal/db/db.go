@@ -83,6 +83,20 @@ func Behind(conn *sql.DB) (bool, error) {
 	return current > 0 && all[len(all)-1].version > current, nil
 }
 
+// Ahead reports whether a newer hako has changed the database: it holds
+// migrations this one does not know.
+func Ahead(conn *sql.DB) (bool, error) {
+	current, err := applied(conn)
+	if err != nil {
+		return false, err
+	}
+	all, err := steps()
+	if err != nil {
+		return false, err
+	}
+	return current > all[len(all)-1].version, nil
+}
+
 // applied is the last migration recorded; 0 for a database without any.
 func applied(conn *sql.DB) (int, error) {
 	var exists bool

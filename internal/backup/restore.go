@@ -31,6 +31,8 @@ var (
 	// to do it.
 	ErrRestartFailed  = apperr.New(apperr.Internal, "backup_restart_failed")
 	ErrRestorePending = apperr.New(apperr.Conflict, "backup_restore_pending")
+	// ErrCopyNewer is a copy made by a newer hako than the one running.
+	ErrCopyNewer = apperr.New(apperr.Conflict, "backup_copy_newer")
 )
 
 // pendingFile, in the data folder, names the copy to restore at the next
@@ -101,6 +103,11 @@ func SchedulePending(ctx context.Context, dataDir, from, name, passphrase string
 	}
 	if err := check(ctx, filepath.Join(from, dbFile)); err != nil {
 		return errors.Join(ErrCheckFailed, err)
+	}
+	if ahead, err := newer(filepath.Join(from, dbFile)); err != nil {
+		return errors.Join(ErrCheckFailed, err)
+	} else if ahead {
+		return ErrCopyNewer
 	}
 	key, err := keyFor(ctx, from, passphrase)
 	if err != nil {
@@ -210,6 +217,15 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 		err = copyFile(ctx, filepath.Join(p.From, dbFile), filepath.Join(stage, dbFile))
 	}
 	if err == nil {
+		// A folder of replaced files holds its database's journal, whose
+		// last changes the check read and must not be left behind. hako's
+		// own copies have none.
+		err = copyFile(ctx, filepath.Join(p.From, dbFile+"-wal"), filepath.Join(stage, dbFile+"-wal"))
+		if errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
+	}
+	if err == nil {
 		key := filepath.Join(p.From, secretFile)
 		if p.Key {
 			key = filepath.Join(dataDir, pendingKeyFile)
@@ -301,17 +317,25 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 	return &Restored{Name: p.Name, At: now, Aside: aside}, nil
 }
 
-// takeBack puts back what a restore cut short had moved to aside, when
-// there is no database in its place. Only what is missing goes back.
+// takeBack undoes a restore cut short, which had recorded aside before
+// its first move: everything it moved there goes back to its place, over
+// whatever of the copy it had put there. Only then can the restore run
+// again from the start, or, failing, leave the files as they were; and the
+// folder it names next is the one that keeps the files it replaced.
 func takeBack(dataDir, aside string, folders []tree) error {
-	if aside == "" || exists(filepath.Join(dataDir, dbFile)) || !exists(filepath.Join(aside, dbFile)) {
+	if aside == "" {
 		return nil
 	}
 	var errs []error
 	back := func(kept, live string) {
-		if exists(kept) && !exists(live) {
-			errs = append(errs, os.Rename(kept, live))
+		if !exists(kept) {
+			return
 		}
+		if err := os.RemoveAll(live); err != nil {
+			errs = append(errs, err)
+			return
+		}
+		errs = append(errs, os.Rename(kept, live))
 	}
 	for _, name := range []string{dbFile, dbFile + "-wal", dbFile + "-shm", secretFile} {
 		back(filepath.Join(aside, name), filepath.Join(dataDir, name))
@@ -319,8 +343,13 @@ func takeBack(dataDir, aside string, folders []tree) error {
 	for _, t := range folders {
 		back(filepath.Join(aside, t.name), t.live)
 	}
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
 	slog.Warn("restore: put back the files an unfinished restore moved aside", "from", aside)
-	return errors.Join(errs...)
+	// Empty now; the restore that follows makes its own.
+	_ = os.Remove(aside)
+	return nil
 }
 
 // LiveMissing reports whether the data folder lacks its database or its

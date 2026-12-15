@@ -111,6 +111,10 @@ func toBackup(st backup.Status) Backup {
 	return out
 }
 
+// restartGiveUp is how long a restore waits to be stopped for, past the
+// ten minutes the restart waits for the stop.
+const restartGiveUp = 15 * time.Minute
+
 func (s *server) registerBackup() {
 	admin := huma.Middlewares{s.requireAdmin}
 	tags := []string{"admin"}
@@ -237,16 +241,22 @@ func (s *server) registerBackup() {
 			// After the answer has gone out.
 			go func() {
 				time.Sleep(500 * time.Millisecond)
-				if err := restart(); err != nil {
-					// Not left for whenever hako next starts, days later
-					// perhaps, over what changed meanwhile: the page
-					// waiting for the restart shows it failed.
-					slog.Error("restart for the restore failed", "err", err)
-					if err := s.deps.Backup.CancelPending(); err != nil {
-						slog.Error("restore not forgotten after its restart failed", "err", err)
-					}
-					s.deps.Backup.NoteRestoreFailed(backup.ErrRestartFailed)
+				err := restart()
+				if err == nil {
+					// The restart runs apart and gives up on a stop that
+					// takes over ten minutes, telling no one: still here
+					// past that, this hako was not stopped.
+					time.Sleep(restartGiveUp)
+					err = errors.New("hako was not stopped")
 				}
+				// Not left for whenever hako next starts, days later
+				// perhaps, over what changed meanwhile: the page waiting
+				// for the restart shows it failed.
+				slog.Error("restart for the restore failed", "err", err)
+				if err := s.deps.Backup.CancelPending(); err != nil {
+					slog.Error("restore not forgotten after its restart failed", "err", err)
+				}
+				s.deps.Backup.NoteRestoreFailed(backup.ErrRestartFailed)
 			}()
 		}
 		return out, nil

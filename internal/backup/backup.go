@@ -431,20 +431,42 @@ const busyPoll = time.Second
 const recentUpdate = 30 * time.Minute
 
 // BeforeUpdate makes an update copy for a new hako about to change the
-// database, unless the update from the site made one moments ago; with no
-// folder chosen it does nothing. An update by double-click makes none of its
-// own: this is the one.
+// database, unless the update from the site made one moments ago. With no
+// folder chosen, or none it can write to, it keeps the one copy in the data
+// folder instead. An update by double-click makes none of its own: this is
+// the one.
 func (s *Service) BeforeUpdate(ctx context.Context) error {
 	dir := s.Dir(ctx)
 	if dir == "" {
-		return nil
+		return s.localCopy(ctx)
 	}
 	copies, _ := list(filepath.Join(dir, DatabaseDir))
 	if len(copies) > 0 && copies[0].Kind == Update && s.opts.Now().Sub(copies[0].At) < recentUpdate {
 		return nil
 	}
-	_, err := s.Snapshot(ctx, Update)
-	return err
+	if _, err := s.Snapshot(ctx, Update); err != nil {
+		// The backup drive unplugged, say: the change still goes ahead,
+		// but not with nothing to go back to.
+		return errors.Join(err, s.localCopy(ctx))
+	}
+	return nil
+}
+
+// localCopyFile, in the data folder, is the database as it was before the
+// last change hako made to it with no backup folder to copy it to; each
+// such change replaces it.
+const localCopyFile = "hako-before-update.db"
+
+// localCopy writes localCopyFile.
+func (s *Service) localCopy(ctx context.Context) error {
+	dst := filepath.Join(s.opts.DataDir, localCopyFile)
+	tmp := dst + ".tmp"
+	_ = os.Remove(tmp)
+	defer os.Remove(tmp) // gone once renamed
+	if _, err := s.opts.DB.ExecContext(ctx, `VACUUM INTO ?`, tmp); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dst)
 }
 
 // removeUnfinished removes what earlier snapshots left half made, when
@@ -471,6 +493,17 @@ func check(ctx context.Context, path string) error {
 	return integrity(ctx, conn)
 }
 
+// newer reports whether the copy at path was made by a newer hako, whose
+// database this one would run without knowing its rules.
+func newer(path string) (bool, error) {
+	conn, err := sql.Open("sqlite", db.URI(path, url.Values{"mode": {"ro"}}))
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	return db.Ahead(conn)
+}
+
 // errDamaged is a database that SQLite's integrity check found wrong.
 var errDamaged = errors.New("integrity check failed")
 
@@ -495,6 +528,10 @@ func (s *Service) prune(root string) {
 		return
 	}
 	keep := keepSet(copies, s.opts.Now())
+	// Not while a restore is being recorded: its copy, checked first for
+	// minutes perhaps, is not yet named in the record.
+	scheduling.Lock()
+	defer scheduling.Unlock()
 	if data, err := os.ReadFile(filepath.Join(s.opts.DataDir, pendingFile)); err == nil {
 		var p pending
 		if json.Unmarshal(data, &p) == nil {

@@ -268,9 +268,14 @@ func TestSnapshotDamagedDatabase(t *testing.T) {
 func TestBeforeUpdate(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	// No folder, no copy and no error.
-	if err := f.svc.BeforeUpdate(ctx); err != nil {
-		t.Fatal(err)
+	// No folder: the one copy in the data folder, made again each time.
+	for range 2 {
+		if err := f.svc.BeforeUpdate(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := check(ctx, filepath.Join(f.data, localCopyFile)); err != nil {
+			t.Fatalf("local copy: %v", err)
+		}
 	}
 	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
 		t.Fatal(err)
