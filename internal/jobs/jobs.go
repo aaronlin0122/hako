@@ -315,8 +315,9 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 	}
 	// A busy or full database is tried again, less and less often, until
 	// the outcome is kept: a job left running would hold back edits to its
-	// item and keep the tasks page polling. A stop leaves it for the next
-	// start, which runs it again.
+	// item and keep the tasks page polling. A stop puts it back in the
+	// queue, for the next start to run again: left running, it would count
+	// as a crash.
 	wait := time.Second
 	for try := 1; ; try++ {
 		_, err := r.db.ExecContext(context.WithoutCancel(ctx),
@@ -328,6 +329,10 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 		slog.Error("jobs: finish", "job", job.ID, "try", try, "err", err)
 		select {
 		case <-ctx.Done():
+			if _, err := r.db.ExecContext(context.WithoutCancel(ctx), `UPDATE jobs SET status = ? WHERE id = ?`,
+				Queued, job.ID); err != nil {
+				slog.Error("jobs: requeue", "job", job.ID, "err", err)
+			}
 			return
 		case <-time.After(wait):
 		}

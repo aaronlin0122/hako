@@ -79,6 +79,11 @@ func (s *Service) printSongs(ctx context.Context, f *episodeFile, info *media.In
 		}
 		// Sound that cannot be read leaves the episode without songs, not
 		// broken: it still plays, and is not read again until it changes.
+		// A failure that may pass (ffmpeg being replaced, a slow drive
+		// running out of time) is returned, to be tried again.
+		if err != nil && !fileFault(err) {
+			return err
+		}
 		if err != nil {
 			slog.Warn("episode sound not fingerprinted", "episode", f.id, "err", err)
 			head, tail = nil, nil
