@@ -21,6 +21,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/aaronlin0122/hako/internal/tray"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
@@ -214,10 +215,11 @@ func samePath(a, b string) bool {
 	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
 }
 
-// hakoAt returns the version of the hako answering on port, if one does.
-func hakoAt(port int) (string, bool) {
+// hakoAt returns the version of the hako listening on addr, if one
+// answers there.
+func hakoAt(addr string) (string, bool) {
 	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/api/system/status")
+	resp, err := client.Get(tray.LocalURL(addr) + "/api/system/status")
 	if err != nil {
 		return "", false
 	}
@@ -429,5 +431,8 @@ func installedVersion() string {
 	return "v" + v
 }
 
-// localURL is where this computer opens hako listening on port.
-func localURL(port int) string { return fmt.Sprintf("http://localhost:%d", port) }
+// localURL is where this computer opens hako listening on addr: by name,
+// as passkeys need, when it listens on every address.
+func localURL(addr string) string {
+	return strings.Replace(tray.LocalURL(addr), "//127.0.0.1:", "//localhost:", 1)
+}

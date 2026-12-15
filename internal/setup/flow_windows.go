@@ -60,16 +60,15 @@ func Launch(version string, cfg config.Config) error {
 		return firstInstall(self, version, cfg)
 	}
 	cfg = fromArgs(args, cfg)
-	port := portOf(cfg.Addr)
 	current := installedVersion()
 	switch {
-	case samePath(self, exe), version == current && answers(exe, port):
-		openBrowser(localURL(port))
+	case samePath(self, exe), version == current && answers(exe, cfg.Addr):
+		openBrowser(localURL(cfg.Addr))
 		return nil
 	case update.Newer(current, version):
 		if ask(dialog{instruction: fmt.Sprintf(textNewerInstalled, current), content: fmt.Sprintf(textNewerInstalledBody, version),
 			buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
-			openBrowser(localURL(port))
+			openBrowser(localURL(cfg.Addr))
 		}
 		return nil
 	}
@@ -90,18 +89,18 @@ func Launch(version string, cfg config.Config) error {
 	finish(exe, cfg)
 	if ask(dialog{instruction: fmt.Sprintf(done, version), content: textDeleteDownload,
 		buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
-		openBrowser(localURL(port))
+		openBrowser(localURL(cfg.Addr))
 	}
 	_ = removeWhenClosed(self)
 	return nil
 }
 
-// answers reports whether the installed hako is there and answers on port.
-func answers(exe string, port int) bool {
+// answers reports whether the installed hako is there and answers on addr.
+func answers(exe, addr string) bool {
 	if _, err := os.Stat(exe); err != nil {
 		return false
 	}
-	_, ok := hakoAt(port)
+	_, ok := hakoAt(addr)
 	return ok
 }
 
@@ -123,7 +122,7 @@ func firstInstall(self, version string, cfg config.Config) error {
 	if ask(dialog{
 		instruction: fmt.Sprintf(textInstallAsk, version),
 		content:     fmt.Sprintf(textInstallBody, dir),
-		details:     fmt.Sprintf(textInstallDetails, cfg.DataDir, localURL(port)),
+		details:     fmt.Sprintf(textInstallDetails, cfg.DataDir, localURL(cfg.Addr)),
 		buttons:     []button{{idInstall, textInstall}, {idCancel, textCancel}},
 		shield:      idInstall, cancel: idCancel,
 	}) != idInstall {
@@ -136,7 +135,7 @@ func firstInstall(self, version string, cfg config.Config) error {
 	finish(exe, cfg)
 	if ask(dialog{instruction: textInstalled, content: textInstalledBody + "\n\n" + textDeleteDownload,
 		buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
-		openBrowser(localURL(port))
+		openBrowser(localURL(cfg.Addr))
 	}
 	_ = removeWhenClosed(self)
 	return nil
@@ -147,7 +146,7 @@ func firstInstall(self, version string, cfg config.Config) error {
 // returns the port to use, false if the person cancelled.
 func freePort(port int) (int, bool) {
 	pid, found := portOwner(port)
-	if _, isHako := hakoAt(port); isHako && found {
+	if _, isHako := hakoAt(":" + strconv.Itoa(port)); isHako && found {
 		if ask(dialog{icon: iconWarning, instruction: textOldRunning,
 			content: fmt.Sprintf(textOldRunningBody, port, processImage(pid)),
 			buttons: []button{{idKillOld, textKillOld}, {idCancel, textCancel}}, cancel: idCancel}) != idKillOld {
@@ -324,9 +323,8 @@ func startAndWait(cfg config.Config, version string) error {
 // answersAs waits for the service to answer as version, up to five minutes,
 // and reports whether it did; a service that stops first did not.
 func answersAs(cfg config.Config, version string) bool {
-	port := portOf(cfg.Addr)
 	for deadline := time.Now().Add(5 * time.Minute); time.Now().Before(deadline) && !winsvc.Stopped(); time.Sleep(500 * time.Millisecond) {
-		if v, ok := hakoAt(port); ok && v == version {
+		if v, ok := hakoAt(cfg.Addr); ok && v == version {
 			return true
 		}
 	}
