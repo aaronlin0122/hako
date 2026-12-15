@@ -71,7 +71,13 @@ const (
 	failedFor = 20 * time.Second
 	// recheck is how often a waiting request looks again, e.g. for room.
 	recheck = time.Second
+	// stallAfter is how long a run may go without finishing a segment
+	// before it counts as hung and is stopped: a segment takes seconds.
+	stallAfter = 90 * time.Second
 )
+
+// errStalled is a run stopped for finishing no segment in stallAfter.
+var errStalled = errors.New("ffmpeg made no segment in time")
 
 type session struct {
 	src     StreamSource
@@ -91,16 +97,18 @@ type segment struct {
 }
 
 type run struct {
-	first   int
-	newest  int // newest finished segment, first-1 before any
-	want    int // furthest segment asked of this run
-	wanted  time.Time
-	waiters int // requests waiting on this run now
-	cancel  context.CancelFunc
-	exited  bool
-	ended   time.Time
-	err     error
-	stopped bool // stopped on purpose; its exit is not an error
+	first  int
+	newest int // newest finished segment, first-1 before any
+	want   int // furthest segment asked of this run
+	wanted time.Time
+	// progressed is when the run started or last finished a segment.
+	progressed time.Time
+	waiters    int // requests waiting on this run now
+	cancel     context.CancelFunc
+	exited     bool
+	ended      time.Time
+	err        error
+	stopped    bool // stopped on purpose; its exit is not an error
 }
 
 // NewStreamer keeps its segments under dir. What an earlier hako left there
@@ -146,6 +154,7 @@ func (s *Streamer) tidy(now time.Time) {
 			s.drop(key, ss)
 			continue
 		}
+		ss.unstick(now)
 		for n, seg := range ss.done {
 			if now.Sub(seg.used) <= s.IdleAfter {
 				continue
@@ -229,6 +238,7 @@ func (s *Streamer) next(key string, src StreamSource, index int) (path string, w
 		}
 		return seg.path, nil, nil, nil
 	}
+	ss.unstick(now)
 	ss.forget(now)
 	for _, c := range ss.runs {
 		switch {
@@ -268,7 +278,7 @@ func (s *Streamer) start(ss *session, first int) (*run, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &run{first: first, newest: first - 1, want: first, cancel: cancel}
+	r := &run{first: first, newest: first - 1, want: first, progressed: time.Now(), cancel: cancel}
 	cmd := exec.CommandContext(ctx, s.tools.FFmpeg, args...)
 	hideWindow(cmd)
 	stdout, err := cmd.StdoutPipe()
@@ -292,9 +302,22 @@ func (s *Streamer) start(ss *session, first int) (*run, error) {
 			if err != nil {
 				continue
 			}
+			path := filepath.Join(dir, strconv.Itoa(n)+".ts")
 			s.mu.Lock()
-			ss.done[n] = &segment{path: filepath.Join(dir, strconv.Itoa(n)+".ts"), used: time.Now()}
-			r.newest = max(r.newest, n)
+			now := time.Now()
+			r.newest, r.progressed = max(r.newest, n), now
+			if old, ok := ss.done[n]; ok {
+				// Another run made this segment already, and it may be
+				// being sent: keep that one. A run nobody waits on that
+				// has caught up with another only makes copies; stop it.
+				os.Remove(path)
+				old.used = now
+				if r.waiters == 0 {
+					r.stop()
+				}
+			} else {
+				ss.done[n] = &segment{path: path, used: now}
+			}
 			if r.waiters == 0 && r.newest >= r.want+runAhead {
 				r.stop()
 			}
@@ -361,6 +384,19 @@ func (r *run) stop() {
 	if !r.exited && !r.stopped {
 		r.stopped = true
 		r.cancel()
+	}
+}
+
+// unstick stops the runs that finished no segment for stallAfter, as
+// failed: requests waiting on one get its error, and once failedFor has
+// passed a new run is tried. s.mu is held.
+func (ss *session) unstick(now time.Time) {
+	for _, r := range ss.runs {
+		if !r.exited && !r.stopped && now.Sub(r.progressed) > stallAfter {
+			slog.Warn("stream stalled", "file", filepath.Base(ss.src.Path), "variant", ss.src.Variant.Name, "segment", r.newest+1)
+			r.err = errStalled
+			r.stop()
+		}
 	}
 }
 

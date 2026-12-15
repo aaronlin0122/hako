@@ -108,6 +108,18 @@ const STORY_AFTER_ENDING = 45;
 // or Tailscale, so start high and let it step down when the link is slow.
 const START_ESTIMATE = 8_000_000;
 
+// A transcoded segment's first byte comes once ffmpeg has made it, which
+// after a seek on a slow PC takes longer than the 10 s hls.js waits before
+// giving up; the server stops a run that makes nothing for 90 s.
+const FRAG_LOAD = {
+  default: {
+    maxTimeToFirstByteMs: 60_000,
+    maxLoadTimeMs: 180_000,
+    timeoutRetry: { maxNumRetry: 2, retryDelayMs: 0, maxRetryDelayMs: 0 },
+    errorRetry: { maxNumRetry: 6, retryDelayMs: 1000, maxRetryDelayMs: 8000 },
+  },
+};
+
 const button =
   'grid size-10 shrink-0 pointer-coarse:size-tap cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
 /** A button over the picture, above the controls: skip the opening, or the next episode at the ending. */
@@ -209,7 +221,13 @@ export function PlayerStage({
       src: `${base}/hls/master.m3u8?audio=${audio}${attempt ? `&retry=${attempt}` : ''}`,
       // Load from where it resumes, not from the start and then seek: a
       // transcoded episode would make the server start ffmpeg twice.
-      engine: { hlsJs: { abrEwmaDefaultEstimate: START_ESTIMATE, startPosition: seekTo.current || -1 } },
+      engine: {
+        hlsJs: {
+          abrEwmaDefaultEstimate: START_ESTIMATE,
+          fragLoadPolicy: FRAG_LOAD,
+          startPosition: seekTo.current || -1,
+        },
+      },
     }),
     [base, audio, attempt],
   );

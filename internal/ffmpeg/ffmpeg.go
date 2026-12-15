@@ -383,12 +383,15 @@ func (p progressWriter) Write(b []byte) (int, error) {
 // extract takes bin/ffmpeg.exe and bin/ffprobe.exe out of the zip and swaps
 // them in. Windows lets a running program be renamed, so the old files move
 // aside while streams still use them and are removed on the next start.
+// Both are unpacked before either is swapped, and a swap that fails puts
+// the old program back, so hako is never left without one.
 func (m *Manager) extract(zipPath string) error {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
 		return errors.Join(ErrDownloadFailed, err)
 	}
 	defer zr.Close()
+	var dsts []string
 	for _, name := range []string{"ffmpeg", "ffprobe"} {
 		file := Program(name)
 		var entry *zip.File
@@ -405,16 +408,47 @@ func (m *Manager) extract(zipPath string) error {
 		if err := extractFile(entry, dst+".new"); err != nil {
 			return err
 		}
-		if _, err := os.Stat(dst); err == nil {
-			if err := os.Rename(dst, oldName(dst)); err != nil {
-				return err
-			}
-		}
-		if err := os.Rename(dst+".new", dst); err != nil {
+		dsts = append(dsts, dst)
+	}
+	for _, dst := range dsts {
+		if err := swapIn(dst); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// swapIn moves dst+".new" to dst, the program there aside.
+func swapIn(dst string) error {
+	old := ""
+	if _, err := os.Stat(dst); err == nil {
+		old = oldName(dst)
+		if err := rename(dst, old); err != nil {
+			return err
+		}
+	}
+	if err := rename(dst+".new", dst); err != nil {
+		if old != "" {
+			if back := rename(old, dst); back != nil {
+				return errors.Join(err, back)
+			}
+		}
+		return err
+	}
+	return nil
+}
+
+// rename tries again for a few seconds: on Windows a virus scanner holds a
+// program it has just seen being written.
+func rename(from, to string) error {
+	var err error
+	for try := range 10 {
+		if err = os.Rename(from, to); err == nil {
+			return nil
+		}
+		time.Sleep(time.Duration(try+1) * 100 * time.Millisecond)
+	}
+	return err
 }
 
 func extractFile(entry *zip.File, dst string) error {
