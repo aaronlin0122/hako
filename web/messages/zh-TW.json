@@ -527,7 +527,7 @@
   "activity_col_what": "做了什麼",
   "activity_col_where": "從哪裡",
   "activity_older": "更早的紀錄",
-  "activity_kept": "紀錄保留一年。",
+  "activity_kept": "紀錄保留一年；登入失敗的紀錄（含輸入的帳號名稱）只留 30 天。",
   "activity_repeated": "共 {count} 次，最早 {time}",
   "admin_tab_resources": "加入資源",
   "admin_tab_inbox": "待整理",

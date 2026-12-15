@@ -91,8 +91,12 @@ func Actions() []Action {
 	return out
 }
 
-// Entries are kept for retention.
-const retention = 365 * 24 * time.Hour
+// Entries are kept for retention; failed sign-ins only for failedRetention,
+// as what was typed for a name is sometimes a password.
+const (
+	retention       = 365 * 24 * time.Hour
+	failedRetention = 30 * 24 * time.Hour
+)
 
 // Entry is one line of the log.
 type Entry struct {
@@ -219,9 +223,12 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Entry, error) {
 	return out, rows.Err()
 }
 
-// Prune drops entries older than a year.
+// Prune drops entries older than a year, and failed sign-ins older than
+// 30 days.
 func (s *Service) Prune(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM activity WHERE at < ?`, s.now().Add(-retention).Unix())
+	now := s.now()
+	_, err := s.db.ExecContext(ctx, `DELETE FROM activity WHERE at < ? OR (action IN (?, ?) AND at < ?)`,
+		now.Add(-retention).Unix(), LoginFailed, LoginLocked, now.Add(-failedRetention).Unix())
 	return err
 }
 

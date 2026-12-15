@@ -53,12 +53,21 @@ func TestRecordListPrune(t *testing.T) {
 		t.Fatalf("page = %+v", page)
 	}
 
-	// After a year only the later entries are left.
-	now = now.Add(retention - 30*time.Second)
+	// After 30 days the failed sign-in is gone, what was typed with it.
+	now = now.Add(failedRetention)
 	if err := s.Prune(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := s.List(ctx, Filter{}); len(left) != 3 {
+	if left, _ := s.List(ctx, Filter{}); len(left) != 3 || left[2].Action != Login {
+		t.Fatalf("after 30 days: %+v", left)
+	}
+	// After a year only the later entries are left.
+	s.Record(ctx, Entry{Origin: "public", Action: Download, Subject: "Tools / setup.exe"})
+	now = now.Add(retention - failedRetention + time.Second)
+	if err := s.Prune(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := s.List(ctx, Filter{}); len(left) != 1 {
 		t.Fatalf("after prune: %+v", left)
 	}
 }
