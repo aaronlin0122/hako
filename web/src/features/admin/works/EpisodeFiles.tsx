@@ -40,7 +40,7 @@ function FileRow({ episode: e }: { episode: AdminEpisodeFile }) {
     <li className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-border-soft py-1.5 last:border-b-0">
       <span className="w-16 shrink-0 font-medium text-foreground">{formatEpisode(e.number)}</span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate" title={e.path}>
+        <span className="wrap-anywhere" title={e.path}>
           {e.path.split('/').pop()}
         </span>
         <span className="tabular-nums">{formatBytes(e.sizeBytes)}</span>

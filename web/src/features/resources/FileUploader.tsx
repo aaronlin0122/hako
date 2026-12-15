@@ -202,7 +202,7 @@ function UnfinishedRow({ resourceId, upload: u }: { resourceId: number; upload: 
   });
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1">
-      <span className="min-w-0 flex-1 break-all text-foreground">{u.name}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere text-foreground">{u.name}</span>
       <span className="text-[13px] text-subtle-foreground tabular-nums">
         {m.upload_unfinished_progress({
           received: formatBytes(u.received),
