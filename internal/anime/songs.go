@@ -619,7 +619,7 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, e.path, COALESCE(m.info, ''),
 			s.episode_id IS NOT NULL AND s.file_size = m.file_size AND s.file_mtime = m.file_mtime,
-			s.pending = 0,
+			s.pending = 0, COALESCE(length(s.head), 0) = 0,
 			s.opening_start, s.opening_end, COALESCE(s.opening_auto, 0), s.ending_start, s.ending_end,
 			EXISTS (SELECT 1 FROM analysis_failures f WHERE f.episode_id = e.id)
 		FROM episodes e
@@ -634,12 +634,12 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 		path, raw                            string
 		printed, compared                    sql.NullBool
 		openStart, openEnd, endStart, endEnd sql.NullFloat64
-		auto, failed                         bool
+		auto, failed, unheard                bool
 	}
 	var list []row
 	for rows.Next() {
 		var r row
-		if err := rows.Scan(&r.EpisodeID, &r.Number, &r.path, &r.raw, &r.printed, &r.compared, &r.openStart, &r.openEnd,
+		if err := rows.Scan(&r.EpisodeID, &r.Number, &r.path, &r.raw, &r.printed, &r.compared, &r.unheard, &r.openStart, &r.openEnd,
 			&r.auto, &r.endStart, &r.endEnd, &r.failed); err != nil {
 			rows.Close()
 			return nil, err
@@ -668,15 +668,18 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 			}
 			e.Opening, e.Ending = songOf(&info, openingTitle), songOf(&info, endingTitle)
 		}
+		// A file whose sound was read is not unreadable for a thumbnail
+		// that failed. Sound printSongs could not read is stored empty, as
+		// for a file with none to read.
+		unreadable := r.failed && !r.printed.Bool ||
+			r.printed.Bool && r.unheard && defaultAudio(&info) >= 0 && info.Duration >= shortestEpisode
 		pick := func(chapter *Span, start, end sql.NullFloat64, auto bool) (*Span, SongSource) {
 			switch {
 			case chapter != nil:
 				return chapter, SongFromChapter
 			case statErr != nil:
 				return nil, SongMissing
-			// A file whose sound was read is not unreadable for a
-			// thumbnail that failed.
-			case r.failed && !r.printed.Bool:
+			case unreadable:
 				return nil, SongUnreadable
 			case r.raw == "" || !r.printed.Bool || !r.compared.Bool:
 				switch {

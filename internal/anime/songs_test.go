@@ -292,6 +292,14 @@ func TestSongsFoundOnImport(t *testing.T) {
 	if got := from(0); got != SongWaiting {
 		t.Errorf("pending with an analysis queued: %s", got)
 	}
+	// Sound that could not be read is stored as empty as none at all.
+	if _, err := f.db.Exec(`UPDATE episode_songs SET head = x'', tail = x'', opening_start = NULL, opening_end = NULL,
+		ending_start = NULL, ending_end = NULL WHERE episode_id = ?`, songs[1].EpisodeID); err != nil {
+		t.Fatal(err)
+	}
+	if got := from(1); got != SongUnreadable {
+		t.Errorf("sound not read: %s", got)
+	}
 	ep, err := f.svc.episodeFile(ctx, songs[2].EpisodeID)
 	if err != nil {
 		t.Fatal(err)
