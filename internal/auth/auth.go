@@ -281,7 +281,7 @@ func (s *Service) Login(ctx context.Context, username, password string, c Client
 	// second step still off: a login under way as the password changes, or
 	// as two-step verification is turned on, must not outlast the sessions
 	// that change ends.
-	token, err := s.startSession(ctx, id, c, `password_hash = ?
+	token, err := s.startSession(ctx, id, c, nil, `password_hash = ?
 		AND NOT EXISTS (SELECT 1 FROM two_factor WHERE user_id = users.id AND enabled_at IS NOT NULL)`, hash)
 	if err != nil {
 		return nil, err
@@ -332,7 +332,7 @@ func (s *Service) dummy() string {
 // cookie token: for an account whose password was just set, by setup, an
 // invite or a reset link.
 func (s *Service) StartSession(ctx context.Context, userID int64, c Client) (string, error) {
-	return s.startSession(ctx, userID, c, "1")
+	return s.startSession(ctx, userID, c, nil, "1")
 }
 
 // startSession opens a session for userID if the account is enabled and
@@ -340,7 +340,9 @@ func (s *Service) StartSession(ctx context.Context, userID int64, c Client) (str
 // made. A login checks the account, then takes a moment before it starts
 // the session; the condition says the account is still as it was checked.
 // When it no longer is, it fails with ErrInvalidCredentials.
-func (s *Service) startSession(ctx context.Context, userID int64, c Client, cond string, args ...any) (string, error) {
+// A session signed in with a passkey names its credential in passkey, nil
+// otherwise; it ends when the passkey is removed.
+func (s *Service) startSession(ctx context.Context, userID int64, c Client, passkey []byte, cond string, args ...any) (string, error) {
 	var role string
 	if err := s.db.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, userID).Scan(&role); err != nil {
 		return "", err
@@ -359,9 +361,10 @@ func (s *Service) startSession(ctx context.Context, userID int64, c Client, cond
 		userAgent = userAgent[:300]
 	}
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip)
-		 SELECT ?, id, ?, ?, ?, ?, ? FROM users WHERE id = ? AND disabled_at IS NULL AND (`+cond+`)`,
-		append([]any{hash, now.Unix(), now.Unix(), now.Add(ttl).Unix(), userAgent, c.IP, userID}, args...)...)
+		`INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip, passkey_id)
+		 SELECT ?, id, ?, ?, ?, ?, ?, (SELECT id FROM passkeys WHERE credential_id = ?)
+		 FROM users WHERE id = ? AND disabled_at IS NULL AND (`+cond+`)`,
+		append([]any{hash, now.Unix(), now.Unix(), now.Add(ttl).Unix(), userAgent, c.IP, passkey, userID}, args...)...)
 	if err != nil {
 		return "", err
 	}

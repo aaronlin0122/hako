@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -387,13 +388,29 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, token string, response
 	if err != nil {
 		return "", nil, err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE passkeys SET credential = ?, last_used_at = ? WHERE credential_id = ?`,
-		string(raw), s.now().Unix(), cred.ID); err != nil {
+	// The count the login was checked against must still be the stored
+	// one: two logins at once with one key, as a copy of it next to the
+	// real one, would otherwise both pass, and the count could go back.
+	var checked uint32
+	for _, c := range found.creds {
+		if bytes.Equal(c.ID, cred.ID) {
+			checked = c.Authenticator.SignCount
+		}
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE passkeys SET credential = ?, last_used_at = ?
+		WHERE credential_id = ? AND IFNULL(json_extract(credential, '$.authenticator.signCount'), 0) = ?`,
+		string(raw), s.now().Unix(), cred.ID, checked)
+	if err != nil {
 		return "", nil, err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return "", nil, err
+	} else if n == 0 {
+		return "", nil, ErrPasskeyFailed
 	}
 	// Only while the passkey is still the account's: one removed as the
 	// login was checked must not sign in.
-	session, err := s.startSession(ctx, found.id, c,
+	session, err := s.startSession(ctx, found.id, c, cred.ID,
 		"EXISTS (SELECT 1 FROM passkeys WHERE user_id = users.id AND credential_id = ?)", cred.ID)
 	if err != nil {
 		return "", nil, err

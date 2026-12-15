@@ -365,7 +365,7 @@ func (s *Service) LoginWithCode(ctx context.Context, challenge, code string, c C
 			return "", nil, err
 		}
 	}
-	token, err := s.startSession(ctx, userID, c, "password_hash = ?", password)
+	token, err := s.startSession(ctx, userID, c, nil, "password_hash = ?", password)
 	if err != nil {
 		return "", nil, err
 	}

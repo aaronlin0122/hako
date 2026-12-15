@@ -57,6 +57,7 @@ func TestPasskeyAddAndLogin(t *testing.T) {
 		t.Fatalf("passkeys: %+v %v", keys, err)
 	}
 
+	var session string
 	login := func(rp virtualwebauthn.RelyingParty) (*User, error) {
 		options, token, err := s.BeginPasskeyLogin(site, Client{IP: "127.0.0.1"})
 		if err != nil {
@@ -67,12 +68,18 @@ func TestPasskeyAddAndLogin(t *testing.T) {
 			t.Fatal(err)
 		}
 		signed := virtualwebauthn.CreateAssertionResponse(rp, device, cred, *asOpts)
-		_, u, err := s.FinishPasskeyLogin(ctx, token, []byte(signed), Client{IP: "127.0.0.1"})
+		var u *User
+		session, u, err = s.FinishPasskeyLogin(ctx, token, []byte(signed), Client{IP: "127.0.0.1"})
 		return u, err
 	}
 	u, err := login(rp)
 	if err != nil || u.ID != admin.ID {
 		t.Fatalf("login: %+v %v", u, err)
+	}
+	byKey := session
+	byPassword, err := s.StartSession(ctx, admin.ID, Client{})
+	if err != nil {
+		t.Fatal(err)
 	}
 	// Signed for another site: refused.
 	if _, err := login(virtualwebauthn.RelyingParty{ID: rp.ID, Name: rp.Name, Origin: "http://evil.test"}); !errors.Is(err, ErrPasskeyFailed) {
@@ -81,6 +88,13 @@ func TestPasskeyAddAndLogin(t *testing.T) {
 
 	if _, err := s.RemovePasskey(ctx, admin.ID, key.ID); err != nil {
 		t.Fatal(err)
+	}
+	// The key's sessions end with it; others stay.
+	if _, err := s.Authenticate(ctx, byKey); !errors.Is(err, ErrNotAuthenticated) {
+		t.Fatalf("session of a removed key: %v", err)
+	}
+	if _, err := s.Authenticate(ctx, byPassword); err != nil {
+		t.Fatalf("password session ended: %v", err)
 	}
 	if _, err := s.RemovePasskey(ctx, admin.ID, key.ID); !errors.Is(err, ErrPasskeyNotFound) {
 		t.Fatalf("remove twice: got %v", err)

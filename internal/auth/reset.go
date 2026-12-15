@@ -11,10 +11,16 @@ import (
 
 // CreatePasswordReset makes a one-time link, valid for a day, that lets a
 // user choose a new password. Earlier unused links for the user stop
-// working. It returns the token that goes into the link.
+// working. It returns the token that goes into the link. The admin's own
+// account has none: a session alone, perhaps a stolen one, would then set a
+// new password without the current one.
 func (s *Service) CreatePasswordReset(ctx context.Context, createdBy, userID int64) (string, time.Time, error) {
-	if _, err := s.userByID(ctx, userID); err != nil {
+	u, err := s.userByID(ctx, userID)
+	if err != nil {
 		return "", time.Time{}, err
+	}
+	if u.Role == RoleAdmin {
+		return "", time.Time{}, ErrCannotChangeAdmin
 	}
 	token, hash, err := secret.NewToken()
 	if err != nil {
