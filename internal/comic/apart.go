@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/child"
 )
 
 // ChildCommand is the command hako runs itself with to make a view apart:
@@ -25,8 +26,13 @@ const ChildCommand = "view-volume"
 // up every task queued behind it.
 const stallAfter = 10 * time.Minute
 
-// childMemory is the memory the process making a view aims to stay under.
-const childMemory = 2 << 30
+// childMemory is the memory the process making a view aims to stay under,
+// and childMemoryCap where Windows ends it: Go's own aim is no limit, and
+// Windows has nothing that ends a process eating all memory.
+const (
+	childMemory    = 2 << 30
+	childMemoryCap = 4 << 30
+)
 
 // ErrTooSlow is a volume whose view stopped making pages.
 var ErrTooSlow = apperr.New(apperr.Invalid, "comic_too_slow")
@@ -46,7 +52,7 @@ func BuildViewApart(ctx context.Context, exe, path, dir string, progress func(do
 	if err != nil {
 		return nil, err
 	}
-	if err := cmd.Start(); err != nil {
+	if err := child.Start(cmd, childMemoryCap); err != nil {
 		return nil, err
 	}
 	stall := time.AfterFunc(stallAfter, func() { cancel(ErrTooSlow) })

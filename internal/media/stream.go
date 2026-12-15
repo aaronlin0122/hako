@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/child"
 	"github.com/aaronlin0122/hako/internal/disk"
 )
 
@@ -308,7 +309,7 @@ func (s *Streamer) start(ss *session, first int) (*run, error) {
 	}
 	var stderr strings.Builder
 	cmd.Stderr = &limitedWriter{w: &stderr, n: 4096}
-	if err := startChild(cmd); err != nil {
+	if err := child.Start(cmd, 0); err != nil {
 		cancel()
 		return nil, err
 	}

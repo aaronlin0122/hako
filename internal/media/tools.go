@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/child"
 )
 
 // ErrNoFFmpeg means ffmpeg.exe and ffprobe.exe were not found.
@@ -127,9 +128,9 @@ func lastLines(s string, n int) string {
 	return strings.Join(lines, " | ")
 }
 
-// runChild runs cmd as startChild starts it.
+// runChild runs cmd as child.Start starts it.
 func runChild(cmd *exec.Cmd) error {
-	if err := startChild(cmd); err != nil {
+	if err := child.Start(cmd, 0); err != nil {
 		return err
 	}
 	return cmd.Wait()
