@@ -1,6 +1,7 @@
 package publicnet
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -19,22 +20,32 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/secret"
 	"golang.org/x/crypto/acme"
 )
 
 func newTestService(t *testing.T) (*Service, string) {
+	t.Helper()
+	certDir := t.TempDir()
+	return newServiceIn(t, certDir), certDir
+}
+
+func newServiceIn(t *testing.T, certDir string) *Service {
 	t.Helper()
 	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	certDir := t.TempDir()
-	s, err := New(t.Context(), conn, Options{CertDir: certDir, Directory: "http://127.0.0.1:1/directory"})
+	box, err := secret.OpenBox(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s, certDir
+	s, err := New(t.Context(), conn, Options{CertDir: certDir, Box: box, Directory: "http://127.0.0.1:1/directory"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 func TestHostNames(t *testing.T) {
@@ -68,17 +79,19 @@ func TestHostNames(t *testing.T) {
 // and checks that a TLS client asking for the public name gets it, and
 // that the settings report when it expires.
 func TestServesCachedCertificate(t *testing.T) {
-	s, certDir := newTestService(t)
+	s, _ := newTestService(t)
 	ctx := context.Background()
 	const host = "hako.example.com"
 	expires := time.Now().Add(60 * 24 * time.Hour).Truncate(time.Second)
-	writeCachedCert(t, certDir, host, expires)
+	if err := s.manager.Cache.Put(ctx, host, testCert(t, host, expires)); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.SetHost(ctx, host); err != nil {
 		t.Fatal(err)
 	}
 
 	st := s.Status(ctx)
-	if !st.CertExpires.Equal(expires) || st.CertIssuer != "test CA" {
+	if !st.CertExpires.Equal(expires) || st.CertIssuer != "test CA" || st.CertOverdue {
 		t.Fatalf("status = %+v", st)
 	}
 
@@ -115,7 +128,50 @@ func TestServesCachedCertificate(t *testing.T) {
 	}
 }
 
-func writeCachedCert(t *testing.T, dir, host string, notAfter time.Time) {
+// Certificates and keys an older hako kept as they were are sealed when it
+// starts.
+func TestSealsPlainCertificates(t *testing.T) {
+	certDir := t.TempDir()
+	const host = "hako.example.com"
+	expires := time.Now().Add(60 * 24 * time.Hour).Truncate(time.Second)
+	plain := testCert(t, host, expires)
+	if err := os.WriteFile(filepath.Join(certDir, host), plain, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := newServiceIn(t, certDir)
+	onDisk, err := os.ReadFile(filepath.Join(certDir, host))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(onDisk, []byte("PRIVATE KEY")) {
+		t.Fatal("the key is still kept as it was")
+	}
+	if err := s.SetHost(t.Context(), host); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.Status(t.Context()); !st.CertExpires.Equal(expires) {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+// A certificate this close to its end should have been renewed.
+func TestCertOverdue(t *testing.T) {
+	s, _ := newTestService(t)
+	const host = "hako.example.com"
+	if err := s.manager.Cache.Put(t.Context(), host, testCert(t, host, time.Now().Add(15*24*time.Hour))); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetHost(t.Context(), host); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.Status(t.Context()); !st.CertOverdue {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+// testCert is a self-signed certificate for host with its key, as autocert
+// keeps one.
+func testCert(t *testing.T, host string, notAfter time.Time) []byte {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -142,10 +198,7 @@ func writeCachedCert(t *testing.T, dir, host string, notAfter time.Time) {
 		t.Fatal(err)
 	}
 	data := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
-	data = append(data, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
-	if err := os.WriteFile(filepath.Join(dir, host), data, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	return append(data, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
 }
 
 func TestProblems(t *testing.T) {

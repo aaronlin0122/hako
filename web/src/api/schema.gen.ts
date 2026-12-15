@@ -3038,7 +3038,8 @@ export interface components {
         | 'update_available'
         | 'update_token_needed'
         | 'update_token_expiring'
-        | 'ffmpeg_failed';
+        | 'ffmpeg_failed'
+        | 'cert_overdue';
       path?: string;
       version?: string;
     };
@@ -4028,6 +4029,8 @@ export interface components {
       /** Format: date-time */
       certExpires?: string;
       certIssuer: string;
+      /** @description The certificate should have been renewed by now: renewal keeps failing */
+      certOverdue: boolean;
       /** @description The public host name, e.g. the router's DDNS name; empty while none is set */
       host: string;
       /**

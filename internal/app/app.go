@@ -238,7 +238,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
 		Uploads:  resourceSvc,
 		CoverDir: cfg.MangaCoverDir(), ViewDir: cfg.MangaPageDir()})
-	public, err := publicnet.New(ctx, conn, publicnet.Options{CertDir: cfg.CertDir()})
+	public, err := publicnet.New(ctx, conn, publicnet.Options{CertDir: cfg.CertDir(), Box: box})
 	if err != nil {
 		return err
 	}

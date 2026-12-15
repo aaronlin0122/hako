@@ -34,6 +34,8 @@ function attentionText(a: Attention): ReactNode {
       return m.attention_update_token_needed();
     case 'update_token_expiring':
       return m.attention_update_token_expiring({ when: a.date ? formatWhen(a.date) : '' });
+    case 'cert_overdue':
+      return m.attention_cert_overdue({ when: a.date ? formatWhen(a.date) : '' });
     case 'ffmpeg_failed':
       return m.attention_ffmpeg_failed({ reason: a.error ? failureMessage(a.error) : '' });
   }
@@ -59,6 +61,12 @@ function AttentionAction({ item }: { item: Attention }) {
     case 'library_low_space':
       return (
         <Link to="/admin/settings" hash="library" className={cls}>
+          {m.attention_open_settings()}
+        </Link>
+      );
+    case 'cert_overdue':
+      return (
+        <Link to="/admin/settings" hash="network" className={cls}>
           {m.attention_open_settings()}
         </Link>
       );

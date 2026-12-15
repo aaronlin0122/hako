@@ -154,6 +154,15 @@ const certReason: Record<NonNullable<Network['lastError']>, () => string> = {
 
 function CertStatus({ network }: { network: Network }) {
   if (!network.host) return <span className="text-muted-foreground">{m.network_no_host()}</span>;
+  if (network.certExpires && network.certOverdue) {
+    const date = formatDate(network.certExpires);
+    const days = daysUntil(network.certExpires);
+    return (
+      <span className="text-destructive">
+        {days > 0 ? m.network_cert_overdue({ date, days }) : m.network_cert_expired({ date })}
+      </span>
+    );
+  }
   if (network.certExpires) {
     return (
       <span>

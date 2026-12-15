@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/secret"
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
 )
@@ -49,8 +50,10 @@ type Service struct {
 
 // Options configure New.
 type Options struct {
-	// CertDir is where certificates are kept.
+	// CertDir is where certificates and their keys are kept, sealed with
+	// Box.
 	CertDir string
+	Box     *secret.Box
 	// Directory is the ACME server; "" means Let's Encrypt.
 	Directory string
 }
@@ -58,9 +61,13 @@ type Options struct {
 // New returns a Service, reading the public name from the settings.
 func New(ctx context.Context, db *sql.DB, opts Options) (*Service, error) {
 	s := &Service{db: db}
+	cache := sealedCache{dir: autocert.DirCache(opts.CertDir), box: opts.Box}
+	if err := cache.sealPlain(ctx); err != nil {
+		return nil, err
+	}
 	s.manager = &autocert.Manager{
 		Prompt:     autocert.AcceptTOS,
-		Cache:      autocert.DirCache(opts.CertDir),
+		Cache:      cache,
 		HostPolicy: s.allowHost,
 	}
 	if opts.Directory != "" {
@@ -158,6 +165,10 @@ func (s *Service) SetListenError(err *apperr.Error) {
 	s.mu.Unlock()
 }
 
+// overdue is how long before its end a certificate still not renewed is
+// overdue: ten days of renewal tries have failed.
+const overdue = 20 * 24 * time.Hour
+
 // Status is what the settings page shows about the public address.
 type Status struct {
 	Host string
@@ -166,6 +177,10 @@ type Status struct {
 	// CertExpires is when the certificate in use ends; zero without one.
 	CertExpires time.Time
 	CertIssuer  string
+	// CertOverdue: the certificate should have been renewed by now. Renewal
+	// starts 30 days before it ends and retries on its own, quietly; this is
+	// the sign that it keeps failing.
+	CertOverdue bool
 	// LastError is why the latest attempt to get a certificate failed, as
 	// certProblem names it; "" when none did.
 	LastError   string
@@ -182,6 +197,7 @@ func (s *Service) Status(ctx context.Context) Status {
 	}
 	if leaf := s.cachedLeaf(ctx, st.Host); leaf != nil {
 		st.CertExpires, st.CertIssuer = leaf.NotAfter, leaf.Issuer.CommonName
+		st.CertOverdue = time.Until(leaf.NotAfter) < overdue
 	}
 	return st
 }

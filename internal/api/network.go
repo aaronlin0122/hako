@@ -14,6 +14,7 @@ type Network struct {
 	ListenError *Failure   `json:"listenError,omitempty" doc:"Why the HTTPS port is not open; absent when it is"`
 	CertExpires *time.Time `json:"certExpires,omitempty"`
 	CertIssuer  string     `json:"certIssuer"`
+	CertOverdue bool       `json:"certOverdue" doc:"The certificate should have been renewed by now: renewal keeps failing"`
 	LastError   string     `json:"lastError,omitempty" enum:"rate_limited,unreachable,timeout,failed" doc:"Why the latest attempt to get a certificate failed; absent when none did"`
 	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
 }
@@ -42,7 +43,8 @@ type networkCheckOutput struct {
 
 func (s *server) network(ctx context.Context) Network {
 	st := s.deps.Public.Status(ctx)
-	n := Network{Host: st.Host, ListenError: failure(st.ListenError), CertIssuer: st.CertIssuer, LastError: st.LastError}
+	n := Network{Host: st.Host, ListenError: failure(st.ListenError), CertIssuer: st.CertIssuer, CertOverdue: st.CertOverdue,
+		LastError: st.LastError}
 	if !st.CertExpires.IsZero() {
 		n.CertExpires = &st.CertExpires
 	}

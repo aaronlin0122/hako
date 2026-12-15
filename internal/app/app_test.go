@@ -142,6 +142,7 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 	shares := share.NewService(conn, box)
 	public, err := publicnet.New(t.Context(), conn, publicnet.Options{
 		CertDir: filepath.Join(cache, "certs"),
+		Box:     box,
 		// Nothing listens there: tests never reach Let's Encrypt.
 		Directory: "http://127.0.0.1:1/directory",
 	})
