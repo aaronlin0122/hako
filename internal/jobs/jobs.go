@@ -313,17 +313,25 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 		status, msg = Failed, apperr.Encode(err)
 		slog.Error("job failed", "job", job.ID, "kind", job.Kind, "err", err)
 	}
-	// A busy database gets a few more tries: a job left running shows as
-	// running until hako starts again, and then runs again.
-	for try := range 3 {
+	// A busy or full database is tried again, less and less often, until
+	// the outcome is kept: a job left running would hold back edits to its
+	// item and keep the tasks page polling. A stop leaves it for the next
+	// start, which runs it again.
+	wait := time.Second
+	for try := 1; ; try++ {
 		_, err := r.db.ExecContext(context.WithoutCancel(ctx),
 			`UPDATE jobs SET status = ?, error = ?, finished_at = ?, done_units = ?, total_units = ? WHERE id = ?`,
 			status, msg, time.Now().Unix(), job.DoneUnits, job.TotalUnits, job.ID)
 		if err == nil {
 			return
 		}
-		slog.Error("jobs: finish", "job", job.ID, "try", try+1, "err", err)
-		time.Sleep(time.Second)
+		slog.Error("jobs: finish", "job", job.ID, "try", try, "err", err)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = min(2*wait, time.Minute)
 	}
 }
 

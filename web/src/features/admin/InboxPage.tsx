@@ -83,8 +83,12 @@ function Row({ e }: { e: Entry }) {
   ]();
   const details = [
     where,
-    e.isDir ? m.resource_file_count({ count: e.files }) : m.inbox_single_file(),
-    formatBytes(e.size),
+    !e.isDir
+      ? m.inbox_single_file()
+      : e.more
+        ? m.inbox_file_count_more({ count: e.files })
+        : m.resource_file_count({ count: e.files }),
+    e.more ? m.inbox_size_more({ size: formatBytes(e.size) }) : formatBytes(e.size),
     formatWhen(e.modifiedAt),
   ];
 

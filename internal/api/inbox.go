@@ -20,6 +20,7 @@ type InboxEntry struct {
 	Size       int64     `json:"size"`
 	ModifiedAt time.Time `json:"modifiedAt"`
 	Settling   bool      `json:"settling" doc:"Something in it changed within the last minute: it may still be copying"`
+	More       bool      `json:"more" doc:"A folder with very many files was only read in part; files and size count that part"`
 	Skipped    bool      `json:"skipped"`
 }
 
@@ -57,7 +58,7 @@ func (s *server) registerInbox() {
 		for _, e := range list {
 			out.Body.Entries = append(out.Body.Entries, InboxEntry{
 				Path: e.Path, Source: e.Source, Kind: string(e.Kind), Category: string(e.Category), IsDir: e.IsDir,
-				Files: e.Files, Size: e.Size, ModifiedAt: e.ModifiedAt, Settling: e.Settling, Skipped: e.Skipped,
+				Files: e.Files, Size: e.Size, ModifiedAt: e.ModifiedAt, Settling: e.Settling, Skipped: e.Skipped, More: e.More,
 			})
 		}
 		return out, nil

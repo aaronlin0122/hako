@@ -3,6 +3,7 @@ package inbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -164,5 +165,36 @@ func TestList(t *testing.T) {
 		if e.Path == "其他/雜物.zip" && e.Skipped {
 			t.Fatal("new file came back skipped")
 		}
+	}
+}
+
+// A folder of very many files is read only so far.
+func TestListStopsInAHugeFolder(t *testing.T) {
+	dir := t.TempDir()
+	conn, err := db.Open(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	lib := library.NewService(conn)
+	st, err := lib.SetRoot(context.Background(), filepath.Join(dir, "lib"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(st.Root, "其他", "圖片")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i := range walkLimit + 10 {
+		if err := os.WriteFile(filepath.Join(folder, fmt.Sprintf("%05d.jpg", i)), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := NewService(conn, lib).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || !list[0].More || list[0].Files != walkLimit {
+		t.Fatalf("list = %+v", list)
 	}
 }

@@ -655,6 +655,8 @@
   "inbox_hide_skipped": "收起已略過的 {count} 項",
   "inbox_resource_in": "資源 · {category}",
   "inbox_single_file": "單一檔案",
+  "inbox_file_count_more": "超過 {count} 個檔案",
+  "inbox_size_more": "超過 {size}",
   "inbox_settling": "可能還在複製，等一分鐘再整理。",
   "inbox_unskip": "不再略過",
   "inbox_skip": "略過",

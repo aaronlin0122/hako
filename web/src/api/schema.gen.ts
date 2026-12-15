@@ -3642,6 +3642,8 @@ export interface components {
       kind: 'anime' | 'manga' | 'resource';
       /** Format: date-time */
       modifiedAt: string;
+      /** @description A folder with very many files was only read in part; files and size count that part */
+      more: boolean;
       /** @description Relative to the library root, '/'-separated */
       path: string;
       /** @description Something in it changed within the last minute: it may still be copying */

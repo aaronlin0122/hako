@@ -56,7 +56,15 @@ type Entry struct {
 	// minute: it may still be copying.
 	Settling bool
 	Skipped  bool
+	// More: a folder with more than walkLimit files was only read that
+	// far; Files and Size count what was read.
+	More bool
 }
+
+// walkLimit is how many files of one folder a listing reads: the page asks
+// every half minute, and a folder of a hundred thousand pictures would
+// keep a hard disk busy.
+const walkLimit = 5000
 
 // Service scans the library.
 type Service struct {
@@ -186,6 +194,10 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 			if !d.IsDir() {
 				e.Files++
 				e.Size += fi.Size()
+				if e.Files >= walkLimit {
+					e.More = true
+					return filepath.SkipAll
+				}
 			}
 			return nil
 		})
