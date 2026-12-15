@@ -21,12 +21,12 @@ const (
 
 	textInstallAsk     = "要把 hako %s 安裝到這台電腦嗎？"
 	textInstallBody    = "hako 會裝到 %s，以 Windows 服務在背景執行，開機就會啟動。\n\n按「安裝」後，Windows 會請你確認系統管理員權限。"
-	textInstallDetails = "資料：%s\n網址：%s\n防火牆會開放 hako，讓家中網路和 Tailscale 上的朋友連得進來。"
+	textInstallDetails = "資料：%s\n網址：%s\n防火牆會開放 hako，讓家中網路和 Tailscale 上的好友連得進來。"
 	textInstalling     = "正在安裝 hako…"
 	textUpdating       = "正在更新 hako…"
 	textStepCopy       = "複製程式到 Program Files"
 	textStepService    = "建立 Windows 服務"
-	textStepFirewall   = "開放防火牆，讓朋友連得進來"
+	textStepFirewall   = "開放防火牆，讓好友連得進來"
 	textStepStart      = "啟動 hako"
 	textInstalled      = "hako 已經裝好了"
 	textInstalledBody  = "右下角會出現 hako 的圖示，開始選單也搜得到 hako。接下來在瀏覽器建立管理員帳號、選好媒體庫的位置。"
@@ -34,7 +34,7 @@ const (
 	textInstallFailed  = "hako 沒有裝好"
 	textNoAnswer       = "hako 啟動後沒有回應。紀錄檔在 %s。可以再雙擊 hako.exe 試一次。"
 	textRolledBack     = "新版啟動不了，已經換回原本的版本"
-	textFirewallFailed = "hako 裝好了，但防火牆沒有開放：家中網路和 Tailscale 上的朋友可能連不進來，這台電腦自己不受影響"
+	textFirewallFailed = "hako 裝好了，但防火牆沒有開放：家中網路和 Tailscale 上的好友可能連不進來，這台電腦自己不受影響"
 	textLaunchFailed   = "hako 打不開"
 
 	textUserItemsFailed = "右下角圖示或開始選單捷徑沒有加好"
@@ -54,7 +54,7 @@ const (
 	textOldNotClosed     = "關不掉舊的 hako"
 	textOldNotClosedBody = "請自己關掉舊 hako 的視窗，再雙擊 hako.exe 一次。"
 	textPortTaken        = "%d 連接埠被佔用了"
-	textPortTakenBody    = "「%s」正在使用 %d。hako 可以改用 %d，朋友在家中網路或 Tailscale 連線時，網址的連接埠也會是這個。"
+	textPortTakenBody    = "「%s」正在使用 %d。hako 可以改用 %d，好友在家中網路或 Tailscale 連線時，網址的連接埠也會是這個。"
 	textAnotherProgram   = "另一個程式"
 
 	textUninstallAsk      = "要解除安裝 hako 嗎？"
