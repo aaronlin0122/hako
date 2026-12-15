@@ -12,7 +12,7 @@ export async function requireLogin(queryClient: QueryClient, href: string) {
   if (status.setupRequired) throw redirect({ to: '/setup' });
   const user = await queryClient.ensureQueryData(meQuery);
   if (!user) throw redirect({ to: '/login', search: { redirect: href } });
-  return { user, origin: status.origin };
+  return { user, origin: status.origin, foreignName: status.foreignName };
 }
 
 type Kind = 'anime' | 'manga' | 'resources';

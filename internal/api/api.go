@@ -139,25 +139,28 @@ type requestInfo struct {
 	tls    bool
 	// host is the Host header, port included when one was sent.
 	host string
+	// foreignName: from home, but under a name that does not show it, so
+	// counted as from the internet.
+	foreignName bool
 }
 
 // origin is where a request came from. A page from elsewhere can have a
 // browser at home send plain HTTP here under a name of the page's own
 // whose address it turned to this computer's (DNS rebinding): such a
 // request counts as from the internet, so it reaches no admin page and its
-// wrong passwords lock as a stranger's do. Over HTTPS the certificate
-// names hako's own address, so no other name gets that far.
-func (s *server) origin(ctx huma.Context) netpolicy.Origin {
-	o := netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context()))
+// wrong passwords lock as a stranger's do; foreign says so. Over HTTPS the
+// certificate names hako's own address, so no other name gets that far.
+func (s *server) origin(ctx huma.Context) (o netpolicy.Origin, foreign bool) {
+	o = netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context()))
 	if o == netpolicy.Public || ctx.TLS() != nil || netpolicy.HomeHost(ctx.Host()) {
-		return o
+		return o, false
 	}
 	if s.deps.Public != nil {
 		if public := s.deps.Public.Host(); public != "" && strings.EqualFold(hostOnly(ctx.Host()), public) {
-			return o
+			return o, false
 		}
 	}
-	return netpolicy.Public
+	return netpolicy.Public, true
 }
 
 func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
@@ -165,12 +168,8 @@ func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
 	if err != nil {
 		ip = ctx.RemoteAddr()
 	}
-	info := requestInfo{
-		ip:     ip,
-		origin: s.origin(ctx),
-		tls:    ctx.TLS() != nil,
-		host:   ctx.Host(),
-	}
+	info := requestInfo{ip: ip, tls: ctx.TLS() != nil, host: ctx.Host()}
+	info.origin, info.foreignName = s.origin(ctx)
 	next(huma.WithValue(ctx, requestInfoKey, info))
 }
 
@@ -260,7 +259,13 @@ func (s *server) requireUser(ctx huma.Context, next func(huma.Context)) {
 // requireAdmin additionally requires the admin role and a request from this
 // computer, the home network or Tailscale.
 func (s *server) requireAdmin(ctx huma.Context, next func(huma.Context)) {
-	if !s.origin(ctx).AllowsAdmin() {
+	if info := reqInfo(ctx.Context()); !info.origin.AllowsAdmin() {
+		// From home under a name a page elsewhere could also use: the
+		// admin needs only to open it at the address.
+		if info.foreignName {
+			s.writeErr(ctx, errAdminHost)
+			return
+		}
 		s.writeErr(ctx, errAdminOrigin)
 		return
 	}

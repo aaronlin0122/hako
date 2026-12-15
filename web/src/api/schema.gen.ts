@@ -3323,6 +3323,7 @@ export interface components {
     Failure: {
       /** @enum {string} */
       code:
+        | 'admin_host'
         | 'admin_only'
         | 'admin_origin'
         | 'already_set_up'
@@ -4193,6 +4194,7 @@ export interface components {
     Problem: {
       /** @enum {string} */
       code:
+        | 'admin_host'
         | 'admin_only'
         | 'admin_origin'
         | 'already_set_up'
@@ -4828,6 +4830,8 @@ export interface components {
       size: number;
     };
     StatusOutputBody: {
+      /** @description From home, but over plain HTTP under a name a site elsewhere could also use, so counted as public: the admin pages need this computer's address, its name or localhost */
+      foreignName: boolean;
       /** @description For a request from this computer with no public address set: this computer's address on the home network, e.g. http://192.168.1.20:8080, for links made for others; empty when it has none. */
       homeUrl?: string;
       /**

@@ -18,6 +18,7 @@ import (
 // Codes for failures the API finds itself, before or around a service call.
 var (
 	errAdminOrigin    = apperr.New(apperr.Forbidden, "admin_origin")
+	errAdminHost      = apperr.New(apperr.Forbidden, "admin_host")
 	errAdminOnly      = apperr.New(apperr.Forbidden, "admin_only")
 	errSetupLocalOnly = apperr.New(apperr.Forbidden, "setup_local_only")
 	errCannotWatch    = apperr.New(apperr.Forbidden, "cannot_watch_anime")

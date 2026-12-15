@@ -28,7 +28,8 @@ function useShell(user: User) {
     anime,
     manga,
     resources,
-    admin: user.role === 'admin' && origin !== 'public',
+    // At home under a foreign name, 後台 says how to open it.
+    admin: user.role === 'admin' && (origin !== 'public' || Boolean(status.data?.foreignName)),
   };
 }
 

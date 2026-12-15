@@ -126,7 +126,7 @@ func TestAccessRules(t *testing.T) {
 				// A page elsewhere that turned its own name to this
 				// computer's address (DNS rebinding) is the internet.
 				host = "rebind.example:8080"
-				if code, body := send(method, path, loopback, adminToken); code != http.StatusForbidden || !strings.Contains(body, "admin_origin") {
+				if code, body := send(method, path, loopback, adminToken); code != http.StatusForbidden || !strings.Contains(body, "admin_host") {
 					t.Errorf("%s under another site's name: %d %s", name, code, body)
 				}
 				host = "localhost:8080"

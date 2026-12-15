@@ -71,7 +71,7 @@ api.use({
 export const $api = createQueryClient(api);
 
 /** What a failed request throws: the server's problem JSON. */
-type ApiProblem = components['schemas']['Problem'];
+export type ApiProblem = components['schemas']['Problem'];
 
 function isProblem(err: unknown): err is ApiProblem {
   return typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number';

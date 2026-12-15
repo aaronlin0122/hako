@@ -954,6 +954,7 @@
   "users_col_actions": "操作",
   "error_admin_only": "需要管理員權限",
   "error_admin_origin": "後台只能從家中網路或 Tailscale 開啟",
+  "error_admin_host": "從家裡用 http 開後台時，網址請用這台電腦的 IP、電腦名稱或 localhost，不要用網域名稱",
   "error_already_set_up": "已經設定過管理員",
   "error_analysis_failed": "{count} 集讀取失敗，包括《{title}》第 {episode} 集，詳情在 hako.log",
   "error_analysis_failed_one": "《{title}》第 {episode} 集讀取失敗，詳情在 hako.log",
