@@ -1,4 +1,4 @@
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
 import { copyLabel, useCopy } from '@/lib/clipboard';
 import { useState } from 'react';
@@ -10,11 +10,13 @@ import { TextField } from '@/components/ui/text-field';
 import { QrCode } from '@/components/ui/qr-code';
 import { sectionTitle } from '@/components/ui/headings';
 import { m } from '@/paraglide/messages';
-import { twoFactorQuery } from './queries';
+import { passkeysQuery, twoFactorQuery } from './queries';
 
 /** Two-step verification with an authenticator app, for the admin. */
 export function TwoFactorSection() {
   const { data: st } = useSuspenseQuery(twoFactorQuery);
+  // A passkey signs in without the code: with it on, each must be theirs.
+  const passkeys = useQuery({ ...passkeysQuery, enabled: st.enabled }).data?.passkeys.length ?? 0;
   const [codes, setCodes] = useState<string[]>();
   const [asking, setAsking] = useState<PasswordAction>();
   // The new key, once the password has confirmed it is them.
@@ -42,6 +44,7 @@ export function TwoFactorSection() {
             <span className="font-medium text-success">{m.twofactor_on()}</span>
             <span className="text-muted-foreground">{m.twofactor_recovery_left({ count: st.recoveryLeft })}</span>
           </p>
+          {passkeys > 0 && <p className="text-muted-foreground">{m.twofactor_passkeys_skip({ count: passkeys })}</p>}
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setAsking('recovery')}>
               {m.twofactor_renew()}

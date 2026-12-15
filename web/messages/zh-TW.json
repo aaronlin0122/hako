@@ -149,6 +149,7 @@
   "twofactor_intro": "登入時除了密碼，還要輸入驗證器 App 的 6 位數字。",
   "twofactor_on": "已開啟",
   "twofactor_recovery_left": " · 還有 {count} 組復原碼可用",
+  "twofactor_passkeys_skip": "用通行金鑰登入不需要驗證碼。請確認上面那 {count} 把通行金鑰都是你自己的，不認得的就移除。",
   "twofactor_renew": "重新產生復原碼",
   "twofactor_disable": "關閉兩步驟驗證",
   "twofactor_enable": "開啟兩步驟驗證",
