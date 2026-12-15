@@ -57,6 +57,8 @@ type Deps struct {
 	// Update is nil where hako does not update itself (outside Windows).
 	Update  *update.Manager
 	Version string
+	// DataDir is hako's own folder, whose disk is watched for space.
+	DataDir string
 }
 
 // Prefix is where the API is mounted.

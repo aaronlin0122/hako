@@ -16,6 +16,8 @@ function attentionText(a: Attention): ReactNode {
       return m.attention_jobs_failed({ count: a.count ?? 0 });
     case 'library_low_space':
       return m.attention_library_low_space({ free: formatBytes(a.freeBytes ?? 0) });
+    case 'data_low_space':
+      return m.attention_data_low_space({ free: formatBytes(a.freeBytes ?? 0) });
     case 'backup_off':
       return m.attention_backup_off();
     case 'backup_failed':

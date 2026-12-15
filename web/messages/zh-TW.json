@@ -550,6 +550,7 @@
   "attention_backup_failed": "上次備份失敗：{reason}",
   "attention_backup_overdue": "已經兩天沒有備份（上次是 {when}）。",
   "attention_library_low_space": "片庫的硬碟只剩 {free}。",
+  "attention_data_low_space": "hako 資料夾所在的硬碟只剩 {free}。漫畫的閱讀頁和影片預覽放在這裡，會隨片庫變大。",
   "attention_library_missing": "找不到片庫資料夾 {path}，影片和檔案都打不開。外接硬碟沒接上，或資料夾被搬走了？",
   "attention_backup_low_space": "備份硬碟快滿了，下次備份可能放不下。",
   "attention_backup_resources_failed": "資源檔案備份失敗：{reason}",

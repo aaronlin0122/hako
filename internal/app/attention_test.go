@@ -10,15 +10,15 @@ func TestAttentionAndJobs(t *testing.T) {
 	h := newHandler(t, nil)
 	admin := setupAdmin(t, h)
 
-	// Free space depends on the machine running the test, so a low-space
-	// warning for the library is left out.
+	// Free space depends on the machine running the test, so low-space
+	// warnings are left out.
 	kinds := func() []string {
 		t.Helper()
 		w := admin.do("GET", "/api/admin/attention", nil)
 		expect(t, w, http.StatusOK)
 		var out []string
 		for _, it := range decode[struct{ Items []struct{ Kind string } }](t, w).Items {
-			if it.Kind != "library_low_space" {
+			if it.Kind != "library_low_space" && it.Kind != "data_low_space" {
 				out = append(out, it.Kind)
 			}
 		}

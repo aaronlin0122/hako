@@ -7,17 +7,20 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/ffmpeg"
+	"github.com/aaronlin0122/hako/internal/library"
 )
 
 // Attention is something only the admin can deal with.
 type Attention struct {
-	Kind string `json:"kind" enum:"library_missing,reviews_waiting,jobs_failed,library_low_space,backup_off,backup_failed,backup_overdue,backup_low_space,backup_resources_failed,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
+	Kind string `json:"kind" enum:"library_missing,reviews_waiting,jobs_failed,library_low_space,data_low_space,backup_off,backup_failed,backup_overdue,backup_low_space,backup_resources_failed,update_available,update_token_needed,update_token_expiring,ffmpeg_failed"`
 	// Count is the number of uploads to review, or of failed jobs.
 	Count int `json:"count,omitempty"`
 	// Path is the library folder that is not there, for library_missing.
 	Path string `json:"path,omitempty"`
-	// FreeBytes is what is left on the library's disk, for library_low_space.
+	// FreeBytes is what is left on the library's disk, for
+	// library_low_space, or on hako's own, for data_low_space.
 	FreeBytes uint64 `json:"freeBytes,omitempty"`
 	// Version is the new version, for update_available.
 	Version string `json:"version,omitempty"`
@@ -40,6 +43,12 @@ const backupOverdue = 48 * time.Hour
 // libraryLowSpace is how little free space on the library's disk makes the
 // admin be told: about one season of anime, or a few large uploads.
 const libraryLowSpace = 20 << 30
+
+// dataLowSpace is how little free space on the disk of hako's own folder
+// makes the admin be told. That is usually the system drive, where the
+// pages made to read manga online and the video previews grow with the
+// library, and Windows needs room to update.
+const dataLowSpace = 10 << 30
 
 func (s *server) attention(ctx context.Context) ([]Attention, error) {
 	items := []Attention{}
@@ -67,6 +76,9 @@ func (s *server) attention(ctx context.Context) ([]Attention, error) {
 
 	if lib.Configured && lib.FreeBytes > 0 && lib.FreeBytes < libraryLowSpace {
 		items = append(items, Attention{Kind: "library_low_space", FreeBytes: lib.FreeBytes})
+	}
+	if free, ok := s.dataLowSpace(lib); ok {
+		items = append(items, Attention{Kind: "data_low_space", FreeBytes: free})
 	}
 
 	b := s.deps.Backup.Status(ctx)
@@ -103,6 +115,24 @@ func (s *server) attention(ctx context.Context) ([]Attention, error) {
 		}
 	}
 	return items, nil
+}
+
+// dataLowSpace reports what is left on the disk of hako's own folder when
+// it runs low, unless the library shares that disk and says so already.
+func (s *server) dataLowSpace(lib library.Status) (uint64, bool) {
+	if s.deps.DataDir == "" {
+		return 0, false
+	}
+	free, err := disk.Free(s.deps.DataDir)
+	if err != nil || free == 0 || free >= dataLowSpace {
+		return 0, false
+	}
+	if lib.Configured && !lib.Missing {
+		if same, err := disk.SameVolume(s.deps.DataDir, lib.Root); err == nil && same {
+			return 0, false
+		}
+	}
+	return free, true
 }
 
 func (s *server) registerAttention() {

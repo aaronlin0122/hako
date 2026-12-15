@@ -2989,6 +2989,7 @@ export interface components {
         | 'reviews_waiting'
         | 'jobs_failed'
         | 'library_low_space'
+        | 'data_low_space'
         | 'backup_off'
         | 'backup_failed'
         | 'backup_overdue'

@@ -247,6 +247,7 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		Backup:    backups,
 		Restart:   restartNow,
 		Version:   version,
+		DataDir:   cfg.DataDir,
 	})
 
 	background.Go(func() {
