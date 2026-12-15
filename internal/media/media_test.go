@@ -541,3 +541,26 @@ func TestRunIdle(t *testing.T) {
 		}
 	}
 }
+
+// A viewer's third run stops their oldest one nobody waits on; another
+// viewer's runs are left alone.
+func TestRunsPerViewer(t *testing.T) {
+	now := time.Now()
+	mk := func(viewer string, wanted time.Duration, waiters int) *run {
+		return &run{viewer: viewer, wanted: now.Add(-wanted), waiters: waiters, cancel: func() {}}
+	}
+	old, newer, waited, other := mk("a", time.Minute, 0), mk("a", time.Second, 0), mk("a", 2*time.Minute, 1), mk("b", time.Hour, 0)
+	s := &Streamer{sessions: map[string]*session{"k": {runs: []*run{old, newer, other}}}}
+	if !s.makeRoomFor("a") || !old.stopped || newer.stopped || other.stopped {
+		t.Errorf("stopped: old %v, newer %v, other viewer's %v", old.stopped, newer.stopped, other.stopped)
+	}
+	if !s.makeRoomFor("b") {
+		t.Error("a viewer with one run may not start another")
+	}
+	// Both of a's runs have someone waiting: a has to wait too.
+	newer.waiters = 1
+	s.sessions["k"].runs = []*run{newer, waited, other}
+	if s.makeRoomFor("a") || newer.stopped || waited.stopped {
+		t.Error("a run someone waits on was stopped")
+	}
+}

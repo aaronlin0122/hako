@@ -422,7 +422,8 @@ func (s *Service) HLSPlaylist(ctx context.Context, id int64, variant string, aud
 }
 
 // HLSSegment returns a segment's file once ffmpeg has written it.
-func (s *Service) HLSSegment(ctx context.Context, id int64, variant string, audio, index int) (string, error) {
+// viewer is who asks, as media.StreamSource.Viewer.
+func (s *Service) HLSSegment(ctx context.Context, id int64, variant string, audio, index int, viewer string) (string, error) {
 	h, err := s.hlsSource(ctx, id)
 	if err != nil {
 		return "", err
@@ -437,7 +438,7 @@ func (s *Service) HLSSegment(ctx context.Context, id int64, variant string, audi
 	}
 	return s.streamer().Segment(ctx, media.StreamSource{
 		Key:  fmt.Sprintf("e%d-%x", id, h.file.mtime),
-		Path: h.file.video, Info: h.info, Variant: v, Audio: a,
+		Path: h.file.video, Info: h.info, Variant: v, Audio: a, Viewer: viewer,
 	}, index)
 }
 

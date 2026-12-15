@@ -58,6 +58,9 @@ type StreamSource struct {
 	Variant Variant
 	// Audio is the audio stream index, or -1 for none.
 	Audio int
+	// Viewer is who asks, a user or an address: each may have
+	// perViewer runs encoding at once, for any streams.
+	Viewer string
 }
 
 const (
@@ -79,6 +82,10 @@ const (
 	recheck = time.Second
 	// minFree is the room on the segments' disk below which no run starts.
 	minFree = 1 << 30
+	// perViewer is how many runs one viewer may have encoding: one to
+	// watch, one left by a seek. A third stops their oldest one nobody
+	// waits on, so one viewer cannot take every run there is.
+	perViewer = 2
 	// stallAfter is how long a run may go without finishing a segment
 	// before it counts as hung and is stopped: a segment takes seconds.
 	stallAfter = 90 * time.Second
@@ -105,6 +112,7 @@ type segment struct {
 }
 
 type run struct {
+	viewer string
 	first  int
 	newest int // newest finished segment, first-1 before any
 	want   int // furthest segment asked of this run
@@ -263,7 +271,7 @@ func (s *Streamer) next(key string, src StreamSource, index int) (path string, w
 		}
 	}
 	if r == nil {
-		if !s.makeRoom(now) {
+		if !s.makeRoomFor(src.Viewer) || !s.makeRoom(now) {
 			return "", ss.changed, nil, nil
 		}
 		if r, err = s.start(ss, index); err != nil {
@@ -290,7 +298,7 @@ func (s *Streamer) start(ss *session, first int) (*run, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &run{first: first, newest: first - 1, want: first, progressed: time.Now(), cancel: cancel}
+	r := &run{viewer: ss.src.Viewer, first: first, newest: first - 1, want: first, progressed: time.Now(), cancel: cancel}
 	cmd := exec.CommandContext(ctx, s.tools.FFmpeg, args...)
 	hideWindow(cmd)
 	stdout, err := cmd.StdoutPipe()
@@ -349,6 +357,35 @@ func (s *Streamer) start(ss *session, first int) (*run, error) {
 		s.mu.Unlock()
 	}()
 	return r, nil
+}
+
+// makeRoomFor reports whether viewer may start another run, stopping
+// their least recently watched run nobody waits on when they have
+// perViewer encoding. s.mu is held.
+func (s *Streamer) makeRoomFor(viewer string) bool {
+	var (
+		running int
+		oldest  *run
+	)
+	for _, ss := range s.sessions {
+		for _, r := range ss.runs {
+			if r.exited || r.stopped || r.viewer != viewer {
+				continue
+			}
+			running++
+			if r.waiters == 0 && (oldest == nil || r.wanted.Before(oldest.wanted)) {
+				oldest = r
+			}
+		}
+	}
+	if running < perViewer {
+		return true
+	}
+	if oldest != nil {
+		oldest.stop()
+		return true
+	}
+	return false
 }
 
 // makeRoom reports whether another run may start, stopping the least

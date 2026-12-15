@@ -2,12 +2,14 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/share"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 )
@@ -165,7 +167,13 @@ func (s *server) hlsPlaylist(ctx context.Context, id int64, variant string, audi
 
 func (s *server) hlsSegment(ctx context.Context, id int64, variant, segment string, audio int) (*huma.StreamResponse, error) {
 	n, _ := strconv.Atoi(strings.TrimSuffix(segment, ".ts"))
-	path, err := s.deps.Anime.HLSSegment(ctx, id, variant, audio, n)
+	// Through a link the address asks; signed in, the account, on
+	// whatever devices.
+	viewer := "ip:" + share.Sender(reqInfo(ctx).ip)
+	if u := currentUser(ctx); u != nil {
+		viewer = fmt.Sprintf("user:%d", u.ID)
+	}
+	path, err := s.deps.Anime.HLSSegment(ctx, id, variant, audio, n, viewer)
 	if err != nil {
 		return nil, toHTTP(err)
 	}
