@@ -19,9 +19,28 @@ import (
 	"golang.org/x/text/encoding/unicode"
 )
 
-// SubtitleFromStream writes stream index of src to dst as ASS.
-func (t *Tools) SubtitleFromStream(ctx context.Context, src string, index int, dst string) error {
-	return t.toASS(ctx, dst, nil, "-i", src, "-map", "0:"+strconv.Itoa(index))
+// SubtitleFromStream writes subtitle track tr of src to dst as ASS. A
+// track ffmpeg cannot decode, as an SRT or ASS stored in GBK or Big5 is,
+// is copied out as it is and decoded here instead.
+func (t *Tools) SubtitleFromStream(ctx context.Context, src string, tr Track, dst string) error {
+	input := []string{"-i", src, "-map", "0:" + strconv.Itoa(tr.Index)}
+	err := t.toASS(ctx, dst, nil, input...)
+	if err == nil {
+		return nil
+	}
+	format := map[string]string{"subrip": "srt", "text": "srt", "ass": "ass", "ssa": "ass"}[tr.Codec]
+	if format == "" {
+		return err
+	}
+	raw, copyErr := t.run(ctx, t.FFmpeg, append(append([]string{"-v", "error", "-nostdin"}, input...),
+		"-c:s", "copy", "-f", format, "pipe:1")...)
+	if copyErr != nil || len(raw) == 0 {
+		return err
+	}
+	if format == "ass" {
+		return atomicfile.Write(dst, ToUTF8(raw))
+	}
+	return t.toASS(ctx, dst, ToUTF8(raw), "-f", "srt", "-i", "pipe:0")
 }
 
 // SubtitleFromSRT converts an external .srt file to UTF-8 ASS at dst.

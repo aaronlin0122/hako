@@ -161,9 +161,10 @@ func (s *Service) SubtitleFile(ctx context.Context, id int64, track string) (str
 	if err != nil {
 		return "", err
 	}
-	if !slices.ContainsFunc(info.Subtitles, func(t media.Track) bool { return t.Index == n }) {
+	i := slices.IndexFunc(info.Subtitles, func(t media.Track) bool { return t.Index == n })
+	if i < 0 {
 		return "", ErrNoSuchTrack
 	}
 	dst := filepath.Join(s.cacheDir(id), "subs", track+".ass")
-	return dst, s.ensure(dst, func() error { return s.tools().SubtitleFromStream(ctx, f.video, n, dst) })
+	return dst, s.ensure(dst, func() error { return s.tools().SubtitleFromStream(ctx, f.video, info.Subtitles[i], dst) })
 }

@@ -366,11 +366,30 @@ func TestExtract(t *testing.T) {
 	out := t.TempDir()
 
 	sub := filepath.Join(out, "s.ass")
-	if err := tools.SubtitleFromStream(t.Context(), src, info.Subtitles[0].Index, sub); err != nil {
+	if err := tools.SubtitleFromStream(t.Context(), src, info.Subtitles[0], sub); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(sub); !strings.Contains(string(b), "第一句字幕") {
 		t.Errorf("embedded subtitle:\n%s", b)
+	}
+
+	// An embedded SRT in GBK, which ffmpeg refuses to decode.
+	gbkSRT, _ := simplifiedchinese.GBK.NewEncoder().String("1\n00:00:01,000 --> 00:00:02,000\n简体中文字幕\n")
+	os.WriteFile(filepath.Join(out, "gbk.srt"), []byte(gbkSRT), 0o644)
+	withGBK := filepath.Join(out, "gbk.mkv")
+	if _, err := tools.run(t.Context(), tools.FFmpeg, "-v", "error", "-nostdin", "-i", src, "-i", filepath.Join(out, "gbk.srt"),
+		"-map", "0:v", "-map", "1", "-c", "copy", withGBK); err != nil {
+		t.Fatal(err)
+	}
+	gbkInfo, err := tools.Probe(t.Context(), withGBK)
+	if err != nil || len(gbkInfo.Subtitles) != 1 {
+		t.Fatalf("Probe(gbk.mkv) = %+v, %v", gbkInfo, err)
+	}
+	if err := tools.SubtitleFromStream(t.Context(), withGBK, gbkInfo.Subtitles[0], filepath.Join(out, "gbk-embedded.ass")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "gbk-embedded.ass")); !strings.Contains(string(b), "简体中文字幕") {
+		t.Errorf("GBK embedded srt:\n%s", b)
 	}
 
 	srt := filepath.Join(out, "ext.srt")
