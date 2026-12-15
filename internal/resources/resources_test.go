@@ -579,9 +579,9 @@ func TestUploadTakenAwayStopsDrafts(t *testing.T) {
 	}
 }
 
-// A resource still being imported stays until the import is over, and
-// one whose import failed takes the failed job with it, so a later
-// resource given its id is not filled by a retry.
+// A resource still being imported stays, in its folder, until the import
+// is over, and one whose import failed takes the failed job with it, so a
+// later resource given its id is not filled by a retry.
 func TestDeleteWaitsForImport(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -599,6 +599,13 @@ func TestDeleteWaitsForImport(t *testing.T) {
 	}
 	if err := f.s.Delete(ctx, f.admin, id); !errors.Is(err, jobs.ErrImporting) {
 		t.Fatalf("delete while importing: %v", err)
+	}
+	// Nor does it move to another folder meanwhile; a note can change.
+	if _, err := f.s.Update(ctx, f.admin, id, Details{Title: "改名", Category: Software}); !errors.Is(err, jobs.ErrImporting) {
+		t.Fatalf("rename while importing: %v", err)
+	}
+	if _, err := f.s.Update(ctx, f.admin, id, Details{Title: "工具", Category: Software, Note: "新"}); err != nil {
+		t.Fatalf("note while importing: %v", err)
 	}
 	if _, err := f.s.db.Exec(`UPDATE jobs SET status = ? WHERE id = ?`, jobs.Failed, jobID); err != nil {
 		t.Fatal(err)

@@ -159,6 +159,11 @@ func (s *Service) Update(ctx context.Context, u *auth.User, id int64, d Details)
 		return nil, err
 	}
 	if r.Status == Published && (d.Title != r.Title || d.Category != r.Category) {
+		// An import still placing files would go on putting them in the
+		// old folder.
+		if err := s.jobs.Idle(ctx, importJobKind, "resourceId", id); err != nil {
+			return nil, err
+		}
 		root, err := s.root(ctx)
 		if err != nil {
 			return nil, err
