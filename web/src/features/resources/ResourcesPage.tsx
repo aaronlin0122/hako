@@ -8,7 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import { useTitle } from '@/components/ui/use-title';
 import { Link } from '@tanstack/react-router';
-import { useDeferredValue, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSettled } from '@/lib/use-settled';
 import { $api, type Category, type ResourceCard, type User } from '@/api/client';
 import { Pills } from '@/components/ui/pills';
 import { formatBytes, formatPercent, formatWhen } from '@/lib/format';
@@ -55,7 +56,8 @@ export function ResourcesPage({ user, category, q, sort, onSearch }: ResourcesPa
       setText(q);
     }
   }, [q]);
-  const deferredQ = useDeferredValue(q);
+  // Each key of a Zhuyin syllable is a change of its own; only a pause asks.
+  const deferredQ = useSettled(q, 200);
   const list = $api.useQuery(
     'get',
     '/resources',

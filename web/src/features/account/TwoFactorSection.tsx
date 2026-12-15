@@ -149,7 +149,9 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
     a.href = url;
     a.download = m.twofactor_codes_filename();
     a.click();
-    URL.revokeObjectURL(url);
+    // Safari starts the download after the click returns: revoked at once,
+    // the file is gone before it is saved.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-border p-5">
@@ -224,9 +226,17 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled, onSetup }:
           className="flex flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();
-            mutation.mutate({ body: needsCode ? { password, code } : { password } });
-            setPassword('');
-            setCode('');
+            // Kept until it goes through: a wrong code or a dropped connection
+            // must not cost the password and a trip back to the authenticator.
+            mutation.mutate(
+              { body: needsCode ? { password, code } : { password } },
+              {
+                onSuccess: () => {
+                  setPassword('');
+                  setCode('');
+                },
+              },
+            );
           }}
         >
           <p className="text-muted-foreground">{text.note()}</p>

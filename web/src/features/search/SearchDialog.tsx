@@ -10,6 +10,7 @@ import { Cover as MangaCover } from '@/features/manga/Cover';
 import { categoryLabel } from '@/features/resources/categories';
 import { CoverThumb, coverURL } from '@/features/resources/Cover';
 import { formatBytes } from '@/lib/format';
+import { useSettled } from '@/lib/use-settled';
 import { m } from '@/paraglide/messages';
 import { recentHits, rememberHit, type Hit } from './recent';
 
@@ -44,16 +45,6 @@ const onViewport = (change: () => void) => {
  */
 function useVisibleHeight(): number | undefined {
   return useSyncExternalStore(onViewport, () => window.visualViewport?.height);
-}
-
-/** value once it has stayed the same for ms. */
-function useSettled<T>(value: T, ms: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return settled;
 }
 
 /** Search works, manga and resources by name; arrows pick, Enter opens. A shadcn Dialog round Base UI's Autocomplete. */

@@ -69,7 +69,7 @@ export function SettingsMenu({
       >
         <Settings size={20} aria-hidden />
       </Menu.Trigger>
-      <Menu.Popup className="min-w-60 overflow-hidden rounded-lg bg-player-panel/95 p-1.5 text-sm text-player-fg shadow-lg backdrop-blur">
+      <Menu.Popup className="max-h-(--media-menu-available-height) min-w-60 overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg bg-player-panel/95 p-1.5 text-sm text-player-fg shadow-lg backdrop-blur">
         {/* While a submenu is open it takes the whole popup. */}
         <Menu.Content className="flex flex-col data-[child-open]:[&>[data-item]]:hidden">
           {hasQuality && (

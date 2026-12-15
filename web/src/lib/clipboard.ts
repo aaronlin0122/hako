@@ -15,12 +15,20 @@ async function copyText(text: string): Promise<void> {
   const before = document.activeElement;
   const field = document.createElement('textarea');
   field.value = text;
-  field.readOnly = true;
   field.style.position = 'fixed';
+  // Pinned where it is seen, so focusing it scrolls nothing; 16px, so iOS
+  // does not zoom in on it.
+  field.style.top = '0';
+  field.style.left = '0';
+  field.style.fontSize = '16px';
   field.style.opacity = '0';
   const host = before?.closest('[role="dialog"], dialog') ?? document.body;
   host.append(field);
+  // iOS selects nothing in a read-only field, nor with select() alone; read
+  // only once selected, so no keyboard comes up.
   field.select();
+  field.setSelectionRange(0, text.length);
+  field.readOnly = true;
   // execCommand is the only way left without the Clipboard API.
   const ok = document.execCommand('copy');
   field.remove();

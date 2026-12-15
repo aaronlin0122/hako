@@ -66,7 +66,7 @@ function ChangePassword() {
           value={current}
           onValueChange={(v) => {
             setCurrent(v);
-            change.reset();
+            if (!change.isPending) change.reset();
           }}
           error={change.isError ? errorMessage(change.error) : undefined}
         />
@@ -77,7 +77,7 @@ function ChangePassword() {
           value={next}
           onValueChange={(v) => {
             setNext(v);
-            change.reset();
+            if (!change.isPending) change.reset();
           }}
           error={invalid}
           hint={<PasswordStrength password={next} />}

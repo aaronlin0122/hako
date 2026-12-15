@@ -66,7 +66,7 @@ function DisplayName({ current }: { current: string }) {
           value={name}
           onValueChange={(v) => {
             setName(v);
-            save.reset();
+            if (!save.isPending) save.reset();
           }}
           error={invalid ?? (save.isError ? errorMessage(save.error) : undefined)}
         />

@@ -292,7 +292,13 @@ export function DropZone({
         <Button variant="outline" size="sm" onClick={() => filesInput.current?.click()}>
           {m.upload_pick_files()}
         </Button>
-        <Button variant="outline" size="sm" onClick={() => folderInput.current?.click()}>
+        {/* Phones cannot pick a folder: iOS gives a picker of one file instead. */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="pointer-coarse:hidden"
+          onClick={() => folderInput.current?.click()}
+        >
           {m.upload_pick_folder()}
         </Button>
         {actions}
