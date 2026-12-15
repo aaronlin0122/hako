@@ -86,8 +86,9 @@ export function FileUploader({ resourceId, existing, unfinished, onBusy }: FileU
       setItems((list) => list.map((it) => (it.key === next.key ? { ...it, ...patch } : it)));
     update({ state: 'sending' });
     uploadFile(resourceId, next, (sent) => update({ sent }), signal)
-      .then(() => {
-        update({ state: 'done' });
+      .then((file) => {
+        // Under the name the server gave it, as the file list will show it.
+        update({ state: 'done', name: file.name });
         // The quota below counts this file once the server has it as used.
         void invalidatePaths(queryClient, '/resources/mine');
       })
