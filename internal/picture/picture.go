@@ -14,6 +14,10 @@ import (
 // some 200 MB once decoded.
 const maxPixels = 50_000_000
 
+// decoding holds a place for each picture being decoded: a few hundred
+// kilobytes can claim maxPixels, and friends can send covers in parallel.
+var decoding = make(chan struct{}, 2)
+
 // Shrink returns data at most width pixels wide, and true, when it is a JPEG
 // or PNG wider than that or larger than maxBytes: as a JPEG, or as a PNG
 // when it has transparency, which a JPEG would lose (such a picture is
@@ -23,8 +27,10 @@ const maxPixels = 50_000_000
 func Shrink(data []byte, width, maxBytes int) ([]byte, bool) {
 	// A few kilobytes of PNG can claim to be 60000 pixels square; decoding it
 	// would take gigabytes.
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	// Only these: other decoders the program registered (TIFF, BMP, for
+	// comics) have no business with a file named .jpg.
+	if err != nil || format != "jpeg" && format != "png" {
 		return nil, false
 	}
 	limit := maxPixels
@@ -35,6 +41,8 @@ func Shrink(data []byte, width, maxBytes int) ([]byte, bool) {
 	if cfg.Width*cfg.Height > limit {
 		return nil, false
 	}
+	decoding <- struct{}{}
+	defer func() { <-decoding }()
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, false

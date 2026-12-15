@@ -247,9 +247,13 @@ func (c *Client) send(req *http.Request, maxBytes int64) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%w: %s %s: %s", ErrUnavailable, req.Method, req.URL.Path, resp.Status)
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	// Over the limit is refused, not kept cut short.
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("%w: %s %s: over %d bytes", ErrUnavailable, req.Method, req.URL.Path, maxBytes)
 	}
 	return data, nil
 }

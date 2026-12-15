@@ -150,5 +150,14 @@ func (c *Client) DownloadImage(ctx context.Context, file, size string) ([]byte, 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%w: GET %s: %s", ErrUnavailable, file, resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 20<<20))
+	// Over the limit is refused, not kept cut short as a broken picture.
+	const maxImage = 20 << 20
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImage+1))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	if len(data) > maxImage {
+		return nil, fmt.Errorf("%w: GET %s: over %d bytes", ErrUnavailable, file, maxImage)
+	}
+	return data, nil
 }
