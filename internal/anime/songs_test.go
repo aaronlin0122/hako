@@ -420,3 +420,62 @@ func TestOpeningCutOffNotAuto(t *testing.T) {
 		}
 	}
 }
+
+// TestCutShortKept finds the songs of the last episode again, those far
+// from it unread as matchSongs leaves them: an opening cut off at the end
+// of what was heard is still not skipped without asking.
+func TestCutShortKept(t *testing.T) {
+	t.Parallel() // pure computation, and slow under the race detector
+	s := sound{rand.New(rand.NewPCG(13, 14))}
+	op, ed := s.song(30), s.song(30)
+	var eps []printedEpisode
+	for i := range 8 {
+		eps = append(eps, printedEpisode{id: int64(i + 1), head: fingerprint(s.talk(30), op),
+			tail: fingerprint(s.talk(10), ed, s.talk(20)), tailStart: 1000})
+	}
+	all := findAll(t, eps)
+	for i, f := range all {
+		if f.opening == nil || f.openingAuto {
+			t.Fatalf("episode %d: %+v auto %v, want a cut-off opening not skipped", i+1, f.opening, f.openingAuto)
+		}
+	}
+	found := slices.Clone(all)
+	redo := make([]bool, len(eps))
+	redo[7] = true
+	for i := range eps {
+		if !nearAny(redo, i) {
+			eps[i].head, eps[i].tail = nil, nil
+		}
+	}
+	if err := findSongs(t.Context(), eps, found, redo); err != nil {
+		t.Fatal(err)
+	}
+	for i := range found {
+		if found[i].openingAuto {
+			t.Errorf("episode %d: skipped without asking once another was found again", i+1)
+		}
+	}
+}
+
+// TestFinaleOpeningIsNotItsEnding gives a finale that plays the opening song
+// over its climax and then an ending song no other episode has: the opening
+// song is not its ending.
+func TestFinaleOpeningIsNotItsEnding(t *testing.T) {
+	t.Parallel() // pure computation, and slow under the race detector
+	s := sound{rand.New(rand.NewPCG(15, 16))}
+	op, ed, last := s.song(30), s.song(30), s.song(90)
+	var eps []printedEpisode
+	for i := range 4 {
+		eps = append(eps, printedEpisode{id: int64(i + 1), head: fingerprint(s.talk(10), op, s.talk(30)),
+			tail: fingerprint(s.talk(20), ed, s.talk(20)), tailStart: 1000})
+	}
+	eps = append(eps, printedEpisode{id: 5, head: fingerprint(s.talk(10), op, s.talk(30)),
+		tail: fingerprint(s.talk(40), op, last, s.talk(10)), tailStart: 1000})
+	found := findAll(t, eps)
+	if found[4].ending != nil {
+		t.Errorf("the finale's ending: %+v, want none", found[4].ending)
+	}
+	if found[0].ending == nil {
+		t.Error("episode 1 lost its ending")
+	}
+}

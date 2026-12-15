@@ -53,6 +53,11 @@ const (
 	// heardEdge is how near the end of the stretch heard an opening may
 	// end before it counts as cut off there.
 	heardEdge = 1.0
+	// afterOpeningAsEnding is the most an episode may go on after the
+	// opening song for that song to be its ending, as in a first episode:
+	// a preview. A finale that plays the opening song over its climax goes
+	// on to an ending of its own.
+	afterOpeningAsEnding = 60.0
 )
 
 // printSongs fingerprints the start and end of an episode's sound, unless
@@ -191,13 +196,24 @@ func cutShort(o *Span, ep printedEpisode) bool {
 	return math.Abs(o.End-audioprint.Seconds(len(ep.head))) <= heardEdge
 }
 
+// nearAny reports whether of holds true for an episode compared with the
+// i-th: songNeighbours or fewer places from it, or itself.
+func nearAny(of []bool, i int) bool {
+	for j := max(0, i-songNeighbours); j < len(of) && j <= i+songNeighbours; j++ {
+		if of[j] {
+			return true
+		}
+	}
+	return false
+}
+
 // matchSongs finds the opening and ending of the work's episodes that
 // were fingerprinted since they were last compared, and of the episodes
 // near them, by comparing fingerprints with the episodes near each; the
 // others keep what was found before.
 func (s *Service) matchSongs(ctx context.Context, workID int64) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT s.episode_id, s.pending, s.opening_start, s.opening_end,
-			s.opening_shared, s.ending_start, s.ending_end
+			s.opening_shared, s.opening_auto, s.ending_start, s.ending_end
 		FROM episode_songs s JOIN episodes e ON e.id = s.episode_id
 		WHERE e.work_id = ? AND e.path IS NOT NULL ORDER BY e.number`, workID)
 	if err != nil {
@@ -215,7 +231,7 @@ func (s *Service) matchSongs(ctx context.Context, workID int64) error {
 			f                                    foundSongs
 			openStart, openEnd, endStart, endEnd sql.NullFloat64
 		)
-		if err := rows.Scan(&e.id, &p, &openStart, &openEnd, &f.openingShared, &endStart, &endEnd); err != nil {
+		if err := rows.Scan(&e.id, &p, &openStart, &openEnd, &f.openingShared, &f.openingAuto, &endStart, &endEnd); err != nil {
 			rows.Close()
 			return err
 		}
@@ -234,20 +250,12 @@ func (s *Service) matchSongs(ctx context.Context, workID int64) error {
 
 	// An episode is found again when it or one it is compared with is new;
 	// its fingerprints are read when it or one it is compared with is.
-	near := func(of []bool, i int) bool {
-		for j := max(0, i-songNeighbours); j < len(of) && j <= i+songNeighbours; j++ {
-			if of[j] {
-				return true
-			}
-		}
-		return false
-	}
 	redo := make([]bool, len(eps))
 	for i := range eps {
-		redo[i] = near(pending, i)
+		redo[i] = nearAny(pending, i)
 	}
 	for i := range eps {
-		if near(redo, i) {
+		if nearAny(redo, i) {
 			err := s.readPrint(ctx, &eps[i])
 			if errors.Is(err, sql.ErrNoRows) {
 				// Forgotten since it was listed: the others were marked to
@@ -450,6 +458,9 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 				continue
 			}
 			s, e := m.SpanA()
+			if audioprint.Seconds(len(eps[i].tail))-e > afterOpeningAsEnding {
+				continue
+			}
 			longer(&found[i].ending, eps[i].tailStart+s, eps[i].tailStart+e)
 		}
 	}
@@ -464,9 +475,14 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 	}
 	// The usual opening is of those near the episode shared widely enough:
 	// music under one cold open says nothing of the opening song, and a
-	// work whose opening changes halfway has two usual ones.
+	// work whose opening changes halfway has two usual ones. An episode
+	// none near was found again keeps what it had: its fingerprints were
+	// not read, so whether its opening is cut short is not known here.
 	for i := range found {
 		f := &found[i]
+		if !nearAny(redo, i) {
+			continue
+		}
 		if f.opening == nil || f.openingShared < autoShared || cutShort(f.opening, eps[i]) {
 			f.openingAuto = false
 			continue

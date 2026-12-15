@@ -1,17 +1,28 @@
 import { useEffect, type RefObject } from 'react';
-import { within, type Span } from './span';
+import type { Span } from './span';
 
 // Most TV anime open with a 90-second song; 85 seconds lands just after it
 // on most shows without eating the first line. Used when the file has no
 // chapter for the opening.
 export const SKIP_OPENING = 85;
 
-/** Jumps past the span (the opening or ending) while it plays, otherwise forward by SKIP_OPENING. */
+// How far around a known opening or ending the skip still means that song:
+// pressed as it begins, or just after it ended (the player may have jumped
+// past it on its own a moment before).
+const NEAR_SPAN = 10;
+
+/**
+ * Where a skip from `time` lands: near a known span (the opening or
+ * ending), its end and never further; elsewhere SKIP_OPENING on.
+ */
+export function skipTarget(span: Span | undefined, time: number, duration: number): number {
+  if (span && time >= span.start - NEAR_SPAN && time < span.end + NEAR_SPAN) return Math.max(time, span.end);
+  return Math.min(time + SKIP_OPENING, duration || Infinity);
+}
+
+/** Jumps as skipTarget says. */
 export function skipPast(video: HTMLVideoElement | null, span: Span | undefined) {
-  if (!video) return;
-  video.currentTime = within(span, video.currentTime)
-    ? span!.end
-    : Math.min(video.currentTime + SKIP_OPENING, video.duration || Infinity);
+  if (video) video.currentTime = skipTarget(span, video.currentTime, video.duration);
 }
 
 /** Whether a key press belongs to a field or a shortcut of the browser. */

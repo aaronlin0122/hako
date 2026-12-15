@@ -197,6 +197,15 @@ export function PlayerStage({
   useLandscapeFullscreen();
   useAutoPictureInPicture(videoRef);
 
+  // An opening found while the episode plays (its analysis just finished)
+  // counts as one it started past when it is already behind: going back to
+  // it is then on purpose too.
+  const openingStart = opening?.start;
+  useEffect(() => {
+    if (openingStart !== undefined && lastTime.current > 0 && lastTime.current + RESUME_BACK >= openingStart)
+      autoSkipped.current = true;
+  }, [openingStart]);
+
   usePlayerKeys(videoRef, opening, onNext, onPrevious);
 
   // The page hands a new onNext at each render; the countdown must not restart with it.
@@ -582,10 +591,17 @@ export function PlayerStage({
   );
 }
 
-/** Whether an episode starts in or past its opening, which is then not skipped by itself: resumed or linked there. */
+/**
+ * Whether an episode starts in or past its opening, which is then not
+ * skipped by itself: resumed or linked there. A resume starts a few seconds
+ * before where the viewer left, who may have left just into the opening.
+ */
 function startedPast(opening: Playback['opening'], startAt: number) {
-  return startAt > 0 && opening != null && startAt >= opening.start;
+  return startAt > 0 && opening != null && startAt + RESUME_BACK >= opening.start;
 }
+
+/** How far before where the viewer left an episode resumes: as PlayerPage resumes it. */
+const RESUME_BACK = 3;
 
 /**
  * What went wrong when the video stops for good, with a way to ask again.
