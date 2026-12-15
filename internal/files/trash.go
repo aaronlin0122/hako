@@ -14,6 +14,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/place"
 	"github.com/aaronlin0122/hako/internal/resources"
 )
@@ -347,6 +348,28 @@ func (s *Service) TagAnime(ctx context.Context, rel string, req anime.ImportRequ
 		return 0, 0, err
 	}
 	return s.anime.StartImport(ctx, req)
+}
+
+// PreviewManga is what making the folder rel a series where it is would do.
+func (s *Service) PreviewManga(ctx context.Context, rel string, subjectID int64, title string) (*manga.Preview, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rel, err := s.here(ctx, rel)
+	if err != nil {
+		return nil, err
+	}
+	return s.manga.PreviewHere(ctx, rel, subjectID, title)
+}
+
+// TagManga makes the folder rel the series req names, where it is: its
+// volumes keep their names and places.
+func (s *Service) TagManga(ctx context.Context, rel string, req manga.ImportRequest) (mangaID, jobID int64, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if req.Here, err = s.here(ctx, rel); err != nil {
+		return 0, 0, err
+	}
+	return s.manga.StartImport(ctx, req)
 }
 
 // Untag makes the folder rel plain again; its files stay.

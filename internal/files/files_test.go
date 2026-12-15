@@ -444,7 +444,7 @@ func TestWorksFollow(t *testing.T) {
 	}
 }
 
-func TestTagAnimeChecksTheFolder(t *testing.T) {
+func TestTagChecksTheFolder(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.write(t, "收藏/芙莉蓮/01.mkv", "v")
@@ -467,6 +467,12 @@ func TestTagAnimeChecksTheFolder(t *testing.T) {
 		}
 		if _, err := f.s.PreviewAnime(ctx, rel, 1, ""); !errors.Is(err, want) {
 			t.Errorf("preview %s: %v, want %v", rel, err, want)
+		}
+		if _, _, err := f.s.TagManga(ctx, rel, manga.ImportRequest{Title: "x", Items: []manga.ImportItem{{Source: "x"}}}); !errors.Is(err, want) {
+			t.Errorf("tag manga %s: %v, want %v", rel, err, want)
+		}
+		if _, err := f.s.PreviewManga(ctx, rel, 0, "x"); !errors.Is(err, want) {
+			t.Errorf("preview manga %s: %v, want %v", rel, err, want)
 		}
 	}
 }

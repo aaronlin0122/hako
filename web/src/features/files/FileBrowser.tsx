@@ -244,6 +244,11 @@ function EntryMenu({ entry, closed, onOpen }: EntryMenuProps) {
           </DropdownMenuItem>
         )}
         {canTag && (
+          <DropdownMenuItem render={<Link to="/admin/manga/import" search={{ here: entry.path }} />}>
+            {m.files_tag_manga()}
+          </DropdownMenuItem>
+        )}
+        {canTag && (
           <DropdownMenuItem
             closeOnClick={false}
             disabled={tag.isPending}

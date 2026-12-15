@@ -35,6 +35,8 @@ type ChooseVolumesProps = {
   book: Book;
   /** The folder or volume chosen in step 1. */
   source: string;
+  /** Set instead when a folder in the library becomes the series where it is: its path from the root. */
+  here?: string;
   /** The friend who uploaded it marked it R18. */
   markR18: boolean;
   onBack: () => void;
@@ -49,7 +51,8 @@ function parseNumber(text: string): number | undefined {
 }
 
 /** Step 3: check each volume's number and choose how to bring them in. */
-export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: ChooseVolumesProps) {
+export function ChooseVolumes({ book, source, here, markR18, onBack, onStarted }: ChooseVolumesProps) {
+  const from = here ? { here } : { source };
   const [title, setTitle] = useState<string | undefined>(book.id === 0 ? book.title : undefined);
   // Until changed: the uploader's mark, or the series' own.
   const [r18, setR18] = useState<boolean>();
@@ -100,8 +103,8 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
     [mutate],
   );
   useEffect(() => {
-    ask({ source, subjectId: book.id, ...(book.id === 0 && { title: book.title }) });
-  }, [source, book, ask]);
+    ask({ ...(here ? { here } : { source }), subjectId: book.id, ...(book.id === 0 && { title: book.title }) });
+  }, [source, here, book, ask]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -141,7 +144,7 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
           onBlur={() => {
             if (p && title?.trim() && title.trim() !== p.title) {
               renamed.current = true;
-              ask({ source, subjectId: book.id, title: title.trim() });
+              ask({ ...from, subjectId: book.id, title: title.trim() });
             }
           }}
         />
@@ -239,17 +242,21 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
             )}
           </section>
 
-          <ModePicker
-            mode={mode}
-            onChange={setMode}
-            sameVolume={p.sameVolume}
-            linkable={p.linkable}
-            totalBytes={totalBytes}
-            freeBytes={p.freeBytes}
-            fileCount={chosen.length}
-            target={p.folder}
-            inLibrary={p.inLibrary}
-          />
+          {here ? (
+            <p className="max-w-[720px] text-muted-foreground">{m.import_here_note({ folder: p.folder })}</p>
+          ) : (
+            <ModePicker
+              mode={mode}
+              onChange={setMode}
+              sameVolume={p.sameVolume}
+              linkable={p.linkable}
+              totalBytes={totalBytes}
+              freeBytes={p.freeBytes}
+              fileCount={chosen.length}
+              target={p.folder}
+              inLibrary={p.inLibrary}
+            />
+          )}
 
           {start.isError && (
             <p role="alert" className="text-destructive">
@@ -267,8 +274,7 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
                   body: {
                     subjectId: book.id,
                     title: title?.trim() ?? '',
-                    source,
-                    mode,
+                    ...(here ? { here } : { source, mode }),
                     items: chosen.map((r) => ({ source: r.source, number: parseNumber(r.numberText) ?? 0 })),
                     r18: !p.mangaId && (r18 ?? (markR18 || p.r18)),
                   },

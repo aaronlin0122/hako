@@ -3656,6 +3656,7 @@ export interface components {
         | 'library_root_unwritable'
         | 'library_unreachable'
         | 'login_locked'
+        | 'manga_folder_is_a_volume'
         | 'manga_not_found'
         | 'manga_rar_parts'
         | 'manga_source_not_absolute'
@@ -3697,6 +3698,7 @@ export interface components {
         | 'resource_too_many_open'
         | 'restore_target_exists'
         | 'segment_out_of_range'
+        | 'series_in_other_folder'
         | 'session_not_found'
         | 'setup_local_only'
         | 'share_invalid'
@@ -4115,12 +4117,14 @@ export interface components {
       series: components['schemas']['MangaShelfItem'][];
     };
     MangaImportInputBody: {
+      /** @description Instead of source and mode: a folder in the library, relative to its root, that becomes the series where it is, its volumes staying as they are */
+      here?: string;
       items: components['schemas']['MangaImportItem'][];
       /** @enum {string} */
-      mode: 'link' | 'copy' | 'move';
+      mode?: 'link' | 'copy' | 'move';
       /** @description Marks a new series R18; one in the library keeps its own mark */
       r18?: boolean;
-      source: string;
+      source?: string;
       /** Format: int64 */
       subjectId: number;
       title: string;
@@ -4146,8 +4150,10 @@ export interface components {
       w: number;
     };
     MangaPreviewInputBody: {
+      /** @description Instead of source: a folder in the library, relative to its root, that becomes the series where it is */
+      here?: string;
       /** @description A folder or volume on this computer */
-      source: string;
+      source?: string;
       /**
        * Format: int64
        * @description The Bangumi book; 0 for a series named by title alone
@@ -4625,6 +4631,7 @@ export interface components {
         | 'library_root_unwritable'
         | 'library_unreachable'
         | 'login_locked'
+        | 'manga_folder_is_a_volume'
         | 'manga_not_found'
         | 'manga_rar_parts'
         | 'manga_source_not_absolute'
@@ -4666,6 +4673,7 @@ export interface components {
         | 'resource_too_many_open'
         | 'restore_target_exists'
         | 'segment_out_of_range'
+        | 'series_in_other_folder'
         | 'session_not_found'
         | 'setup_local_only'
         | 'share_invalid'

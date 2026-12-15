@@ -37,6 +37,12 @@ var (
 	ErrNoVolumes         = apperr.New(apperr.Invalid, "no_volumes")
 	ErrTitleRequired     = apperr.New(apperr.Invalid, "manga_title_required")
 	ErrRarParts          = apperr.New(apperr.Invalid, "manga_rar_parts")
+	// ErrSeriesElsewhere: a folder becomes a series where it is, but the
+	// series is in the library already, in another folder.
+	ErrSeriesElsewhere = apperr.New(apperr.Conflict, "series_in_other_folder")
+	// ErrFolderIsVolume: a folder of pictures alone is one volume, not a
+	// series that can hold others.
+	ErrFolderIsVolume = apperr.New(apperr.Invalid, "manga_folder_is_a_volume")
 	// ErrVolumesFailed ends an import job in which some volumes were not
 	// placed.
 	ErrVolumesFailed = apperr.New(apperr.Internal, "volumes_not_imported")
@@ -238,11 +244,25 @@ func (s *Service) lookUp(ctx context.Context, subjectID int64, title string) (me
 // Preview scans source (a folder or one volume) for volumes of a series:
 // the Bangumi subject subjectID, or one the admin names with title alone.
 func (s *Service) Preview(ctx context.Context, source string, subjectID int64, title string) (*Preview, error) {
+	return s.preview(ctx, filepath.Clean(strings.TrimSpace(source)), "", subjectID, title)
+}
+
+// PreviewHere is Preview for the folder here in the library (relative to
+// the root, '/'-separated) becoming the series where it is: its volumes
+// keep their names and places.
+func (s *Service) PreviewHere(ctx context.Context, here string, subjectID int64, title string) (*Preview, error) {
 	root, err := s.root(ctx)
 	if err != nil {
 		return nil, err
 	}
-	source = filepath.Clean(strings.TrimSpace(source))
+	return s.preview(ctx, abs(root, here), here, subjectID, title)
+}
+
+func (s *Service) preview(ctx context.Context, source, here string, subjectID int64, title string) (*Preview, error) {
+	root, err := s.root(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if !filepath.IsAbs(source) {
 		return nil, ErrSourceNotAbsolute
 	}
@@ -250,8 +270,12 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 	if err != nil {
 		return nil, err
 	}
-	inLibrary, err := s.checkSource(ctx, source)
-	if err != nil {
+	inLibrary := here != ""
+	if inLibrary {
+		if vols[0].path == source {
+			return nil, ErrFolderIsVolume
+		}
+	} else if inLibrary, err = s.checkSource(ctx, source); err != nil {
 		return nil, err
 	}
 	md, err := s.lookUp(ctx, subjectID, title)
@@ -262,11 +286,17 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		Title: md.title, OriginalTitle: md.originalTitle, Authors: md.authors, Date: md.date,
 		TotalVolumes: md.volumes, LastMode: s.lastMode(ctx), Folder: library.MangaDir + "/" + FolderName(md.title, md.date), R18: md.r18,
 	}
+	if here != "" {
+		p.Folder = here
+	}
 	have := map[float64]bool{}
 	var taken []string
 	if existing, err := s.existing(ctx, subjectID, md.title); err != nil {
 		return nil, err
 	} else if existing != nil {
+		if here != "" && !strings.EqualFold(existing.folder, here) {
+			return nil, ErrSeriesElsewhere
+		}
 		p.MangaID, p.Folder, p.R18 = existing.id, existing.folder, existing.r18
 		if have, taken, err = s.volumesOf(ctx, existing.id); err != nil {
 			return nil, err
@@ -277,6 +307,9 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		name := filepath.Base(v.path)
 		pv := PreviewVolume{Source: v.path, Name: name, Format: v.format, Size: v.size,
 			Target: p.Folder + "/" + place.SafeName(name)}
+		if here != "" {
+			pv.Target = relTo(root, v.path)
+		}
 		if n, ok := ParseVolume(name); ok {
 			pv.Number = n
 		}
@@ -406,6 +439,10 @@ type ImportRequest struct {
 	// R18 marks a new series R18, as Bangumi may already have; one in the
 	// library keeps its own mark.
 	R18 bool
+	// Here, instead of Source and Mode, is the folder in the library
+	// (relative to the root, '/'-separated) that becomes the series where
+	// it is, its volumes recorded as they are.
+	Here string
 }
 
 type importPayload struct {
@@ -413,31 +450,42 @@ type importPayload struct {
 	Mode    place.Mode   `json:"mode"`
 	Source  string       `json:"source"`
 	Items   []ImportItem `json:"items"`
+	// Here: the items stay where they are, in the series' folder.
+	Here bool `json:"here,omitempty"`
 }
 
 // StartImport saves the series now, so it appears at once, and queues the
 // file work, which queues the making of each volume's pages.
 func (s *Service) StartImport(ctx context.Context, req ImportRequest) (mangaID, jobID int64, err error) {
+	if req.Here != "" {
+		req.Mode = place.ModeMove // nothing is placed: the volumes are the library's own
+	}
 	if !req.Mode.Valid() {
 		return 0, 0, library.ErrInvalidMode
 	}
 	if len(req.Items) == 0 {
 		return 0, 0, library.ErrNothingToImport
 	}
-	if _, err := s.root(ctx); err != nil {
+	root, err := s.root(ctx)
+	if err != nil {
 		return 0, 0, err
 	}
 	source := filepath.Clean(strings.TrimSpace(req.Source))
+	if req.Here != "" {
+		source = abs(root, req.Here)
+	}
 	if !filepath.IsAbs(source) {
 		return 0, 0, ErrSourceNotAbsolute
 	}
-	if inLibrary, err := s.checkSource(ctx, source); err != nil {
-		return 0, 0, err
-	} else if inLibrary && req.Mode != place.ModeMove {
-		return 0, 0, library.ErrMoveOnly
+	if req.Here == "" {
+		if inLibrary, err := s.checkSource(ctx, source); err != nil {
+			return 0, 0, err
+		} else if inLibrary && req.Mode != place.ModeMove {
+			return 0, 0, library.ErrMoveOnly
+		}
 	}
 	for _, it := range req.Items {
-		if it.Number < 0 || !library.Within(source, it.Source) {
+		if it.Number < 0 || !library.Within(source, it.Source) || (req.Here != "" && filepath.Clean(it.Source) == source) {
 			return 0, 0, library.ErrOutsideSource
 		}
 		if _, ok := comic.FormatOf(it.Source); !ok {
@@ -455,32 +503,41 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (mangaID, 
 		return 0, 0, err
 	}
 	md.r18 = md.r18 || req.R18
-	if mangaID, err = s.saveSeries(ctx, md, source); err != nil {
+	if mangaID, err = s.saveSeries(ctx, md, source, req.Here); err != nil {
 		return 0, 0, err
 	}
 	if md.cover != "" {
 		s.saveCover(ctx, mangaID, md.cover)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, modeSetting, string(req.Mode)); err != nil {
-		return 0, 0, err
+	if req.Here == "" {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
+			ON CONFLICT (key) DO UPDATE SET value = excluded.value`, modeSetting, string(req.Mode)); err != nil {
+			return 0, 0, err
+		}
 	}
 	jobID, err = s.jobs.Enqueue(ctx, importJobKind, md.title,
-		importPayload{MangaID: mangaID, Mode: req.Mode, Source: source, Items: req.Items})
+		importPayload{MangaID: mangaID, Mode: req.Mode, Source: source, Items: req.Items, Here: req.Here != ""})
 	return mangaID, jobID, err
 }
 
 // saveSeries adds the series, or for one already in the library, keeps it
-// and its title. source is where its volumes come from.
-func (s *Service) saveSeries(ctx context.Context, md metadata, source string) (int64, error) {
+// and its title. source is where its volumes come from; here, when set,
+// is the folder that becomes the series where it is.
+func (s *Service) saveSeries(ctx context.Context, md metadata, source, here string) (int64, error) {
 	existing, err := s.existing(ctx, md.subjectID, md.title)
 	if err != nil || existing != nil {
 		if existing != nil {
+			if here != "" && !strings.EqualFold(existing.folder, here) {
+				return 0, ErrSeriesElsewhere
+			}
 			return existing.id, nil
 		}
 		return 0, err
 	}
 	folder := library.MangaDir + "/" + FolderName(md.title, md.date)
+	if here != "" {
+		folder = here
+	}
 	root, rootErr := s.root(ctx)
 	// Two series of one name and year get folders of their own. Windows
 	// matches names regardless of case, and a removed series may have left
@@ -491,7 +548,10 @@ func (s *Service) saveSeries(ctx context.Context, md metadata, source string) (i
 		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM manga WHERE fold(folder) = fold(?))`, folder).Scan(&taken); err != nil {
 			return 0, err
 		}
-		if !taken && rootErr == nil {
+		if taken && here != "" {
+			return 0, ErrSeriesElsewhere
+		}
+		if !taken && rootErr == nil && here == "" {
 			dir := filepath.Join(root, folder)
 			_, err := os.Lstat(dir)
 			taken = err == nil && !library.Within(dir, source)
@@ -527,7 +587,10 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(abs(root, series.folder), 0o755); err != nil {
+	importOne := s.importOne
+	if p.Here {
+		importOne = s.recordHere
+	} else if err := os.MkdirAll(abs(root, series.folder), 0o755); err != nil {
 		return err
 	}
 	progress(0, len(p.Items))
@@ -536,7 +599,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		id, err := s.importOne(ctx, root, series, p.Mode, it)
+		id, err := importOne(ctx, root, series, p.Mode, it)
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -554,7 +617,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if len(failed) > 0 {
 		return ErrVolumesFailed.With("count", len(failed), "volumes", apperr.Names(failed))
 	}
-	if p.Mode == place.ModeMove {
+	if p.Mode == place.ModeMove && !p.Here {
 		// A friend's upload is done with; what was dropped into 漫畫 is now sorted.
 		upload, err := s.uploadAt(ctx, p.Source)
 		switch {
@@ -655,6 +718,51 @@ func (s *Service) importOne(ctx context.Context, root string, series *seriesRow,
 		RETURNING id`,
 		series.id, num, name, rel, string(format), size, string(storage), it.Source, time.Now().Unix()).Scan(&id)
 	return id, err
+}
+
+// recordHere records a volume of a series made where its folder is: the
+// file or folder of pictures as it is, nothing placed.
+func (s *Service) recordHere(ctx context.Context, root string, series *seriesRow, _ place.Mode, it ImportItem) (int64, error) {
+	folder := abs(root, series.folder)
+	if !library.Within(folder, it.Source) || filepath.Clean(it.Source) == folder {
+		return 0, library.ErrOutsideSource
+	}
+	format, ok := comic.FormatOf(it.Source)
+	if !ok {
+		return 0, errors.New("not a volume")
+	}
+	var size int64
+	if format == comic.FormatFolder {
+		size, _ = pictureFolder(it.Source)
+	} else if fi, err := os.Stat(it.Source); err == nil {
+		size = fi.Size()
+	} else {
+		return 0, errors.New("the file is gone")
+	}
+	num := sql.NullFloat64{Float64: it.Number, Valid: it.Number > 0}
+	name := strings.TrimSuffix(filepath.Base(it.Source), filepath.Ext(it.Source))
+	if format == comic.FormatFolder {
+		name = filepath.Base(it.Source)
+	}
+	var id int64
+	err := s.db.QueryRowContext(ctx, `INSERT INTO manga_volumes
+		(manga_id, number, name, path, format, size_bytes, storage, source_path, added_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, '', ?)
+		ON CONFLICT (path) DO UPDATE SET number = excluded.number, size_bytes = excluded.size_bytes,
+			view = 'pending', view_error = ''
+		RETURNING id`,
+		series.id, num, name, relTo(root, it.Source), string(format), size, string(place.StorageMove), time.Now().Unix()).Scan(&id)
+	return id, err
+}
+
+// relTo is p, a path in the library at root, relative to it and
+// '/'-separated.
+func relTo(root, p string) string {
+	rel, err := filepath.Rel(root, p)
+	if err != nil {
+		return filepath.ToSlash(p)
+	}
+	return filepath.ToSlash(rel)
 }
 
 // placeFolder places every file in a folder of pictures, keeping its

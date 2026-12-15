@@ -23,8 +23,20 @@ const steps = [m.import_step_files(), m.manga_import_step_book(), m.import_step_
  * the Bangumi book (searched from its name) or a title typed by hand, check
  * each volume's number, then watch it run.
  */
-export function MangaImportPage({ source, title, r18 }: { source?: string; title?: string; r18?: boolean }) {
-  const [step, setStep] = useState<Step>(source ? { at: 'book', source } : { at: 'files' });
+export function MangaImportPage({
+  source,
+  here,
+  title,
+  r18,
+}: {
+  source?: string;
+  /** A folder in the library that becomes the series where it is. */
+  here?: string;
+  title?: string;
+  r18?: boolean;
+}) {
+  const first = here ?? source;
+  const [step, setStep] = useState<Step>(first ? { at: 'book', source: first } : { at: 'files' });
   const current = { files: 0, book: 1, confirm: 2, progress: 3 }[step.at];
 
   return (
@@ -57,9 +69,11 @@ export function MangaImportPage({ source, title, r18 }: { source?: string; title
           <div className="flex max-w-[720px] items-center gap-3">
             <span className="text-subtle-foreground">{m.import_source()}</span>
             <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{step.source}</span>
-            <Button variant="ghost" size="sm" onClick={() => setStep({ at: 'files' })}>
-              {m.import_source_change()}
-            </Button>
+            {!here && (
+              <Button variant="ghost" size="sm" onClick={() => setStep({ at: 'files' })}>
+                {m.import_source_change()}
+              </Button>
+            )}
           </div>
           <ChooseBook
             initialKeyword={(step.source === source && title) || keywordFromPath(step.source)}
@@ -71,6 +85,7 @@ export function MangaImportPage({ source, title, r18 }: { source?: string; title
         <ChooseVolumes
           book={step.book}
           source={step.source}
+          here={here}
           markR18={step.source === source && r18 === true}
           onBack={() => setStep({ at: 'book', source: step.source })}
           onStarted={(mangaId, jobId, title) => setStep({ at: 'progress', mangaId, jobId, title })}

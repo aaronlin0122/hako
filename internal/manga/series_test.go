@@ -34,11 +34,11 @@ func TestSeriesFolderClash(t *testing.T) {
 	}
 	src := t.TempDir()
 
-	first, err := s.saveSeries(ctx, metadata{title: "NANA", date: "2000-01-01"}, src)
+	first, err := s.saveSeries(ctx, metadata{title: "NANA", date: "2000-01-01"}, src, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.saveSeries(ctx, metadata{title: "Nana", date: "2000-01-01"}, src)
+	second, err := s.saveSeries(ctx, metadata{title: "Nana", date: "2000-01-01"}, src, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestSeriesFolderClash(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "Left (2001)"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	left, err := s.saveSeries(ctx, metadata{title: "Left", date: "2001-01-01"}, src)
+	left, err := s.saveSeries(ctx, metadata{title: "Left", date: "2001-01-01"}, src, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestSeriesFolderClash(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "Here (2002)"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	here, err := s.saveSeries(ctx, metadata{title: "Here", date: "2002-01-01"}, filepath.Join(root, "Here (2002)"))
+	here, err := s.saveSeries(ctx, metadata{title: "Here", date: "2002-01-01"}, filepath.Join(root, "Here (2002)"), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,5 +152,95 @@ func TestPictureFoldersNotMerged(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, series.folder, "第1卷", "002.jpg")); err == nil {
 		t.Fatal("folders merged")
+	}
+}
+
+// A folder in the library becomes a series where it is: its volumes are
+// recorded at their paths, nothing moved, and no folder made in 漫畫.
+func TestSeriesHere(t *testing.T) {
+	ctx := context.Background()
+	s := progressDB(t)
+	s.lib = library.NewService(s.db)
+	if _, err := s.lib.SetRoot(ctx, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	root, err := s.root(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(rel, body string) string {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	v1 := write("收藏/NANA/NANA 01.cbz", "zip")
+	write("收藏/NANA/第2卷/001.jpg", "jpg")
+	v2 := filepath.Join(root, "收藏", "NANA", "第2卷")
+
+	p, err := s.PreviewHere(ctx, "收藏/NANA", 0, "NANA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Folder != "收藏/NANA" || !p.InLibrary || len(p.Volumes) != 2 ||
+		p.Volumes[0].Target != "收藏/NANA/NANA 01.cbz" || p.Volumes[1].Target != "收藏/NANA/第2卷" {
+		t.Fatalf("preview: %+v", p)
+	}
+	id, err := s.saveSeries(ctx, metadata{title: "NANA"}, filepath.Join(root, "收藏", "NANA"), "收藏/NANA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	series, err := s.seriesByID(ctx, id)
+	if err != nil || series.folder != "收藏/NANA" {
+		t.Fatalf("series = %+v, %v", series, err)
+	}
+	for _, it := range []ImportItem{{Source: v1, Number: 1}, {Source: v2, Number: 2}} {
+		if _, err := s.recordHere(ctx, root, series, place.ModeMove, it); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := s.db.Query(`SELECT path, format FROM manga_volumes WHERE manga_id = ? ORDER BY number`, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for rows.Next() {
+		var path, format string
+		if err := rows.Scan(&path, &format); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, path+" "+format)
+	}
+	rows.Close()
+	if len(got) != 2 || got[0] != "收藏/NANA/NANA 01.cbz zip" || got[1] != "收藏/NANA/第2卷 folder" {
+		t.Fatalf("volumes = %q", got)
+	}
+	if _, err := os.Stat(v1); err != nil {
+		t.Error("the volume moved")
+	}
+	if _, err := os.Stat(filepath.Join(root, library.MangaDir, "NANA")); err == nil {
+		t.Error("a folder made in 漫畫")
+	}
+
+	// The series lives in one folder: another cannot become it.
+	write("別處/NANA 03.cbz", "zip")
+	if _, err := s.PreviewHere(ctx, "別處", 0, "NANA"); !errors.Is(err, ErrSeriesElsewhere) {
+		t.Errorf("preview elsewhere: %v", err)
+	}
+	if _, err := s.saveSeries(ctx, metadata{title: "NANA"}, filepath.Join(root, "別處"), "別處"); !errors.Is(err, ErrSeriesElsewhere) {
+		t.Errorf("save elsewhere: %v", err)
+	}
+	// Nor is a volume from outside recorded into it.
+	if _, err := s.recordHere(ctx, root, series, place.ModeMove, ImportItem{Source: filepath.Join(root, "別處", "NANA 03.cbz")}); !errors.Is(err, library.ErrOutsideSource) {
+		t.Errorf("a volume from outside: %v", err)
+	}
+	// A folder that is itself one volume of pictures holds no series.
+	write("單卷/001.jpg", "jpg")
+	if _, err := s.PreviewHere(ctx, "單卷", 0, "單卷"); !errors.Is(err, ErrFolderIsVolume) {
+		t.Errorf("one volume: %v", err)
 	}
 }

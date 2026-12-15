@@ -31,7 +31,8 @@ type searchBooksOutput struct {
 
 type mangaPreviewInput struct {
 	Body struct {
-		Source    string `json:"source" doc:"A folder or volume on this computer"`
+		Source    string `json:"source,omitempty" doc:"A folder or volume on this computer"`
+		Here      string `json:"here,omitempty" maxLength:"2000" doc:"Instead of source: a folder in the library, relative to its root, that becomes the series where it is"`
 		SubjectID int64  `json:"subjectId" doc:"The Bangumi book; 0 for a series named by title alone"`
 		Title     string `json:"title,omitempty" maxLength:"200" doc:"Replaces Bangumi's title; required without a book"`
 	}
@@ -79,8 +80,9 @@ type mangaImportInput struct {
 	Body struct {
 		SubjectID int64             `json:"subjectId"`
 		Title     string            `json:"title" maxLength:"200"`
-		Source    string            `json:"source"`
-		Mode      string            `json:"mode" enum:"link,copy,move"`
+		Source    string            `json:"source,omitempty"`
+		Mode      string            `json:"mode,omitempty" enum:"link,copy,move"`
+		Here      string            `json:"here,omitempty" maxLength:"2000" doc:"Instead of source and mode: a folder in the library, relative to its root, that becomes the series where it is, its volumes staying as they are"`
 		Items     []MangaImportItem `json:"items" maxItems:"2000"`
 		R18       bool              `json:"r18,omitempty" doc:"Marks a new series R18; one in the library keeps its own mark"`
 	}
@@ -177,7 +179,13 @@ func (s *server) registerMangaAdmin() {
 		Tags:        tags,
 		Middlewares: admin,
 	}, func(ctx context.Context, in *mangaPreviewInput) (*mangaPreviewOutput, error) {
-		p, err := s.deps.Manga.Preview(ctx, in.Body.Source, in.Body.SubjectID, in.Body.Title)
+		var p *manga.Preview
+		var err error
+		if in.Body.Here != "" {
+			p, err = s.deps.Files.PreviewManga(ctx, in.Body.Here, in.Body.SubjectID, in.Body.Title)
+		} else {
+			p, err = s.deps.Manga.Preview(ctx, in.Body.Source, in.Body.SubjectID, in.Body.Title)
+		}
 		if err != nil {
 			return nil, toHTTP(err)
 		}
@@ -213,10 +221,17 @@ func (s *server) registerMangaAdmin() {
 		for _, it := range in.Body.Items {
 			items = append(items, manga.ImportItem{Source: it.Source, Number: it.Number})
 		}
-		id, jobID, err := s.deps.Manga.StartImport(ctx, manga.ImportRequest{
+		req := manga.ImportRequest{
 			SubjectID: in.Body.SubjectID, Title: in.Body.Title, Source: in.Body.Source,
 			Mode: place.Mode(in.Body.Mode), Items: items, R18: in.Body.R18,
-		})
+		}
+		var id, jobID int64
+		var err error
+		if in.Body.Here != "" {
+			id, jobID, err = s.deps.Files.TagManga(ctx, in.Body.Here, req)
+		} else {
+			id, jobID, err = s.deps.Manga.StartImport(ctx, req)
+		}
 		if err != nil {
 			return nil, toHTTP(err)
 		}
