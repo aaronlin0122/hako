@@ -1,4 +1,4 @@
-import { SKIP_OPENING, skipOpening, usePlayerKeys } from './keys';
+import { SKIP_OPENING, skipPast, usePlayerKeys } from './keys';
 import {
   enterSystemPlayer,
   playerFullscreenAvailable,
@@ -100,6 +100,9 @@ type PlayerStageProps = {
 const OPENING_WINDOW = 5 * 60;
 // Long enough to read what comes next and stop it, short enough not to wait.
 const UP_NEXT_SECONDS = 5;
+// More than a next-episode preview after the ending is more story: its
+// button skips the ending instead of leaving the episode.
+const STORY_AFTER_ENDING = 45;
 
 // hls.js assumes 500 kbps until it has measured; friends watch over the LAN
 // or Tailscale, so start high and let it step down when the link is slow.
@@ -143,6 +146,7 @@ export function PlayerStage({
   const [inOpening, setInOpening] = useState(false);
   const [early, setEarly] = useState(startAt < OPENING_WINDOW);
   const [inEnding, setInEnding] = useState(false);
+  const storyAfterEnding = ending !== undefined && playback.duration - ending.end > STORY_AFTER_ENDING;
   // Without a marked opening, a skip by a guess is offered while one may still come.
   const guessSkip = !opening && early;
   const [autoSkip, setAutoSkip] = useState(autoSkipOpening);
@@ -150,6 +154,9 @@ export function PlayerStage({
   // nor when the episode starts in it or past it, resumed or sent there by a
   // link: going back to it then is on purpose too.
   const autoSkipped = useRef(startedPast(opening, startAt));
+  // Where the last time update had got to: the opening is skipped only when
+  // playing runs into it, not when it is found to be there under way.
+  const lastTime = useRef(startAt);
   // The episode whose video has loaded: until the next one's has, what the
   // element reports is still the last one's.
   const loaded = useRef<string>(undefined);
@@ -171,6 +178,7 @@ export function PlayerStage({
     setInEnding(false);
     seekTo.current = startAt;
     autoSkipped.current = startedPast(opening, startAt);
+    lastTime.current = startAt;
   }
 
   useLandscapeFullscreen();
@@ -222,9 +230,17 @@ export function PlayerStage({
     onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => {
       if (loaded.current !== base) return;
       // An opening found by ear that may be part of the story only offers its button.
-      if (autoSkip && opening?.auto && !autoSkipped.current && within(opening, e.currentTarget.currentTime)) {
+      const ranInto = opening !== undefined && lastTime.current <= opening.start + 1;
+      lastTime.current = e.currentTarget.currentTime;
+      if (
+        autoSkip &&
+        opening?.auto &&
+        ranInto &&
+        !autoSkipped.current &&
+        within(opening, e.currentTarget.currentTime)
+      ) {
         autoSkipped.current = true;
-        e.currentTarget.currentTime = opening!.end;
+        e.currentTarget.currentTime = opening.end;
       }
       setInOpening(within(opening, e.currentTarget.currentTime));
       setEarly(e.currentTarget.currentTime < OPENING_WINDOW);
@@ -233,6 +249,15 @@ export function PlayerStage({
     },
     onPause: () => {
       if (loaded.current === base) onPause();
+    },
+    // A viewer who seeks into the opening, or past its start, means to be
+    // there. The stream nudges the video a moment on when it starts or
+    // stalls: no one chose that.
+    onSeeking: (e: SyntheticEvent<HTMLVideoElement>) => {
+      const time = e.currentTarget.currentTime;
+      if (loaded.current !== base || Math.abs(time - lastTime.current) < 2) return;
+      lastTime.current = time;
+      if (opening && time >= opening.start) autoSkipped.current = true;
     },
     onVolumeChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
     // Loading a video resets its speed, which is not the viewer's choice.
@@ -305,12 +330,18 @@ export function PlayerStage({
             <span className="size-10 animate-spin rounded-full border-4 border-on-scrim/25 border-t-player-fg" />
           </BufferingIndicator>
           {inOpening && (
-            <Button variant="outline" onClick={() => skipOpening(videoRef.current, opening)} className={overlayButton}>
+            <Button variant="outline" onClick={() => skipPast(videoRef.current, opening)} className={overlayButton}>
               {m.player_skip_intro()}
               <ChevronRight aria-hidden />
             </Button>
           )}
-          {inEnding && onNext && (
+          {inEnding && storyAfterEnding && (
+            <Button variant="outline" onClick={() => skipPast(videoRef.current, ending)} className={overlayButton}>
+              {m.player_skip_ending()}
+              <ChevronRight aria-hidden />
+            </Button>
+          )}
+          {inEnding && !storyAfterEnding && onNext && (
             <Button variant="outline" onClick={onNext} className={overlayButton}>
               {m.player_next()}
               <ChevronRight aria-hidden />
@@ -427,7 +458,7 @@ export function PlayerStage({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => skipOpening(videoRef.current, opening)}
+                    onClick={() => skipPast(videoRef.current, opening)}
                     className="shrink-0 border-on-scrim/25 bg-transparent text-sm text-player-fg hover:bg-on-scrim/10 hover:text-player-fg max-sm:px-2.5 max-sm:text-[13px]"
                     title={m.player_skip_opening({ seconds: SKIP_OPENING })}
                   >

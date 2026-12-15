@@ -82,7 +82,8 @@ var (
 
 // songOf finds the chapter named for the song, else one vaguely named for
 // it. A chapter that is too short or too long to be a song is a misnamed
-// mark.
+// mark. Only one named for the song is skipped without asking: "Intro" may
+// be the story's cold open.
 func songOf(info *media.Info, title songTitle) *Span {
 	for _, name := range []*regexp.Regexp{title.named, title.vague} {
 		for _, c := range info.Chapters {
@@ -92,7 +93,7 @@ func songOf(info *media.Info, title songTitle) *Span {
 			if n := c.End - c.Start; n < 20 || n > 240 {
 				continue
 			}
-			return &Span{Start: c.Start - info.StartTime, End: c.End - info.StartTime, Auto: true}
+			return &Span{Start: c.Start - info.StartTime, End: c.End - info.StartTime, Auto: name == title.named}
 		}
 	}
 	return nil

@@ -6,11 +6,11 @@ import { within, type Span } from './span';
 // chapter for the opening.
 export const SKIP_OPENING = 85;
 
-/** Jumps past the opening while it plays, otherwise forward by SKIP_OPENING. */
-export function skipOpening(video: HTMLVideoElement | null, opening: Span | undefined) {
+/** Jumps past the span (the opening or ending) while it plays, otherwise forward by SKIP_OPENING. */
+export function skipPast(video: HTMLVideoElement | null, span: Span | undefined) {
   if (!video) return;
-  video.currentTime = within(opening, video.currentTime)
-    ? opening!.end
+  video.currentTime = within(span, video.currentTime)
+    ? span!.end
     : Math.min(video.currentTime + SKIP_OPENING, video.duration || Infinity);
 }
 
@@ -40,7 +40,7 @@ export function usePlayerKeys(
       if (typing(e) || e.repeat || e.defaultPrevented) return;
       if (e.key === 's' || e.key === 'S') {
         e.preventDefault();
-        skipOpening(videoRef.current, opening);
+        skipPast(videoRef.current, opening);
       } else if ((e.key === 'n' || e.key === 'N') && onNext) {
         e.preventDefault();
         onNext();
