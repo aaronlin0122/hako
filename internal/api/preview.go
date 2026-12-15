@@ -81,8 +81,12 @@ func (s *server) previewTarget(ctx context.Context, token string) (*previewTarge
 }
 
 // origin is the address the request came to, so a preview's picture is
-// fetched the way the link was.
+// fetched the way the link was. Over HTTPS that is the name the
+// certificate was given for, not a Host header the client chose.
 func origin(r *http.Request) string {
+	if r.TLS != nil && r.TLS.ServerName != "" {
+		return "https://" + r.TLS.ServerName
+	}
 	if r.TLS != nil {
 		return "https://" + r.Host
 	}
