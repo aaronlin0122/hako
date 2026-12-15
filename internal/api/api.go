@@ -156,7 +156,7 @@ type requestInfo struct {
 // wrong passwords lock as a stranger's do; foreign says so. Over HTTPS the
 // certificate names hako's own address, so no other name gets that far.
 func (s *server) origin(ctx huma.Context) (o netpolicy.Origin, foreign bool) {
-	o = netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context()))
+	o = netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context()), ctx.Header)
 	if o == netpolicy.Public || ctx.TLS() != nil || netpolicy.HomeHost(ctx.Host()) {
 		return o, false
 	}

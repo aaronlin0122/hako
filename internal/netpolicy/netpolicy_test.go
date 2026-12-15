@@ -1,6 +1,9 @@
 package netpolicy
 
-import "testing"
+import (
+	"net/http"
+	"testing"
+)
 
 func TestClassify(t *testing.T) {
 	cases := map[string]Origin{
@@ -27,16 +30,46 @@ func TestClassify(t *testing.T) {
 				local = "[fd7a:115c:a1e0::5]:8080"
 			}
 		}
-		if got := Classify(addr, local); got != want {
+		if got := Classify(addr, local, nil); got != want {
 			t.Errorf("Classify(%q, %q) = %s, want %s", addr, local, got, want)
 		}
 	}
 	// The same addresses on the internet side of the router are a provider's
 	// carrier-grade NAT, not Tailscale.
 	for _, local := range []string{"192.168.1.5:443", ""} {
-		if got := Classify("100.101.102.103:5000", local); got != Public {
+		if got := Classify("100.101.102.103:5000", local, nil); got != Public {
 			t.Errorf("Classify from carrier-grade NAT to %q = %s, want public", local, got)
 		}
+	}
+}
+
+// A program on this computer that passes requests on connects from it too.
+func TestClassifyPassedOn(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		header http.Header
+		want   Origin
+	}{
+		{"none", http.Header{"User-Agent": {"x"}}, Loopback},
+		{"Funnel", http.Header{"Tailscale-Funnel-Request": {"?1"}, "X-Forwarded-For": {"203.0.113.9"}}, Public},
+		{"cloudflared", http.Header{"Cf-Connecting-Ip": {"203.0.113.9"}}, Public},
+		{"a reverse proxy", http.Header{"X-Forwarded-For": {"203.0.113.9"}}, Public},
+		{"Forwarded", http.Header{"Forwarded": {"for=203.0.113.9"}}, Public},
+		{"tailnet through serve", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"100.101.102.103"},
+			"X-Forwarded-Host": {"pc.tail.ts.net"}}, Tailscale},
+		{"tailnet over IPv6", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"fd7a:115c:a1e0::1"}}, Tailscale},
+		{"a login with an internet address", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"203.0.113.9"}}, Public},
+		{"a login behind a chain", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"100.101.102.103, 203.0.113.9"}}, Public},
+		{"a login through cloudflared", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"100.101.102.103"},
+			"Cf-Connecting-Ip": {"203.0.113.9"}}, Public},
+	} {
+		if got := Classify("127.0.0.1:5000", "127.0.0.1:8080", c.header.Get); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	// Only from this computer: a LAN client's headers change nothing.
+	if got := Classify("192.168.1.20:5000", "192.168.1.5:8080", http.Header{"X-Forwarded-For": {"203.0.113.9"}}.Get); got != LAN {
+		t.Errorf("LAN with a forwarded header: %s", got)
 	}
 }
 

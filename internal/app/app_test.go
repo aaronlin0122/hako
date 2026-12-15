@@ -66,7 +66,7 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 		r = httptest.NewRequest(method, path, nil)
 	}
 	r.RemoteAddr, r.Host = c.remote, cmp.Or(c.host, "localhost:8080")
-	if netpolicy.Classify(c.remote, "") == netpolicy.Public && !c.plain {
+	if netpolicy.Classify(c.remote, "", nil) == netpolicy.Public && !c.plain {
 		r.TLS = &tls.ConnectionState{}
 	}
 	if c.cookie != "" {

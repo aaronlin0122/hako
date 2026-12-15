@@ -1,5 +1,6 @@
-// Package netpolicy classifies where a request comes from. Only the TCP peer
-// address is used: X-Forwarded-For and similar headers are never trusted.
+// Package netpolicy classifies where a request comes from, by the TCP peer
+// address. Headers such as X-Forwarded-For only ever make a request from
+// this computer count as from farther away, never the other way.
 package netpolicy
 
 import (
@@ -26,13 +27,13 @@ var (
 )
 
 // Classify returns the origin of a request from the "host:port" remote
-// address, and the local one it came in on. Anything that cannot be parsed
-// is treated as Public.
+// address, the local one it came in on, and its headers (nil for none).
+// Anything that cannot be parsed is treated as Public.
 //
 // Tailscale's addresses are also the ones internet providers use behind
 // carrier-grade NAT, so one counts as Tailscale only when it came in on
 // this computer's own Tailscale address.
-func Classify(remoteAddr, localAddr string) Origin {
+func Classify(remoteAddr, localAddr string, header func(string) string) Origin {
 	ap, err := netip.ParseAddrPort(remoteAddr)
 	if err != nil {
 		return Public
@@ -40,6 +41,9 @@ func Classify(remoteAddr, localAddr string) Origin {
 	ip := ap.Addr().Unmap()
 	switch {
 	case ip.IsLoopback():
+		if header != nil {
+			return passedOn(header)
+		}
 		return Loopback
 	case tailscale(ip):
 		if local, err := netip.ParseAddrPort(localAddr); err == nil && tailscale(local.Addr().Unmap()) {
@@ -51,6 +55,30 @@ func Classify(remoteAddr, localAddr string) Origin {
 	default:
 		return Public
 	}
+}
+
+// forwardHeaders are what a program that passes requests on adds: a
+// reverse proxy, cloudflared, Tailscale serve or Funnel.
+var forwardHeaders = []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip", "Cf-Connecting-Ip", "Tailscale-Funnel-Request"}
+
+// passedOn is the origin of a request from this computer: a program here
+// that passes requests on connects from it too, for clients elsewhere.
+// Tailscale serve marks a tailnet member's request with who they are, a
+// header it removes from what clients send, and their Tailscale address;
+// anything else passed on, Funnel included, counts as from the internet.
+func passedOn(header func(string) string) Origin {
+	if header("Tailscale-User-Login") != "" && header("Tailscale-Funnel-Request") == "" {
+		if a, err := netip.ParseAddr(header("X-Forwarded-For")); err == nil && tailscale(a.Unmap()) &&
+			header("Forwarded") == "" && header("X-Real-Ip") == "" && header("Cf-Connecting-Ip") == "" {
+			return Tailscale
+		}
+	}
+	for _, k := range forwardHeaders {
+		if header(k) != "" {
+			return Public
+		}
+	}
+	return Loopback
 }
 
 func tailscale(ip netip.Addr) bool { return tailscaleV4.Contains(ip) || tailscaleV6.Contains(ip) }
