@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 )
 
 // Origin is the kind of network a client connects from.
@@ -72,6 +73,37 @@ func AddressKey(ip string) string {
 	}
 	p, _ := a.Prefix(64)
 	return p.String()
+}
+
+// homeSuffixes end the names that only a home network, a computer itself
+// or Tailscale gives out: no one outside can make one point somewhere.
+var homeSuffixes = []string{".localhost", ".local", ".lan", ".home", ".home.arpa", ".internal", ".ts.net"}
+
+// HomeHost reports whether host (a request's Host, with or without a port)
+// is a name for this computer that only someone at home or on Tailscale
+// uses: an address, localhost, a computer's name with no dots, or a name
+// under one of homeSuffixes. A page on the internet can only get a browser
+// to send its own name, which is none of these.
+func HomeHost(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.ToLower(strings.Trim(host, "[]")), ".")
+	if host == "" {
+		return false
+	}
+	if _, err := netip.ParseAddr(host); err == nil {
+		return true
+	}
+	if host == "localhost" || !strings.Contains(host, ".") {
+		return true
+	}
+	for _, suffix := range homeSuffixes {
+		if strings.HasSuffix(host, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 // AllowsAdmin reports whether the admin area may be opened from this origin.

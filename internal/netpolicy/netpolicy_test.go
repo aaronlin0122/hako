@@ -64,3 +64,31 @@ func TestAddressKey(t *testing.T) {
 		}
 	}
 }
+
+func TestHomeHost(t *testing.T) {
+	for host, want := range map[string]bool{
+		"localhost:8080":       true,
+		"127.0.0.1:8080":       true,
+		"192.168.1.20":         true,
+		"[fe80::1]:8080":       true,
+		"desktop-pc:8080":      true,
+		"DESKTOP-PC.local":     true,
+		"hako.lan:8080":        true,
+		"pc.home.arpa":         true,
+		"pc.tail1234.ts.net":   true,
+		"pc.tail1234.ts.net.":  true,
+		"app.localhost":        true,
+		"rebind.example:8080":  false,
+		"evil.com":             false,
+		"192.168.1.20.nip.io":  false,
+		"localhost.evil.com":   false,
+		"":                     false,
+		"notlocal":             true,
+		"lan.evil.com":         false,
+		"ts.net.evil.com:8080": false,
+	} {
+		if got := HomeHost(host); got != want {
+			t.Errorf("HomeHost(%q) = %v, want %v", host, got, want)
+		}
+	}
+}

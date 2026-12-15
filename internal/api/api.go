@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -140,6 +141,25 @@ type requestInfo struct {
 	host string
 }
 
+// origin is where a request came from. A page from elsewhere can have a
+// browser at home send plain HTTP here under a name of the page's own
+// whose address it turned to this computer's (DNS rebinding): such a
+// request counts as from the internet, so it reaches no admin page and its
+// wrong passwords lock as a stranger's do. Over HTTPS the certificate
+// names hako's own address, so no other name gets that far.
+func (s *server) origin(ctx huma.Context) netpolicy.Origin {
+	o := netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context()))
+	if o == netpolicy.Public || ctx.TLS() != nil || netpolicy.HomeHost(ctx.Host()) {
+		return o
+	}
+	if s.deps.Public != nil {
+		if public := s.deps.Public.Host(); public != "" && strings.EqualFold(hostOnly(ctx.Host()), public) {
+			return o
+		}
+	}
+	return netpolicy.Public
+}
+
 func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
 	ip, _, err := net.SplitHostPort(ctx.RemoteAddr())
 	if err != nil {
@@ -147,7 +167,7 @@ func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
 	}
 	info := requestInfo{
 		ip:     ip,
-		origin: netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context())),
+		origin: s.origin(ctx),
 		tls:    ctx.TLS() != nil,
 		host:   ctx.Host(),
 	}
@@ -240,7 +260,7 @@ func (s *server) requireUser(ctx huma.Context, next func(huma.Context)) {
 // requireAdmin additionally requires the admin role and a request from this
 // computer, the home network or Tailscale.
 func (s *server) requireAdmin(ctx huma.Context, next func(huma.Context)) {
-	if !netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context())).AllowsAdmin() {
+	if !s.origin(ctx).AllowsAdmin() {
 		s.writeErr(ctx, errAdminOrigin)
 		return
 	}

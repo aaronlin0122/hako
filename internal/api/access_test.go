@@ -87,6 +87,7 @@ func TestAccessRules(t *testing.T) {
 		internet = "203.0.113.7:50000"
 	)
 	param := regexp.MustCompile(`\{[^}]+\}`)
+	host := "localhost:8080"
 	// A handler reached here meets services the test left out and panics:
 	// that reads as status 0.
 	send := func(method, path, from, token string, payload ...string) (code int, body string) {
@@ -103,7 +104,7 @@ func TestAccessRules(t *testing.T) {
 		if in != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		req.RemoteAddr = from
+		req.RemoteAddr, req.Host = from, host
 		if token != "" {
 			req.Header.Set("Cookie", sessionCookie+"="+token)
 		}
@@ -122,6 +123,13 @@ func TestAccessRules(t *testing.T) {
 				if code, body := send(method, path, internet, adminToken); code != http.StatusForbidden || !strings.Contains(body, "admin_origin") {
 					t.Errorf("%s from the internet as admin: %d %s", name, code, body)
 				}
+				// A page elsewhere that turned its own name to this
+				// computer's address (DNS rebinding) is the internet.
+				host = "rebind.example:8080"
+				if code, body := send(method, path, loopback, adminToken); code != http.StatusForbidden || !strings.Contains(body, "admin_origin") {
+					t.Errorf("%s under another site's name: %d %s", name, code, body)
+				}
+				host = "localhost:8080"
 				if code, body := send(method, path, loopback, friend); code != http.StatusForbidden || !strings.Contains(body, "admin_only") {
 					t.Errorf("%s as a friend: %d %s", name, code, body)
 				}
