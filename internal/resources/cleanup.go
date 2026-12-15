@@ -106,8 +106,11 @@ func removeParts(root string, now time.Time) error {
 }
 
 // RunCleanup calls Cleanup now and then every hour until ctx ends. Copies
-// cut short are looked for at start and then once a day: that walks the
-// whole library, millions of files on disks that would rather sleep.
+// cut short are looked for at start and a day later, and not again: that
+// walks the whole library, millions of files on disks that would rather
+// sleep. A copy that fails while hako runs deletes its own part, so only a
+// run that died leaves one, and the walk a day after start finds the last
+// such run's parts old enough to go.
 func (s *Service) RunCleanup(ctx context.Context) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
@@ -115,7 +118,7 @@ func (s *Service) RunCleanup(ctx context.Context) {
 		if err := s.Cleanup(ctx); err != nil && ctx.Err() == nil {
 			slog.Warn("resource cleanup", "err", err)
 		}
-		if hour%24 == 0 {
+		if hour == 0 || hour == 24 {
 			if root, err := s.root(ctx); err == nil {
 				if err := removeParts(root, s.now()); err != nil && ctx.Err() == nil {
 					slog.Warn("resource cleanup: cut-short copies", "err", err)
