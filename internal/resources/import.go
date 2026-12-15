@@ -237,11 +237,17 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if err != nil {
 		return err
 	}
+	recorded := r.FileCount
+	if p.Mode == place.ModeMove {
+		if recorded, err = s.recordMoved(ctx, root, r, p.Source); err != nil {
+			return err
+		}
+	}
 	files, err := scan(p.Source)
 	// A move finished on an earlier run took the source along. A source not
 	// there before anything was placed is away (a drive not mounted yet):
 	// the job fails, to be run again once it is back.
-	if errors.Is(err, library.ErrSourceNotFound) && p.Mode == place.ModeMove && r.FileCount > 0 {
+	if errors.Is(err, library.ErrSourceNotFound) && p.Mode == place.ModeMove && recorded > 0 {
 		return nil
 	}
 	if err != nil {
@@ -255,6 +261,9 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 
 	var failed []string
 	for _, f := range files {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		name, err := cleanName(f.name)
 		if err == nil {
 			dst := abs(root, r.folder+"/"+name)
@@ -288,6 +297,58 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		return ErrFilesFailed.With("count", len(failed), "files", apperr.Names(failed))
 	}
 	return nil
+}
+
+// recordMoved records the files a move cut short on an earlier run placed
+// in the resource's folder but did not record: their sources are gone, so
+// scanning the source again would not find them. It returns how many files
+// the resource has.
+func (s *Service) recordMoved(ctx context.Context, root string, r *Resource, source string) (int, error) {
+	dir := abs(root, r.folder)
+	fi, err := os.Stat(source)
+	gone := errors.Is(err, fs.ErrNotExist)
+	folder := err == nil && fi.IsDir()
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) && p == dir {
+			return filepath.SkipDir
+		}
+		if err != nil {
+			return err
+		}
+		if !d.Type().IsRegular() || strings.HasSuffix(d.Name(), place.PartSuffix) {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		name := filepath.ToSlash(rel)
+		var known bool
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM resource_files WHERE resource_id = ? AND name = ?)`,
+			r.ID, name).Scan(&known); err != nil || known {
+			return err
+		}
+		// A source gone altogether was this one file, or a folder of them.
+		from := source
+		if folder || gone && name != filepath.Base(source) {
+			from = filepath.Join(source, rel)
+		}
+		if _, err := os.Stat(from); !errors.Is(err, fs.ErrNotExist) {
+			return nil // still at its source: placed below
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		_, err = s.recordFile(ctx, r.ID, name, info.Size(), string(place.StorageMove), from)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM resource_files WHERE resource_id = ?`, r.ID).Scan(&n)
+	return n, err
 }
 
 // importFolder is where an import goes. A folder dropped into the right

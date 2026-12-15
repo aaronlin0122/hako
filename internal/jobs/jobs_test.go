@@ -275,10 +275,16 @@ func TestIdle(t *testing.T) {
 	if err := r.Idle(ctx, "item.import", "itemId", 4); err != nil {
 		t.Errorf("another item: %v", err)
 	}
+	if _, err := r.Enqueue(ctx, "item.import", "", map[string]string{"source": `D:\DL\Ä`}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Idle(ctx, "item.import", "source", `d:\dl\ä`); !errors.Is(err, ErrImporting) {
+		t.Errorf("a path spelled in another case: %v", err)
+	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go func() { r.Run(runCtx) }()
-	waitFor(t, r, 1, Done)
+	waitFor(t, r, 2, Done)
 	if err := r.Idle(ctx, "item.import", "itemId", 3); err != nil {
 		t.Errorf("finished import: %v", err)
 	}

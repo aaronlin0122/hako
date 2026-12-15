@@ -26,12 +26,13 @@ func latest(fi fs.FileInfo) time.Time {
 
 // writing reports whether a program has path open to write, as a copy
 // going on does: opening it while letting others only read is refused.
+// Others may still rename or delete it while it is open here.
 func writing(path string) bool {
 	p, err := windows.UTF16PtrFromString(winpath.Extended(path))
 	if err != nil {
 		return false
 	}
-	h, err := windows.CreateFile(p, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil,
+	h, err := windows.CreateFile(p, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_DELETE, nil,
 		windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
 	if err != nil {
 		return errors.Is(err, windows.ERROR_SHARING_VIOLATION)

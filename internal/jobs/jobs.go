@@ -239,11 +239,11 @@ var ErrImporting = apperr.New(apperr.Conflict, "import_busy")
 
 // Idle returns ErrImporting while a job of kind whose payload names the
 // item (its id, or the path it is placed from) in field is queued or
-// running.
+// running. A path compares in any case, as Windows names it.
 func (r *Runner) Idle(ctx context.Context, kind, field string, id any) error {
 	var busy bool
 	if err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN (?, ?)
-		AND json_extract(payload, '$.' || ?) = ?)`, kind, Queued, Running, field, id).Scan(&busy); err != nil {
+		AND fold(json_extract(payload, '$.' || ?)) = fold(?))`, kind, Queued, Running, field, id).Scan(&busy); err != nil {
 		return err
 	}
 	if busy {

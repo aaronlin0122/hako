@@ -689,3 +689,64 @@ func TestRemoveLooksAgain(t *testing.T) {
 		t.Fatalf("submitted upload removed: %v", err)
 	}
 }
+
+// A move cut short after placing a file but before recording it records
+// the file on the next run, whose scan of the source no longer finds it.
+func TestImportMoveCutShort(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	dir := t.TempDir()
+	for _, tc := range []struct{ title, source, placed string }{
+		{"兩個檔案", "兩個", "a.exe"},
+		{"一個檔案", "one.exe", "one.exe"},
+	} {
+		src := filepath.Join(dir, tc.source)
+		if tc.source == "兩個" {
+			for _, n := range []string{"a.exe", "b.exe"} {
+				if err := os.MkdirAll(src, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(src, n), []byte(n), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+		} else if err := os.WriteFile(src, []byte("one"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		id, jobID, err := f.s.StartImport(ctx, f.admin, ImportRequest{Source: src, Mode: place.ModeMove,
+			Details: Details{Title: tc.title, Category: Software}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := f.s.byID(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Moved, then the service stopped before recording it.
+		from := src
+		if tc.source == "兩個" {
+			from = filepath.Join(src, tc.placed)
+		}
+		to := filepath.Join(f.root, filepath.FromSlash(r.folder), tc.placed)
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(from, to); err != nil {
+			t.Fatal(err)
+		}
+		job, err := f.jobs.Get(ctx, jobID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.s.runImport(ctx, job, func(int, int) {}); err != nil {
+			t.Fatalf("%s: %v", tc.title, err)
+		}
+		want := 1
+		if tc.source == "兩個" {
+			want = 2
+		}
+		if got, err := f.s.Get(ctx, f.admin, id); err != nil || got.FileCount != want {
+			t.Fatalf("%s: %+v %v", tc.title, got, err)
+		}
+	}
+}
