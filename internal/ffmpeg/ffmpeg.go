@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -348,7 +349,11 @@ func (m *Manager) download(ctx context.Context, path, want string) error {
 	m.status.Total = resp.ContentLength
 	m.mu.Unlock()
 
-	f, err := os.Create(path)
+	// A file left there may be held open by whoever left it; a new one is not.
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
 	}

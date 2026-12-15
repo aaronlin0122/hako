@@ -28,6 +28,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/lockdown"
 	"github.com/aaronlin0122/hako/internal/manga"
 	"github.com/aaronlin0122/hako/internal/media"
 	"github.com/aaronlin0122/hako/internal/presence"
@@ -68,6 +69,15 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	restored, restoreErr := backup.ApplyPending(cfg.DataDir, cfg.CertDir(), cfg.CoverDir())
 	if restoreErr != nil {
 		slog.Error("backup not restored", "err", restoreErr)
+	}
+	// After the restore, which refuses a record another account left: taking
+	// such files over makes them the administrators'.
+	taken, err := lockdown.Folder(cfg.DataDir)
+	if len(taken) > 0 {
+		slog.Warn("data folder: took over what another account put there", "items", taken)
+	}
+	if err != nil {
+		slog.Error("data folder not made private", "err", err)
 	}
 
 	conn, err := db.Connect(cfg.DBPath())

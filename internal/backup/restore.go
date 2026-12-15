@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/lockdown"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
 
@@ -168,6 +169,20 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 	if err := takeBack(dataDir, folders); err != nil {
 		keep = true
 		return nil, errors.Join(ErrRestoreFailed, err)
+	}
+	// Only hako and an elevated hako restore write the record; one another
+	// account left there would bring in a database of its choosing.
+	for _, name := range []string{pendingFile, pendingKeyFile} {
+		ok, err := lockdown.Trusted(filepath.Join(dataDir, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, errors.Join(ErrRestoreFailed, err)
+		}
+		if !ok {
+			return nil, errors.Join(ErrRestoreFailed, fmt.Errorf("%s was written by another account", name))
+		}
 	}
 	var p pending
 	if err := json.Unmarshal(data, &p); err != nil {
