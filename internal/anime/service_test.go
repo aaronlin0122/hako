@@ -145,12 +145,18 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) runJobs(t *testing.T, id int64) *jobs.Job {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	// The runner is let finish before the next call starts one: left
+	// running, it could take a queued job just as it stops and put it back
+	// after the next runner has looked, which then waits a minute to look
+	// again.
 	// The last run may have stopped one midway, as a stop of hako would.
 	if err := f.runner.Recover(ctx); err != nil {
+		cancel()
 		t.Fatal(err)
 	}
-	go func() { f.runner.Run(ctx) }()
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); f.runner.Run(ctx) }()
+	defer func() { cancel(); <-stopped }()
 	deadline := time.Now().Add(60 * time.Second) // long, for analysis while other tests run too
 	for time.Now().Before(deadline) {
 		j, err := f.runner.Get(context.Background(), id)
