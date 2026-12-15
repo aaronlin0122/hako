@@ -306,7 +306,12 @@ func (m *Manager) fetch(ctx context.Context, previous string) (err error) {
 		case ctx.Err() != nil:
 			m.status.State = previous
 		default:
-			m.status.State = Failed
+			// A failed update leaves the programs that were there.
+			if previous != Ready || !m.installed() {
+				m.status.State = Failed
+			} else {
+				m.status.State = Ready
+			}
 			if e, ok := apperr.From(err); ok {
 				m.status.Error = e
 			} else {
@@ -416,32 +421,47 @@ func (m *Manager) extract(zipPath string) error {
 		}
 		dsts = append(dsts, dst)
 	}
+	// The two programs come from one build: one swapped in alone is put
+	// back, so a failed update leaves the pair that worked.
+	olds := map[string]string{}
 	for _, dst := range dsts {
-		if err := swapIn(dst); err != nil {
+		old, err := swapIn(dst)
+		if err != nil {
+			for dst, old := range olds {
+				err = errors.Join(err, swapBack(dst, old))
+			}
 			return err
 		}
+		olds[dst] = old
 	}
 	return nil
 }
 
-// swapIn moves dst+".new" to dst, the program there aside.
-func swapIn(dst string) error {
+// swapIn moves dst+".new" to dst, the program there aside, and returns
+// where that went; "" for none.
+func swapIn(dst string) (string, error) {
 	old := ""
 	if _, err := os.Stat(dst); err == nil {
 		old = oldName(dst)
 		if err := rename(dst, old); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if err := rename(dst+".new", dst); err != nil {
 		if old != "" {
-			if back := rename(old, dst); back != nil {
-				return errors.Join(err, back)
-			}
+			return "", errors.Join(err, rename(old, dst))
 		}
-		return err
+		return "", err
 	}
-	return nil
+	return old, nil
+}
+
+// swapBack undoes swapIn.
+func swapBack(dst, old string) error {
+	if old == "" {
+		return os.Remove(dst)
+	}
+	return rename(old, dst)
 }
 
 // rename tries again for a few seconds: on Windows a virus scanner holds a

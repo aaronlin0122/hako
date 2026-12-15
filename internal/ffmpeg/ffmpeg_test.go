@@ -207,3 +207,47 @@ func TestSeriesGone(t *testing.T) {
 		t.Fatalf("status after update: %+v", st)
 	}
 }
+
+// A failed update leaves the programs that worked, ready, and says why.
+func TestFailedUpdateKeepsReady(t *testing.T) {
+	builds := &buildServer{}
+	builds.publish(t, "n9.1-1-gaaaaaaa")
+	srv := httptest.NewServer(builds)
+	defer srv.Close()
+	m, _ := newManager(t, srv.URL, nil)
+	if err := m.install(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	builds.publish(t, "n9.1-2-gbbbbbbb")
+	builds.mu.Lock()
+	builds.checksum = "ffff"
+	builds.mu.Unlock()
+	if err := m.install(t.Context()); !errors.Is(err, ErrChecksum) {
+		t.Fatalf("err = %v", err)
+	}
+	if st := m.Status(); st.State != Ready || st.Version != "n9.1-1-gaaaaaaa" || st.Error != ErrChecksum {
+		t.Fatalf("status: %+v", st)
+	}
+}
+
+// One program swapped in alone is put back.
+func TestSwapPutsBackAlone(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("ffmpeg.exe", "old ffmpeg")
+	write("ffmpeg.exe.new", "new ffmpeg")
+	old, err := swapIn(filepath.Join(dir, "ffmpeg.exe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := swapBack(filepath.Join(dir, "ffmpeg.exe"), old); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "ffmpeg.exe")); string(b) != "old ffmpeg" {
+		t.Fatalf("ffmpeg.exe = %q", b)
+	}
+}
