@@ -2,7 +2,7 @@ import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
 import { copyLabel, useCopy } from '@/lib/clipboard';
 import { useState } from 'react';
-import { $api, errorMessage } from '@/api/client';
+import { $api, errorMessage, isProblemCode } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -19,6 +19,8 @@ export function TwoFactorSection() {
   const [asking, setAsking] = useState<PasswordAction>();
   // The new key, once the password has confirmed it is them.
   const [setup, setSetup] = useState<{ key: string; uri: string }>();
+  // Why a setup ended without turning it on: too many wrong codes.
+  const [lost, setLost] = useState<string>();
   const queryClient = useQueryClient();
   const refresh = () => invalidatePaths(queryClient, '/auth/two-factor');
 
@@ -59,11 +61,20 @@ export function TwoFactorSection() {
             // a passkey meanwhile asks for a code from now on.
             void refresh();
           }}
+          onLost={(why) => {
+            setSetup(undefined);
+            setLost(why);
+          }}
         />
       ) : (
-        <Button className="self-start" onClick={() => setAsking('enable')}>
-          {m.twofactor_enable()}
-        </Button>
+        <div className="flex flex-col items-start gap-2">
+          <Button onClick={() => setAsking('enable')}>{m.twofactor_enable()}</Button>
+          {lost && (
+            <p role="alert" className="text-destructive">
+              {lost}
+            </p>
+          )}
+        </div>
       )}
       <PasswordDialog
         open={asking !== undefined}
@@ -76,6 +87,7 @@ export function TwoFactorSection() {
         }}
         onSetup={(s) => {
           setAsking(undefined);
+          setLost(undefined);
           setSetup(s);
         }}
         onDisabled={() => {
@@ -87,13 +99,21 @@ export function TwoFactorSection() {
   );
 }
 
-type SetupProps = { setup: { key: string; uri: string }; onEnabled: (codes: string[]) => void };
+type SetupProps = {
+  setup: { key: string; uri: string };
+  onEnabled: (codes: string[]) => void;
+  /** The key was dropped, after too many wrong codes: setup starts again. */
+  onLost: (why: string) => void;
+};
 
 /** Show the key as a QR code, then confirm one code from the app. */
-function Setup({ setup, onEnabled }: SetupProps) {
+function Setup({ setup, onEnabled, onLost }: SetupProps) {
   const [code, setCode] = useState('');
   const enable = $api.useMutation('post', '/auth/two-factor/enable', {
     onSuccess: (r) => onEnabled(r.codes),
+    onError: (err) => {
+      if (isProblemCode(err, 'two_factor_not_set_up')) onLost(errorMessage(err));
+    },
   });
 
   return (

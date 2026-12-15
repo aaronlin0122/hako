@@ -93,15 +93,18 @@ func deviceToken(header string, secure bool) string {
 // signInCookies are what a browser gets on signing in: the session, and the
 // mark that it is one its user signs in on.
 func (s *server) signInCookies(ctx context.Context, token string, userID int64) []http.Cookie {
-	secure := reqInfo(ctx).tls
-	cookies := []http.Cookie{newSessionCookie(token, secure)}
-	if device, err := s.deps.Auth.DeviceToken(ctx, userID); err == nil {
-		cookies = append(cookies, newDeviceCookie(device, secure))
-	} else {
-		// Signed in all the same; this browser is only not marked.
+	return append([]http.Cookie{newSessionCookie(token, reqInfo(ctx).tls)}, s.deviceCookies(ctx, userID)...)
+}
+
+// deviceCookies marks this browser as one the user signed in on, or none
+// when the mark cannot be made: the browser is then only not marked.
+func (s *server) deviceCookies(ctx context.Context, userID int64) []http.Cookie {
+	device, err := s.deps.Auth.DeviceToken(ctx, userID)
+	if err != nil {
 		slog.Warn("device token not made", "user", userID, "err", err)
+		return nil
 	}
-	return cookies
+	return []http.Cookie{newDeviceCookie(device, reqInfo(ctx).tls)}
 }
 
 // clearedSessionCookie ends the session cookie.

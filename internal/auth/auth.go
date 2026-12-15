@@ -242,7 +242,7 @@ func (s *Service) Login(ctx context.Context, username, password string, c Client
 		return nil, err
 	}
 	defer done()
-	id, err := s.checkPassword(ctx, username, password)
+	id, hash, err := s.checkPassword(ctx, username, password)
 	if errors.Is(err, ErrInvalidCredentials) && !c.Limited {
 		s.pauseAtHome(ctx)
 	}
@@ -277,7 +277,12 @@ func (s *Service) Login(ctx context.Context, username, password string, c Client
 			return nil, err
 		}
 	}
-	token, err := s.StartSession(ctx, id, c)
+	// Made only if the password checked is still the account's and the
+	// second step still off: a login under way as the password changes, or
+	// as two-step verification is turned on, must not outlast the sessions
+	// that change ends.
+	token, err := s.startSession(ctx, id, c, `password_hash = ?
+		AND NOT EXISTS (SELECT 1 FROM two_factor WHERE user_id = users.id AND enabled_at IS NOT NULL)`, hash)
 	if err != nil {
 		return nil, err
 	}
@@ -289,8 +294,8 @@ func (s *Service) Login(ctx context.Context, username, password string, c Client
 }
 
 // checkPassword returns the id of the enabled account with this username and
-// password, or ErrInvalidCredentials.
-func (s *Service) checkPassword(ctx context.Context, username, password string) (int64, error) {
+// password, and the hash it was checked against, or ErrInvalidCredentials.
+func (s *Service) checkPassword(ctx context.Context, username, password string) (int64, string, error) {
 	var (
 		id       int64
 		hash     string
@@ -301,19 +306,19 @@ func (s *Service) checkPassword(ctx context.Context, username, password string) 
 	).Scan(&id, &hash, &disabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		secret.VerifyPassword(ctx, password, s.dummy())
-		return 0, ErrInvalidCredentials
+		return 0, "", ErrInvalidCredentials
 	}
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	ok, err := secret.VerifyPassword(ctx, password, hash)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	if !ok || disabled.Valid {
-		return 0, ErrInvalidCredentials
+		return 0, "", ErrInvalidCredentials
 	}
-	return id, nil
+	return id, hash, nil
 }
 
 func (s *Service) dummy() string {
@@ -323,9 +328,19 @@ func (s *Service) dummy() string {
 	return s.dummyHash
 }
 
-// StartSession opens a new session for an existing user and returns the
-// cookie token. Login, setup and accepting an invite all end here.
+// StartSession opens a new session for an enabled user and returns the
+// cookie token: for an account whose password was just set, by setup, an
+// invite or a reset link.
 func (s *Service) StartSession(ctx context.Context, userID int64, c Client) (string, error) {
+	return s.startSession(ctx, userID, c, "1")
+}
+
+// startSession opens a session for userID if the account is enabled and
+// the condition on its users row, with args, holds as the session is
+// made. A login checks the account, then takes a moment before it starts
+// the session; the condition says the account is still as it was checked.
+// When it no longer is, it fails with ErrInvalidCredentials.
+func (s *Service) startSession(ctx context.Context, userID int64, c Client, cond string, args ...any) (string, error) {
 	var role string
 	if err := s.db.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, userID).Scan(&role); err != nil {
 		return "", err
@@ -343,12 +358,17 @@ func (s *Service) StartSession(ctx context.Context, userID int64, c Client) (str
 	if len(userAgent) > 300 {
 		userAgent = userAgent[:300]
 	}
-	_, err = s.db.ExecContext(ctx,
+	res, err := s.db.ExecContext(ctx,
 		`INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		hash, userID, now.Unix(), now.Unix(), now.Add(ttl).Unix(), userAgent, c.IP)
+		 SELECT ?, id, ?, ?, ?, ?, ? FROM users WHERE id = ? AND disabled_at IS NULL AND (`+cond+`)`,
+		append([]any{hash, now.Unix(), now.Unix(), now.Add(ttl).Unix(), userAgent, c.IP, userID}, args...)...)
 	if err != nil {
 		return "", err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return "", err
+	} else if n == 0 {
+		return "", ErrInvalidCredentials
 	}
 	_, err = s.db.ExecContext(ctx, `UPDATE users SET last_login_at = ? WHERE id = ?`, now.Unix(), userID)
 	return token, err

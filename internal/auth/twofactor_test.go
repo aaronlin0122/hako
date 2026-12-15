@@ -204,3 +204,39 @@ func TestTwoFactorAdminOnlyAndRemove(t *testing.T) {
 		t.Fatalf("login after removing: %v", err)
 	}
 }
+
+// A key being set up takes a few wrong codes, then is dropped: a session
+// taken over cannot guess it. A second enable with the same code turns
+// nothing on again.
+func TestTwoFactorSetupTries(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	admin, _ := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	setup, _ := s.BeginTwoFactor(ctx, admin.ID, goodPassword, Client{})
+	key, _ := b32.DecodeString(setup.Key)
+	for i := range setupTries {
+		if _, err := s.EnableTwoFactor(ctx, admin.ID, "000000", ""); !errors.Is(err, ErrWrongCode) {
+			t.Fatalf("wrong code %d: %v", i, err)
+		}
+	}
+	if _, err := s.EnableTwoFactor(ctx, admin.ID, totpCode(key, now.Unix()/totpStep), ""); !errors.Is(err, ErrTwoFactorNotSetUp) {
+		t.Fatalf("right code after the tries: %v", err)
+	}
+	if st, _ := s.TwoFactor(ctx, admin.ID); st.Enabled {
+		t.Fatal("turned on")
+	}
+
+	// Set up again, the tries start afresh.
+	setup, _ = s.BeginTwoFactor(ctx, admin.ID, goodPassword, Client{})
+	key, _ = b32.DecodeString(setup.Key)
+	if _, err := s.EnableTwoFactor(ctx, admin.ID, "000000", ""); !errors.Is(err, ErrWrongCode) {
+		t.Fatalf("wrong code: %v", err)
+	}
+	code := totpCode(key, now.Unix()/totpStep)
+	if _, err := s.EnableTwoFactor(ctx, admin.ID, code, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.EnableTwoFactor(ctx, admin.ID, code, ""); !errors.Is(err, ErrTwoFactorOn) {
+		t.Fatalf("enabled twice: %v", err)
+	}
+}

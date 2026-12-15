@@ -67,6 +67,10 @@ type deviceIDInput struct {
 	ID int64 `path:"id"`
 }
 
+type changePasswordOutput struct {
+	SetCookie []http.Cookie `header:"Set-Cookie"`
+}
+
 type changePasswordInput struct {
 	UserAgent string `header:"User-Agent"`
 	Body      struct {
@@ -151,7 +155,7 @@ func (s *server) registerAccount() {
 		Tags:          tags,
 		Middlewares:   user,
 		DefaultStatus: http.StatusNoContent,
-	}, func(ctx context.Context, in *changePasswordInput) (*struct{}, error) {
+	}, func(ctx context.Context, in *changePasswordInput) (*changePasswordOutput, error) {
 		u := currentUser(ctx)
 		err := s.deps.Auth.ChangePassword(ctx, u.ID, in.Body.Current, in.Body.Next, currentSession(ctx),
 			client(ctx, in.UserAgent))
@@ -159,7 +163,9 @@ func (s *server) registerAccount() {
 			return nil, toHTTP(err)
 		}
 		s.record(ctx, activity.PasswordChanged, u.DisplayName)
-		return nil, nil
+		// The browser's mark is tied to the password: marked again, it is
+		// still one of the owner's at the account lock.
+		return &changePasswordOutput{SetCookie: s.deviceCookies(ctx, u.ID)}, nil
 	})
 
 	huma.Register(s.api, huma.Operation{

@@ -1129,7 +1129,7 @@
   "error_source_not_found": "找不到這個位置",
   "error_too_large": "送出的內容太大了",
   "error_two_factor_admin_only": "兩步驟驗證目前只開放給管理者",
-  "error_two_factor_not_set_up": "請先重新開始設定兩步驟驗證",
+  "error_two_factor_not_set_up": "驗證碼錯太多次，或這次設定已經失效，請重新開始設定兩步驟驗證",
   "error_two_factor_off": "這個帳號沒有開啟兩步驟驗證",
   "error_two_factor_on": "兩步驟驗證已經開啟了",
   "error_upload_busy": "這個檔案的上一段還在傳",

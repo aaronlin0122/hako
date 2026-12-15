@@ -111,5 +111,14 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (*U
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return s.userByID(ctx, userID)
+	u, err := s.userByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	// The link proved who it is: wrong guesses by others no longer keep
+	// the account locked.
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM login_failures WHERE key = ?`, accountKey(u.Username)); err != nil {
+		return nil, err
+	}
+	return u, nil
 }

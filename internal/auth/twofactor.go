@@ -32,6 +32,8 @@ const (
 	// A challenge takes this many wrong codes; then the password is asked
 	// for again.
 	challengeTries = 5
+	// A key being set up takes this many codes; then setup starts again.
+	setupTries = 5
 )
 
 // Errors of two-step verification.
@@ -109,7 +111,8 @@ func (s *Service) BeginTwoFactor(ctx context.Context, userID int64, password str
 	key := make([]byte, 20)
 	rand.Read(key)
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO two_factor (user_id, sealed_key) VALUES (?, ?)
-		ON CONFLICT (user_id) DO UPDATE SET sealed_key = excluded.sealed_key, enabled_at = NULL, last_step = 0`,
+		ON CONFLICT (user_id) DO UPDATE SET sealed_key = excluded.sealed_key, enabled_at = NULL, last_step = 0,
+			setup_tries = 0`,
 		userID, s.box.Seal(key)); err != nil {
 		return nil, err
 	}
@@ -125,20 +128,28 @@ func (s *Service) BeginTwoFactor(ctx context.Context, userID int64, password str
 // Every session but currentToken's ends: one turns it on for fear someone
 // else is signed in, and that one must come back through the second step.
 func (s *Service) EnableTwoFactor(ctx context.Context, userID int64, code, currentToken string) ([]string, error) {
-	var (
-		sealed  []byte
-		enabled sql.NullInt64
-	)
-	err := s.db.QueryRowContext(ctx, `SELECT sealed_key, enabled_at FROM two_factor WHERE user_id = ?`, userID).
-		Scan(&sealed, &enabled)
+	// The try is taken before the code is tested, so codes sent at once
+	// cannot test more than setupTries between them.
+	var sealed []byte
+	err := s.db.QueryRowContext(ctx, `UPDATE two_factor SET setup_tries = setup_tries + 1
+		WHERE user_id = ? AND enabled_at IS NULL AND setup_tries < ? RETURNING sealed_key`,
+		userID, setupTries).Scan(&sealed)
 	if errors.Is(err, sql.ErrNoRows) {
+		if st, err := s.TwoFactor(ctx, userID); err != nil {
+			return nil, err
+		} else if st.Enabled {
+			return nil, ErrTwoFactorOn
+		}
+		// Not set up, or its tries are spent: the key goes, and setup
+		// starts again with the password.
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM two_factor WHERE user_id = ? AND enabled_at IS NULL`,
+			userID); err != nil {
+			return nil, err
+		}
 		return nil, ErrTwoFactorNotSetUp
 	}
 	if err != nil {
 		return nil, err
-	}
-	if enabled.Valid {
-		return nil, ErrTwoFactorOn
 	}
 	key, err := s.box.Open(sealed)
 	if err != nil {
@@ -153,9 +164,17 @@ func (s *Service) EnableTwoFactor(ctx context.Context, userID int64, code, curre
 		return nil, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE two_factor SET enabled_at = ?, last_step = ? WHERE user_id = ?`,
-		s.now().Unix(), step, userID); err != nil {
+	// Only the key the code was checked against, and only once: a new setup
+	// since, or the same code sent twice, turns nothing on.
+	res, err := tx.ExecContext(ctx, `UPDATE two_factor SET enabled_at = ?, last_step = ?, setup_tries = 0
+		WHERE user_id = ? AND enabled_at IS NULL AND sealed_key = ?`, s.now().Unix(), step, userID, sealed)
+	if err != nil {
 		return nil, err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return nil, err
+	} else if n == 0 {
+		return nil, ErrTwoFactorNotSetUp
 	}
 	codes, err := replaceRecoveryCodes(ctx, tx, userID)
 	if err != nil {
@@ -293,12 +312,18 @@ func (s *Service) startChallenge(ctx context.Context, userID int64) (string, err
 // challenge is known, a failure still returns its user, for the log.
 func (s *Service) LoginWithCode(ctx context.Context, challenge, code string, c Client) (string, *User, error) {
 	hash := secret.HashToken(challenge)
-	var userID int64
+	var (
+		userID   int64
+		password string
+	)
 	// The try is taken before the code is tested, so codes sent at once
-	// cannot test more than challengeTries between them.
+	// cannot test more than challengeTries between them. The password the
+	// challenge stands for is read with it: a change of password since
+	// voids the session this would start.
 	err := s.db.QueryRowContext(ctx, `UPDATE login_challenges SET attempts = attempts + 1
-		WHERE token_hash = ? AND expires_at > ? AND attempts < ? RETURNING user_id`,
-		hash, s.now().Unix(), challengeTries).Scan(&userID)
+		WHERE token_hash = ? AND expires_at > ? AND attempts < ?
+		RETURNING user_id, (SELECT password_hash FROM users WHERE users.id = login_challenges.user_id)`,
+		hash, s.now().Unix(), challengeTries).Scan(&userID, &password)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil, ErrChallengeInvalid
 	}
@@ -340,7 +365,7 @@ func (s *Service) LoginWithCode(ctx context.Context, challenge, code string, c C
 			return "", nil, err
 		}
 	}
-	token, err := s.StartSession(ctx, userID, c)
+	token, err := s.startSession(ctx, userID, c, "password_hash = ?", password)
 	if err != nil {
 		return "", nil, err
 	}

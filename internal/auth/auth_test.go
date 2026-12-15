@@ -301,3 +301,25 @@ func login(s *Service, ctx context.Context, username, password string, c Client)
 	}
 	return res.Token, res.User, nil
 }
+
+// A login that checked the password before it changed starts no session
+// after the change ended the others.
+func TestLoginOutlivedByPasswordChange(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	admin, _ := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	id, hash, err := s.checkPassword(ctx, "aaron", goodPassword)
+	if err != nil || id != admin.ID {
+		t.Fatal(id, err)
+	}
+	here, _, _ := login(s, ctx, "aaron", goodPassword, Client{})
+	if err := s.ChangePassword(ctx, admin.ID, goodPassword, "another-good-password-7", here, Client{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.startSession(ctx, id, Client{}, "password_hash = ?", hash); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("session with the old password: %v", err)
+	}
+	if _, err := s.startSession(ctx, id, Client{}, "1"); err != nil {
+		t.Fatalf("unguarded: %v", err)
+	}
+}

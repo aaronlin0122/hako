@@ -138,7 +138,7 @@ func (s *Service) confirmPassword(ctx context.Context, userID int64, password st
 		return err
 	}
 	defer done()
-	if _, err := s.checkPassword(ctx, u.Username, password); err != nil {
+	if _, _, err := s.checkPassword(ctx, u.Username, password); err != nil {
 		if !errors.Is(err, ErrInvalidCredentials) {
 			return err
 		}

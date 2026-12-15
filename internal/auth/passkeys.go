@@ -391,7 +391,10 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, token string, response
 		string(raw), s.now().Unix(), cred.ID); err != nil {
 		return "", nil, err
 	}
-	session, err := s.StartSession(ctx, found.id, c)
+	// Only while the passkey is still the account's: one removed as the
+	// login was checked must not sign in.
+	session, err := s.startSession(ctx, found.id, c,
+		"EXISTS (SELECT 1 FROM passkeys WHERE user_id = users.id AND credential_id = ?)", cred.ID)
 	if err != nil {
 		return "", nil, err
 	}

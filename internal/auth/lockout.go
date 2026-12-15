@@ -91,6 +91,11 @@ func (s *Service) lockKeys(ctx context.Context, c Client, username string) ([]lo
 	if err != nil || known {
 		return keys, err
 	}
+	return append(keys, lockKey{accountKey(username), maxAccountLock}), nil
+}
+
+// accountKey is the key of the failures counted against an account.
+func accountKey(username string) string {
 	if len(username) > 64 {
 		// Cut at a character's start: half a character would not survive
 		// JSON, and the lock could then not be lifted by its listed name.
@@ -100,7 +105,7 @@ func (s *Service) lockKeys(ctx context.Context, c Client, username string) ([]lo
 		}
 		username = username[:n]
 	}
-	return append(keys, lockKey{"user:" + username, maxAccountLock}), nil
+	return "user:" + username
 }
 
 // lockedUntil returns when the latest lock among keys ends, or the zero time
