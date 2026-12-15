@@ -189,6 +189,39 @@ func TestListRetryDismissPrune(t *testing.T) {
 
 // A job reporting every chunk of a copy writes a few times a second, and
 // what it last reported is what the finished job shows.
+// A job is queued again as soon as a stop begins, so a stop cut short by
+// Windows shutting down does not count as a crash.
+func TestStopQueuesBeforeTheJobReturns(t *testing.T) {
+	r := newRunner(t)
+	started, release := make(chan struct{}), make(chan struct{})
+	r.Handle("stubborn", func(context.Context, *Job, Progress) error {
+		close(started)
+		<-release // does not watch for the stop
+		return nil
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() { r.Run(ctx); close(stopped) }()
+	id, _ := r.Enqueue(ctx, "stubborn", "", nil)
+	<-started
+	cancel()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if j, _ := r.Get(context.Background(), id); j.Status == Queued {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("not queued again while the job still ran")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	close(release)
+	<-stopped
+	if j, _ := r.Get(context.Background(), id); j.Status != Queued {
+		t.Fatalf("after stop: %s", j.Status)
+	}
+}
+
 func TestProgressWrittenSparingly(t *testing.T) {
 	r := newRunner(t)
 	writes := make(chan int, 1)
@@ -199,6 +232,17 @@ func TestProgressWrittenSparingly(t *testing.T) {
 		var n int
 		if err := r.db.QueryRowContext(ctx, `SELECT done_units FROM jobs WHERE id = ?`, j.ID).Scan(&n); err != nil {
 			return err
+		}
+		// A source that grew after it was measured goes past its total.
+		for i := range 10000 {
+			p(i, 100)
+		}
+		var past int
+		if err := r.db.QueryRowContext(ctx, `SELECT done_units FROM jobs WHERE id = ?`, j.ID).Scan(&past); err != nil {
+			return err
+		}
+		if past == 9999 {
+			t.Error("every step past the total written")
 		}
 		writes <- n
 		return nil
@@ -211,7 +255,7 @@ func TestProgressWrittenSparingly(t *testing.T) {
 	if n := <-writes; n == 9999 {
 		t.Error("every step written")
 	}
-	if j.DoneUnits != 9999 || j.TotalUnits != 10001 {
+	if j.DoneUnits != 9999 || j.TotalUnits != 100 {
 		t.Errorf("finished at %d/%d", j.DoneUnits, j.TotalUnits)
 	}
 }

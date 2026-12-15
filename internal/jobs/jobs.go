@@ -263,38 +263,49 @@ func (r *Runner) next(ctx context.Context) (*Job, error) {
 	}
 	now := time.Now()
 	// Not marked running, it is not run: the list would show it waiting.
-	if _, err := r.db.ExecContext(ctx, `UPDATE jobs SET status = ?, started_at = ?, error = '' WHERE id = ?`,
-		Running, now.Unix(), job.ID); err != nil {
+	// A job run before, stopped or cut short, starts its progress afresh.
+	if _, err := r.db.ExecContext(ctx, `UPDATE jobs SET status = ?, started_at = ?, error = '', done_units = 0, total_units = 0
+		WHERE id = ?`, Running, now.Unix(), job.ID); err != nil {
 		return nil, err
 	}
-	job.Status, job.StartedAt = Running, &now
+	job.Status, job.StartedAt, job.DoneUnits, job.TotalUnits = Running, &now, 0, 0
 	return job, nil
 }
 
 func (r *Runner) run(ctx context.Context, job *Job) {
 	// A copy reports every chunk it reads: write at most a few times a
-	// second, and always the last step, so progress does not cost a commit
-	// per 32 KB of a 4 GB file.
+	// second, and the first report of the end, so progress does not cost a
+	// commit per 32 KB of a 4 GB file, even one that grew after it was
+	// measured.
 	var written time.Time
+	var wroteEnd bool
 	progress := func(done, total int) {
 		job.DoneUnits, job.TotalUnits = done, total
-		if done < total && time.Since(written) < progressEvery {
+		end := done >= total && !wroteEnd
+		if !end && time.Since(written) < progressEvery {
 			return
 		}
-		written = time.Now()
+		written, wroteEnd = time.Now(), wroteEnd || end
 		if _, err := r.db.ExecContext(ctx, `UPDATE jobs SET done_units = ?, total_units = ? WHERE id = ?`,
 			done, total, job.ID); err != nil && ctx.Err() == nil {
 			slog.Error("jobs: progress", "job", job.ID, "err", err)
 		}
 	}
-	err := r.call(ctx, job, progress)
-	if ctx.Err() != nil {
-		// Stopping: the next start runs it again. Left running, it would
-		// count as cut short by a crash.
+	// Stopping: the job is queued again for the next start as soon as the
+	// stop begins, not once it has returned. Windows gives a service only
+	// seconds when it shuts down; a job still running when hako is killed
+	// would otherwise count as cut short by a crash.
+	requeued := make(chan struct{})
+	stopRequeue := context.AfterFunc(ctx, func() {
+		defer close(requeued)
 		if _, err := r.db.ExecContext(context.WithoutCancel(ctx), `UPDATE jobs SET status = ? WHERE id = ?`,
 			Queued, job.ID); err != nil {
 			slog.Error("jobs: requeue", "job", job.ID, "err", err)
 		}
+	})
+	err := r.call(ctx, job, progress)
+	if !stopRequeue() {
+		<-requeued
 		return
 	}
 	status, msg := Done, ""
