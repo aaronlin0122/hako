@@ -356,3 +356,22 @@ func TestUpdateKeepsTheAddress(t *testing.T) {
 		t.Fatalf("revoked link changed: %v", err)
 	}
 }
+
+func TestOpenLinksCapped(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	expires := now.Add(time.Hour).Unix()
+	for i := range maxLinks {
+		if _, err := s.db.Exec(`INSERT INTO share_links (token_hash, target_kind, target_id, created_by, created_at,
+			expires_at) VALUES (?, 'resource', 7, 1, 0, ?)`, fmt.Sprint(i), expires); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := s.Create(ctx, 1, target, "1d", "", true); !errors.Is(err, ErrTooManyLinks) {
+		t.Fatalf("one past the cap: got %v", err)
+	}
+	*now = now.Add(time.Hour)
+	if _, _, err := s.Create(ctx, 1, target, "1d", "", true); err != nil {
+		t.Fatalf("expired links do not count: %v", err)
+	}
+}

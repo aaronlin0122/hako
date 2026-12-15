@@ -38,6 +38,7 @@ var (
 	ErrLinkNotFound     = apperr.New(apperr.NotFound, "share_not_found")
 	ErrPublicFixed      = apperr.New(apperr.Conflict, "share_public_fixed")
 	ErrNoDownload       = apperr.New(apperr.Forbidden, "share_no_download")
+	ErrTooManyLinks     = apperr.New(apperr.Conflict, "share_too_many_links").With("max", maxLinks)
 	errUnknownKind      = errors.New("unknown share target kind")
 )
 
@@ -124,6 +125,11 @@ const maxRecords = 10000
 // sent together must leave some for them.
 const maxChecks = 2
 
+// maxLinks is how many links one person may have open (not revoked, not
+// expired) at once: far more than anyone shares by hand, and a bound on
+// what a script with a friend's session can add.
+const maxLinks = 1000
+
 // Service stores share links.
 type Service struct {
 	db  *sql.DB
@@ -171,6 +177,15 @@ func (s *Service) Create(ctx context.Context, createdBy int64, t Target, expiry,
 		return "", nil, ErrPasswordTooLong
 	case n > 0 && n < MinPassword:
 		return "", nil, ErrPasswordTooShort
+	}
+	var open int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM share_links
+		WHERE created_by = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`,
+		createdBy, s.now().Unix()).Scan(&open); err != nil {
+		return "", nil, err
+	}
+	if open >= maxLinks {
+		return "", nil, ErrTooManyLinks
 	}
 	var pwHash sql.NullString
 	if password != "" {
