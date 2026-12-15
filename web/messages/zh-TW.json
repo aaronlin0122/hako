@@ -229,6 +229,7 @@
   "player_playable": "{count} 集可看",
   "player_unreadable": "影片讀不到：檔案可能被移走，或這個瀏覽器不支援它的格式。",
   "player_error_network": "影片載入中斷，可能是網路不穩，或伺服器暫時沒有回應。",
+  "player_error_unavailable": "伺服器現在沒辦法轉檔播放這集（可能是硬碟快滿了），請稍後再試；一直這樣的話，請管理者到後台檢查。",
   "player_error_decode": "這段影片播不出來，檔案可能有損壞。",
   "player_play": "播放",
   "player_pause": "暫停",

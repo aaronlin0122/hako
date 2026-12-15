@@ -596,6 +596,8 @@ function PlaybackError({ onRetry, onDenied }: { onRetry: () => void; onDenied: (
   const gone = status === 404 || (status === undefined && error.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED);
   let text = m.player_error_network();
   if (gone) text = m.player_unreadable();
+  // The server cannot encode now: its disk nearly full, or no ffmpeg.
+  else if (status === 503) text = m.player_error_unavailable();
   else if (error.code === MediaError.MEDIA_ERR_DECODE) text = m.player_error_decode();
   // Over the controls too: they cannot play what failed, and the retry
   // would sit on the seek bar.
