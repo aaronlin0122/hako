@@ -42,7 +42,8 @@ type Service struct {
 	tmdb   *tmdb.Client
 	// refreshNow wakes RunRefresh.
 	refreshNow chan struct{}
-	locks      sync.Map // episode ID or file being made → *sync.Mutex
+	locks      sync.Map      // episode ID or file being made → *sync.Mutex
+	making     chan struct{} // a place for each file ensure makes at once
 }
 
 type toolset struct {
@@ -70,7 +71,8 @@ type Options struct {
 // NewService returns a Service and registers its jobs with opts.Jobs.
 func NewService(db *sql.DB, opts Options) *Service {
 	s := &Service{db: db, lib: opts.Library, bgm: opts.Bangumi, jobs: opts.Jobs, posterDir: opts.PosterDir,
-		mediaDir: opts.MediaDir, backdropDir: opts.BackdropDir, tmdb: opts.TMDB, refreshNow: make(chan struct{}, 1)}
+		mediaDir: opts.MediaDir, backdropDir: opts.BackdropDir, tmdb: opts.TMDB, refreshNow: make(chan struct{}, 1),
+		making: make(chan struct{}, 3)}
 	if opts.Tools != nil {
 		s.UseTools(opts.Tools, opts.Streamer)
 	}

@@ -329,7 +329,7 @@ func defaultAudio(info *media.Info) int {
 
 // ensure runs make unless dst exists, one maker per file at a time. It does
 // not hold the episode, so its stream plays on while a subtitle is made.
-func (s *Service) ensure(dst string, make func() error) error {
+func (s *Service) ensure(ctx context.Context, dst string, make func(ctx context.Context) error) error {
 	if _, err := os.Stat(dst); err == nil {
 		return nil
 	}
@@ -337,8 +337,24 @@ func (s *Service) ensure(dst string, make func() error) error {
 	if _, err := os.Stat(dst); err == nil {
 		return nil
 	}
-	return make()
+	// A few at a time: each may read a whole episode, and anyone with the
+	// episode or a link to it can ask for every track of every episode.
+	select {
+	case s.making <- struct{}{}:
+		defer func() { <-s.making }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	// Made to the end even when the asker goes, so the work is kept, not
+	// thrown away and asked for again.
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), makeTimeout)
+	defer cancel()
+	return make(work)
 }
+
+// makeTimeout bounds a file ensure makes: a subtitle track or the fonts
+// of one episode.
+const makeTimeout = 10 * time.Minute
 
 // HLS stream ----------------------------------------------------------------
 
