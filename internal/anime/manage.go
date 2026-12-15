@@ -433,9 +433,10 @@ func (s *Service) subtitlePaths(ctx context.Context, id int64) ([]string, error)
 }
 
 // RemoveWork takes the work out of the library: its episodes, everyone's
-// progress and what was made from its files. With deleteFiles its folder
-// moves to the library's trash, deleted for good after 30 days; otherwise
-// the folder stays and shows up to be sorted again. Files an import linked
+// progress and what was made from its files. With deleteFiles its files
+// move to the library's trash, deleted for good after 30 days, with its
+// folder unless something else was put in it; otherwise the folder stays
+// and shows up to be sorted again. Files an import linked
 // from elsewhere stay where they came from.
 func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) error {
 	root, err := s.animeRoot(ctx)
@@ -473,7 +474,15 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 	// The folder moves first: when a file in it is in use, the work stays
 	// whole and the admin can try again.
 	if deleteFiles && folder != "" && filepath.IsLocal(folder) {
-		if err := s.toTrash(ctx, filepath.Join(root, folder), "anime-"+strconv.FormatInt(id, 10)); err != nil {
+		st, err := s.lib.Status(ctx)
+		if err != nil {
+			return err
+		}
+		own, err := s.workFiles(ctx, root, id)
+		if err != nil {
+			return err
+		}
+		if err := library.TrashOwn(filepath.Join(root, folder), own, st.Trash("anime-"+strconv.FormatInt(id, 10))); err != nil {
 			return err
 		}
 	}
@@ -494,6 +503,25 @@ func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) er
 	return nil
 }
 
+// workFiles lists the work's files, its videos and subtitles, as full paths.
+func (s *Service) workFiles(ctx context.Context, root string, id int64) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT path FROM episodes WHERE work_id = ? AND path IS NOT NULL
+		UNION ALL SELECT t.path FROM episode_subtitles t JOIN episodes e ON e.id = t.episode_id WHERE e.work_id = ?`, id, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, filepath.Join(root, filepath.FromSlash(p)))
+	}
+	return out, rows.Err()
+}
+
 // toTrash moves what was removed, a work's folder or a replaced file, into
 // the library's trash, where the resource cleanup deletes it after 30 days.
 func (s *Service) toTrash(ctx context.Context, path, what string) error {
@@ -501,8 +529,7 @@ func (s *Service) toTrash(ctx context.Context, path, what string) error {
 	if err != nil {
 		return err
 	}
-	trash := filepath.Join(st.Root, filepath.FromSlash(library.TrashDir),
-		strconv.FormatInt(time.Now().Unix(), 10)+"-"+what)
+	trash := st.Trash(what)
 	if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
 		return err
 	}

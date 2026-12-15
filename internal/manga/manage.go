@@ -171,8 +171,9 @@ func (s *Service) Rebuild(ctx context.Context, volumeID int64) error {
 }
 
 // RemoveSeries takes a series out of the library, with everyone's progress
-// and its pages. With deleteFiles its folder moves to the library's trash,
-// deleted for good after 30 days. Files an import linked from elsewhere
+// and its pages. With deleteFiles its volumes move to the library's trash,
+// deleted for good after 30 days, with its folder unless something else was
+// put in it. Files an import linked from elsewhere
 // stay where they came from.
 func (s *Service) RemoveSeries(ctx context.Context, id int64, deleteFiles bool) error {
 	root, err := s.root(ctx)
@@ -194,7 +195,15 @@ func (s *Service) RemoveSeries(ctx context.Context, id int64, deleteFiles bool) 
 	// The folder moves first: when a file in it is in use, the series stays
 	// whole and the admin can try again.
 	if deleteFiles && filepath.IsLocal(filepath.FromSlash(series.folder)) {
-		if err := s.toTrash(ctx, abs(root, series.folder), "manga-"+strconv.FormatInt(id, 10)); err != nil {
+		st, err := s.lib.Status(ctx)
+		if err != nil {
+			return err
+		}
+		own, err := s.volumePaths(ctx, root, id)
+		if err != nil {
+			return err
+		}
+		if err := library.TrashOwn(abs(root, series.folder), own, st.Trash("manga-"+strconv.FormatInt(id, 10))); err != nil {
 			return err
 		}
 	}
@@ -235,6 +244,24 @@ func (s *Service) RemoveVolume(ctx context.Context, id int64, deleteFile bool) e
 	return nil
 }
 
+// volumePaths lists the series' volumes, files or folders, as full paths.
+func (s *Service) volumePaths(ctx context.Context, root string, mangaID int64) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT path FROM manga_volumes WHERE manga_id = ?`, mangaID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, abs(root, p))
+	}
+	return out, rows.Err()
+}
+
 func (s *Service) volumeIDs(ctx context.Context, mangaID int64) ([]int64, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id FROM manga_volumes WHERE manga_id = ?`, mangaID)
 	if err != nil {
@@ -259,8 +286,7 @@ func (s *Service) toTrash(ctx context.Context, p, what string) error {
 	if err != nil {
 		return err
 	}
-	trash := filepath.Join(st.Root, filepath.FromSlash(library.TrashDir),
-		strconv.FormatInt(time.Now().Unix(), 10)+"-"+what)
+	trash := st.Trash(what)
 	if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
 		return err
 	}

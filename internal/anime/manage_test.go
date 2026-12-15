@@ -147,6 +147,21 @@ func TestManageWorks(t *testing.T) {
 	if readFile(t, filepath.Join(f.src, "Frieren - 01 again.mp4")) != "episode one" {
 		t.Fatal("the source was touched")
 	}
+
+	// What was put in the folder by hand and never imported is not the
+	// work's: it stays, and only the work's files go.
+	id = f.importOne(t, "Frieren - 01 again.mp4")
+	extra := filepath.Join(folder, "SP", "NCOP.mkv")
+	writeFile(t, extra, "extra")
+	if err := f.svc.RemoveWork(ctx, id, true); err != nil {
+		t.Fatal(err)
+	}
+	if readFile(t, extra) != "extra" {
+		t.Fatal("a file the work did not have was deleted")
+	}
+	if entries, err := os.ReadDir(folder); err != nil || len(entries) != 1 || entries[0].Name() != "SP" {
+		t.Fatalf("left in the folder: %v %v", entries, err)
+	}
 }
 
 func TestRemoveWorkWaitsForImport(t *testing.T) {
