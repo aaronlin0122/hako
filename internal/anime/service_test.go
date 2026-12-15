@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -639,4 +640,75 @@ func readFile(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+func TestImportHere(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	dir := filepath.Join(f.root, "收藏", "Frieren")
+	ep1 := filepath.Join(dir, "[Group] Frieren - 01.mkv")
+	sub1 := filepath.Join(dir, "[Group] Frieren - 01.tc.ass")
+	ep2 := filepath.Join(dir, "S1", "[Group] Frieren - 02.mkv")
+	writeFile(t, ep1, "one")
+	writeFile(t, sub1, "sub")
+	writeFile(t, ep2, "two")
+
+	p, err := f.svc.PreviewHere(ctx, "收藏/Frieren", 400602, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets := map[float64]string{}
+	for _, file := range p.Files {
+		targets[file.Number] = file.Target
+	}
+	if p.Folder != "收藏/Frieren" || !p.InLibrary || targets[1] != "收藏/Frieren/[Group] Frieren - 01.mkv" ||
+		targets[2] != "收藏/Frieren/S1/[Group] Frieren - 02.mkv" {
+		t.Fatalf("preview: %+v", p)
+	}
+	workID, jobID, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Here: "收藏/Frieren",
+		Items: []ImportItem{{Source: ep1, Number: 1, Subtitles: []string{sub1}}, {Source: ep2, Number: 2}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := f.runJobs(t, jobID); j.Status != jobs.Done {
+		t.Fatalf("job: %+v", j)
+	}
+	// Nothing moved or was renamed; the work is the folder.
+	if readFile(t, ep1) != "one" || readFile(t, ep2) != "two" || readFile(t, sub1) != "sub" {
+		t.Fatal("files changed")
+	}
+	if _, err := os.Stat(filepath.Join(f.root, library.AnimeDir, "葬送的芙莉蓮 (2023)")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a folder made in 動漫: %v", err)
+	}
+	var folder string
+	if err := f.db.QueryRow(`SELECT folder FROM works WHERE id = ?`, workID).Scan(&folder); err != nil || folder != "收藏/Frieren" {
+		t.Fatalf("folder = %q, %v", folder, err)
+	}
+	files, err := f.svc.EpisodeFiles(ctx, workID)
+	if err != nil || len(files) != 2 || files[0].Path != "收藏/Frieren/[Group] Frieren - 01.mkv" ||
+		files[1].Path != "收藏/Frieren/S1/[Group] Frieren - 02.mkv" {
+		t.Fatalf("episodes = %+v, %v", files, err)
+	}
+	if subs, err := f.svc.subtitlePaths(ctx, files[0].ID); err != nil || len(subs) != 1 || subs[0] != "收藏/Frieren/[Group] Frieren - 01.tc.ass" {
+		t.Fatalf("subtitles = %v, %v", subs, err)
+	}
+	if f.svc.lastMode(ctx) != place.ModeLink {
+		t.Error("an import here is no choice of mode")
+	}
+
+	// The work lives in one folder: another cannot become it.
+	writeFile(t, filepath.Join(f.root, "別處", "Frieren - 03.mkv"), "three")
+	if _, err := f.svc.PreviewHere(ctx, "別處", 400602, ""); !errors.Is(err, ErrWorkElsewhere) {
+		t.Errorf("preview elsewhere: %v", err)
+	}
+	if _, _, err := f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Here: "別處",
+		Items: []ImportItem{{Source: filepath.Join(f.root, "別處", "Frieren - 03.mkv"), Number: 3}}}); !errors.Is(err, ErrWorkElsewhere) {
+		t.Errorf("import elsewhere: %v", err)
+	}
+	// Nor can a file outside the folder be recorded into it.
+	_, jobID, err = f.svc.StartImport(ctx, ImportRequest{SubjectID: 400602, Here: "收藏/Frieren",
+		Items: []ImportItem{{Source: filepath.Join(f.root, "別處", "Frieren - 03.mkv"), Number: 3}}})
+	if !errors.Is(err, library.ErrOutsideSource) {
+		t.Errorf("a file from outside: %v (job %d)", err, jobID)
+	}
 }

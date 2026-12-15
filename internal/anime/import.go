@@ -30,8 +30,11 @@ const (
 // Errors shown while preparing an import.
 var (
 	ErrSourceNotAbsolute = apperr.New(apperr.Invalid, "anime_source_not_absolute")
-	ErrNoVideos          = apperr.New(apperr.Invalid, "no_videos")
-	ErrBadEpisodeNumber  = apperr.New(apperr.Invalid, "bad_episode_number")
+	// ErrWorkElsewhere: a folder becomes a work where it is, but the work
+	// is in the library already, in another folder.
+	ErrWorkElsewhere    = apperr.New(apperr.Conflict, "work_in_other_folder")
+	ErrNoVideos         = apperr.New(apperr.Invalid, "no_videos")
+	ErrBadEpisodeNumber = apperr.New(apperr.Invalid, "bad_episode_number")
 	// ErrEpisodesFailed ends an import job in which some files were not placed.
 	ErrEpisodesFailed = apperr.New(apperr.Internal, "episodes_not_imported")
 )
@@ -89,6 +92,21 @@ type Preview struct {
 // Preview scans source (a folder or one video) for episodes of a Bangumi
 // subject. title, if not empty, replaces the title found on TMDB or Bangumi.
 func (s *Service) Preview(ctx context.Context, source string, subjectID int64, title string) (*Preview, error) {
+	return s.preview(ctx, source, "", subjectID, title)
+}
+
+// PreviewHere is Preview for the folder here in the library (relative to
+// the root, '/'-separated) becoming the work where it is: its files keep
+// their names and places.
+func (s *Service) PreviewHere(ctx context.Context, here string, subjectID int64, title string) (*Preview, error) {
+	root, err := s.libRoot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.preview(ctx, filepath.Join(root, filepath.FromSlash(here)), here, subjectID, title)
+}
+
+func (s *Service) preview(ctx context.Context, source, here string, subjectID int64, title string) (*Preview, error) {
 	root, err := s.libRoot(ctx)
 	if err != nil {
 		return nil, err
@@ -97,9 +115,11 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 	if err != nil {
 		return nil, err
 	}
-	inLibrary, err := s.checkSource(ctx, source)
-	if err != nil {
-		return nil, err
+	inLibrary := here != ""
+	if !inLibrary {
+		if inLibrary, err = s.checkSource(ctx, source); err != nil {
+			return nil, err
+		}
 	}
 	subj, err := s.bgm.Subject(ctx, subjectID)
 	if err != nil {
@@ -113,6 +133,9 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 	w, err := s.workByBangumi(ctx, subjectID)
 	if err != nil {
 		return nil, err
+	}
+	if here != "" && w != nil && !strings.EqualFold(w.folder, here) {
+		return nil, ErrWorkElsewhere
 	}
 	var known *tmdb.Match
 	if w != nil {
@@ -134,6 +157,9 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		}
 	}
 	p.Folder = library.AnimeDir + "/" + FolderName(p.Title, subj.Date)
+	if here != "" {
+		p.Folder = here
+	}
 	have := map[float64]bool{}
 	if w != nil {
 		p.WorkID, p.Folder = w.id, w.folder
@@ -187,7 +213,10 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 			f.Number = n
 		}
 		f.Subtitles = matchSubtitles(v.path, f.Number, subs, ova)
-		if f.Number > 0 {
+		switch {
+		case here != "":
+			f.Target = relTo(root, v.path)
+		case f.Number > 0:
 			f.Target = targetPath(p.Folder, p.Title, f.Number, v.path)
 		}
 		if !f.Skip {
@@ -381,6 +410,10 @@ type ImportRequest struct {
 	Source    string
 	Mode      place.Mode
 	Items     []ImportItem
+	// Here, instead of Source and Mode, is the folder in the library
+	// (relative to the root, '/'-separated) that becomes the work where it
+	// is, its files recorded as they are.
+	Here string
 }
 
 type importPayload struct {
@@ -389,28 +422,39 @@ type importPayload struct {
 	// Source is the folder the items came from.
 	Source string       `json:"source,omitempty"`
 	Items  []ImportItem `json:"items"`
+	// Here: the items stay where they are, in the work's folder.
+	Here bool `json:"here,omitempty"`
 }
 
 // StartImport saves the work and its Bangumi data now, so it appears at
 // once, and queues the file work.
 func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, jobID int64, err error) {
+	if req.Here != "" {
+		req.Mode = place.ModeMove // nothing is placed: the files are the library's own
+	}
 	if !req.Mode.Valid() {
 		return 0, 0, library.ErrInvalidMode
 	}
 	if len(req.Items) == 0 {
 		return 0, 0, library.ErrNothingToImport
 	}
-	if _, err := s.libRoot(ctx); err != nil {
+	lib, err := s.libRoot(ctx)
+	if err != nil {
 		return 0, 0, err
 	}
 	root := filepath.Clean(strings.TrimSpace(req.Source))
+	if req.Here != "" {
+		root = filepath.Join(lib, filepath.FromSlash(req.Here))
+	}
 	if !filepath.IsAbs(root) {
 		return 0, 0, ErrSourceNotAbsolute
 	}
-	if inLibrary, err := s.checkSource(ctx, root); err != nil {
-		return 0, 0, err
-	} else if inLibrary && req.Mode != place.ModeMove {
-		return 0, 0, library.ErrMoveOnly
+	if req.Here == "" {
+		if inLibrary, err := s.checkSource(ctx, root); err != nil {
+			return 0, 0, err
+		} else if inLibrary && req.Mode != place.ModeMove {
+			return 0, 0, library.ErrMoveOnly
+		}
 	}
 	numbers := map[float64]bool{}
 	for _, it := range req.Items {
@@ -443,6 +487,9 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 	if err != nil {
 		return 0, 0, err
 	}
+	if req.Here != "" && w != nil && !strings.EqualFold(w.folder, req.Here) {
+		return 0, 0, ErrWorkElsewhere
+	}
 	var known *tmdb.Match
 	if w != nil {
 		known, workID = w.match, w.id
@@ -457,20 +504,22 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 	case title == "":
 		title = md.title
 	}
-	if workID, err = s.saveWork(ctx, workID, subj, eps, md, title, custom, root); err != nil {
+	if workID, err = s.saveWork(ctx, workID, subj, eps, md, title, custom, root, req.Here); err != nil {
 		return 0, 0, err
 	}
 	s.updateImages(ctx, workID, subj)
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, modeSetting, string(req.Mode)); err != nil {
-		return 0, 0, err
+	if req.Here == "" {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
+			ON CONFLICT (key) DO UPDATE SET value = excluded.value`, modeSetting, string(req.Mode)); err != nil {
+			return 0, 0, err
+		}
 	}
 	subject := title
 	if subject == "" {
 		subject = w.title
 	}
 	jobID, err = s.jobs.Enqueue(ctx, importJobKind, subject,
-		importPayload{WorkID: workID, Mode: req.Mode, Source: root, Items: req.Items})
+		importPayload{WorkID: workID, Mode: req.Mode, Source: root, Items: req.Items, Here: req.Here != ""})
 	return workID, jobID, err
 }
 
@@ -518,8 +567,14 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(w.folder), seasonFolder), 0o755); err != nil {
-		return err
+	if !p.Here {
+		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(w.folder), seasonFolder), 0o755); err != nil {
+			return err
+		}
+	}
+	importOne := s.importOne
+	if p.Here {
+		importOne = s.recordHere
 	}
 
 	sizes := make([]int64, len(p.Items))
@@ -534,7 +589,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 
 	var failed []string
 	for i, it := range p.Items {
-		if err := s.importOne(ctx, root, w, p.Mode, it, func(n int64) {
+		if err := importOne(ctx, root, w, p.Mode, it, func(n int64) {
 			done += n
 			progress(int(done), int(total))
 		}); err != nil {
@@ -551,7 +606,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if err := s.EnqueueAnalysis(ctx, w.id); err != nil {
 		slog.Warn("analysis not queued", "work", w.id, "err", err)
 	}
-	if p.Mode == place.ModeMove && p.Source != "" && library.Within(filepath.Join(root, library.AnimeDir), p.Source) {
+	if p.Mode == place.ModeMove && !p.Here && p.Source != "" && library.Within(filepath.Join(root, library.AnimeDir), p.Source) {
 		place.RemoveEmptyDirs(p.Source) // what was dropped into anime and is now sorted
 	}
 	if len(failed) > 0 {
@@ -663,6 +718,51 @@ func (s *Service) importOne(ctx context.Context, root string, w *workRow, mode p
 		}
 	}
 	return nil
+}
+
+// recordHere records an item of a work made where its folder is: the file
+// and its subtitles as they are, nothing placed. What the episode had
+// before is the work's folder's too, and stays.
+func (s *Service) recordHere(ctx context.Context, root string, w *workRow, _ place.Mode, it ImportItem, _ func(int64)) error {
+	folder := filepath.Join(root, filepath.FromSlash(w.folder))
+	for _, p := range append([]string{it.Source}, it.Subtitles...) {
+		if !library.Within(folder, p) {
+			return library.ErrOutsideSource
+		}
+	}
+	fi, err := os.Stat(it.Source)
+	if err != nil {
+		return errors.New("the file is gone")
+	}
+	var subs []string
+	for _, sub := range it.Subtitles {
+		if _, err := os.Stat(sub); err == nil {
+			subs = append(subs, sub)
+		}
+	}
+	var episodeID int64
+	err = s.db.QueryRowContext(ctx, `INSERT INTO episodes
+		(work_id, number, path, size_bytes, storage, source_path, added_at)
+		VALUES (?, ?, ?, ?, ?, '', ?)
+		ON CONFLICT (work_id, number) DO UPDATE SET path = excluded.path, size_bytes = excluded.size_bytes,
+			storage = excluded.storage, source_path = excluded.source_path,
+			added_at = CASE WHEN episodes.path IS NULL THEN excluded.added_at ELSE episodes.added_at END
+		RETURNING id`,
+		w.id, it.Number, relTo(root, it.Source), fi.Size(), string(place.StorageMove), time.Now().Unix()).Scan(&episodeID)
+	if err != nil {
+		return err
+	}
+	return s.setSubtitles(ctx, episodeID, root, subs)
+}
+
+// relTo is p, a path in the library at root, relative to it and
+// '/'-separated.
+func relTo(root, p string) string {
+	rel, err := filepath.Rel(root, p)
+	if err != nil {
+		return filepath.ToSlash(p)
+	}
+	return filepath.ToSlash(rel)
 }
 
 // episodePaths lists the files recorded for an episode, its video first,

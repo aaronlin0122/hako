@@ -3744,6 +3744,7 @@ export interface components {
         | 'volume_not_ready'
         | 'volume_number_taken'
         | 'volumes_not_imported'
+        | 'work_in_other_folder'
         | 'work_not_found'
         | 'wrong_code'
         | 'wrong_current_password';
@@ -3849,10 +3850,12 @@ export interface components {
       password: string;
     };
     ImportInputBody: {
+      /** @description Instead of source and mode: a folder in the library, relative to its root, that becomes the work where it is, its files staying as they are */
+      here?: string;
       items: components['schemas']['ImportItem'][];
       /** @enum {string} */
-      mode: 'link' | 'copy' | 'move';
-      source: string;
+      mode?: 'link' | 'copy' | 'move';
+      source?: string;
       /** Format: int64 */
       subjectId: number;
       title: string;
@@ -4454,8 +4457,10 @@ export interface components {
       target: string;
     };
     PreviewInputBody: {
+      /** @description Instead of source: a folder in the library, relative to its root, that becomes the work where it is */
+      here?: string;
       /** @description A folder or video on this computer */
-      source: string;
+      source?: string;
       /** Format: int64 */
       subjectId: number;
       /** @description Replaces the Bangumi title */
@@ -4708,6 +4713,7 @@ export interface components {
         | 'volume_not_ready'
         | 'volume_number_taken'
         | 'volumes_not_imported'
+        | 'work_in_other_folder'
         | 'work_not_found'
         | 'wrong_code'
         | 'wrong_current_password';

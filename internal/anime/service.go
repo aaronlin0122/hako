@@ -175,7 +175,7 @@ func (s *Service) workByID(ctx context.Context, id int64) (*workRow, error) {
 // When TMDB could not be asked (md.stale), an existing work keeps its text
 // and match and only gains episodes, and a new one is due for a refresh.
 func (s *Service) saveWork(ctx context.Context, id int64, subj *bangumi.Subject, eps []bangumi.Episode, md metadata,
-	title string, custom bool, source string) (int64, error) {
+	title string, custom bool, source, here string) (int64, error) {
 	now := time.Now().Unix()
 	var tmdbKind string
 	var tmdbID int64
@@ -204,6 +204,9 @@ func (s *Service) saveWork(ctx context.Context, id int64, subj *bangumi.Subject,
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		folder := library.AnimeDir + "/" + FolderName(title, subj.Date)
+		if here != "" {
+			folder = here // the folder is the work, where it is
+		}
 		// Windows matches names regardless of case, and a removed work may
 		// have left its folder: either way the files would mix.
 		var taken bool
@@ -211,10 +214,13 @@ func (s *Service) saveWork(ctx context.Context, id int64, subj *bangumi.Subject,
 			Scan(&taken); err != nil {
 			return 0, err
 		}
-		if root, err := s.libRoot(ctx); err == nil && !taken {
+		if root, err := s.libRoot(ctx); err == nil && !taken && here == "" {
 			dir := filepath.Join(root, folder)
 			_, err := os.Lstat(dir)
 			taken = err == nil && !(source != "" && library.Within(dir, source))
+		}
+		if taken && here != "" {
+			return 0, ErrWorkElsewhere
 		}
 		if taken {
 			folder += " [" + strconv.FormatInt(subj.ID, 10) + "]"

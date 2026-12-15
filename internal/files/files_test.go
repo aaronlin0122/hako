@@ -443,3 +443,30 @@ func TestWorksFollow(t *testing.T) {
 		t.Errorf("restored: %+v, %v", l, err)
 	}
 }
+
+func TestTagAnimeChecksTheFolder(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	f.write(t, "收藏/芙莉蓮/01.mkv", "v")
+	if _, err := f.s.db.Exec(`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (7, '芙莉蓮', '收藏/芙莉蓮', 0, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	f.write(t, "a.mkv", "v")
+	req := anime.ImportRequest{SubjectID: 1, Items: []anime.ImportItem{{Source: "x", Number: 1}}}
+	for rel, want := range map[string]error{
+		"動漫":            ErrLocked,
+		"收藏":            resources.ErrHoldsTagged,
+		"收藏/芙莉蓮":        resources.ErrTagged,
+		"收藏/芙莉蓮/01.mkv": ErrLocked,
+		"a.mkv":         ErrNotFound,
+		"沒有":            ErrNotFound,
+		"../外面":         ErrNotFound,
+	} {
+		if _, _, err := f.s.TagAnime(ctx, rel, req); !errors.Is(err, want) {
+			t.Errorf("tag %s: %v, want %v", rel, err, want)
+		}
+		if _, err := f.s.PreviewAnime(ctx, rel, 1, ""); !errors.Is(err, want) {
+			t.Errorf("preview %s: %v, want %v", rel, err, want)
+		}
+	}
+}

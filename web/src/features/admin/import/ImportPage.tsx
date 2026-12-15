@@ -23,8 +23,9 @@ const steps = [m.import_step_files(), m.import_step_work(), m.import_step_confir
  * Import anime: choose the files on this computer, the Bangumi work (searched
  * from their name), check what each file is, then watch it run.
  */
-export function ImportPage({ source }: { source?: string }) {
-  const [step, setStep] = useState<Step>(source ? { at: 'work', source } : { at: 'files' });
+export function ImportPage({ source, here }: { source?: string; here?: string }) {
+  const first = here ?? source;
+  const [step, setStep] = useState<Step>(first ? { at: 'work', source: first } : { at: 'files' });
   const current = { files: 0, work: 1, confirm: 2, progress: 3 }[step.at];
 
   return (
@@ -54,7 +55,7 @@ export function ImportPage({ source }: { source?: string }) {
       {step.at === 'files' && <ChooseSource onChoose={(path) => setStep({ at: 'work', source: path })} />}
       {step.at === 'work' && (
         <div className="flex flex-col gap-6">
-          <SourceLine source={step.source} onChange={() => setStep({ at: 'files' })} />
+          <SourceLine source={step.source} onChange={here ? undefined : () => setStep({ at: 'files' })} />
           <ChooseWork
             initialKeyword={keywordFromPath(step.source)}
             onChoose={(subject) => setStep({ at: 'confirm', source: step.source, subject })}
@@ -65,6 +66,7 @@ export function ImportPage({ source }: { source?: string }) {
         <ChooseFiles
           subject={step.subject}
           source={step.source}
+          here={here}
           onBack={() => setStep({ at: 'work', source: step.source })}
           onStarted={(workId, jobId, title) => setStep({ at: 'progress', workId, jobId, title })}
         />
@@ -104,14 +106,16 @@ function ChooseSource({ onChoose }: { onChoose: (path: string) => void }) {
   );
 }
 
-function SourceLine({ source, onChange }: { source: string; onChange: () => void }) {
+function SourceLine({ source, onChange }: { source: string; onChange?: () => void }) {
   return (
     <div className="flex max-w-[720px] items-center gap-3">
       <span className="text-subtle-foreground">{m.import_source()}</span>
       <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{source}</span>
-      <Button variant="ghost" size="sm" onClick={onChange}>
-        {m.import_source_change()}
-      </Button>
+      {onChange && (
+        <Button variant="ghost" size="sm" onClick={onChange}>
+          {m.import_source_change()}
+        </Button>
+      )}
     </div>
   );
 }

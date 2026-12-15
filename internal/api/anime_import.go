@@ -32,7 +32,8 @@ type searchOutput struct {
 
 type previewInput struct {
 	Body struct {
-		Source    string `json:"source" doc:"A folder or video on this computer"`
+		Source    string `json:"source,omitempty" doc:"A folder or video on this computer"`
+		Here      string `json:"here,omitempty" maxLength:"2000" doc:"Instead of source: a folder in the library, relative to its root, that becomes the work where it is"`
 		SubjectID int64  `json:"subjectId"`
 		Title     string `json:"title,omitempty" maxLength:"200" doc:"Replaces the Bangumi title"`
 	}
@@ -79,8 +80,9 @@ type importInput struct {
 	Body struct {
 		SubjectID int64        `json:"subjectId"`
 		Title     string       `json:"title" maxLength:"200"`
-		Source    string       `json:"source"`
-		Mode      string       `json:"mode" enum:"link,copy,move"`
+		Source    string       `json:"source,omitempty"`
+		Mode      string       `json:"mode,omitempty" enum:"link,copy,move"`
+		Here      string       `json:"here,omitempty" maxLength:"2000" doc:"Instead of source and mode: a folder in the library, relative to its root, that becomes the work where it is, its files staying as they are"`
 		Items     []ImportItem `json:"items" maxItems:"2000"`
 	}
 }
@@ -127,7 +129,13 @@ func (s *server) registerAnimeAdmin() {
 		Tags:        tags,
 		Middlewares: admin,
 	}, func(ctx context.Context, in *previewInput) (*previewOutput, error) {
-		p, err := s.deps.Anime.Preview(ctx, in.Body.Source, in.Body.SubjectID, in.Body.Title)
+		var p *anime.Preview
+		var err error
+		if in.Body.Here != "" {
+			p, err = s.deps.Files.PreviewAnime(ctx, in.Body.Here, in.Body.SubjectID, in.Body.Title)
+		} else {
+			p, err = s.deps.Anime.Preview(ctx, in.Body.Source, in.Body.SubjectID, in.Body.Title)
+		}
 		if err != nil {
 			return nil, toHTTP(err)
 		}
@@ -163,10 +171,17 @@ func (s *server) registerAnimeAdmin() {
 		for _, it := range in.Body.Items {
 			items = append(items, anime.ImportItem{Source: it.Source, Number: it.Number, Subtitles: it.Subtitles})
 		}
-		workID, jobID, err := s.deps.Anime.StartImport(ctx, anime.ImportRequest{
+		req := anime.ImportRequest{
 			SubjectID: in.Body.SubjectID, Title: in.Body.Title, Source: in.Body.Source,
 			Mode: place.Mode(in.Body.Mode), Items: items,
-		})
+		}
+		var workID, jobID int64
+		var err error
+		if in.Body.Here != "" {
+			workID, jobID, err = s.deps.Files.TagAnime(ctx, in.Body.Here, req)
+		} else {
+			workID, jobID, err = s.deps.Anime.StartImport(ctx, req)
+		}
 		if err != nil {
 			return nil, toHTTP(err)
 		}

@@ -184,7 +184,7 @@ func (s *Service) refreshWork(ctx context.Context, id int64) error {
 	if !w.custom {
 		title = md.title
 	}
-	if _, err := s.saveWork(ctx, id, subj, eps, md, title, w.custom, ""); errors.Is(err, ErrWorkNotFound) {
+	if _, err := s.saveWork(ctx, id, subj, eps, md, title, w.custom, "", ""); errors.Is(err, ErrWorkNotFound) {
 		return nil // removed meanwhile
 	} else if err != nil {
 		return err

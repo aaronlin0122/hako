@@ -31,6 +31,8 @@ type ChooseFilesProps = {
   subject: BangumiSubject;
   /** The folder or video chosen in step 1. */
   source: string;
+  /** Set instead when a folder in the library becomes the work where it is: its path from the root. */
+  here?: string;
   onBack: () => void;
   onStarted: (workId: number, jobId: number, title: string) => void;
 };
@@ -39,7 +41,8 @@ type ChooseFilesProps = {
 const baseName = (p: string) => p.slice(Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')) + 1);
 
 /** Step 3: check what each file is and choose how to bring it in. */
-export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesProps) {
+export function ChooseFiles({ subject, source, here, onBack, onStarted }: ChooseFilesProps) {
+  const from = here ? { here } : { source };
   // The name hako suggests (TMDB's or Bangumi's) arrives with the preview.
   const [title, setTitle] = useState<string>();
   const [rows, setRows] = useState<Row[]>([]);
@@ -88,8 +91,8 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
     [mutate],
   );
   useEffect(() => {
-    ask({ source, subjectId: subject.id });
-  }, [source, subject, ask]);
+    ask({ ...(here ? { here } : { source }), subjectId: subject.id });
+  }, [source, here, subject, ask]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -126,7 +129,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
           onBlur={() => {
             if (p && title?.trim() && title.trim() !== p.title) {
               renamed.current = true;
-              ask({ source, subjectId: subject.id, title: title.trim() });
+              ask({ ...from, subjectId: subject.id, title: title.trim() });
             }
           }}
         />
@@ -220,17 +223,21 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
             )}
           </section>
 
-          <ModePicker
-            mode={mode}
-            onChange={setMode}
-            sameVolume={p.sameVolume}
-            linkable={p.linkable}
-            totalBytes={totalBytes}
-            freeBytes={p.freeBytes}
-            fileCount={chosen.length}
-            target={`${p.folder}/Season 01`}
-            inLibrary={p.inLibrary}
-          />
+          {here ? (
+            <p className="max-w-[720px] text-muted-foreground">{m.import_here_note({ folder: p.folder })}</p>
+          ) : (
+            <ModePicker
+              mode={mode}
+              onChange={setMode}
+              sameVolume={p.sameVolume}
+              linkable={p.linkable}
+              totalBytes={totalBytes}
+              freeBytes={p.freeBytes}
+              fileCount={chosen.length}
+              target={`${p.folder}/Season 01`}
+              inLibrary={p.inLibrary}
+            />
+          )}
 
           {start.isError && (
             <p role="alert" className="text-destructive">
@@ -248,8 +255,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                   body: {
                     subjectId: subject.id,
                     title: title?.trim() ?? '',
-                    source,
-                    mode,
+                    ...(here ? { here } : { source, mode }),
                     items: chosen.map((r) => ({
                       source: r.source,
                       number: Number(r.numberText),

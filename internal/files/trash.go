@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/aaronlin0122/hako/internal/anime"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
@@ -281,23 +282,71 @@ func (s *Service) Tag(ctx context.Context, rel string, tag Tag, admin *auth.User
 	if err != nil {
 		return 0, err
 	}
-	if err := s.free(ctx, root, r, rel); err != nil {
+	if err := s.taggable(ctx, root, r, rel); err != nil {
 		return 0, err
-	}
-	if r.item(rel) != nil {
-		return 0, resources.ErrTagged
-	}
-	if len(r.under(rel)) > 0 {
-		return 0, resources.ErrHoldsTagged
-	}
-	if !isDir(abs(root, rel)) {
-		return 0, ErrNotFound
 	}
 	res, err := s.res.Adopt(ctx, admin, rel)
 	if err != nil {
 		return 0, err
 	}
 	return res.ID, nil
+}
+
+// taggable checks that the folder rel may become an item where it is: it
+// is free, a folder, and neither an item, in one nor holding one.
+func (s *Service) taggable(ctx context.Context, root string, r rules, rel string) error {
+	if err := s.free(ctx, root, r, rel); err != nil {
+		return err
+	}
+	if r.item(rel) != nil {
+		return resources.ErrTagged
+	}
+	if len(r.under(rel)) > 0 {
+		return resources.ErrHoldsTagged
+	}
+	if !isDir(abs(root, rel)) {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// here cleans rel and checks, with mu held, that it may become an item.
+func (s *Service) here(ctx context.Context, rel string) (string, error) {
+	rel, err := clean(rel)
+	if err != nil {
+		return "", err
+	}
+	root, err := s.root(ctx)
+	if err != nil {
+		return "", err
+	}
+	r, err := s.rules(ctx)
+	if err != nil {
+		return "", err
+	}
+	return rel, s.taggable(ctx, root, r, rel)
+}
+
+// PreviewAnime is what making the folder rel a work where it is would do.
+func (s *Service) PreviewAnime(ctx context.Context, rel string, subjectID int64, title string) (*anime.Preview, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rel, err := s.here(ctx, rel)
+	if err != nil {
+		return nil, err
+	}
+	return s.anime.PreviewHere(ctx, rel, subjectID, title)
+}
+
+// TagAnime makes the folder rel the work req names, where it is: its files
+// keep their names and places.
+func (s *Service) TagAnime(ctx context.Context, rel string, req anime.ImportRequest) (workID, jobID int64, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if req.Here, err = s.here(ctx, rel); err != nil {
+		return 0, 0, err
+	}
+	return s.anime.StartImport(ctx, req)
 }
 
 // Untag makes the folder rel plain again; its files stay.

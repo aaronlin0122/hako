@@ -232,7 +232,7 @@ func TestRefreshAfterRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	subj, _ := f.svc.bgm.Subject(ctx, 400602)
-	if _, err := f.svc.saveWork(ctx, id, subj, nil, metadata{title: "x"}, "x", false, ""); !errors.Is(err, ErrWorkNotFound) {
+	if _, err := f.svc.saveWork(ctx, id, subj, nil, metadata{title: "x"}, "x", false, "", ""); !errors.Is(err, ErrWorkNotFound) {
 		t.Fatalf("saved a removed work: %v", err)
 	}
 	var n int
