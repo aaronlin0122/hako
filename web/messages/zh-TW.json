@@ -1364,5 +1364,6 @@
   "works_files_summary": "{count} 集有檔案。刪掉某一集後，那一集會變回「還沒有檔案」，大家的觀看紀錄都保留；檔案先移到垃圾桶，30 天後才真的刪除。",
   "works_files_list": "查看各集檔案",
   "works_file_remove": "刪除",
-  "works_file_remove_confirm": "確定刪除？"
+  "works_file_remove_confirm": "確定刪除？",
+  "error_backup_restart_failed": "hako 沒辦法自己重新啟動，這次還原已經取消，資料沒有變動。可以再還原一次。"
 }

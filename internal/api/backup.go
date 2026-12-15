@@ -238,7 +238,14 @@ func (s *server) registerBackup() {
 			go func() {
 				time.Sleep(500 * time.Millisecond)
 				if err := restart(); err != nil {
+					// Not left for whenever hako next starts, days later
+					// perhaps, over what changed meanwhile: the page
+					// waiting for the restart shows it failed.
 					slog.Error("restart for the restore failed", "err", err)
+					if err := s.deps.Backup.CancelPending(); err != nil {
+						slog.Error("restore not forgotten after its restart failed", "err", err)
+					}
+					s.deps.Backup.NoteRestoreFailed(backup.ErrRestartFailed)
 				}
 			}()
 		}

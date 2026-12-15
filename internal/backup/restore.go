@@ -9,12 +9,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/atomicfile"
 	"github.com/aaronlin0122/hako/internal/lockdown"
 	"github.com/aaronlin0122/hako/internal/secret"
 )
@@ -25,8 +25,11 @@ import (
 
 // Errors a person can act on.
 var (
-	ErrNoSuchCopy     = apperr.New(apperr.NotFound, "backup_no_such_copy")
-	ErrRestoreFailed  = apperr.New(apperr.Internal, "backup_restore_failed")
+	ErrNoSuchCopy    = apperr.New(apperr.NotFound, "backup_no_such_copy")
+	ErrRestoreFailed = apperr.New(apperr.Internal, "backup_restore_failed")
+	// ErrRestartFailed is a restore given up because hako could not restart
+	// to do it.
+	ErrRestartFailed  = apperr.New(apperr.Internal, "backup_restart_failed")
 	ErrRestorePending = apperr.New(apperr.Conflict, "backup_restore_pending")
 )
 
@@ -37,9 +40,9 @@ const pendingFile = "restore-pending.json"
 // restoredSetting records the last restore, for the admin to see.
 const restoredSetting = "backup_restored"
 
-// asidePrefix names the folder, under the data folder, that keeps the files
+// AsidePrefix names the folder, under the data folder, that keeps the files
 // a restore replaced; when it happened follows.
-const asidePrefix = "before-restore-"
+const AsidePrefix = "before-restore-"
 
 // stagingDir, in the data folder, holds a copy being restored until all of it is there.
 const stagingDir = ".restoring"
@@ -52,6 +55,10 @@ type pending struct {
 	// Key is true when the copy's key comes from pendingKeyFile: the
 	// copy's own cannot be opened on this computer.
 	Key bool `json:"key,omitempty"`
+	// Aside is the folder this restore moves the live files to, written
+	// before the first moves: a restore cut short takes back from it, and
+	// from no other.
+	Aside string `json:"aside,omitempty"`
 }
 
 // Restored is the last restore: which copy, and when it was put in place.
@@ -162,12 +169,6 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 			slog.Error("restore: could not forget the recorded restore", "err", err)
 		}
 	}()
-	// Should this copy not come in, hako must not start on a new, empty
-	// database while the live one waits aside.
-	if err := takeBack(dataDir, folders); err != nil {
-		keep = true
-		return nil, errors.Join(ErrRestoreFailed, err)
-	}
 	// Only hako and an elevated hako restore write the record; one another
 	// account left there would bring in a database of its choosing.
 	for _, name := range []string{pendingFile, pendingKeyFile} {
@@ -189,6 +190,12 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 	}
 	var p pending
 	if err := json.Unmarshal(data, &p); err != nil {
+		return nil, errors.Join(ErrRestoreFailed, err)
+	}
+	// Should this copy not come in, hako must not start on a new, empty
+	// database while the live one waits aside.
+	if err := takeBack(dataDir, p.Aside, folders); err != nil {
+		keep = true
 		return nil, errors.Join(ErrRestoreFailed, err)
 	}
 
@@ -227,8 +234,15 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 	}
 
 	now := time.Now()
-	aside := filepath.Join(dataDir, asidePrefix+now.Format(nameLayout))
+	aside := filepath.Join(dataDir, AsidePrefix+now.Format(nameLayout))
 	if err := os.MkdirAll(aside, 0o700); err != nil {
+		return nil, errors.Join(ErrRestoreFailed, err)
+	}
+	p.Aside = aside
+	if data, err = json.Marshal(p); err == nil {
+		err = atomicfile.Write(path, data)
+	}
+	if err != nil {
 		return nil, errors.Join(ErrRestoreFailed, err)
 	}
 	// What a restore replaces: the database with its journal, and the key
@@ -287,38 +301,33 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 	return &Restored{Name: p.Name, At: now, Aside: aside}, nil
 }
 
-// takeBack puts back what a restore cut short had moved aside: with no
-// database in its place, the newest folder of replaced files holds the live
-// one. Only what is missing goes back.
-func takeBack(dataDir string, folders []tree) error {
-	if exists(filepath.Join(dataDir, dbFile)) {
+// takeBack puts back what a restore cut short had moved to aside, when
+// there is no database in its place. Only what is missing goes back.
+func takeBack(dataDir, aside string, folders []tree) error {
+	if aside == "" || exists(filepath.Join(dataDir, dbFile)) || !exists(filepath.Join(aside, dbFile)) {
 		return nil
 	}
-	asides, err := filepath.Glob(filepath.Join(dataDir, asidePrefix+"*"))
-	if err != nil {
-		return err
+	var errs []error
+	back := func(kept, live string) {
+		if exists(kept) && !exists(live) {
+			errs = append(errs, os.Rename(kept, live))
+		}
 	}
-	slices.Sort(asides)
-	for _, aside := range slices.Backward(asides) {
-		if !exists(filepath.Join(aside, dbFile)) {
-			continue
-		}
-		var errs []error
-		back := func(kept, live string) {
-			if exists(kept) && !exists(live) {
-				errs = append(errs, os.Rename(kept, live))
-			}
-		}
-		for _, name := range []string{dbFile, dbFile + "-wal", dbFile + "-shm", secretFile} {
-			back(filepath.Join(aside, name), filepath.Join(dataDir, name))
-		}
-		for _, t := range folders {
-			back(filepath.Join(aside, t.name), t.live)
-		}
-		slog.Warn("restore: put back the files an unfinished restore moved aside", "from", aside)
-		return errors.Join(errs...)
+	for _, name := range []string{dbFile, dbFile + "-wal", dbFile + "-shm", secretFile} {
+		back(filepath.Join(aside, name), filepath.Join(dataDir, name))
 	}
-	return nil
+	for _, t := range folders {
+		back(filepath.Join(aside, t.name), t.live)
+	}
+	slog.Warn("restore: put back the files an unfinished restore moved aside", "from", aside)
+	return errors.Join(errs...)
+}
+
+// LiveMissing reports whether the data folder lacks its database or its
+// key: after a restore that failed, hako must not start and make new ones
+// while the real ones wait in a folder of replaced files.
+func LiveMissing(dataDir string) bool {
+	return !exists(filepath.Join(dataDir, dbFile)) || !exists(filepath.Join(dataDir, secretFile))
 }
 
 // NoteRestored records, in the restored database, that it was restored.

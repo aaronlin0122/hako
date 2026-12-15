@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -53,7 +54,7 @@ func TestRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r == nil || r.Name != c.Name || !strings.HasPrefix(filepath.Base(r.Aside), asidePrefix) {
+	if r == nil || r.Name != c.Name || !strings.HasPrefix(filepath.Base(r.Aside), AsidePrefix) {
 		t.Fatalf("restored = %+v", r)
 	}
 	if r2, err := ApplyPending(f.data, certDir, coverDir); r2 != nil || err != nil {
@@ -196,8 +197,25 @@ func TestRestoreCutShortAndCopyGone(t *testing.T) {
 	}
 	os.RemoveAll(from)
 	f.conn.Close()
-	aside := filepath.Join(f.data, asidePrefix+"2026-12-11_040000")
+	// An older restore's folder of replaced files, which is not taken back.
+	older := filepath.Join(f.data, AsidePrefix+"2026-12-12_040000")
+	os.MkdirAll(older, 0o700)
+	if err := copyFile(ctx, filepath.Join(f.data, dbFile), filepath.Join(older, dbFile)); err != nil {
+		t.Fatal(err)
+	}
+	// Cut short after moving the live files to the folder it recorded.
+	aside := filepath.Join(f.data, AsidePrefix+"2026-12-11_040000")
 	os.MkdirAll(aside, 0o700)
+	record := filepath.Join(f.data, pendingFile)
+	var p pending
+	if data, err := os.ReadFile(record); err != nil || json.Unmarshal(data, &p) != nil {
+		t.Fatal(err)
+	}
+	p.Aside = aside
+	data, _ := json.Marshal(p)
+	if err := os.WriteFile(record, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{dbFile, secretFile} {
 		if err := os.Rename(filepath.Join(f.data, name), filepath.Join(aside, name)); err != nil {
 			t.Fatal(err)
@@ -208,6 +226,9 @@ func TestRestoreCutShortAndCopyGone(t *testing.T) {
 
 	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")); err == nil {
 		t.Fatal("a copy that is gone was restored")
+	}
+	if !exists(filepath.Join(older, dbFile)) {
+		t.Error("an older restore's database was taken back")
 	}
 	for _, name := range []string{dbFile, secretFile} {
 		if !exists(filepath.Join(f.data, name)) {
@@ -222,6 +243,40 @@ func TestRestoreCutShortAndCopyGone(t *testing.T) {
 	var v string
 	if err := conn.QueryRow(`SELECT value FROM settings WHERE key = 'marker'`).Scan(&v); err != nil || v != "live" {
 		t.Errorf("marker = %q, %v; want the live database back", v, err)
+	}
+	if LiveMissing(f.data) {
+		t.Error("live files reported missing")
+	}
+}
+
+// A restore of a folder whose database is gone, that fails, does not
+// bring back another restore's replaced database, and says hako must not
+// start.
+func TestRestoreFailingWithNoDatabase(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	from := t.TempDir()
+	if err := copyFile(ctx, filepath.Join(f.data, dbFile), filepath.Join(from, dbFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := SchedulePending(ctx, f.data, from, "x", ""); err != nil {
+		t.Fatal(err)
+	}
+	os.RemoveAll(from)
+	f.conn.Close()
+	older := filepath.Join(f.data, AsidePrefix+"2026-11-01_040000")
+	os.MkdirAll(older, 0o700)
+	for _, name := range []string{dbFile, dbFile + "-wal", dbFile + "-shm"} {
+		os.Rename(filepath.Join(f.data, name), filepath.Join(older, name))
+	}
+	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), filepath.Join(f.data, "covers")); err == nil {
+		t.Fatal("a copy that is gone was restored")
+	}
+	if exists(filepath.Join(f.data, dbFile)) {
+		t.Error("an older restore's database was taken back")
+	}
+	if !LiveMissing(f.data) {
+		t.Error("a data folder without its database not reported")
 	}
 }
 

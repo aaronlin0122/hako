@@ -106,6 +106,12 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	restored, restoreErr := backup.ApplyPending(cfg.DataDir, cfg.CertDir(), cfg.CoverDir())
 	if restoreErr != nil {
 		slog.Error("backup not restored", "err", restoreErr)
+		// New ones would be made, and the site would ask to be set up
+		// again, while the real ones wait aside.
+		if backup.LiveMissing(cfg.DataDir) {
+			return fmt.Errorf("a restore failed and the database or its key is not in %s; look in its %s* folders: %w",
+				cfg.DataDir, backup.AsidePrefix, restoreErr)
+		}
 	}
 
 	conn, err := db.Connect(cfg.DBPath())
