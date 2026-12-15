@@ -80,7 +80,7 @@ function Tile({
           </Badge>
         )}
       </span>
-      <span className="line-clamp-2 text-[13px] break-all">
+      <span className="line-clamp-2 text-[13px] wrap-anywhere">
         <FilePath name={file.name} />
       </span>
     </>

@@ -98,7 +98,7 @@ export function ImageViewer({ images, shown, onShow, href, canDownload }: ImageV
       >
         {image && (
           <>
-            <DialogTitle className="min-w-0 pr-10 text-[15px] font-medium break-all">
+            <DialogTitle className="min-w-0 pr-10 text-[15px] font-medium wrap-anywhere">
               <FilePath name={image.name} />
             </DialogTitle>
             <div

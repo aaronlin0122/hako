@@ -165,10 +165,10 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
                     </TableCell>
                     <TableCell className="py-2.5 pr-4">
                       <div className="flex flex-col">
-                        <span className="font-mono text-[13px] break-all">{baseName(r.source)}</span>
+                        <span className="font-mono text-[13px] wrap-anywhere">{baseName(r.source)}</span>
                         {r.reason && <span className="text-[12.5px] text-primary">{reasonLabel[r.reason]}</span>}
                         {r.subtitles.map((sub) => (
-                          <span key={sub} className="text-[12px] break-all text-subtle-foreground sm:hidden">
+                          <span key={sub} className="text-[12px] wrap-anywhere text-subtle-foreground sm:hidden">
                             {baseName(sub)}
                           </span>
                         ))}

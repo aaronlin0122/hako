@@ -197,7 +197,7 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
                     </TableCell>
                     <TableCell className="py-2.5 pr-4">
                       <div className="flex flex-col">
-                        <span className="font-mono text-[13px] break-all">{r.name}</span>
+                        <span className="font-mono text-[13px] wrap-anywhere">{r.name}</span>
                         {r.reason && <span className="text-[12.5px] text-primary">{reasonLabel[r.reason]}</span>}
                       </div>
                     </TableCell>

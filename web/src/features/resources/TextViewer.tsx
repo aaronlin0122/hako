@@ -231,7 +231,7 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
         {file && (
           <>
             <div className="flex min-w-0 items-center gap-2 pr-10">
-              <DialogTitle className="min-w-0 flex-1 text-[15px] font-medium break-all">
+              <DialogTitle className="min-w-0 flex-1 text-[15px] font-medium wrap-anywhere">
                 <FilePath name={file.name} />
               </DialogTitle>
               {tools}

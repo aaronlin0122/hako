@@ -201,7 +201,7 @@ function VolumeCard({ volume: v, current, read, menu }: VolumeCardProps) {
       >
         {volumeLabel(v)}
       </span>
-      {v.number > 0 && <span className="line-clamp-1 text-[12px] break-all text-subtle-foreground">{v.name}</span>}
+      {v.number > 0 && <span className="line-clamp-1 text-[12px] wrap-anywhere text-subtle-foreground">{v.name}</span>}
       <span className={cn('mt-auto text-[12px]', v.view === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
         {info}
       </span>

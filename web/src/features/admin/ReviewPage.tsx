@@ -108,11 +108,11 @@ function Pending({ r }: { r: ReviewItem }) {
             {r.files.map((f) => (
               <li key={f.id} className="flex gap-4 py-1 text-[13px]">
                 {f.preview === 'none' ? (
-                  <a href={fileURL(f)} download className="min-w-0 flex-1 break-all hover:underline">
+                  <a href={fileURL(f)} download className="min-w-0 flex-1 wrap-anywhere hover:underline">
                     <FilePath name={f.name} />
                   </a>
                 ) : (
-                  <FileName file={f} onOpen={preview.open} className="min-w-0 flex-1 break-all" />
+                  <FileName file={f} onOpen={preview.open} className="min-w-0 flex-1 wrap-anywhere" />
                 )}
                 <span className="text-subtle-foreground tabular-nums">{formatBytes(f.size)}</span>
               </li>

@@ -255,7 +255,7 @@ export function ResourceTile({ resource: r, isNew }: { resource: ResourceCard; i
           />
         </span>
         {r.matchedFile && (
-          <span className="line-clamp-1 text-[13px] break-all text-muted-foreground">
+          <span className="line-clamp-1 text-[13px] wrap-anywhere text-muted-foreground">
             {m.resources_matched_file({ name: r.matchedFile })}
           </span>
         )}

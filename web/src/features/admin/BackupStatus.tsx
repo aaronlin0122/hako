@@ -43,7 +43,7 @@ export function BackupStatus() {
     <div className="flex flex-col items-start gap-2">
       {b.dir ? (
         <>
-          <span className="font-mono text-[13px] break-all text-foreground">{b.dir}</span>
+          <span className="font-mono text-[13px] wrap-anywhere text-foreground">{b.dir}</span>
           <span className="text-foreground">
             {newest
               ? m.settings_backup_last({ when: formatWhen(newest.at), count: b.copies.length })
@@ -104,7 +104,7 @@ export function BackupStatus() {
       {b.dir && <ResourceMirror b={b} onSaved={set.onSuccess} />}
       {b.dir && <BackupPassphrase b={b} onSaved={set.onSuccess} />}
       {b.restored && (
-        <p className="text-[13px] break-all text-subtle-foreground">
+        <p className="text-[13px] wrap-anywhere text-subtle-foreground">
           {m.settings_backup_restored({ when: formatWhen(b.restored.at), aside: b.restored.aside })}
         </p>
       )}

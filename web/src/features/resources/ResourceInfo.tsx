@@ -73,7 +73,7 @@ function FolderRows({ folder, depth, row }: { folder: Folder<ResourceFile>; dept
               style={{ paddingLeft: indent(depth) }}
             >
               <FolderIcon size={18} aria-hidden className="shrink-0 text-subtle-foreground" />
-              <span className="min-w-0 flex-1 font-medium break-all">{d.name}</span>
+              <span className="min-w-0 flex-1 font-medium wrap-anywhere">{d.name}</span>
               <span className="shrink-0 text-[13px] text-subtle-foreground tabular-nums">
                 {m.resource_folder_summary({ count: d.count, size: formatBytes(d.size) })}
               </span>
@@ -122,10 +122,10 @@ function FileRow({
         className={cn('-mr-1 shrink-0', playing ? 'text-primary' : 'text-subtle-foreground')}
       />
       {far === undefined ? (
-        <FileName file={f} label={label} onOpen={onOpen} className="min-w-0 flex-1 break-all" />
+        <FileName file={f} label={label} onOpen={onOpen} className="min-w-0 flex-1 wrap-anywhere" />
       ) : (
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <FileName file={f} label={label} onOpen={onOpen} className="break-all" />
+          <FileName file={f} label={label} onOpen={onOpen} className="wrap-anywhere" />
           <span className="text-[13px] text-subtle-foreground tabular-nums">
             {m.resource_read_through({ percent: formatPercent(far) })}
           </span>

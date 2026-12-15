@@ -91,7 +91,7 @@ function Row({ e }: { e: Entry }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-mono text-[14px] break-all">{e.path}</span>
+        <span className="font-mono text-[14px] wrap-anywhere">{e.path}</span>
         <span className="text-[13px] text-subtle-foreground">
           <Facts items={details} />
         </span>

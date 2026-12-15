@@ -181,7 +181,7 @@ export function PathPicker({ open, onClose, onChoose, accept, title, error, busy
         {/* On a phone the chosen path takes a line of its own and wraps: cut
             short, it would not say what was picked. */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="min-w-0 flex-1 font-mono text-[12.5px] text-subtle-foreground max-sm:basis-full max-sm:break-all sm:truncate">
+          <span className="min-w-0 flex-1 font-mono text-[12.5px] text-subtle-foreground max-sm:basis-full max-sm:wrap-anywhere sm:truncate">
             {chosen || (
               <>
                 <span className="pointer-coarse:hidden">{m.picker_hint()}</span>
