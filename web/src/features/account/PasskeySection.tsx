@@ -2,6 +2,7 @@ import { Facts } from '@/components/ui/facts';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
 import { useState, type ReactNode } from 'react';
+import { useArmed } from '@/lib/use-armed';
 import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths, statusQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,8 @@ export function PasskeySection() {
   const remove = $api.useMutation('delete', '/auth/passkeys/{id}', {
     onSettled: () => invalidatePaths(queryClient, '/auth/passkeys'),
   });
+  // Removing one cannot be undone and the button sits beside the row: a second tap confirms.
+  const [confirming, setConfirming] = useArmed<number>();
 
   return (
     <section className="flex flex-col gap-4">
@@ -51,9 +54,12 @@ export function PasskeySection() {
                 variant="outline"
                 disabled={remove.isPending && remove.variables.params.path.id === p.id}
                 aria-label={m.common_action_for({ action: m.passkey_remove(), name: p.name })}
-                onClick={() => remove.mutate({ params: { path: { id: p.id } } })}
+                onClick={() =>
+                  confirming === p.id ? remove.mutate({ params: { path: { id: p.id } } }) : setConfirming(p.id)
+                }
+                onBlur={() => setConfirming(undefined)}
               >
-                {m.passkey_remove()}
+                {confirming === p.id ? m.common_confirm_remove() : m.passkey_remove()}
               </Button>
             </li>
           ))}

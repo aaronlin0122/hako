@@ -11,10 +11,15 @@ type CodeStepProps = {
   /** The challenge ran out: back to the password, with why. */
   onExpired: (message: string) => void;
   onLocked: (message: string) => void;
+  /** Back to the password, to log in as someone else or with a passkey. */
+  onBack: () => void;
 };
 
+/** The six digits of an app code; a pasted "123 456" keeps all six. */
+const appDigits = (v: string) => v.replace(/\D/g, '').slice(0, 6);
+
 /** The second login step: a code from the authenticator app, or a recovery code. */
-export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeStepProps) {
+export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked, onBack }: CodeStepProps) {
   const [code, setCode] = useState('');
   const [recovery, setRecovery] = useState(false);
   const submit = $api.useMutation('post', '/auth/login/code', {
@@ -44,10 +49,10 @@ export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeSte
           mono={recovery}
           inputMode={recovery ? 'text' : 'numeric'}
           autoComplete={recovery ? 'off' : 'one-time-code'}
-          maxLength={recovery ? 20 : 6}
+          maxLength={20}
           value={code}
           onValueChange={(v) => {
-            setCode(recovery ? v : v.replace(/\D/g, ''));
+            setCode(recovery ? v : appDigits(v));
             submit.reset();
           }}
           error={submit.isError ? errorMessage(submit.error) : undefined}
@@ -67,6 +72,9 @@ export function CodeStep({ challenge, onLoggedIn, onExpired, onLocked }: CodeSte
           }}
         >
           {recovery ? m.code_use_app() : m.code_use_recovery()}
+        </Button>
+        <Button variant="link" className="h-auto self-start p-0 text-left text-foreground underline" onClick={onBack}>
+          {m.auth_back_to_login()}
         </Button>
       </AuthFootnote>
     </AuthLayout>

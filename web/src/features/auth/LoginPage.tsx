@@ -80,6 +80,7 @@ export function LoginPage({ redirect }: { redirect?: string | undefined }) {
           setChallenge(undefined);
           setLocked(message);
         }}
+        onBack={() => setChallenge(undefined)}
       />
     );
   }

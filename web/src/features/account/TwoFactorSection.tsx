@@ -121,10 +121,11 @@ function Setup({ setup, onEnabled }: SetupProps) {
           inputMode="numeric"
           autoComplete="one-time-code"
           className="w-40"
-          maxLength={6}
+          maxLength={20}
           value={code}
           onValueChange={(v) => {
-            setCode(v.replace(/\D/g, ''));
+            // A pasted "123 456" keeps all six digits.
+            setCode(v.replace(/\D/g, '').slice(0, 6));
             enable.reset();
           }}
           error={enable.isError ? errorMessage(enable.error) : undefined}

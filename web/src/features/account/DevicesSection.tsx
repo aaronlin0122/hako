@@ -32,7 +32,15 @@ export function DevicesSection() {
           <p className="text-subtle-foreground">{m.account_devices_intro()}</p>
         </div>
         {others > 0 && (
-          <Button variant="outline" size="sm" disabled={endOthers.isPending} onClick={() => endOthers.mutate({})}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={endOthers.isPending}
+            onClick={() => {
+              end.reset();
+              endOthers.mutate({});
+            }}
+          >
             {m.account_end_others({ count: others })}
           </Button>
         )}
@@ -65,7 +73,10 @@ export function DevicesSection() {
                 variant="outline"
                 disabled={end.isPending && end.variables.params.path.id === d.id}
                 aria-label={m.common_action_for({ action: m.nav_logout(), name: deviceName(d.userAgent) })}
-                onClick={() => end.mutate({ params: { path: { id: d.id } } })}
+                onClick={() => {
+                  endOthers.reset();
+                  end.mutate({ params: { path: { id: d.id } } });
+                }}
               >
                 {m.nav_logout()}
               </Button>
