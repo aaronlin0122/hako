@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -43,6 +44,13 @@ const (
 const (
 	checkEvery = 24 * time.Hour
 	retryAfter = time.Hour
+)
+
+// How long GitHub has to describe the newest release, and the most read of
+// it: one release's notes and assets are a few kilobytes.
+const (
+	releaseWait = time.Minute
+	maxRelease  = 4 << 20
 )
 
 // Errors of an update.
@@ -296,12 +304,16 @@ var errNotShown = errors.New("GitHub did not show the repository")
 // says.
 func (m *Manager) latest(ctx context.Context, token string) (release, time.Time, error) {
 	var r release
+	// A short answer: one that stalls is given up on well before the
+	// client's limit, which is for the download.
+	ctx, cancel := context.WithTimeout(ctx, releaseWait)
+	defer cancel()
 	resp, err := m.get(ctx, m.opts.APIURL, token, "application/vnd.github+json")
 	if err != nil {
 		return r, time.Time{}, err
 	}
 	defer resp.Body.Close()
-	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxRelease)).Decode(&r); err != nil {
 		return r, time.Time{}, err
 	}
 	if _, ok := parseVersion(r.Tag); !ok {

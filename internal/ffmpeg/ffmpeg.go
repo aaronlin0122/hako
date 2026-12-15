@@ -41,6 +41,8 @@ const Asset = "ffmpeg-n" + Series + "-latest-win64-gpl-" + Series + ".zip"
 const (
 	checkEvery = 24 * time.Hour
 	retryAfter = time.Hour
+	// listWait is how long the checksum list has to arrive.
+	listWait = time.Minute
 )
 
 // Errors of an install.
@@ -230,6 +232,10 @@ func (m *Manager) check(ctx context.Context) error {
 }
 
 func (m *Manager) publishedChecksum(ctx context.Context) (string, error) {
+	// A short list: an answer that stalls is given up on well before the
+	// client's limit, which is for the download.
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
 	resp, err := m.get(ctx, "checksums.sha256")
 	if err != nil {
 		return "", err
