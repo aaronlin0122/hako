@@ -283,7 +283,7 @@ export function DropZone({
         dragging ? 'border-foreground bg-accent' : 'border-border',
       )}
     >
-      <span className="text-muted-foreground">{m.upload_drop_here()}</span>
+      <span className="text-muted-foreground pointer-coarse:hidden">{m.upload_drop_here()}</span>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" onClick={() => filesInput.current?.click()}>
           {m.upload_pick_files()}

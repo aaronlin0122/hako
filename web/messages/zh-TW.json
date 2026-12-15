@@ -142,7 +142,7 @@
   "passkey_not_here": "這個網址不能用通行金鑰，只有 https 或 localhost 可以。",
   "passkey_try_local": "在這台電腦可以改用 {#link}{url}{/link} 開啟。",
   "passkey_try_public": "請從 {#link}{url}{/link} 開啟後再加入。",
-  "passkey_set_public": "設定對外網址後，從那個網址開啟就能加入。",
+  "passkey_set_public": "等 hako 設定好對外網址，從那個網址開啟就能加入。",
   "device_samsung": "Samsung 瀏覽器",
   "device_unknown": "未知的裝置",
   "twofactor_title": "兩步驟驗證",

@@ -66,6 +66,7 @@ func fingerprint(parts ...[]float64) []uint32 {
 }
 
 func TestFindSongs(t *testing.T) {
+	t.Parallel() // pure computation, and slow under the race detector
 	s := sound{rand.New(rand.NewPCG(5, 6))}
 	op, ed := s.song(30), s.song(30)
 	const tailStart = 1200
@@ -134,6 +135,7 @@ func findAll(t *testing.T, eps []printedEpisode) []foundSongs {
 // TestFindSongsAgain finds the songs of some episodes again, the others
 // keeping theirs, as when one is added: the same as finding them all.
 func TestFindSongsAgain(t *testing.T) {
+	t.Parallel() // pure computation, and slow under the race detector
 	s := sound{rand.New(rand.NewPCG(9, 10))}
 	op, ed := s.song(30), s.song(30)
 	var eps []printedEpisode
@@ -157,6 +159,7 @@ func TestFindSongsAgain(t *testing.T) {
 // TestRecapIsNotAnEnding gives an episode without an ending whose last
 // scene the next episode opens with: that is not its ending.
 func TestRecapIsNotAnEnding(t *testing.T) {
+	t.Parallel() // pure computation, and slow under the race detector
 	s := sound{rand.New(rand.NewPCG(11, 12))}
 	op, ed, scene := s.song(30), s.song(30), s.talk(25)
 	eps := []printedEpisode{
@@ -305,6 +308,7 @@ func TestSongsFoundOnImport(t *testing.T) {
 // other, music under both cold opens or a recap of the last one, is not
 // skipped without asking, nor taken over the opening most share.
 func TestOpeningSharedWithOne(t *testing.T) {
+	t.Parallel() // pure computation, and slow under the race detector
 	s := sound{rand.New(rand.NewPCG(13, 14))}
 	op, bgm, cold := s.song(30), s.song(40), s.song(45)
 	eps := []printedEpisode{
@@ -343,6 +347,7 @@ func TestOpeningSharedWithOne(t *testing.T) {
 // opening (one's recap replays the other's first scene). Their openings
 // still end where the song does.
 func TestOpeningAndASceneShared(t *testing.T) {
+	t.Parallel() // pure computation, and slow under the race detector
 	s := sound{rand.New(rand.NewPCG(1, 2))}
 	op, scene := s.song(90), s.song(15)
 	var eps []printedEpisode
@@ -363,6 +368,7 @@ func TestOpeningAndASceneShared(t *testing.T) {
 // TestTwoOpenings: the opening changes halfway, to a shorter one after a
 // long cold open. Both are skipped without asking.
 func TestTwoOpenings(t *testing.T) {
+	t.Parallel() // pure computation, and slow under the race detector
 	s := sound{rand.New(rand.NewPCG(5, 9))}
 	op1, op2 := s.song(90), s.song(70)
 	var eps []printedEpisode

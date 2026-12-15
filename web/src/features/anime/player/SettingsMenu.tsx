@@ -144,7 +144,7 @@ type SubmenuProps = {
 };
 
 const itemClass =
-  'flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2.5 outline-none data-[highlighted]:bg-on-scrim/10';
+  'flex min-h-9 pointer-coarse:min-h-tap cursor-pointer items-center gap-3 rounded-md px-2.5 outline-none data-[highlighted]:bg-on-scrim/10';
 
 function Submenu({ title, value, valueLabel, choices, onChange }: SubmenuProps) {
   return (

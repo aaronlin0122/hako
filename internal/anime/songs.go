@@ -10,7 +10,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"sync"
+	"sync/atomic"
 
 	"github.com/aaronlin0122/hako/internal/audioprint"
 	"github.com/aaronlin0122/hako/internal/jobs"
@@ -311,6 +314,26 @@ func (s *Service) readPrint(ctx context.Context, e *printedEpisode) error {
 // one near it is. Whether each opening is skipped without asking is
 // decided again for all: one shared with too few others, or unlike the
 // work's usual opening, is only offered.
+// eachAtOnce calls do for 0 to n-1 on half the processors, leaving the
+// rest for whoever is watching, until ctx ends.
+func eachAtOnce(ctx context.Context, n int, do func(k int)) error {
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range min(n, max(1, runtime.NumCPU()/2)) {
+		wg.Go(func() {
+			for ctx.Err() == nil {
+				k := int(next.Add(1) - 1)
+				if k >= n {
+					return
+				}
+				do(k)
+			}
+		})
+	}
+	wg.Wait()
+	return ctx.Err()
+}
+
 func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, redo []bool) error {
 	for i := range found {
 		if redo[i] {
@@ -330,35 +353,52 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 		m, ok := audioprint.Longest(a, b, shortest)
 		return m, ok && m.Len <= longest
 	}
-	// compare finds what a and b share and keeps it for episodes i and j,
-	// whose prints begin at aStart and bStart, where they are found again.
-	compare := func(a, b []uint32, aStart, bStart float64, i, j int, keep func(i int, start, end float64)) {
-		m, ok := match(a, b)
-		if !ok {
-			return
-		}
-		if redo[i] {
-			s, e := m.SpanA()
-			keep(i, aStart+s, aStart+e)
-		}
-		if redo[j] {
-			s, e := m.SpanB()
-			keep(j, bStart+s, bStart+e)
-		}
+	// What each episode's start and end share with each episode near it,
+	// compared on several processors at once: a season is some sixty
+	// comparisons of six minutes each.
+	type pairing struct {
+		i, j int
+		tail bool
 	}
-	// What each episode's start shares with each episode near it.
-	heads := make([][]Span, len(eps))
-	opening := func(i int, start, end float64) { heads[i] = append(heads[i], Span{Start: start, End: end}) }
-	ending := func(i int, start, end float64) { longer(&found[i].ending, start, end) }
+	var pairings []pairing
 	for i := range eps {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
 		for j := i + 1; j < len(eps) && j <= i+songNeighbours; j++ {
 			if redo[i] || redo[j] {
-				compare(eps[i].head, eps[j].head, 0, 0, i, j, opening)
-				compare(eps[i].tail, eps[j].tail, eps[i].tailStart, eps[j].tailStart, i, j, ending)
+				pairings = append(pairings, pairing{i, j, false}, pairing{i, j, true})
 			}
+		}
+	}
+	matches := make([]audioprint.Match, len(pairings))
+	matched := make([]bool, len(pairings))
+	if err := eachAtOnce(ctx, len(pairings), func(k int) {
+		p := pairings[k]
+		if p.tail {
+			matches[k], matched[k] = match(eps[p.i].tail, eps[p.j].tail)
+		} else {
+			matches[k], matched[k] = match(eps[p.i].head, eps[p.j].head)
+		}
+	}); err != nil {
+		return err
+	}
+	heads := make([][]Span, len(eps))
+	for k, p := range pairings {
+		if !matched[k] {
+			continue
+		}
+		// Kept for each episode found again, where its print begins.
+		keep := func(i int, start, end float64) { heads[i] = append(heads[i], Span{Start: start, End: end}) }
+		aStart, bStart := 0.0, 0.0
+		if p.tail {
+			keep = func(i int, start, end float64) { longer(&found[i].ending, start, end) }
+			aStart, bStart = eps[p.i].tailStart, eps[p.j].tailStart
+		}
+		if redo[p.i] {
+			s, e := matches[k].SpanA()
+			keep(p.i, aStart+s, aStart+e)
+		}
+		if redo[p.j] {
+			s, e := matches[k].SpanB()
+			keep(p.j, bStart+s, bStart+e)
 		}
 	}
 	for i, spans := range heads {

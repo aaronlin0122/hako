@@ -352,6 +352,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
             window where the player cannot go full screen itself, between episodes too. */}
         <div
           ref={frame}
+          data-slot="player-frame"
           className={
             filled && onStage
               ? 'fixed inset-0 z-40 flex flex-col justify-center bg-scrim pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'
@@ -364,7 +365,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
           <div className="flex min-w-0 flex-col gap-1">
             <Link
               {...source.back}
-              className="self-start text-[13px] font-medium text-subtle-foreground hover:text-foreground"
+              className="self-start text-[13px] font-medium text-subtle-foreground hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:py-2.5"
             >
               {work.title}
             </Link>

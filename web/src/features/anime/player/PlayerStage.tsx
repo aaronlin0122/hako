@@ -108,7 +108,8 @@ const STORY_AFTER_ENDING = 45;
 // or Tailscale, so start high and let it step down when the link is slow.
 const START_ESTIMATE = 8_000_000;
 
-const button = 'grid size-10 shrink-0 max-sm:size-9 cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
+const button =
+  'grid size-10 shrink-0 pointer-coarse:size-tap cursor-pointer place-items-center rounded-md hover:bg-on-scrim/10';
 /** A button over the picture, above the controls: skip the opening, or the next episode at the ending. */
 const overlayButton =
   'absolute right-4 bottom-24 h-auto rounded-md border-on-scrim/30 bg-scrim/60 px-4 py-2 text-sm font-semibold text-player-fg backdrop-blur hover:bg-scrim/80 hover:text-player-fg';

@@ -14,7 +14,7 @@ import { initial } from '@/lib/text';
 import { m } from '@/paraglide/messages';
 
 const navLink =
-  'rounded-full px-3.5 py-1.5 text-subtle-foreground transition-colors hover:text-foreground data-[status=active]:bg-muted data-[status=active]:font-semibold data-[status=active]:text-foreground';
+  'rounded-full px-3.5 py-1.5 pointer-coarse:py-3 text-subtle-foreground transition-colors hover:text-foreground data-[status=active]:bg-muted data-[status=active]:font-semibold data-[status=active]:text-foreground';
 
 function useShell(user: User) {
   const status = useQuery(statusQuery);
@@ -80,14 +80,14 @@ export function AppHeader({ user }: { user: User }) {
 const tab =
   'flex flex-1 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] text-subtle-foreground data-[status=active]:text-primary';
 
-/** On a phone, the main places sit under the thumb. */
+/** On a phone, the main places sit under the thumb; held sideways on the player page, the bar would cover the controls and is gone. */
 export function MobileNav({ user }: { user: User }) {
   const { home, anime, manga, resources, admin } = useShell(user);
   return (
     <nav
       aria-label={m.nav_main()}
       data-slot="mobile-nav"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border-soft bg-background/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border-soft bg-background/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-xl md:hidden short-landscape:[body:has([data-slot=player-frame])_&]:hidden"
     >
       {home && (
         <Link to="/" activeOptions={{ exact: true }} className={tab}>
