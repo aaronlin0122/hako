@@ -264,9 +264,23 @@ func restoreCmd(args []string) error {
 	if _, err := os.Stat(filepath.Join(from, "hako.db")); err != nil {
 		return fmt.Errorf("%s 裡沒有 hako.db，請指定 database 底下的某一份備份", from)
 	}
+	held, err := app.HoldDataDir(cfg.DataDir)
+	switch {
+	case errors.Is(err, app.ErrDataDirInUse):
+		return errors.New("hako 還在執行，請先用 hako service stop 停掉服務，再還原")
+	case errors.Is(err, fs.ErrPermission):
+		return errNeedsAdmin
+	case err != nil:
+		return err
+	}
+	defer held.Close()
+	// Scheduled only once nothing else runs on the folder: a running hako
+	// would put it in place at its next start, unasked.
 	switch err := backup.SchedulePending(context.Background(), cfg.DataDir, from, filepath.Base(from), passphrase); {
 	case errors.Is(err, fs.ErrPermission):
 		return errNeedsAdmin
+	case errors.Is(err, backup.ErrRestorePending):
+		return errors.New("後台已經排了一次還原，hako 下次啟動時會做；要改用這份，請先在後台取消那一次")
 	case errors.Is(err, backup.ErrPassphraseNeeded):
 		return errors.New("這份備份是在別台電腦（或重灌前）做的，請加上 --password 備份密碼")
 	case errors.Is(err, backup.ErrPassphraseWrong):
@@ -276,19 +290,9 @@ func restoreCmd(args []string) error {
 	case err != nil:
 		return fmt.Errorf("這份備份不能用：%w", err)
 	}
-	held, err := app.HoldDataDir(cfg.DataDir)
-	switch {
-	case errors.Is(err, app.ErrDataDirInUse):
-		return errors.New("hako 還在執行，請先用 hako service stop 停掉服務，再還原一次")
-	case errors.Is(err, fs.ErrPermission):
-		return errNeedsAdmin
-	case err != nil:
-		return err
-	}
-	defer held.Close()
 	r, err := backup.ApplyPending(cfg.DataDir, cfg.CertDir(), cfg.CoverDir())
 	if err != nil {
-		return fmt.Errorf("沒有還原（hako 還在執行嗎？請先用 hako service stop 停掉服務）：%w", err)
+		return fmt.Errorf("沒有還原：%w", err)
 	}
 	fmt.Printf("已還原 %s。換下來的檔案留在 %s。\n", r.Name, r.Aside)
 	return nil
