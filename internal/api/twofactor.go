@@ -40,6 +40,16 @@ type passwordInput struct {
 	}
 }
 
+// identityInput is the password, and with two-step verification on, a
+// code from the app or a recovery code.
+type identityInput struct {
+	UserAgent string `header:"User-Agent"`
+	Body      struct {
+		Password string `json:"password" maxLength:"256"`
+		Code     string `json:"code,omitempty" maxLength:"20" doc:"Needed with two-step verification on"`
+	}
+}
+
 type recoveryCodesOutput struct {
 	Body struct {
 		Codes []string `json:"codes" doc:"Shown once; each works one time"`
@@ -110,8 +120,8 @@ func (s *server) registerTwoFactor() {
 		Tags:          tags,
 		Middlewares:   user,
 		DefaultStatus: http.StatusNoContent,
-	}, func(ctx context.Context, in *passwordInput) (*struct{}, error) {
-		if err := s.deps.Auth.DisableTwoFactor(ctx, currentUser(ctx).ID, in.Body.Password,
+	}, func(ctx context.Context, in *identityInput) (*struct{}, error) {
+		if err := s.deps.Auth.DisableTwoFactor(ctx, currentUser(ctx).ID, in.Body.Password, in.Body.Code,
 			client(ctx, in.UserAgent)); err != nil {
 			return nil, toHTTP(err)
 		}
@@ -126,8 +136,8 @@ func (s *server) registerTwoFactor() {
 		Summary:     "Replace the recovery codes",
 		Tags:        tags,
 		Middlewares: user,
-	}, func(ctx context.Context, in *passwordInput) (*recoveryCodesOutput, error) {
-		codes, err := s.deps.Auth.NewRecoveryCodes(ctx, currentUser(ctx).ID, in.Body.Password,
+	}, func(ctx context.Context, in *identityInput) (*recoveryCodesOutput, error) {
+		codes, err := s.deps.Auth.NewRecoveryCodes(ctx, currentUser(ctx).ID, in.Body.Password, in.Body.Code,
 			client(ctx, in.UserAgent))
 		if err != nil {
 			return nil, toHTTP(err)

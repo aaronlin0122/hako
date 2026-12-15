@@ -140,17 +140,26 @@ func TestTwoFactor(t *testing.T) {
 		t.Fatal("wrong codes from the internet never locked")
 	}
 
-	// New recovery codes and turning it off need the password.
-	if _, err := s.NewRecoveryCodes(ctx, admin.ID, "wrong password!!", Client{}); !errors.Is(err, ErrWrongPassword) {
+	// New recovery codes and turning it off need the password, and a code:
+	// the password alone, at an open session, must not take the second step
+	// away.
+	if _, err := s.NewRecoveryCodes(ctx, admin.ID, "wrong password!!", recovery[8], Client{}); !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("recovery codes, wrong password: %v", err)
 	}
-	if fresh, err := s.NewRecoveryCodes(ctx, admin.ID, goodPassword, Client{}); err != nil || fresh[0] == recovery[0] {
+	if _, err := s.NewRecoveryCodes(ctx, admin.ID, goodPassword, "", Client{}); !errors.Is(err, ErrWrongCode) {
+		t.Fatalf("recovery codes, no code: %v", err)
+	}
+	fresh, err := s.NewRecoveryCodes(ctx, admin.ID, goodPassword, recovery[8], Client{})
+	if err != nil || fresh[0] == recovery[0] {
 		t.Fatalf("new recovery codes: %v", err)
 	}
-	if err := s.DisableTwoFactor(ctx, admin.ID, "wrong password!!", Client{}); !errors.Is(err, ErrWrongPassword) {
+	if err := s.DisableTwoFactor(ctx, admin.ID, "wrong password!!", fresh[0], Client{}); !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("disable, wrong password: %v", err)
 	}
-	if err := s.DisableTwoFactor(ctx, admin.ID, goodPassword, Client{}); err != nil {
+	if err := s.DisableTwoFactor(ctx, admin.ID, goodPassword, recovery[9], Client{}); !errors.Is(err, ErrWrongCode) {
+		t.Fatalf("disable, an old recovery code: %v", err)
+	}
+	if err := s.DisableTwoFactor(ctx, admin.ID, goodPassword, fresh[0], Client{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := login(s, ctx, "aaron", goodPassword, Client{}); err != nil {

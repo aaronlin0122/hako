@@ -82,10 +82,16 @@ func TestTwoFactorLogin(t *testing.T) {
 	expect(t, phone.do("POST", "/api/auth/login/code", map[string]string{"challenge": res.Challenge, "code": recovery.Codes[0]}),
 		http.StatusGone)
 
-	// Turning it off needs the password.
+	// Turning it off needs the password and a code.
 	expect(t, admin.do("POST", "/api/auth/two-factor/disable", map[string]string{"password": "not the password"}),
 		http.StatusUnprocessableEntity)
-	expect(t, admin.do("POST", "/api/auth/two-factor/disable", map[string]string{"password": pw}), http.StatusNoContent)
+	w = admin.do("POST", "/api/auth/two-factor/disable", map[string]string{"password": pw})
+	expect(t, w, http.StatusUnprocessableEntity)
+	if !strings.Contains(w.Body.String(), `"wrong_code"`) {
+		t.Fatalf("no code: %s", w.Body.String())
+	}
+	expect(t, admin.do("POST", "/api/auth/two-factor/disable", map[string]string{"password": pw, "code": recovery.Codes[1]}),
+		http.StatusNoContent)
 
 	w = admin.do("GET", "/api/admin/activity?group=accounts", nil)
 	for _, want := range []string{`"two_factor_enabled"`, `"two_factor_disabled"`} {

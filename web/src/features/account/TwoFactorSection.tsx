@@ -192,9 +192,14 @@ const dialogText: Record<PasswordAction, { title: () => string; note: () => stri
   recovery: { title: m.twofactor_renew, note: m.twofactor_renew_note, confirm: m.twofactor_renew_confirm },
 };
 
-/** Ask for the password before turning it on or off, or replacing the recovery codes. */
+/**
+ * Ask for the password before turning it on or off, or replacing the recovery codes; for the two
+ * that could take the second step away, a code too.
+ */
 function PasswordDialog({ open, action, onClose, onCodes, onDisabled, onSetup }: PasswordDialogProps) {
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const needsCode = action === 'disable' || action === 'recovery';
   const begin = $api.useMutation('post', '/auth/two-factor/setup', { onSuccess: onSetup });
   const disable = $api.useMutation('post', '/auth/two-factor/disable', { onSuccess: onDisabled });
   const renew = $api.useMutation('post', '/auth/two-factor/recovery-codes', { onSuccess: (r) => onCodes(r.codes) });
@@ -202,6 +207,7 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled, onSetup }:
   const text = dialogText[action ?? 'recovery'];
   const close = () => {
     setPassword('');
+    setCode('');
     begin.reset();
     disable.reset();
     renew.reset();
@@ -218,8 +224,9 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled, onSetup }:
           className="flex flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();
-            mutation.mutate({ body: { password } });
+            mutation.mutate({ body: needsCode ? { password, code } : { password } });
             setPassword('');
+            setCode('');
           }}
         >
           <p className="text-muted-foreground">{text.note()}</p>
@@ -234,11 +241,24 @@ function PasswordDialog({ open, action, onClose, onCodes, onDisabled, onSetup }:
             }}
             error={mutation.isError ? errorMessage(mutation.error) : undefined}
           />
+          {needsCode && (
+            <TextField
+              label={m.code_app_label()}
+              hint={m.twofactor_confirm_code_hint()}
+              autoComplete="one-time-code"
+              maxLength={20}
+              value={code}
+              onValueChange={(v) => {
+                setCode(v);
+                mutation.reset();
+              }}
+            />
+          )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={close}>
               {m.common_cancel()}
             </Button>
-            <Button type="submit" disabled={!password || mutation.isPending}>
+            <Button type="submit" disabled={!password || (needsCode && !code.trim()) || mutation.isPending}>
               {text.confirm()}
             </Button>
           </div>

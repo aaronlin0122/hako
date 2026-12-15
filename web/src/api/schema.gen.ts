@@ -1741,7 +1741,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Start adding a passkey on this address, with the viewer's password */
+    /** Start adding a passkey on this address, with the viewer's password and, with two-step verification on, a code */
     post: operations['beginPasskey'];
     delete?: never;
     options?: never;
@@ -3577,6 +3577,11 @@ export interface components {
       /** @description Works with episodes added lately, newest first; empty while the whole library is new */
       recent: components['schemas']['RecentWork'][];
       shelves: components['schemas']['Shelf'][];
+    };
+    IdentityInputBody: {
+      /** @description Needed with two-step verification on */
+      code?: string;
+      password: string;
     };
     ImportInputBody: {
       items: components['schemas']['ImportItem'][];
@@ -8792,7 +8797,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['PasswordInputBody'];
+        'application/json': components['schemas']['IdentityInputBody'];
       };
     };
     responses: {
@@ -9036,7 +9041,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['PasswordInputBody'];
+        'application/json': components['schemas']['IdentityInputBody'];
       };
     };
     responses: {
@@ -9102,7 +9107,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['PasswordInputBody'];
+        'application/json': components['schemas']['IdentityInputBody'];
       };
     };
     responses: {

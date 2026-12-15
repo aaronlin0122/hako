@@ -12,7 +12,7 @@ import { deviceName } from './device';
 import { ParaglideMessage } from '@inlang/paraglide-js-react';
 import { sectionTitle } from '@/components/ui/headings';
 import { m } from '@/paraglide/messages';
-import { passkeysQuery } from './queries';
+import { passkeysQuery, twoFactorQuery } from './queries';
 
 /** Passkeys: log in with the phone's or computer's lock instead of a password. */
 export function PasskeySection() {
@@ -72,6 +72,10 @@ export function PasskeySection() {
 function AddPasskey({ site }: { site: string }) {
   const [name, setName] = useState(() => deviceName(navigator.userAgent));
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  // A passkey signs in without a code: with two-step verification on, adding one takes a code too.
+  const { data: twoFactor } = useQuery(twoFactorQuery);
+  const needsCode = twoFactor?.enabled === true;
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
@@ -82,8 +86,9 @@ function AddPasskey({ site }: { site: string }) {
     setError(undefined);
     setBusy(true);
     try {
-      const { options, ceremony } = await begin.mutateAsync({ body: { password } });
+      const { options, ceremony } = await begin.mutateAsync({ body: needsCode ? { password, code } : { password } });
       setPassword('');
+      setCode('');
       const credential = await createPasskey(options);
       await finish.mutateAsync({ body: { ceremony, name: name.trim(), credential } });
       await invalidatePaths(queryClient, '/auth/passkeys');
@@ -113,7 +118,21 @@ function AddPasskey({ site }: { site: string }) {
           value={password}
           onValueChange={setPassword}
         />
-        <Button type="submit" className="h-11" disabled={busy || !name.trim() || !password}>
+        {needsCode && (
+          <TextField
+            label={m.code_app_label()}
+            className="sm:w-32"
+            autoComplete="one-time-code"
+            maxLength={20}
+            value={code}
+            onValueChange={setCode}
+          />
+        )}
+        <Button
+          type="submit"
+          className="h-11"
+          disabled={busy || !name.trim() || !password || (needsCode && !code.trim())}
+        >
           {busy ? m.passkey_waiting() : m.passkey_add()}
         </Button>
       </div>

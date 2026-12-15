@@ -22,10 +22,10 @@ func TestPasskeyAddAndLogin(t *testing.T) {
 	rp := virtualwebauthn.RelyingParty{ID: site.RPID, Name: "hako", Origin: site.Origin}
 
 	// A session alone does not add one: the password says it is the user.
-	if _, _, err := s.BeginPasskey(ctx, admin.ID, "not-the-password", Client{}, site); !errors.Is(err, ErrWrongPassword) {
+	if _, _, err := s.BeginPasskey(ctx, admin.ID, "not-the-password", "", Client{}, site); !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("wrong password: got %v", err)
 	}
-	options, token, err := s.BeginPasskey(ctx, admin.ID, goodPassword, Client{}, site)
+	options, token, err := s.BeginPasskey(ctx, admin.ID, goodPassword, "", Client{}, site)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestPasskeyAddAndLogin(t *testing.T) {
 		t.Fatalf("empty name: got %v", err)
 	}
 	// A failed finish used up the ceremony; start again.
-	options, token, _ = s.BeginPasskey(ctx, admin.ID, goodPassword, Client{}, site)
+	options, token, _ = s.BeginPasskey(ctx, admin.ID, goodPassword, "", Client{}, site)
 	attOpts, _ = virtualwebauthn.ParseAttestationOptions(string(options))
 	created = virtualwebauthn.CreateAttestationResponse(rp, device, cred, *attOpts)
 	key, err := s.FinishPasskey(ctx, admin.ID, token, "Phone", []byte(created))

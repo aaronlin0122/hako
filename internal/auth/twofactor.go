@@ -163,9 +163,9 @@ func (s *Service) EnableTwoFactor(ctx context.Context, userID int64, code string
 }
 
 // DisableTwoFactor turns two-step verification off after checking the
-// user's password.
-func (s *Service) DisableTwoFactor(ctx context.Context, userID int64, password string, c Client) error {
-	if err := s.confirmPassword(ctx, userID, password, c); err != nil {
+// user's password and a code.
+func (s *Service) DisableTwoFactor(ctx context.Context, userID int64, password, code string, c Client) error {
+	if err := s.confirmIdentity(ctx, userID, password, code, c); err != nil {
 		return err
 	}
 	return s.removeTwoFactor(ctx, userID)
@@ -202,9 +202,9 @@ func (s *Service) removeTwoFactor(ctx context.Context, userID int64) error {
 }
 
 // NewRecoveryCodes replaces a user's recovery codes after checking the
-// password.
-func (s *Service) NewRecoveryCodes(ctx context.Context, userID int64, password string, c Client) ([]string, error) {
-	if err := s.confirmPassword(ctx, userID, password, c); err != nil {
+// password and a code.
+func (s *Service) NewRecoveryCodes(ctx context.Context, userID int64, password, code string, c Client) ([]string, error) {
+	if err := s.confirmIdentity(ctx, userID, password, code, c); err != nil {
 		return nil, err
 	}
 	if st, err := s.TwoFactor(ctx, userID); err != nil {
@@ -340,6 +340,42 @@ func (s *Service) LoginWithCode(ctx context.Context, challenge, code string, c C
 	}
 	u, err = s.userByID(ctx, userID)
 	return token, u, err
+}
+
+// confirmIdentity checks a logged-in user's password before a change that
+// could take the second step away: with two-step verification on, a code
+// too, so someone at an open session who learnt the password cannot turn
+// it off, nor make recovery codes or a passkey that skip it. A wrong code
+// counts toward the lockout as a wrong password does.
+func (s *Service) confirmIdentity(ctx context.Context, userID int64, password, code string, c Client) error {
+	if err := s.confirmPassword(ctx, userID, password, c); err != nil {
+		return err
+	}
+	st, err := s.TwoFactor(ctx, userID)
+	if err != nil || !st.Enabled {
+		return err
+	}
+	u, err := s.userByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	keys, err := s.lockKeys(ctx, c, u.Username)
+	if err != nil {
+		return err
+	}
+	done, err := s.checkLock(ctx, keys, c)
+	if err != nil {
+		return err
+	}
+	defer done()
+	ok, err := s.useCode(ctx, userID, code)
+	if err != nil || ok {
+		return err
+	}
+	if err := s.countFailure(ctx, keys, c); err != nil {
+		return err
+	}
+	return ErrWrongCode
 }
 
 // useCode accepts a TOTP code it has not accepted before, or uses up a

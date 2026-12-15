@@ -172,6 +172,7 @@
   "common_cancel": "取消",
   "twofactor_disable_confirm": "確定關閉",
   "twofactor_renew_confirm": "產生新的復原碼",
+  "twofactor_confirm_code_hint": "驗證器 App 上的 6 位數字，或一組復原碼。",
   "anime_episodes_airing": "有 {available} 集，共 {total} 集",
   "anime_episodes": "{count} 集",
   "anime_not_watched": "{episode} · 還沒看",
