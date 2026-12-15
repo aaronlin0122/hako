@@ -98,6 +98,7 @@ func New(mux *http.ServeMux, deps Deps) huma.API {
 	s.registerSystem()
 	s.registerAuth()
 	s.registerAdmin()
+	s.registerRoles()
 	s.registerAnime()
 	s.registerSearch()
 	s.registerPlayback()

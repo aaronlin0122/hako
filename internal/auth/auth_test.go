@@ -132,12 +132,18 @@ func TestInvites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	perms := Permissions{Anime: AccessView, Resources: AccessDownload, R18: true, CanUpload: true, UploadQuotaBytes: 20 << 30}
+	role, err := s.CreateRole(ctx, "上傳", Permissions{R18: true, CanUpload: true, UploadQuotaBytes: 20 << 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	perms := []int64{role.ID}
 	token, inv, err := s.CreateInvite(ctx, admin.ID, "表妹", perms)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if inv.CreatedBy != "Aaron" || inv.Permissions != perms {
+	want := Permissions{Anime: AccessDownload, Resources: AccessDownload, Manga: AccessDownload, R18: true,
+		CanUpload: true, UploadQuotaBytes: 20 << 30}
+	if inv.CreatedBy != "Aaron" || inv.Permissions != want || len(inv.Roles) != 1 {
 		t.Fatalf("unexpected invite %+v", inv)
 	}
 	if pending, _ := s.PendingInvites(ctx); len(pending) != 1 {
@@ -154,7 +160,7 @@ func TestInvites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if friend.Role != RoleFriend || !friend.CanUpload || friend.UploadQuotaBytes != 20<<30 {
+	if friend.Role != RoleFriend || friend.Permissions != want || len(friend.Roles) != 1 || friend.Roles[0] != role.ID {
 		t.Fatalf("unexpected friend %+v", friend)
 	}
 	if _, err := s.AcceptInvite(ctx, token, "mei_d", "Mei", goodPassword); !errors.Is(err, ErrInviteInvalid) {
@@ -183,7 +189,7 @@ func TestDisableEndsSessions(t *testing.T) {
 	s, _ := newTestService(t)
 	ctx := context.Background()
 	admin, _ := s.Setup(ctx, "aaron", "Aaron", goodPassword)
-	token, _, _ := s.CreateInvite(ctx, admin.ID, "", Permissions{})
+	token, _, _ := s.CreateInvite(ctx, admin.ID, "", nil)
 	friend, err := s.AcceptInvite(ctx, token, "kobayashi", "小林", goodPassword)
 	if err != nil {
 		t.Fatal(err)
@@ -222,18 +228,14 @@ func TestPermissionsAndPasswordReset(t *testing.T) {
 	s, now := newTestService(t)
 	ctx := context.Background()
 	admin, _ := s.Setup(ctx, "aaron", "Aaron", goodPassword)
-	token, _, _ := s.CreateInvite(ctx, admin.ID, "", Permissions{})
+	token, _, _ := s.CreateInvite(ctx, admin.ID, "", nil)
 	friend, err := s.AcceptInvite(ctx, token, "mei", "Mei", goodPassword)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := s.SetPermissions(ctx, admin.ID, Permissions{}); !errors.Is(err, ErrCannotChangeAdmin) {
+	if _, err := s.SetRoles(ctx, admin.ID, nil, nil); !errors.Is(err, ErrCannotChangeAdmin) {
 		t.Fatalf("change admin: %v", err)
-	}
-	u, err := s.SetPermissions(ctx, friend.ID, Permissions{CanUpload: true, UploadQuotaBytes: 5 << 30})
-	if err != nil || !u.CanUpload || u.Anime != AccessNone || u.Resources != AccessNone || u.R18 || u.UploadQuotaBytes != 5<<30 {
-		t.Fatalf("SetPermissions = %+v, %v", u, err)
 	}
 
 	if _, _, err := s.CreatePasswordReset(ctx, admin.ID, admin.ID); !errors.Is(err, ErrCannotChangeAdmin) {
@@ -333,5 +335,75 @@ func TestLoginOutlivedByPasswordChange(t *testing.T) {
 	}
 	if _, err := s.startSession(ctx, id, Client{}, nil, "1"); err != nil {
 		t.Fatalf("unguarded: %v", err)
+	}
+}
+
+// A friend may do what any of their roles lets them, the base role's
+// included; the largest quota counts, no limit above all, and their own
+// quota above that.
+func TestRoles(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	admin, _ := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	token, _, _ := s.CreateInvite(ctx, admin.ID, "", nil)
+	friend, err := s.AcceptInvite(ctx, token, "mei", "Mei", goodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := Permissions{Anime: AccessDownload, Resources: AccessDownload, Manga: AccessDownload}
+	if friend.Permissions != base {
+		t.Fatalf("base only: %+v", friend.Permissions)
+	}
+	roles, err := s.Roles(ctx)
+	if err != nil || len(roles) != 1 || !roles[0].Base || roles[0].Members != 1 {
+		t.Fatalf("roles = %+v, %v", roles, err)
+	}
+	// The base role can hide a kind; another role gives it back.
+	if _, err := s.UpdateRole(ctx, roles[0].ID, "改名", Permissions{Anime: AccessView}); err != nil {
+		t.Fatal(err)
+	}
+	small, _ := s.CreateRole(ctx, "小", Permissions{CanUpload: true, UploadQuotaBytes: 1 << 30, CanShare: true})
+	big, _ := s.CreateRole(ctx, "大", Permissions{CanUpload: true, UploadQuotaBytes: 5 << 30, Manga: AccessView})
+	free, _ := s.CreateRole(ctx, "無限", Permissions{CanUpload: true})
+	r18, _ := s.CreateRole(ctx, "R18", Permissions{R18: true, UploadQuotaBytes: 9 << 30}) // no upload: its quota counts not
+	if _, err := s.CreateRole(ctx, " 小 ", Permissions{}); !errors.Is(err, ErrRoleTaken) {
+		t.Errorf("a name taken: %v", err)
+	}
+	if _, err := s.CreateRole(ctx, " ", Permissions{}); !errors.Is(err, ErrRoleName) {
+		t.Errorf("no name: %v", err)
+	}
+
+	u, err := s.SetRoles(ctx, friend.ID, []int64{small.ID, big.ID, r18.ID, roles[0].ID}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Permissions{Anime: AccessView, Manga: AccessView, R18: true, CanUpload: true, UploadQuotaBytes: 5 << 30, CanShare: true}
+	if u.Permissions != want || len(u.Roles) != 3 {
+		t.Fatalf("roles together: %+v %v", u.Permissions, u.Roles)
+	}
+	if u, _ = s.SetRoles(ctx, friend.ID, []int64{big.ID, free.ID}, nil); u.UploadQuotaBytes != 0 {
+		t.Errorf("no limit: %d", u.UploadQuotaBytes)
+	}
+	own := int64(2 << 30)
+	if u, _ = s.SetRoles(ctx, friend.ID, []int64{big.ID}, &own); u.UploadQuotaBytes != own || *u.QuotaOverride != own {
+		t.Errorf("own quota: %d", u.UploadQuotaBytes)
+	}
+	if _, err := s.SetRoles(ctx, friend.ID, []int64{999}, nil); !errors.Is(err, ErrRoleNotFound) {
+		t.Errorf("unknown role: %v", err)
+	}
+
+	// Gone, a role is taken from everyone; the base role stays.
+	if err := s.DeleteRole(ctx, big.ID); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ = s.User(ctx, friend.ID); len(u.Roles) != 0 || u.CanUpload || u.Manga != AccessNone {
+		t.Errorf("after the role went: %+v", u)
+	}
+	if err := s.DeleteRole(ctx, roles[0].ID); !errors.Is(err, ErrBaseRole) {
+		t.Errorf("delete the base role: %v", err)
+	}
+	// The admin may do everything whatever their roles say.
+	if a, _ := s.User(ctx, admin.ID); a.Permissions != all {
+		t.Errorf("admin: %+v", a.Permissions)
 	}
 }

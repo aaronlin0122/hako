@@ -41,9 +41,9 @@ func TestResourceUploadReviewShare(t *testing.T) {
 		}
 	}
 	admin.remote = local
-	expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", meiID), map[string]any{
+	expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/roles", meiID), map[string]any{"roles": roleOf(t, admin, map[string]any{
 		"anime": "none", "resources": "download", "manga": "none", "r18": false, "canUpload": true, "uploadQuotaBytes": 1 << 20,
-	}), http.StatusOK)
+	})}), http.StatusOK)
 
 	w := friend.do("POST", "/api/resources", fields)
 	expect(t, w, http.StatusCreated)
@@ -365,9 +365,9 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	}
 	setResources := func(level string) {
 		t.Helper()
-		expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", kenID), map[string]any{
+		expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/roles", kenID), map[string]any{"roles": roleOf(t, admin, map[string]any{
 			"anime": "none", "resources": level, "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0,
-		}), http.StatusOK)
+		})}), http.StatusOK)
 	}
 	setResources("view")
 	viewer.headers = nil

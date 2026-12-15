@@ -123,12 +123,16 @@ func newFixture(t *testing.T) *fixture {
 	if _, err := lib.SetRoot(context.Background(), root); err != nil {
 		t.Fatal(err)
 	}
-	res, err := conn.Exec(`INSERT INTO users (username, display_name, password_hash, role, anime_access, created_at)
-		VALUES ('ming', '小明', 'x', 'friend', 1, 0)`)
+	// 小明 may watch anime, not download it.
+	res, err := conn.Exec(`INSERT INTO users (username, display_name, password_hash, role, created_at)
+		VALUES ('ming', '小明', 'x', 'friend', 0)`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	user, _ := res.LastInsertId()
+	if _, err := conn.Exec(`UPDATE roles SET anime_access = 1, manga_access = 0, resources_access = 0 WHERE base`); err != nil {
+		t.Fatal(err)
+	}
 	runner := jobs.New(conn)
 	box, err := secret.OpenBox(dir)
 	if err != nil {

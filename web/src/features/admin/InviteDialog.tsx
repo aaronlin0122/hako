@@ -1,32 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { copyLabel, useCopy } from '@/lib/clipboard';
 import { useState } from 'react';
-import { $api, errorMessage, type Permissions } from '@/api/client';
+import { $api, errorMessage } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/text-field';
-import { PermissionFields } from './PermissionFields';
-import { GB } from './quota';
+import { RolePicker } from './RolePicker';
 import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 
 type InviteDialogProps = { open: boolean; onClose: () => void };
 
-/** A new friend may use everything on the site and download nothing. */
-const newFriend: Permissions = {
-  anime: 'view',
-  manga: 'view',
-  resources: 'view',
-  r18: false,
-  canUpload: false,
-  uploadQuotaBytes: 20 * GB,
-};
-
-/** Choose permissions, then show the one-time invite link. */
+/** Choose roles, then show the one-time invite link. */
 export function InviteDialog({ open, onClose }: InviteDialogProps) {
   const [note, setNote] = useState('');
-  const [permissions, setPermissions] = useState(newFriend);
+  const [roles, setRoles] = useState<number[]>([]);
   const copied = useCopy();
   const queryClient = useQueryClient();
 
@@ -38,7 +27,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
     onClose();
     create.reset();
     setNote('');
-    setPermissions(newFriend);
+    setRoles([]);
     copied.reset();
   };
 
@@ -68,13 +57,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
             onSubmit={(e) => {
               e.preventDefault();
               create.mutate({
-                body: {
-                  note: note.trim(),
-                  permissions: {
-                    ...permissions,
-                    uploadQuotaBytes: permissions.canUpload ? permissions.uploadQuotaBytes : 0,
-                  },
-                },
+                body: { note: note.trim(), roles },
               });
             }}
           >
@@ -85,7 +68,7 @@ export function InviteDialog({ open, onClose }: InviteDialogProps) {
               value={note}
               onValueChange={setNote}
             />
-            <PermissionFields value={permissions} onChange={setPermissions} />
+            <RolePicker value={roles} onChange={setRoles} />
             {create.isError && (
               <p role="alert" className="text-destructive">
                 {errorMessage(create.error)}

@@ -347,19 +347,23 @@ type row struct {
 	passwordHash string
 }
 
-// makerLets is true, for a link l joined to its maker u, while the maker
-// lets it open: a link stops with its maker's account. Deleted, it takes
-// its links along; disabled, or no longer let use what it opens (download
+// makerLets is true, for a link l joined to its maker u and what the
+// maker may do p (makerJoin), while the maker lets it open: a link stops
+// with its maker's account. Deleted, it takes its links along; disabled,
+// no longer let make links, or no longer let use what it opens (download
 // it, for a link that lets its guests download), or see it once it is
 // marked R18, they wait until the maker is let in again.
-var makerLets = fmt.Sprintf(`(u.disabled_at IS NULL AND (u.role = 'admin' OR (CASE l.target_kind
-	WHEN '%[1]s' THEN u.resources_access WHEN '%[2]s' THEN u.anime_access WHEN '%[3]s' THEN u.manga_access END
+var makerLets = fmt.Sprintf(`(u.disabled_at IS NULL AND (u.role = 'admin' OR (p.can_share = 1 AND CASE l.target_kind
+	WHEN '%[1]s' THEN p.resources_access WHEN '%[2]s' THEN p.anime_access WHEN '%[3]s' THEN p.manga_access END
 		>= CASE WHEN l.can_download THEN %[5]d ELSE %[4]d END
-	AND (u.can_r18 = 1 OR NOT COALESCE(CASE l.target_kind
+	AND (p.can_r18 = 1 OR NOT COALESCE(CASE l.target_kind
 		WHEN '%[1]s' THEN (SELECT r18 FROM resources WHERE id = l.target_id)
 		WHEN '%[2]s' THEN (SELECT r18 FROM works WHERE id = l.target_id)
 		WHEN '%[3]s' THEN (SELECT r18 FROM manga WHERE id = l.target_id) END, 0)))))`,
 	KindResource, KindAnime, KindManga, auth.AccessView, auth.AccessDownload)
+
+// makerJoin joins a link l to its maker u and what they may do p.
+const makerJoin = `JOIN users u ON u.id = l.created_by JOIN user_permissions p ON p.user_id = u.id`
 
 func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 	if token == "" || len(token) > 64 {
@@ -373,7 +377,7 @@ func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 	)
 	err := s.db.QueryRowContext(ctx, `SELECT l.id, l.target_kind, l.target_id, l.password_hash, l.can_download,
 			l.created_by, l.created_at, l.expires_at, l.revoked_at
-		FROM share_links l JOIN users u ON u.id = l.created_by
+		FROM share_links l `+makerJoin+`
 		WHERE l.token_hash = ? AND `+makerLets, secret.HashToken(token)).
 		Scan(&r.ID, &r.Target.Kind, &r.Target.ID, &pw, &r.CanDownload, &r.CreatedBy, &created, &expires, &revoke)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -575,7 +579,7 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Link, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT l.id, l.token_sealed, l.target_kind, l.target_id,
 			l.password_hash IS NOT NULL, l.can_download, l.created_by, l.created_at, l.expires_at, l.downloads,
 			l.last_download_at, l.public, NOT `+makerLets+`
-		FROM share_links l JOIN users u ON u.id = l.created_by
+		FROM share_links l `+makerJoin+`
 		WHERE `+where+` AND l.revoked_at IS NULL AND (l.expires_at IS NULL OR l.expires_at > ?)
 		ORDER BY l.created_at DESC, l.id DESC`, append(args, s.now().Unix())...)
 	if err != nil {

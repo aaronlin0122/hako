@@ -13,8 +13,11 @@ import (
 
 // Invite is a one-time link that lets a friend create an account.
 type Invite struct {
-	ID          int64
-	Note        string
+	ID   int64
+	Note string
+	// Roles are the roles the account made from it gets, besides the base
+	// role; Permissions what they grant together, as they stand now.
+	Roles       []int64
 	Permissions Permissions
 	CreatedBy   string
 	CreatedAt   time.Time
@@ -23,27 +26,31 @@ type Invite struct {
 
 // CreateInvite makes a one-time invite link valid for seven days. It returns
 // the token that goes into the link.
-func (s *Service) CreateInvite(ctx context.Context, createdBy int64, note string, p Permissions) (string, *Invite, error) {
+func (s *Service) CreateInvite(ctx context.Context, createdBy int64, note string, roles []int64) (string, *Invite, error) {
 	note = strings.TrimSpace(note)
 	if utf8.RuneCountInString(note) > 40 {
 		return "", nil, ErrInvalidNote
 	}
-	p = p.clean()
 	token, hash, err := secret.NewToken()
 	if err != nil {
 		return "", nil, err
 	}
 	now := s.now()
-	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO invites (token_hash, note, anime_access, resources_access, manga_access, can_r18, can_upload,
-			upload_quota_bytes, created_by, created_at, expires_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		hash, note, p.Anime, p.Resources, p.Manga, p.R18, p.CanUpload, p.UploadQuotaBytes, createdBy, now.Unix(), now.Add(inviteTTL).Unix())
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", nil, err
 	}
-	id, err := res.LastInsertId()
-	if err != nil {
+	defer tx.Rollback()
+	var id int64
+	if err := tx.QueryRowContext(ctx,
+		`INSERT INTO invites (token_hash, note, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+		hash, note, createdBy, now.Unix(), now.Add(inviteTTL).Unix()).Scan(&id); err != nil {
+		return "", nil, err
+	}
+	if err := giveRoles(ctx, tx, `INSERT INTO invite_roles (invite_id, role_id) VALUES (?, ?)`, id, roles); err != nil {
+		return "", nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return "", nil, err
 	}
 	inv, err := s.inviteWhere(ctx, `i.id = ?`, id)
@@ -67,7 +74,16 @@ func (s *Service) PendingInvites(ctx context.Context) ([]Invite, error) {
 		}
 		out = append(out, *inv)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range out {
+		if out[i].Permissions, err = s.granted(ctx, out[i].Roles); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // RevokeInvite makes a pending invite unusable and returns its note; nothing
@@ -140,15 +156,11 @@ func (s *Service) AcceptInvite(ctx context.Context, token, username, displayName
 	defer tx.Rollback()
 
 	now := s.now()
-	var (
-		inviteID int64
-		p        Permissions
-	)
+	var inviteID int64
 	err = tx.QueryRowContext(ctx,
-		`SELECT id, anime_access, resources_access, manga_access, can_r18, can_upload, upload_quota_bytes FROM invites
-		 WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
+		`SELECT id FROM invites WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
 		secret.HashToken(token), now.Unix(),
-	).Scan(&inviteID, &p.Anime, &p.Resources, &p.Manga, &p.R18, &p.CanUpload, &p.UploadQuotaBytes)
+	).Scan(&inviteID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInviteInvalid
 	}
@@ -162,8 +174,12 @@ func (s *Service) AcceptInvite(ctx context.Context, token, username, displayName
 	if taken > 0 {
 		return nil, ErrUsernameTaken
 	}
-	userID, err := insertUser(ctx, tx, username, displayName, hash, RoleFriend, p, now)
+	userID, err := insertUser(ctx, tx, username, displayName, hash, RoleFriend, now)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO user_roles (user_id, role_id)
+		SELECT ?, role_id FROM invite_roles WHERE invite_id = ?`, userID, inviteID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx,
@@ -176,25 +192,30 @@ func (s *Service) AcceptInvite(ctx context.Context, token, username, displayName
 	return s.userByID(ctx, userID)
 }
 
-const inviteSelect = `SELECT i.id, i.note, i.anime_access, i.resources_access, i.manga_access, i.can_r18, i.can_upload, i.upload_quota_bytes,
+const inviteSelect = `SELECT i.id, i.note, (SELECT group_concat(role_id) FROM invite_roles WHERE invite_id = i.id),
 	u.display_name, i.created_at, i.expires_at
 	FROM invites i JOIN users u ON u.id = i.created_by`
 
 func scanInvite(r scanner) (*Invite, error) {
 	var (
 		inv              Invite
+		roles            sql.NullString
 		created, expires int64
 	)
-	if err := r.Scan(&inv.ID, &inv.Note, &inv.Permissions.Anime, &inv.Permissions.Resources, &inv.Permissions.Manga,
-		&inv.Permissions.R18,
-		&inv.Permissions.CanUpload, &inv.Permissions.UploadQuotaBytes, &inv.CreatedBy, &created, &expires); err != nil {
+	if err := r.Scan(&inv.ID, &inv.Note, &roles, &inv.CreatedBy, &created, &expires); err != nil {
 		return nil, err
 	}
+	inv.Roles = idList(roles.String)
 	inv.CreatedAt = time.Unix(created, 0)
 	inv.ExpiresAt = time.Unix(expires, 0)
 	return &inv, nil
 }
 
 func (s *Service) inviteWhere(ctx context.Context, where string, args ...any) (*Invite, error) {
-	return scanInvite(s.db.QueryRowContext(ctx, inviteSelect+` WHERE `+where, args...))
+	inv, err := scanInvite(s.db.QueryRowContext(ctx, inviteSelect+` WHERE `+where, args...))
+	if err != nil {
+		return nil, err
+	}
+	inv.Permissions, err = s.granted(ctx, inv.Roles)
+	return inv, err
 }

@@ -180,7 +180,7 @@ func TestTwoFactorAdminOnlyAndRemove(t *testing.T) {
 	s, now := newTestService(t)
 	ctx := context.Background()
 	admin, _ := s.Setup(ctx, "aaron", "Aaron", goodPassword)
-	token, _, _ := s.CreateInvite(ctx, admin.ID, "", Permissions{})
+	token, _, _ := s.CreateInvite(ctx, admin.ID, "", nil)
 	friend, err := s.AcceptInvite(ctx, token, "mei", "Mei", goodPassword)
 	if err != nil {
 		t.Fatal(err)

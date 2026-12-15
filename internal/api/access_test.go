@@ -58,8 +58,20 @@ func TestAccessRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Each friend gets their own role; the base role grants nothing.
+	roles, err := accounts.Roles(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := accounts.UpdateRole(ctx, roles[0].ID, "", auth.Permissions{}); err != nil {
+		t.Fatal(err)
+	}
 	session := func(name string, p auth.Permissions) string {
-		invite, _, err := accounts.CreateInvite(ctx, admin.ID, "", p)
+		role, err := accounts.CreateRole(ctx, name, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		invite, _, err := accounts.CreateInvite(ctx, admin.ID, "", []int64{role.ID})
 		if err != nil {
 			t.Fatal(err)
 		}

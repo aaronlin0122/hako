@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"crypto/tls"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -183,7 +184,33 @@ func setupAdmin(t *testing.T, h http.Handler) *client {
 		"libraryRoot": filepath.Join(t.TempDir(), "Library"),
 	}), http.StatusOK)
 	admin.host = "127.0.0.1:8080"
+	// Friends may do only what the roles a test gives them grant.
+	roles := decode[[]struct{ ID int64 }](t, admin.do("GET", "/api/admin/roles", nil))
+	expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/roles/%d", roles[0].ID), map[string]any{
+		"name": "", "permissions": rolePermissions(nil)}), http.StatusOK)
 	return admin
+}
+
+// rolePermissions are p with what it leaves out: nothing, but share links
+// to what one may download, as friends could before roles.
+func rolePermissions(p map[string]any) map[string]any {
+	out := map[string]any{"anime": "none", "resources": "none", "manga": "none", "r18": false, "canUpload": false,
+		"uploadQuotaBytes": 0, "canOrganize": false, "canTrash": false, "skipReview": false, "canShare": p != nil}
+	for k, v := range p {
+		out[k] = v
+	}
+	return out
+}
+
+var roleCount int
+
+// roleOf makes a role granting p and returns it as a list of roles.
+func roleOf(t *testing.T, admin *client, p map[string]any) []int64 {
+	t.Helper()
+	roleCount++
+	w := admin.do("POST", "/api/admin/roles", map[string]any{"name": fmt.Sprint("role ", roleCount), "permissions": rolePermissions(p)})
+	expect(t, w, http.StatusCreated)
+	return []int64{decode[struct{ ID int64 }](t, w).ID}
 }
 
 func TestSetupOnlyFromThisComputer(t *testing.T) {
@@ -229,8 +256,8 @@ func TestInviteFlowAndRoles(t *testing.T) {
 	admin := setupAdmin(t, h)
 
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
-		"note":        "表妹",
-		"permissions": map[string]any{"anime": "view", "resources": "download", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
+		"note":  "表妹",
+		"roles": roleOf(t, admin, map[string]any{"anime": "view", "resources": "download", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0}),
 	})
 	expect(t, w, http.StatusCreated)
 	var created struct {
@@ -266,10 +293,7 @@ func TestInviteFlowAndRoles(t *testing.T) {
 	expect(t, login.do("GET", "/api/auth/me", nil), http.StatusOK)
 }
 
-var newInvite = map[string]any{
-	"note":        "",
-	"permissions": map[string]any{"anime": "view", "resources": "download", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
-}
+var newInvite = map[string]any{"note": "", "roles": []int64{}}
 
 func TestCrossSiteRequestsRefused(t *testing.T) {
 	h := newHandler(t, nil)
@@ -308,8 +332,8 @@ func TestEveryAdminRouteChecksRoleAndOrigin(t *testing.T) {
 	admin := setupAdmin(t, h)
 
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
-		"note":        "朋友",
-		"permissions": map[string]any{"anime": "view", "resources": "download", "manga": "none", "r18": false, "canUpload": true, "uploadQuotaBytes": 0},
+		"note":  "朋友",
+		"roles": roleOf(t, admin, map[string]any{"anime": "view", "resources": "download", "manga": "none", "r18": false, "canUpload": true, "uploadQuotaBytes": 0}),
 	})
 	expect(t, w, http.StatusCreated)
 	var invite struct {

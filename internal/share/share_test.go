@@ -244,9 +244,16 @@ func TestDisabledMaker(t *testing.T) {
 func TestMakerWithoutAccess(t *testing.T) {
 	s, _ := newTestService(t)
 	ctx := context.Background()
-	if _, err := s.db.Exec(`INSERT INTO users (id, username, display_name, password_hash, role, created_at,
-			resources_access) VALUES (2, 'mika', 'Mika', 'x', 'friend', 0, 2)`); err != nil {
-		t.Fatal(err)
+	// Mika's one role lets her make links and download resources.
+	for _, q := range []string{
+		`UPDATE roles SET anime_access = 0, manga_access = 0, resources_access = 0 WHERE base`,
+		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (2, 'mika', 'Mika', 'x', 'friend', 0)`,
+		`INSERT INTO roles (id, name, resources_access, can_share, created_at) VALUES (10, 'm', 2, 1, 0)`,
+		`INSERT INTO user_roles (user_id, role_id) VALUES (2, 10)`,
+	} {
+		if _, err := s.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
 	}
 	token, _, err := s.Create(ctx, 2, target, "never", "", true)
 	if err != nil {
@@ -255,13 +262,13 @@ func TestMakerWithoutAccess(t *testing.T) {
 	if _, err := s.Open(ctx, token, ""); err != nil {
 		t.Fatalf("a friend's link: %v", err)
 	}
-	if _, err := s.db.Exec(`UPDATE users SET resources_access = 0 WHERE id = 2`); err != nil {
+	if _, err := s.db.Exec(`UPDATE roles SET resources_access = 0 WHERE id = 10`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("link of a friend no longer let use resources: got %v", err)
 	}
-	if _, err := s.db.Exec(`UPDATE users SET resources_access = 1 WHERE id = 2`); err != nil {
+	if _, err := s.db.Exec(`UPDATE roles SET resources_access = 1 WHERE id = 10`); err != nil {
 		t.Fatal(err)
 	}
 	// Let only view, the maker's link that lets its guests download waits;
@@ -276,7 +283,13 @@ func TestMakerWithoutAccess(t *testing.T) {
 	if _, err := s.Open(ctx, viewToken, ""); err != nil {
 		t.Fatalf("view link of a friend let view: %v", err)
 	}
-	if _, err := s.db.Exec(`UPDATE users SET resources_access = 2 WHERE id = 2`); err != nil {
+	if _, err := s.db.Exec(`UPDATE roles SET resources_access = 2, can_share = 0 WHERE id = 10`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("link of a friend no longer let make links: got %v", err)
+	}
+	if _, err := s.db.Exec(`UPDATE roles SET can_share = 1 WHERE id = 10`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Open(ctx, token, ""); err != nil {
@@ -293,7 +306,7 @@ func TestMakerWithoutAccess(t *testing.T) {
 	if links, err := s.List(ctx, Filter{CreatedBy: 2}); err != nil || len(links) != 2 || !links[0].Paused || !links[1].Paused {
 		t.Fatalf("listed as paused: %+v %v", links, err)
 	}
-	if _, err := s.db.Exec(`UPDATE users SET can_r18 = 1 WHERE id = 2`); err != nil {
+	if _, err := s.db.Exec(`UPDATE roles SET can_r18 = 1 WHERE id = 10`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Open(ctx, token, ""); err != nil {

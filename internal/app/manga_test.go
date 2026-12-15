@@ -269,7 +269,7 @@ func setPermissions(t *testing.T, admin *client, username string, p map[string]a
 	}](t, admin.do("GET", "/api/admin/users", nil))
 	for _, u := range users {
 		if u.Username == username {
-			expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", u.ID), p), http.StatusOK)
+			expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/roles", u.ID), map[string]any{"roles": roleOf(t, admin, p)}), http.StatusOK)
 			return
 		}
 	}

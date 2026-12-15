@@ -13,9 +13,11 @@ import (
 // AdminUser adds what only the admin sees to User.
 type AdminUser struct {
 	User
-	ActiveSessions int   `json:"activeSessions" doc:"Devices currently logged in"`
-	Passkeys       int   `json:"passkeys" doc:"Passkeys the account can sign in with"`
-	UploadedBytes  int64 `json:"uploadedBytes" doc:"What the account uploaded that counts against its quota"`
+	Roles          []int64 `json:"roles" doc:"The friend's roles besides the base role"`
+	QuotaOverride  *int64  `json:"quotaOverride,omitempty" doc:"The friend's own upload quota in place of their roles'; 0 for no limit"`
+	ActiveSessions int     `json:"activeSessions" doc:"Devices currently logged in"`
+	Passkeys       int     `json:"passkeys" doc:"Passkeys the account can sign in with"`
+	UploadedBytes  int64   `json:"uploadedBytes" doc:"What the account uploaded that counts against its quota"`
 }
 
 type usersOutput struct {
@@ -26,9 +28,12 @@ type userIDInput struct {
 	ID int64 `path:"id"`
 }
 
-type setPermissionsInput struct {
+type setRolesInput struct {
 	ID   int64 `path:"id"`
-	Body Permissions
+	Body struct {
+		Roles         []int64 `json:"roles" maxItems:"100" doc:"The friend's roles besides the base role"`
+		QuotaOverride *int64  `json:"quotaOverride,omitempty" minimum:"0" doc:"Their own upload quota in place of their roles'; 0 for no limit, left out for their roles'"`
+	}
 }
 
 type passwordResetOutput struct {
@@ -44,8 +49,8 @@ type invitesOutput struct {
 
 type createInviteInput struct {
 	Body struct {
-		Note        string      `json:"note" maxLength:"40" doc:"Only the admin sees this"`
-		Permissions Permissions `json:"permissions"`
+		Note  string  `json:"note" maxLength:"40" doc:"Only the admin sees this"`
+		Roles []int64 `json:"roles" maxItems:"100" doc:"The roles the account made from it gets, besides the base role"`
 	}
 }
 
@@ -102,7 +107,7 @@ func (s *server) registerAdmin() {
 				return nil, toHTTP(err)
 			}
 			out.Body = append(out.Body, AdminUser{User: toUser(&users[i]), ActiveSessions: users[i].ActiveSessions,
-				Passkeys: users[i].Passkeys, UploadedBytes: used})
+				Passkeys: users[i].Passkeys, UploadedBytes: used, Roles: ids(users[i].Roles), QuotaOverride: users[i].QuotaOverride})
 		}
 		return out, nil
 	})
@@ -152,14 +157,14 @@ func (s *server) registerAdmin() {
 	})
 
 	huma.Register(s.api, huma.Operation{
-		OperationID: "setPermissions",
+		OperationID: "setUserRoles",
 		Method:      http.MethodPut,
-		Path:        "/admin/users/{id}/permissions",
-		Summary:     "Change what a friend may do and their upload quota",
+		Path:        "/admin/users/{id}/roles",
+		Summary:     "Give a friend roles, in place of the ones they had, and their own upload quota",
 		Tags:        tags,
 		Middlewares: admin,
-	}, func(ctx context.Context, in *setPermissionsInput) (*userOutput, error) {
-		u, err := s.deps.Auth.SetPermissions(ctx, in.ID, in.Body.toAuth())
+	}, func(ctx context.Context, in *setRolesInput) (*userOutput, error) {
+		u, err := s.deps.Auth.SetRoles(ctx, in.ID, in.Body.Roles, in.Body.QuotaOverride)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
@@ -214,7 +219,7 @@ func (s *server) registerAdmin() {
 		Middlewares:   admin,
 		DefaultStatus: http.StatusCreated,
 	}, func(ctx context.Context, in *createInviteInput) (*createInviteOutput, error) {
-		token, inv, err := s.deps.Auth.CreateInvite(ctx, currentUser(ctx).ID, in.Body.Note, in.Body.Permissions.toAuth())
+		token, inv, err := s.deps.Auth.CreateInvite(ctx, currentUser(ctx).ID, in.Body.Note, in.Body.Roles)
 		if err != nil {
 			return nil, toHTTP(err)
 		}

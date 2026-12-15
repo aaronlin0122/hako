@@ -34,7 +34,8 @@ func toUser(u *auth.User) User {
 	}
 }
 
-// Permissions are what a friend may do, and what an invite grants.
+// Permissions are what a role grants, and what a friend may do by their
+// roles together.
 type Permissions struct {
 	Anime            string `json:"anime" enum:"none,view,download" doc:"Watch on the site; download the files too"`
 	Resources        string `json:"resources" enum:"none,view,download" doc:"Browse on the site; download the files too"`
@@ -42,6 +43,10 @@ type Permissions struct {
 	R18              bool   `json:"r18" doc:"Sees what is marked R18"`
 	CanUpload        bool   `json:"canUpload"`
 	UploadQuotaBytes int64  `json:"uploadQuotaBytes" minimum:"0" doc:"0 means no limit"`
+	CanOrganize      bool   `json:"canOrganize" doc:"Makes folders, renames, moves and sets categories in their own uploads"`
+	CanTrash         bool   `json:"canTrash" doc:"Deletes their own uploads to the trash"`
+	SkipReview       bool   `json:"skipReview" doc:"Their uploads are published without review"`
+	CanShare         bool   `json:"canShare" doc:"Makes share links to their own uploads"`
 }
 
 // accessNames are auth.Access's levels as the API names them.
@@ -65,21 +70,22 @@ func parseAccess(name string) auth.Access {
 
 func toPermissions(p auth.Permissions) Permissions {
 	return Permissions{Anime: accessName(p.Anime), Resources: accessName(p.Resources), Manga: accessName(p.Manga),
-		R18:       p.R18,
-		CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes}
+		R18: p.R18, CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes,
+		CanOrganize: p.CanOrganize, CanTrash: p.CanTrash, SkipReview: p.SkipReview, CanShare: p.CanShare}
 }
 
 func (p Permissions) toAuth() auth.Permissions {
 	return auth.Permissions{Anime: parseAccess(p.Anime), Resources: parseAccess(p.Resources), Manga: parseAccess(p.Manga),
-		R18:       p.R18,
-		CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes}
+		R18: p.R18, CanUpload: p.CanUpload, UploadQuotaBytes: p.UploadQuotaBytes,
+		CanOrganize: p.CanOrganize, CanTrash: p.CanTrash, SkipReview: p.SkipReview, CanShare: p.CanShare}
 }
 
 // Invite is a pending invite link.
 type Invite struct {
 	ID          int64       `json:"id"`
 	Note        string      `json:"note"`
-	Permissions Permissions `json:"permissions"`
+	Roles       []int64     `json:"roles" doc:"The roles the account made from it gets, besides the base role"`
+	Permissions Permissions `json:"permissions" doc:"What those roles grant, as they stand now"`
 	CreatedBy   string      `json:"createdBy"`
 	CreatedAt   time.Time   `json:"createdAt"`
 	ExpiresAt   time.Time   `json:"expiresAt"`
@@ -89,6 +95,7 @@ func toInvite(i *auth.Invite) Invite {
 	return Invite{
 		ID:          i.ID,
 		Note:        i.Note,
+		Roles:       ids(i.Roles),
 		Permissions: toPermissions(i.Permissions),
 		CreatedBy:   i.CreatedBy,
 		CreatedAt:   i.CreatedAt,

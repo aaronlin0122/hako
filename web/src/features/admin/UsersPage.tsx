@@ -10,7 +10,7 @@ import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { formatBytes, formatWhen } from '@/lib/format';
 import { initial } from '@/lib/text';
-import { permissionParts } from '@/features/auth/permissions';
+import { grantSummary } from './grants';
 import { InviteDialog } from './InviteDialog';
 import { UserDialog } from './UserDialog';
 import { m } from '@/paraglide/messages';
@@ -39,24 +39,18 @@ export function UsersPage() {
 function permissionSummary(u: AdminUser): string {
   if (u.role === 'admin') return m.common_all();
   const p = u.permissions;
-  const parts = permissionParts(p);
-  if (p.canUpload) parts.push(m.new_resource_friend());
-  let text = parts.length > 0 ? parts.join(m.list_separator()) : m.users_nothing();
-  if (p.canUpload) {
-    const quota = {
-      used: formatBytes(u.uploadedBytes),
-      size: p.uploadQuotaBytes > 0 ? formatBytes(p.uploadQuotaBytes) : m.quota_unlimited(),
-    };
-    text +=
-      p.uploadQuotaBytes > 0 && u.uploadedBytes >= p.uploadQuotaBytes
-        ? m.users_quota_full(quota)
-        : m.users_quota(quota);
-  }
-  return text;
+  const quota = {
+    used: formatBytes(u.uploadedBytes),
+    size: p.uploadQuotaBytes > 0 ? formatBytes(p.uploadQuotaBytes) : m.quota_unlimited(),
+  };
+  const full = p.uploadQuotaBytes > 0 && u.uploadedBytes >= p.uploadQuotaBytes;
+  return grantSummary(p, full ? m.users_upload_full(quota) : m.users_upload(quota));
 }
 
 function UserTable() {
   const { data: users } = useSuspenseQuery($api.queryOptions('get', '/admin/users'));
+  const { data: roles } = useSuspenseQuery($api.queryOptions('get', '/admin/roles'));
+  const roleName = new Map(roles.map((r) => [r.id, r.name]));
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<AdminUser>();
   // Disabling ends the friend's sessions: it takes a second tap.
@@ -111,7 +105,18 @@ function UserTable() {
                 </div>
               </TableCell>
               <TableCell className="py-3.5 text-muted-foreground max-md:col-span-2 max-md:pt-1.5">
-                {u.disabled ? m.users_disabled() : permissionSummary(u)}
+                {u.disabled ? (
+                  m.users_disabled()
+                ) : (
+                  <>
+                    {u.roles.length > 0 && (
+                      <span className="block text-foreground">
+                        {u.roles.map((id) => roleName.get(id)).join(m.list_separator())}
+                      </span>
+                    )}
+                    {permissionSummary(u)}
+                  </>
+                )}
               </TableCell>
               <TableCell className="py-3.5 text-muted-foreground max-md:text-[13px]">
                 {u.lastLoginAt ? (

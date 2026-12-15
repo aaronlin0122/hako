@@ -10,6 +10,7 @@ import {
   ListTodo,
   PackagePlus,
   Settings,
+  Shield,
   TvMinimalPlay,
   Users,
 } from 'lucide-react';
@@ -65,6 +66,7 @@ function useAdminPlaces(): NavGroup[] {
       label: m.admin_group_people(),
       places: [
         { to: '/admin/users', label: m.admin_tab_users(), icon: Users },
+        { to: '/admin/roles', label: m.admin_tab_roles(), icon: Shield },
         { to: '/admin/shares', label: m.admin_tab_shares(), icon: Link2 },
         { to: '/admin/activity', label: m.admin_tab_activity(), icon: History },
       ],

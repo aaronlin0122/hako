@@ -1033,6 +1033,42 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/roles': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every role, the base role first */
+    get: operations['listRoles'];
+    put?: never;
+    /** Add a role */
+    post: operations['createRole'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/roles/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Rename a role and change what it grants */
+    put: operations['updateRole'];
+    post?: never;
+    /** Take a role away from everyone who has it; not the base role */
+    delete: operations['deleteRole'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/session-lifetimes': {
     parameters: {
       query?: never;
@@ -1239,7 +1275,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/admin/users/{id}/permissions': {
+  '/admin/users/{id}/roles': {
     parameters: {
       query?: never;
       header?: never;
@@ -1247,8 +1283,8 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** Change what a friend may do and their upload quota */
-    put: operations['setPermissions'];
+    /** Give a friend roles, in place of the ones they had, and their own upload quota */
+    put: operations['setUserRoles'];
     post?: never;
     delete?: never;
     options?: never;
@@ -3026,6 +3062,9 @@ export interface components {
         | 'invite_revoked'
         | 'invite_accepted'
         | 'permissions_changed'
+        | 'role_created'
+        | 'role_changed'
+        | 'role_deleted'
         | 'user_disabled'
         | 'user_enabled'
         | 'user_passkeys_removed'
@@ -3134,8 +3173,15 @@ export interface components {
       passkeys: number;
       /** @description What a friend may do; the admin may do everything whatever these say */
       permissions: components['schemas']['Permissions'];
+      /**
+       * Format: int64
+       * @description The friend's own upload quota in place of their roles'; 0 for no limit
+       */
+      quotaOverride?: number;
       /** @enum {string} */
       role: 'admin' | 'friend';
+      /** @description The friend's roles besides the base role */
+      roles: number[];
       /**
        * Format: int64
        * @description What the account uploaded that counts against its quota
@@ -3404,7 +3450,8 @@ export interface components {
     CreateInviteInputBody: {
       /** @description Only the admin sees this */
       note: string;
-      permissions: components['schemas']['Permissions'];
+      /** @description The roles the account made from it gets, besides the base role */
+      roles: number[];
     };
     CreateInviteOutputBody: {
       invite: components['schemas']['Invite'];
@@ -3586,6 +3633,7 @@ export interface components {
         | 'bad_request'
         | 'bangumi_not_found'
         | 'bangumi_unavailable'
+        | 'base_role'
         | 'cannot_change_admin'
         | 'cannot_disable_admin'
         | 'cannot_download'
@@ -3646,6 +3694,7 @@ export interface components {
         | 'invalid_note'
         | 'invalid_passkey_name'
         | 'invalid_resource_title'
+        | 'invalid_role_name'
         | 'invalid_username'
         | 'invite_invalid'
         | 'job_crashed'
@@ -3697,6 +3746,8 @@ export interface components {
         | 'resource_too_many_files'
         | 'resource_too_many_open'
         | 'restore_target_exists'
+        | 'role_name_taken'
+        | 'role_not_found'
         | 'segment_out_of_range'
         | 'series_in_other_folder'
         | 'session_not_found'
@@ -3915,7 +3966,10 @@ export interface components {
       /** Format: int64 */
       id: number;
       note: string;
+      /** @description What those roles grant, as they stand now */
       permissions: components['schemas']['Permissions'];
+      /** @description The roles the account made from it gets, besides the base role */
+      roles: number[];
     };
     InvitePreviewOutputBody: {
       /** Format: date-time */
@@ -4385,6 +4439,12 @@ export interface components {
        * @enum {string}
        */
       anime: 'none' | 'view' | 'download';
+      /** @description Makes folders, renames, moves and sets categories in their own uploads */
+      canOrganize: boolean;
+      /** @description Makes share links to their own uploads */
+      canShare: boolean;
+      /** @description Deletes their own uploads to the trash */
+      canTrash: boolean;
       canUpload: boolean;
       /**
        * @description Read on the site; download the files too
@@ -4398,6 +4458,8 @@ export interface components {
        * @enum {string}
        */
       resources: 'none' | 'view' | 'download';
+      /** @description Their uploads are published without review */
+      skipReview: boolean;
       /**
        * Format: int64
        * @description 0 means no limit
@@ -4561,6 +4623,7 @@ export interface components {
         | 'bad_request'
         | 'bangumi_not_found'
         | 'bangumi_unavailable'
+        | 'base_role'
         | 'cannot_change_admin'
         | 'cannot_disable_admin'
         | 'cannot_download'
@@ -4621,6 +4684,7 @@ export interface components {
         | 'invalid_note'
         | 'invalid_passkey_name'
         | 'invalid_resource_title'
+        | 'invalid_role_name'
         | 'invalid_username'
         | 'invite_invalid'
         | 'job_crashed'
@@ -4672,6 +4736,8 @@ export interface components {
         | 'resource_too_many_files'
         | 'resource_too_many_open'
         | 'restore_target_exists'
+        | 'role_name_taken'
+        | 'role_not_found'
         | 'segment_out_of_range'
         | 'series_in_other_folder'
         | 'session_not_found'
@@ -5033,6 +5099,25 @@ export interface components {
        */
       stagingBytes: number;
     };
+    Role: {
+      /** @description The role every friend has */
+      base: boolean;
+      /** Format: int64 */
+      id: number;
+      /**
+       * Format: int64
+       * @description How many friends have it
+       */
+      members: number;
+      /** @description Empty for the base role, which the client words */
+      name: string;
+      permissions: components['schemas']['Permissions'];
+    };
+    RoleBody: {
+      /** @description Ignored for the base role */
+      name: string;
+      permissions: components['schemas']['Permissions'];
+    };
     SessionLifetimes: {
       /**
        * Format: int64
@@ -5055,6 +5140,15 @@ export interface components {
     };
     SetPublicInputBody: {
       public: boolean;
+    };
+    SetRolesInputBody: {
+      /**
+       * Format: int64
+       * @description Their own upload quota in place of their roles'; 0 for no limit, left out for their roles'
+       */
+      quotaOverride?: number;
+      /** @description The friend's roles besides the base role */
+      roles: number[];
     };
     SetTMDBInputBody: {
       /** @description A TMDB API key or read access token; empty removes it */
@@ -7795,6 +7889,132 @@ export interface operations {
       };
     };
   };
+  listRoles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Role'][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RoleBody'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Role'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RoleBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Role'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  deleteRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   getSessionLifetimes: {
     parameters: {
       query?: never;
@@ -8218,7 +8438,7 @@ export interface operations {
       };
     };
   };
-  setPermissions: {
+  setUserRoles: {
     parameters: {
       query?: never;
       header?: never;
@@ -8229,7 +8449,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['Permissions'];
+        'application/json': components['schemas']['SetRolesInputBody'];
       };
     };
     responses: {

@@ -31,6 +31,9 @@ const (
 	InviteRevoked       Action = "invite_revoked"
 	InviteAccepted      Action = "invite_accepted"
 	PermissionsChanged  Action = "permissions_changed"
+	RoleCreated         Action = "role_created"
+	RoleChanged         Action = "role_changed"
+	RoleDeleted         Action = "role_deleted"
 	UserDisabled        Action = "user_disabled"
 	UserPasskeysRemoved Action = "user_passkeys_removed"
 	UserEnabled         Action = "user_enabled"
@@ -75,7 +78,7 @@ const (
 
 var groups = map[Group][]Action{
 	GroupLogins: {Login, LoginFailed, LoginLocked, Logout, SessionEnded},
-	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, UserDisabled, UserEnabled, UserPasskeysRemoved, ResetLinkCreated, PasswordReset, PasswordChanged, DisplayNameChanged, LockLifted, SessionLifetimesChanged,
+	GroupAccounts: {Setup, InviteCreated, InviteRevoked, InviteAccepted, PermissionsChanged, RoleCreated, RoleChanged, RoleDeleted, UserDisabled, UserEnabled, UserPasskeysRemoved, ResetLinkCreated, PasswordReset, PasswordChanged, DisplayNameChanged, LockLifted, SessionLifetimesChanged,
 		TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRenewed, PasskeyAdded, PasskeyRemoved},
 	GroupMedia: {Watch, Download, Zip},
 	GroupResources: {ResourceSubmitted, ResourceApproved, ResourceRejected, ReviewUndone, ResourceDeleted,

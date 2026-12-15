@@ -2,29 +2,30 @@ import { useQueryClient } from '@tanstack/react-query';
 import { copyLabel, useCopy } from '@/lib/clipboard';
 import { useState } from 'react';
 import { useArmed } from '@/lib/use-armed';
-import { $api, errorMessage, type AdminUser, type Permissions } from '@/api/client';
+import { $api, errorMessage, type AdminUser } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatBytes, formatWhen } from '@/lib/format';
-import { PermissionFields } from './PermissionFields';
-import { GB, quotaOptions } from './quota';
+import { Pills } from '@/components/ui/pills';
+import { RolePicker } from './RolePicker';
+import { quotaOptions } from './quota';
 import { LinkBox, useLinkBase } from '@/features/shell/links';
 import { m } from '@/paraglide/messages';
 
 type UserDialogProps = { user: AdminUser; onClose: () => void };
 
-/** Change a friend's permissions and quota, or make a password reset link. */
+const quotaChoices = [{ value: undefined, label: m.user_quota_by_roles() }, ...quotaOptions];
+
+/** Change a friend's roles and quota, or make a password reset link. */
 export function UserDialog({ user, onClose }: UserDialogProps) {
-  const [permissions, setPermissions] = useState<Permissions>(() => {
-    const p = user.permissions;
-    const known = p.canUpload && quotaOptions.some((o) => o.value === p.uploadQuotaBytes);
-    return { ...p, uploadQuotaBytes: known ? p.uploadQuotaBytes : 20 * GB };
-  });
+  const [roles, setRoles] = useState(user.roles);
+  // undefined: the largest quota of the friend's roles.
+  const [quota, setQuota] = useState(user.quotaOverride ?? undefined);
   const copied = useCopy();
   const queryClient = useQueryClient();
 
-  const save = $api.useMutation('put', '/admin/users/{id}/permissions', {
+  const save = $api.useMutation('put', '/admin/users/{id}/roles', {
     onSuccess: async () => {
       await invalidatePaths(queryClient, '/admin/users');
       onClose();
@@ -52,15 +53,18 @@ export function UserDialog({ user, onClose }: UserDialogProps) {
             e.preventDefault();
             save.mutate({
               params: { path: { id: user.id } },
-              body: { ...permissions, uploadQuotaBytes: permissions.canUpload ? permissions.uploadQuotaBytes : 0 },
+              body: { roles, ...(quota !== undefined && { quotaOverride: quota }) },
             });
           }}
         >
-          <PermissionFields
-            value={permissions}
-            onChange={setPermissions}
-            quotaNote={m.perm_quota_used({ size: formatBytes(user.uploadedBytes) })}
-          />
+          <RolePicker value={roles} onChange={setRoles} />
+          <div className="flex flex-col gap-2">
+            <span className="font-medium">{m.perm_quota()}</span>
+            <Pills label={m.perm_quota()} options={quotaChoices} value={quota} onChange={setQuota} />
+            <p className="text-[13px] text-subtle-foreground">
+              {m.perm_quota_used({ size: formatBytes(user.uploadedBytes) })}
+            </p>
+          </div>
           {save.isError && (
             <p role="alert" className="text-destructive">
               {errorMessage(save.error)}

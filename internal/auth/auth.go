@@ -40,7 +40,12 @@ type User struct {
 	Username    string
 	DisplayName string
 	Role        string
+	// Permissions are what the account's roles let it do together.
 	Permissions
+	// Roles are the account's roles besides the base role every friend has.
+	Roles []int64
+	// QuotaOverride, when set, is the upload quota in place of the roles'.
+	QuotaOverride *int64
 	// BlurR18 is the user's choice to blur the covers of what is marked
 	// R18 until they point at or tap one.
 	BlurR18     bool
@@ -123,15 +128,22 @@ func (p Permissions) clean() Permissions {
 // SeesR18 reports whether what is marked R18 is shown to the user.
 func (u *User) SeesR18() bool { return u.IsAdmin() || u.R18 }
 
-// Permissions are what a friend may do, and what an invite grants to the
-// account made from it.
+// Permissions are what a role lets a friend do, and what a friend may do
+// by their roles together.
 type Permissions struct {
-	Anime            Access
-	Resources        Access
-	Manga            Access
-	R18              bool
-	CanUpload        bool
+	Anime     Access
+	Resources Access
+	Manga     Access
+	R18       bool
+	CanUpload bool
+	// UploadQuotaBytes is the most a friend may upload; 0 for no limit.
 	UploadQuotaBytes int64
+	// On their own uploads: make folders, rename, move and set categories;
+	// delete to the trash; publish without review; make share links.
+	CanOrganize bool
+	CanTrash    bool
+	SkipReview  bool
+	CanShare    bool
 }
 
 // Service implements accounts, sessions and invites on top of the database.
@@ -213,8 +225,7 @@ func (s *Service) Setup(ctx context.Context, username, displayName, password str
 	if n > 0 {
 		return nil, ErrAlreadySetUp
 	}
-	id, err := insertUser(ctx, tx, username, displayName, hash, RoleAdmin,
-		Permissions{Anime: AccessDownload, Resources: AccessDownload, R18: true, CanUpload: true}, s.now())
+	id, err := insertUser(ctx, tx, username, displayName, hash, RoleAdmin, s.now())
 	if err != nil {
 		return nil, err
 	}
@@ -438,7 +449,7 @@ func (s *Service) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := s.db.QueryContext(ctx, userSelect+`,
 		(SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?),
 		(SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id)
-		FROM users u ORDER BY u.role = 'admin' DESC, u.created_at`, s.now().Unix())
+		`+userFrom[1:]+` ORDER BY u.role = 'admin' DESC, u.created_at`, s.now().Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -485,12 +496,10 @@ func (s *Service) SetDisabled(ctx context.Context, userID int64, disabled bool) 
 	return tx.Commit()
 }
 
-func insertUser(ctx context.Context, tx *sql.Tx, username, displayName, hash, role string, p Permissions, now time.Time) (int64, error) {
+func insertUser(ctx context.Context, tx *sql.Tx, username, displayName, hash, role string, now time.Time) (int64, error) {
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO users (username, display_name, password_hash, role, anime_access, resources_access, manga_access,
-			can_r18, can_upload, upload_quota_bytes, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		username, displayName, hash, role, p.Anime, p.Resources, p.Manga, p.R18, p.CanUpload, p.UploadQuotaBytes, now.Unix())
+		`INSERT INTO users (username, display_name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)`,
+		username, displayName, hash, role, now.Unix())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed: users.username") {
 			return 0, ErrUsernameTaken
@@ -500,19 +509,27 @@ func insertUser(ctx context.Context, tx *sql.Tx, username, displayName, hash, ro
 	return res.LastInsertId()
 }
 
-const userSelect = `SELECT u.id, u.username, u.display_name, u.role, u.anime_access, u.resources_access, u.manga_access, u.can_r18,
-	u.can_upload, u.upload_quota_bytes, u.blur_r18, u.disabled_at, u.created_at, u.last_login_at`
+// userSelect reads an account, users u, with what its roles let it do:
+// queries add FROM userFrom.
+const userSelect = `SELECT u.id, u.username, u.display_name, u.role, p.anime_access, p.resources_access, p.manga_access,
+	p.can_r18, p.can_upload, p.upload_quota_bytes, p.can_organize, p.can_trash, p.skip_review, p.can_share,
+	u.upload_quota_override, (SELECT group_concat(role_id) FROM user_roles WHERE user_id = u.id),
+	u.blur_r18, u.disabled_at, u.created_at, u.last_login_at`
+
+const userFrom = ` FROM users u JOIN user_permissions p ON p.user_id = u.id`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanUser(r scanner, withSessions bool) (*User, error) {
 	var (
-		u                  User
-		disabled, lastSeen sql.NullInt64
-		created            int64
+		u                         User
+		disabled, lastSeen, quota sql.NullInt64
+		roles                     sql.NullString
+		created                   int64
 	)
 	dest := []any{&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.Anime, &u.Resources, &u.Manga, &u.R18, &u.CanUpload,
-		&u.UploadQuotaBytes, &u.BlurR18, &disabled, &created, &lastSeen}
+		&u.UploadQuotaBytes, &u.CanOrganize, &u.CanTrash, &u.SkipReview, &u.CanShare, &quota, &roles,
+		&u.BlurR18, &disabled, &created, &lastSeen}
 	if withSessions {
 		dest = append(dest, &u.ActiveSessions, &u.Passkeys)
 	}
@@ -520,6 +537,13 @@ func scanUser(r scanner, withSessions bool) (*User, error) {
 		return nil, err
 	}
 	u.Disabled = disabled.Valid
+	if quota.Valid {
+		u.QuotaOverride = &quota.Int64
+	}
+	u.Roles = idList(roles.String)
+	if u.IsAdmin() {
+		u.Permissions = all // whatever the roles say
+	}
 	u.CreatedAt = time.Unix(created, 0)
 	if lastSeen.Valid {
 		t := time.Unix(lastSeen.Int64, 0)
@@ -532,16 +556,17 @@ func scanUser(r scanner, withSessions bool) (*User, error) {
 func (s *Service) User(ctx context.Context, id int64) (*User, error) { return s.userByID(ctx, id) }
 
 func (s *Service) userByID(ctx context.Context, id int64) (*User, error) {
-	u, err := scanUser(s.db.QueryRowContext(ctx, userSelect+` FROM users u WHERE u.id = ?`, id), false)
+	u, err := scanUser(s.db.QueryRowContext(ctx, userSelect+userFrom+` WHERE u.id = ?`, id), false)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserNotFound
 	}
 	return u, err
 }
 
-// SetPermissions changes what a friend may do. The admin keeps every
-// permission.
-func (s *Service) SetPermissions(ctx context.Context, userID int64, p Permissions) (*User, error) {
+// SetRoles gives a friend roles, in place of the ones they had, and sets
+// or (nil) clears their own upload quota. The admin may do everything and
+// has none.
+func (s *Service) SetRoles(ctx context.Context, userID int64, roles []int64, quota *int64) (*User, error) {
 	u, err := s.userByID(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -549,10 +574,24 @@ func (s *Service) SetPermissions(ctx context.Context, userID int64, p Permission
 	if u.IsAdmin() {
 		return nil, ErrCannotChangeAdmin
 	}
-	p = p.clean()
-	if _, err := s.db.ExecContext(ctx, `UPDATE users SET anime_access = ?, resources_access = ?, manga_access = ?,
-		can_r18 = ?, can_upload = ?, upload_quota_bytes = ? WHERE id = ?`,
-		p.Anime, p.Resources, p.Manga, p.R18, p.CanUpload, p.UploadQuotaBytes, userID); err != nil {
+	if quota != nil && *quota < 0 {
+		quota = nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET upload_quota_override = ? WHERE id = ?`, quota, userID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_roles WHERE user_id = ?`, userID); err != nil {
+		return nil, err
+	}
+	if err := giveRoles(ctx, tx, `INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)`, userID, roles); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return s.userByID(ctx, userID)

@@ -85,8 +85,8 @@ func inviteFriend(t *testing.T, h http.Handler, admin *client, username string, 
 		anime = "view"
 	}
 	w := admin.do("POST", "/api/admin/invites", map[string]any{
-		"note":        "",
-		"permissions": map[string]any{"anime": anime, "resources": "download", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0},
+		"note":  "",
+		"roles": roleOf(t, admin, map[string]any{"anime": anime, "resources": "download", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0}),
 	})
 	expect(t, w, http.StatusCreated)
 	token := decode[struct{ Token string }](t, w).Token
@@ -275,9 +275,9 @@ func TestAnimeDownload(t *testing.T) {
 	}](t, admin.do("GET", "/api/admin/users", nil))
 	for _, u := range users {
 		if u.Username == "ming" {
-			expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/permissions", u.ID), map[string]any{
+			expect(t, admin.do("PUT", fmt.Sprintf("/api/admin/users/%d/roles", u.ID), map[string]any{"roles": roleOf(t, admin, map[string]any{
 				"anime": "download", "resources": "none", "manga": "none", "r18": false, "canUpload": false, "uploadQuotaBytes": 0,
-			}), http.StatusOK)
+			})}), http.StatusOK)
 		}
 	}
 	if !decode[detail](t, friend.do("GET", work, nil)).CanDownload {

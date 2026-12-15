@@ -41,8 +41,11 @@ func setup(t *testing.T) *fixture {
 	t.Cleanup(func() { conn.Close() })
 	for _, q := range []string{
 		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (1, 'aaron', 'Aaron', 'x', 'admin', 0)`,
-		`INSERT INTO users (id, username, display_name, password_hash, role, can_upload, upload_quota_bytes, created_at)
-			VALUES (2, 'ben', 'Ben', 'x', 'friend', 1, 10, 0)`,
+		// Friends may do nothing but what their roles grant: Ben may upload 10 bytes.
+		`UPDATE roles SET anime_access = 0, manga_access = 0, resources_access = 0 WHERE base`,
+		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (2, 'ben', 'Ben', 'x', 'friend', 0)`,
+		`INSERT INTO roles (id, name, can_upload, upload_quota_bytes, created_at) VALUES (10, 'upload', 1, 10, 0)`,
+		`INSERT INTO user_roles (user_id, role_id) VALUES (2, 10)`,
 		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (3, 'cat', 'Cat', 'x', 'friend', 0)`,
 	} {
 		if _, err := conn.Exec(q); err != nil {
@@ -180,14 +183,16 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if CanDownload(shut, got) {
 		t.Fatal("shut-out uploader may download it")
 	}
-	// A resource's links let their guests download: only an uploader who
-	// may download it makes them.
-	viewOnly := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessView}}
-	downloads := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessDownload}}
-	if CanShare(viewOnly, got) || !CanShare(downloads, got) {
-		t.Fatalf("may share: let view %v, let download %v", CanShare(viewOnly, got), CanShare(downloads, got))
+	// A resource's links let their guests download: only an uploader let
+	// make links who may download it makes them.
+	viewOnly := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessView, CanShare: true}}
+	downloads := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessDownload, CanShare: true}}
+	noLinks := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessDownload}}
+	if CanShare(viewOnly, got) || !CanShare(downloads, got) || CanShare(noLinks, got) {
+		t.Fatalf("may share: let view %v, let download %v, not let make links %v", CanShare(viewOnly, got),
+			CanShare(downloads, got), CanShare(noLinks, got))
 	}
-	noR18 := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessDownload}}
+	noR18 := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessDownload, CanShare: true}}
 	if _, err := f.s.db.Exec(`UPDATE resources SET r18 = 1 WHERE id = ?`, r.ID); err != nil {
 		t.Fatal(err)
 	}

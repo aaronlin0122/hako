@@ -7,6 +7,7 @@ export type User = components['schemas']['User'];
 export type AdminUser = components['schemas']['AdminUser'];
 export type Invite = components['schemas']['Invite'];
 export type Permissions = components['schemas']['Permissions'];
+export type Role = components['schemas']['Role'];
 export type WorkCard = components['schemas']['WorkCard'];
 export type Shelf = components['schemas']['Shelf'];
 export type ShelfWork = components['schemas']['ShelfWork'];
