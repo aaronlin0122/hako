@@ -110,10 +110,11 @@ func passedOn(header http.Header) Origin {
 // ClientIP is the address a request is counted by, as in lockouts: the
 // TCP peer's, but for a request a program on this computer passed on from
 // the internet (cloudflared, Funnel), whose peer is this computer for
-// every client alike, the address that program gives. Cloudflare sets
-// Cf-Connecting-Ip itself; otherwise the last X-Forwarded-For entry is
-// the one the nearest proxy added. A forged one still meets the account's
-// own lock.
+// every client alike, the last X-Forwarded-For entry: the one that
+// program, or Cloudflare before it, added. Headers a client sends itself
+// (Cf-Connecting-Ip, earlier entries) are not taken: through Funnel they
+// arrive as sent, and a fresh made-up address each try would slip any
+// lock.
 func ClientIP(remoteAddr, localAddr string, header http.Header) string {
 	ip, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
@@ -122,15 +123,11 @@ func ClientIP(remoteAddr, localAddr string, header http.Header) string {
 	if peer(remoteAddr, localAddr) != Loopback || Classify(remoteAddr, localAddr, header) != Public {
 		return ip
 	}
-	given := one(header, "Cf-Connecting-Ip")
-	if given == "" {
-		if xff := header.Values("X-Forwarded-For"); len(xff) > 0 {
-			hops := strings.Split(xff[len(xff)-1], ",")
-			given = strings.TrimSpace(hops[len(hops)-1])
+	if xff := header.Values("X-Forwarded-For"); len(xff) > 0 {
+		hops := strings.Split(xff[len(xff)-1], ",")
+		if a, err := netip.ParseAddr(strings.TrimSpace(hops[len(hops)-1])); err == nil {
+			return a.Unmap().String()
 		}
-	}
-	if a, err := netip.ParseAddr(given); err == nil {
-		return a.Unmap().String()
 	}
 	return ip
 }

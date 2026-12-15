@@ -149,11 +149,12 @@ func TestClientIP(t *testing.T) {
 		header http.Header
 		want   string
 	}{
-		{"203.0.113.9:5000", h("Cf-Connecting-Ip", "198.51.100.1"), "203.0.113.9"},         // straight from the internet
-		{"192.168.1.20:5000", h("X-Forwarded-For", "198.51.100.1"), "192.168.1.20"},        // a proxy elsewhere at home
-		{"127.0.0.1:5000", nil, "127.0.0.1"},                                               // this computer itself
-		{"127.0.0.1:5000", h("Cf-Connecting-Ip", "198.51.100.1"), "198.51.100.1"},          // cloudflared
-		{"127.0.0.1:5000", h("X-Forwarded-For", "10.0.0.1, 198.51.100.2"), "198.51.100.2"}, // the hop the tunnel added
+		{"203.0.113.9:5000", h("Cf-Connecting-Ip", "198.51.100.1"), "203.0.113.9"},                                   // straight from the internet
+		{"192.168.1.20:5000", h("X-Forwarded-For", "198.51.100.1"), "192.168.1.20"},                                  // a proxy elsewhere at home
+		{"127.0.0.1:5000", nil, "127.0.0.1"},                                                                         // this computer itself
+		{"127.0.0.1:5000", h("Cf-Connecting-Ip", "198.51.100.1"), "127.0.0.1"},                                       // a client's own header
+		{"127.0.0.1:5000", h("Cf-Connecting-Ip", "198.51.100.9", "X-Forwarded-For", "198.51.100.1"), "198.51.100.1"}, // cloudflared
+		{"127.0.0.1:5000", h("X-Forwarded-For", "10.0.0.1, 198.51.100.2"), "198.51.100.2"},                           // the hop the tunnel added
 		{"[::1]:5000", h("X-Forwarded-For", "::ffff:198.51.100.3"), "198.51.100.3"},
 		{"127.0.0.1:5000", h("Tailscale-Funnel-Request", "?1", "X-Forwarded-For", "junk"), "127.0.0.1"},
 	} {
