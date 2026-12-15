@@ -218,6 +218,10 @@ func (r rules) locked(rel string) bool {
 	}) {
 		return true
 	}
+	// 好友 and each friend's folder in it: their uploads go there.
+	if within(library.FriendsDir, rel) && strings.Count(rel, "/") <= 1 {
+		return true
+	}
 	for _, it := range r.items {
 		if within(it.Path, rel) && !strings.EqualFold(it.Path, rel) {
 			return true

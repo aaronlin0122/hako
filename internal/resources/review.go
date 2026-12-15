@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/share"
 )
 
@@ -171,12 +172,18 @@ func (s *Service) Undo(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	// A friend's upload stays in their folder; one published from the
+	// staging folder goes back there.
+	folder := r.folder
+	if r.Status == Published && !within(library.FriendsDir, folder) {
+		folder = stagingFolder(r.ID)
+	}
 	if r.Status == Rejected {
-		return s.moveFolder(ctx, root, r, r.folder, back)
+		return s.moveFolder(ctx, root, r, folder, back)
 	}
 	// Links go only once it has: a move that fails (a file in use) leaves it
 	// published, links and all.
-	if err := s.moveFolder(ctx, root, r, stagingFolder(r.ID), back); err != nil {
+	if err := s.moveFolder(ctx, root, r, folder, back); err != nil {
 		return err
 	}
 	return s.shares.DeleteFor(ctx, share.Target{Kind: share.KindResource, ID: r.ID})

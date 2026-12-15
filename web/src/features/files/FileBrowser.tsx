@@ -36,16 +36,23 @@ function crumbs(path: string) {
 /** Changes made here go stale everywhere that shows the library or its items. */
 export function useFilesChanged() {
   const queryClient = useQueryClient();
-  return () => invalidatePaths(queryClient, '/files', '/resources', '/admin/inbox');
+  return () => invalidatePaths(queryClient, '/files', '/me/files', '/resources', '/admin/inbox');
 }
+
+/**
+ * A friend's own folder, where their uploads are, and what their roles let
+ * them do in it. Without it, the browser is the admin's, over the whole
+ * library.
+ */
+export type Own = { organize: boolean; trash: boolean };
 
 /**
  * The library as cloud storage: one folder of it at a time, as it is on disk.
  * Folders are made, renamed, moved and put in the trash here; a folder can
  * be tagged as an item of a category where it is.
  */
-export function FileBrowser({ dir }: { dir: string }) {
-  const listing = $api.useQuery('get', '/files', { params: { query: { path: dir } } });
+export function FileBrowser({ dir, own }: { dir: string; own?: Own }) {
+  const listing = $api.useQuery('get', own ? '/me/files' : '/files', { params: { query: { path: dir } } });
   const [open, setOpen] = useState<Open>();
   const changed = useFilesChanged();
   const close = () => setOpen(undefined);
@@ -58,7 +65,7 @@ export function FileBrowser({ dir }: { dir: string }) {
           {m.files_title()}
         </h2>
         <nav aria-label={m.files_path()} className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 text-lg">
-          <CrumbLink path="" label={m.files_title()} current={dir === ''} />
+          <CrumbLink path="" label={own ? m.files_own_title() : m.files_title()} current={dir === ''} />
           {crumbs(dir).map((c, i, list) => (
             <Fragment key={c.path}>
               <ChevronRight size={16} aria-hidden className="shrink-0 text-faint-foreground" />
@@ -66,14 +73,18 @@ export function FileBrowser({ dir }: { dir: string }) {
             </Fragment>
           ))}
         </nav>
-        <Button variant="outline" size="sm" disabled={!data || data.closed} onClick={() => setOpen({ kind: 'new' })}>
-          <FolderPlus size={15} aria-hidden />
-          {m.files_new_folder()}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setOpen({ kind: 'trashList' })}>
-          <Trash2 size={15} aria-hidden />
-          {m.files_trash()}
-        </Button>
+        {(!own || own.organize) && (
+          <Button variant="outline" size="sm" disabled={!data || data.closed} onClick={() => setOpen({ kind: 'new' })}>
+            <FolderPlus size={15} aria-hidden />
+            {m.files_new_folder()}
+          </Button>
+        )}
+        {!own && (
+          <Button variant="ghost" size="sm" onClick={() => setOpen({ kind: 'trashList' })}>
+            <Trash2 size={15} aria-hidden />
+            {m.files_trash()}
+          </Button>
+        )}
       </div>
 
       {data?.inside && (
@@ -90,12 +101,14 @@ export function FileBrowser({ dir }: { dir: string }) {
             {errorMessage(listing.error)}
           </p>
         )}
-        {data && data.entries.length === 0 && <p className="p-4 text-subtle-foreground">{m.files_empty()}</p>}
+        {data && data.entries.length === 0 && (
+          <p className="p-4 text-subtle-foreground">{own && dir === '' ? m.files_own_empty() : m.files_empty()}</p>
+        )}
         {data && data.entries.length > 0 && (
           <ul className="divide-y divide-border-soft">
             {data.entries.map((e) => (
               <li key={e.path} className="flex items-center gap-3 px-3 py-2 sm:px-4">
-                <EntryName entry={e} />
+                <EntryName entry={e} own={!!own} />
                 {e.tag && <Badge variant="secondary">{tagLabel(e.tag)}</Badge>}
                 {e.locked && (
                   <Lock size={14} aria-label={m.files_locked()} className="shrink-0 text-faint-foreground" />
@@ -106,7 +119,7 @@ export function FileBrowser({ dir }: { dir: string }) {
                 <span className="hidden w-32 shrink-0 text-right text-[13px] text-subtle-foreground md:block">
                   {formatWhen(e.modified)}
                 </span>
-                <EntryMenu entry={e} closed={data.closed} onOpen={(kind) => setOpen({ kind, entry: e })} />
+                <EntryMenu entry={e} closed={data.closed} own={own} onOpen={(kind) => setOpen({ kind, entry: e })} />
               </li>
             ))}
           </ul>
@@ -118,7 +131,7 @@ export function FileBrowser({ dir }: { dir: string }) {
           title={m.files_new_folder()}
           initial=""
           onClose={close}
-          run={(name) => api.POST('/files/folders', { body: { parent: dir, name } })}
+          run={(name) => api.POST(own ? '/me/files/folders' : '/files/folders', { body: { parent: dir, name } })}
           onDone={changed}
         />
       )}
@@ -127,11 +140,13 @@ export function FileBrowser({ dir }: { dir: string }) {
           title={m.files_rename_title({ name: open.entry.name })}
           initial={open.entry.name}
           onClose={close}
-          run={(name) => api.POST('/files/rename', { body: { path: open.entry.path, name } })}
+          run={(name) =>
+            api.POST(own ? '/me/files/rename' : '/files/rename', { body: { path: open.entry.path, name } })
+          }
           onDone={changed}
         />
       )}
-      {open?.kind === 'move' && <MoveDialog entry={open.entry} from={dir} onClose={close} />}
+      {open?.kind === 'move' && <MoveDialog entry={open.entry} from={dir} own={!!own} onClose={close} />}
       {open?.kind === 'trash' && (
         <ConfirmDialog
           title={m.files_trash_confirm({ name: open.entry.name })}
@@ -141,7 +156,7 @@ export function FileBrowser({ dir }: { dir: string }) {
           action={m.files_trash_one()}
           onClose={close}
           onDone={changed}
-          run={() => api.POST('/files/trash', { body: { paths: [open.entry.path] } })}
+          run={() => api.POST(own ? '/me/files/trash' : '/files/trash', { body: { paths: [open.entry.path] } })}
         />
       )}
       {open?.kind === 'untag' && (
@@ -176,7 +191,7 @@ function CrumbLink({ path, label, current }: { path: string; label: string; curr
 }
 
 /** A folder opens in the browser; a file is saved. */
-function EntryName({ entry }: { entry: FileEntry }) {
+function EntryName({ entry, own }: { entry: FileEntry; own: boolean }) {
   const inner = (
     <>
       {entry.dir ? (
@@ -193,20 +208,21 @@ function EntryName({ entry }: { entry: FileEntry }) {
       {inner}
     </Link>
   ) : (
-    <a href={downloadURL(entry.path)} download className={className}>
+    <a href={downloadURL(entry.path, own)} download className={className}>
       {inner}
     </a>
   );
 }
 
-export function downloadURL(path: string) {
-  return `/api/files/download?${new URLSearchParams({ path })}`;
+export function downloadURL(path: string, own: boolean) {
+  return `/api/${own ? 'me/files' : 'files'}/download?${new URLSearchParams({ path })}`;
 }
 
 type EntryMenuProps = {
   entry: FileEntry;
   /** The folder it is in takes nothing new: nothing can be tagged in it either. */
   closed: boolean;
+  own: Own | undefined;
   onOpen: (kind: 'rename' | 'move' | 'trash' | 'untag') => void;
 };
 
@@ -216,10 +232,12 @@ const insideText = {
   general: m.files_inside_general,
 } satisfies Record<FileItem['tag'], () => string>;
 
-function EntryMenu({ entry, closed, onOpen }: EntryMenuProps) {
+function EntryMenu({ entry, closed, own, onOpen }: EntryMenuProps) {
   const changed = useFilesChanged();
   const tag = $api.useMutation('post', '/files/tag', { onSuccess: changed });
-  const canTag = entry.dir && !entry.tag && !entry.locked && !closed;
+  const canTag = !own && entry.dir && !entry.tag && !entry.locked && !closed;
+  const organize = !entry.locked && (!own || own.organize);
+  const trash = !entry.locked && (!own || own.trash);
   return (
     <DropdownMenu onOpenChange={(o) => o && tag.reset()}>
       <DropdownMenuTrigger
@@ -233,7 +251,7 @@ function EntryMenu({ entry, closed, onOpen }: EntryMenuProps) {
           <DropdownMenuItem render={<ItemLink item={{ tag: entry.tag, id: entry.itemId, path: entry.path }} />} />
         )}
         {!entry.dir && (
-          <DropdownMenuItem render={<a href={downloadURL(entry.path)} download />}>
+          <DropdownMenuItem render={<a href={downloadURL(entry.path, !!own)} download />}>
             <Download />
             {m.files_download()}
           </DropdownMenuItem>
@@ -257,16 +275,16 @@ function EntryMenu({ entry, closed, onOpen }: EntryMenuProps) {
             {m.files_tag_general()}
           </DropdownMenuItem>
         )}
-        {entry.tag === 'general' && (
+        {!own && entry.tag === 'general' && (
           <DropdownMenuItem onClick={() => onOpen('untag')}>{m.files_untag()}</DropdownMenuItem>
         )}
-        {!entry.locked && (
+        {organize && (
           <>
             <DropdownMenuItem onClick={() => onOpen('rename')}>{m.files_rename()}</DropdownMenuItem>
             <DropdownMenuItem onClick={() => onOpen('move')}>{m.files_move()}</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onOpen('trash')}>{m.files_trash_one()}</DropdownMenuItem>
           </>
         )}
+        {trash && <DropdownMenuItem onClick={() => onOpen('trash')}>{m.files_trash_one()}</DropdownMenuItem>}
         {entry.locked && !closed && (
           <p className="max-w-[240px] px-3 py-1.5 text-[13px] text-subtle-foreground">{m.files_locked_hint()}</p>
         )}

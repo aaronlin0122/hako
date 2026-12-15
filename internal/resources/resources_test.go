@@ -63,7 +63,7 @@ func setup(t *testing.T) *fixture {
 	}
 	f := &fixture{shares: share.NewService(conn, box), jobs: jobs.New(conn), root: root,
 		admin: &auth.User{ID: 1, Role: auth.RoleAdmin},
-		friend: &auth.User{ID: 2, Role: auth.RoleFriend, Permissions: auth.Permissions{
+		friend: &auth.User{ID: 2, Username: "mika", Role: auth.RoleFriend, Permissions: auth.Permissions{
 			Resources: auth.AccessDownload, CanUpload: true, UploadQuotaBytes: 10}},
 		viewer: &auth.User{ID: 3, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessView}}}
 	f.s = NewService(conn, Options{Library: lib, Jobs: f.jobs, Shares: f.shares, CoverDir: filepath.Join(dir, "covers")})
@@ -148,9 +148,10 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if _, err := f.s.Update(ctx, f.friend, r.ID, Details{Title: "換掉了", Category: Book}); !errors.Is(err, ErrNotDraft) {
 		t.Fatalf("friend edits pending: got %v", err)
 	}
-	staged := filepath.Join(f.root, ".hako", "uploads", "1", "書", "第一冊.txt")
-	if !exists(staged) {
-		t.Fatal("staged file missing")
+	// A friend's upload goes into their own folder, and stays there.
+	uploaded := filepath.Join(f.root, "好友", "mika", "好書： 上", "書", "第一冊.txt")
+	if !exists(uploaded) {
+		t.Fatal("uploaded file missing")
 	}
 
 	rev, err := f.s.Reviews(ctx)
@@ -160,15 +161,14 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if err := f.s.Approve(ctx, f.admin, r.ID); err != nil {
 		t.Fatal(err)
 	}
-	published := filepath.Join(f.root, "電子書", "好書： 上", "書", "第一冊.txt")
-	if !exists(published) || exists(staged) {
-		t.Fatalf("approve did not move the folder")
+	if !exists(uploaded) {
+		t.Fatalf("approve moved the folder")
 	}
 	got, err := f.s.Get(ctx, f.viewer, r.ID)
 	if err != nil || got.Status != Published {
 		t.Fatalf("viewer after approve: %+v %v", got, err)
 	}
-	if p, _, err := f.s.FilePath(ctx, got, got.Files[0].ID); err != nil || p != published {
+	if p, _, err := f.s.FilePath(ctx, got, got.Files[0].ID); err != nil || p != uploaded {
 		t.Fatalf("file path %q %v", p, err)
 	}
 	if _, err := f.s.Update(ctx, f.friend, r.ID, Details{Title: "y", Category: Book}); !errors.Is(err, ErrForbidden) {
@@ -207,8 +207,8 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if err := f.s.Undo(ctx, r.ID); err != nil {
 		t.Fatal(err)
 	}
-	if !exists(staged) || exists(published) {
-		t.Fatal("undo did not move the folder back")
+	if !exists(uploaded) {
+		t.Fatal("undo moved the folder")
 	}
 	if _, err := f.shares.Open(ctx, token, ""); !errors.Is(err, share.ErrInvalid) {
 		t.Fatalf("share after undo: got %v", err)
@@ -239,7 +239,7 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if err := f.s.Cleanup(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.s.Get(ctx, f.admin, r.ID); !errors.Is(err, ErrNotFound) || exists(staged) {
+	if _, err := f.s.Get(ctx, f.admin, r.ID); !errors.Is(err, ErrNotFound) || exists(uploaded) {
 		t.Fatalf("rejected upload not cleaned up: %v", err)
 	}
 }
@@ -806,5 +806,29 @@ func TestDeleteLeavesOwnersFiles(t *testing.T) {
 	}
 	if got, _ := filepath.Glob(filepath.Join(f.root, ".hako", "trash", "*", "setup.exe")); len(got) != 1 {
 		t.Fatalf("trashed = %v", got)
+	}
+}
+
+func TestFriendSkipsReview(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	f.friend.SkipReview = true
+	// Two uploads of one name each get a folder of their own.
+	first, err := f.s.Create(ctx, f.friend, Details{Title: "同名", Category: Other})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := f.s.Create(ctx, f.friend, Details{Title: "同名", Category: Other})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.upload(t, f.friend, first.ID, "a.txt", "a")
+	f.upload(t, f.friend, second.ID, "b.txt", "b")
+	r, err := f.s.Submit(ctx, f.friend, second.ID)
+	if err != nil || r.Status != Published {
+		t.Fatalf("submit: %+v %v", r, err)
+	}
+	if !exists(filepath.Join(f.root, "好友", "mika", "同名 (2)", "b.txt")) || !exists(filepath.Join(f.root, "好友", "mika", "同名", "a.txt")) {
+		t.Fatal("uploads not in the friend's folder")
 	}
 }

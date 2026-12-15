@@ -369,7 +369,7 @@ func (s *Service) importFolder(ctx context.Context, root, source string, c Categ
 			return want, nil
 		}
 	}
-	return s.publishedFolder(ctx, root, c, title, 0)
+	return s.freeFolder(ctx, root, want, 0)
 }
 
 // categoryDirs are the full paths of the category folders.

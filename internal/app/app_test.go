@@ -18,6 +18,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/backup"
 	"github.com/aaronlin0122/hako/internal/db"
+	"github.com/aaronlin0122/hako/internal/files"
 	"github.com/aaronlin0122/hako/internal/inbox"
 	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/library"
@@ -151,13 +152,17 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 	}
 	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 		CoverDir: filepath.Join(cache, "covers")})
+	animeSvc := anime.NewService(conn, opts)
+	mangaSvc := manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
+		Uploads: resourceSvc, CoverDir: filepath.Join(cache, "manga-covers"), OldViewDir: filepath.Join(cache, "manga-pages")})
 	deps := api.Deps{
 		Auth:     auth.NewService(conn, box),
 		Activity: activity.NewService(conn),
 		Library:  lib,
-		Anime:    anime.NewService(conn, opts),
-		Manga: manga.NewService(conn, manga.Options{Library: lib, Bangumi: opts.Bangumi, Jobs: runner,
-			Uploads: resourceSvc, CoverDir: filepath.Join(cache, "manga-covers"), OldViewDir: filepath.Join(cache, "manga-pages")}),
+		Anime:    animeSvc,
+		Manga:    mangaSvc,
+		Files: files.NewService(conn, files.Options{Library: lib, Resources: resourceSvc, Anime: animeSvc,
+			Manga: mangaSvc, Jobs: runner}),
 		TMDB:      tm,
 		Jobs:      runner,
 		Resources: resourceSvc,

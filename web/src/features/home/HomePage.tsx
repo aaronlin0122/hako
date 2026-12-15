@@ -33,7 +33,7 @@ const latestShown = 12;
  * The way in: everything left part way, whether an episode, a volume or a
  * book, then the latest of each area the user may use, each with a way to
  * the whole area. Below them the admin has the library itself, one folder
- * at a time.
+ * at a time, and a friend who may upload their own folder in it.
  */
 export function HomePage({ user, dir }: { user: User; dir: string }) {
   useTitle(m.nav_home());
@@ -132,8 +132,10 @@ export function HomePage({ user, dir }: { user: User; dir: string }) {
   const loading = (q.allowed.anime && !anime) || (q.allowed.manga && !manga) || (q.allowed.resources && !resources);
   const empty = resume.length + latestWorks.length + latestSeries.length + latestResources.length === 0;
   const admin = user.role === 'admin';
+  // A friend who may upload has a folder of their own, their uploads in it.
+  const own = !admin && user.permissions.canUpload;
   // Down in a folder, the library is what the page is about.
-  const browsing = admin && dir !== '';
+  const browsing = (admin || own) && dir !== '';
 
   return (
     <main id="main" className={cn(pageFrame, 'flex flex-col gap-12 pt-5 pb-24 md:pt-8')}>
@@ -173,6 +175,9 @@ export function HomePage({ user, dir }: { user: User; dir: string }) {
         </Row>
       )}
       {admin && <FileBrowser dir={dir} />}
+      {own && (
+        <FileBrowser dir={dir} own={{ organize: user.permissions.canOrganize, trash: user.permissions.canTrash }} />
+      )}
     </main>
   );
 }

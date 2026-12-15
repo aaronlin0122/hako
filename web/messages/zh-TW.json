@@ -1459,5 +1459,10 @@
   "activity_role_created": "新增身分組",
   "activity_role_changed": "修改身分組",
   "activity_role_deleted": "刪除身分組",
-  "perm_r18_name": "R18"
+  "perm_r18_name": "R18",
+  "files_own_title": "我的資料夾",
+  "files_own_empty": "你上傳的東西會放在這裡。",
+  "error_no_own_folder": "可以上傳的好友才有自己的資料夾",
+  "error_cannot_organize": "你沒有整理資料夾的權限",
+  "error_cannot_trash": "你沒有刪除的權限"
 }

@@ -197,7 +197,7 @@ var transferOps = map[string]bool{
 	"downloadResourceFile": true, "downloadResourceZip": true, "shareFile": true, "shareZip": true,
 	"downloadEpisode": true, "zipWork": true, "downloadVolume": true, "zipManga": true,
 	"shareAnimeDownload": true, "shareAnimeZip": true, "shareMangaDownload": true, "shareMangaZip": true,
-	"shareAnimeVideo": true, "downloadLibraryFile": true,
+	"shareAnimeVideo": true, "downloadLibraryFile": true, "downloadOwnLibraryFile": true,
 }
 
 func (s *server) trackTransfers(ctx huma.Context, next func(huma.Context)) {

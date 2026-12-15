@@ -84,7 +84,8 @@ func (s *Service) Create(ctx context.Context, u *auth.User, d Details) (*Resourc
 	if err := d.clean(); err != nil {
 		return nil, err
 	}
-	if _, err := s.root(ctx); err != nil {
+	root, err := s.root(ctx)
+	if err != nil {
 		return nil, err
 	}
 	if !u.IsAdmin() {
@@ -97,12 +98,31 @@ func (s *Service) Create(ctx context.Context, u *auth.User, d Details) (*Resourc
 			return nil, ErrTooManyOpen
 		}
 	}
-	id, err := s.insert(ctx, u.ID, d, Draft, "")
+	folder := ""
+	if !u.IsAdmin() {
+		// Under moveMu: a second draft of the same name, or a move in the
+		// file browser, does not take the folder in between.
+		s.moveMu.Lock()
+		defer s.moveMu.Unlock()
+		if folder, err = s.freeFolder(ctx, root, path.Join(FriendFolder(u), place.SafeName(d.Title)), 0); err != nil {
+			return nil, err
+		}
+	}
+	id, err := s.insert(ctx, u.ID, d, Draft, folder)
 	if err != nil {
 		return nil, err
 	}
 	return s.byID(ctx, id)
 }
+
+// FriendFolder is where a friend's uploads go, each in a folder of its own:
+// 好友/<user name>.
+func FriendFolder(u *auth.User) string { return path.Join(library.FriendsDir, u.Username) }
+
+// staged reports whether a resource's files are still in the staging
+// folder: the admin's own drafts, and friends' uploads from before they
+// went into the friend's folder.
+func staged(folder string) bool { return strings.HasPrefix(folder, uploadsFolder+"/") }
 
 // insert adds a resource row. An empty folder means the staging folder,
 // which needs the id.
@@ -520,9 +540,9 @@ func (s *Service) coverFromPictures(ctx context.Context, id int64) {
 	}
 }
 
-// Submit finishes a draft. The admin's own resources are published at once;
-// a friend's wait for review, as manga uploads always do: the admin imports
-// them.
+// Submit finishes a draft. The admin's own resources are published at once,
+// and so are those of a friend who skips review; other friends' wait for
+// review, as manga uploads always do: the admin imports them.
 func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource, error) {
 	r, err := s.editable(ctx, u, id)
 	if err != nil {
@@ -538,7 +558,7 @@ func (s *Service) Submit(ctx context.Context, u *auth.User, id int64) (*Resource
 		return nil, ErrNoFiles
 	}
 	s.coverFromPictures(ctx, id)
-	if u.IsAdmin() && !r.Manga {
+	if (u.IsAdmin() || u.SkipReview) && !r.Manga {
 		err = s.publish(ctx, r, nil)
 	} else {
 		err = s.markPending(ctx, id)
@@ -571,9 +591,9 @@ func (s *Service) markPending(ctx context.Context, id int64) error {
 	return err
 }
 
-// publishedFolder is <分類>/<名稱>, numbered when the name is taken.
-func (s *Service) publishedFolder(ctx context.Context, root string, c Category, title string, id int64) (string, error) {
-	base := path.Join(c.Dir(), place.SafeName(title))
+// freeFolder is base, numbered when the name is taken on disk or by another
+// resource than id.
+func (s *Service) freeFolder(ctx context.Context, root, base string, id int64) (string, error) {
 	for i := 1; ; i++ {
 		folder := base
 		if i > 1 {
@@ -630,7 +650,8 @@ func (s *Service) moveFolder(ctx context.Context, root string, r *Resource, fold
 	return nil
 }
 
-// publish moves a resource into its category folder and shows it on the card wall.
+// publish shows a resource on the card wall. One still in the staging
+// folder moves into its category's folder; a friend's stays in theirs.
 // reviewer is set when the admin approved someone else's upload.
 func (s *Service) publish(ctx context.Context, r *Resource, reviewer *auth.User) error {
 	s.moveMu.Lock()
@@ -645,9 +666,11 @@ func (s *Service) publish(ctx context.Context, r *Resource, reviewer *auth.User)
 			return err
 		}
 	}
-	folder, err := s.publishedFolder(ctx, root, r.Category, r.Title, r.ID)
-	if err != nil {
-		return err
+	folder := r.folder
+	if staged(folder) {
+		if folder, err = s.freeFolder(ctx, root, path.Join(r.Category.Dir(), place.SafeName(r.Title)), r.ID); err != nil {
+			return err
+		}
 	}
 	now := s.now().Unix()
 	set := map[string]any{"status": Published, "published_at": now, "reject_reason": ""}

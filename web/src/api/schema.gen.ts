@@ -1980,7 +1980,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List a folder of the library */
+    /** List a folder */
     get: operations['listFiles'];
     put?: never;
     post?: never;
@@ -1997,7 +1997,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Download a file of the library, with Range support for resuming */
+    /** Download a file, with Range support for resuming */
     get: operations['downloadLibraryFile'];
     put?: never;
     post?: never;
@@ -2016,7 +2016,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Make a folder in the library */
+    /** Make a folder */
     post: operations['makeFileFolder'];
     delete?: never;
     options?: never;
@@ -2033,7 +2033,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Move folders and files into another folder of the library; it stops at the first that cannot move */
+    /** Move folders and files into another folder; it stops at the first that cannot move */
     post: operations['moveFiles'];
     delete?: never;
     options?: never;
@@ -2050,7 +2050,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Rename a folder or file of the library */
+    /** Rename a folder or file */
     post: operations['renameFile'];
     delete?: never;
     options?: never;
@@ -2342,6 +2342,108 @@ export interface paths {
     /** Mark a volume read or unread */
     put: operations['setVolumeRead'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List a folder */
+    get: operations['listOwnFiles'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/files/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download a file, with Range support for resuming */
+    get: operations['downloadOwnLibraryFile'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/files/folders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Make a folder */
+    post: operations['makeOwnFileFolder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/files/move': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Move folders and files into another folder; it stops at the first that cannot move */
+    post: operations['moveOwnFiles'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/files/rename': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Rename a folder or file */
+    post: operations['renameOwnFile'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/files/trash': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Put folders and files in the trash for 30 days; a tagged folder stops being its item */
+    post: operations['trashOwnFiles'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3637,7 +3739,9 @@ export interface components {
         | 'cannot_change_admin'
         | 'cannot_disable_admin'
         | 'cannot_download'
+        | 'cannot_organize'
         | 'cannot_read_manga'
+        | 'cannot_trash'
         | 'cannot_undo'
         | 'cannot_upload'
         | 'cannot_use_resources'
@@ -3716,6 +3820,7 @@ export interface components {
         | 'name_taken'
         | 'no_ffmpeg'
         | 'no_files'
+        | 'no_own_folder'
         | 'no_such_track'
         | 'no_such_variant'
         | 'no_videos'
@@ -4627,7 +4732,9 @@ export interface components {
         | 'cannot_change_admin'
         | 'cannot_disable_admin'
         | 'cannot_download'
+        | 'cannot_organize'
         | 'cannot_read_manga'
+        | 'cannot_trash'
         | 'cannot_undo'
         | 'cannot_upload'
         | 'cannot_use_resources'
@@ -4706,6 +4813,7 @@ export interface components {
         | 'name_taken'
         | 'no_ffmpeg'
         | 'no_files'
+        | 'no_own_folder'
         | 'no_such_track'
         | 'no_such_variant'
         | 'no_videos'
@@ -10488,6 +10596,198 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['ReadInputBody'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listOwnFiles: {
+    parameters: {
+      query?: {
+        path?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FileListing'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  downloadOwnLibraryFile: {
+    parameters: {
+      query?: {
+        path?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': unknown;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  makeOwnFileFolder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MakeFileFolderInputBody'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FilePathOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  moveOwnFiles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MoveFilesInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MoveFilesOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  renameOwnFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RenameFileInputBody'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FilePathOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  trashOwnFiles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TrashFilesInputBody'];
       };
     };
     responses: {

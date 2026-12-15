@@ -27,6 +27,9 @@ const (
 	BookDir     = "電子書"
 	MusicDir    = "音樂"
 	OtherDir    = "其他"
+	// FriendsDir holds one folder for each friend, named by their user
+	// name, that their uploads go into and stay in.
+	FriendsDir = "好友"
 	// TrashDir holds what hako deleted, named <unix time>-<what>, for 30
 	// days before it is deleted for good.
 	TrashDir = ".hako/trash"

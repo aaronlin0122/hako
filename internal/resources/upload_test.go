@@ -74,7 +74,7 @@ func TestPiecewiseUpload(t *testing.T) {
 	if up, err = f.s.WriteChunk(ctx, f.friend, r.ID, up.ID, 2, 4, strings.NewReader("cdef")); err != nil || up.File == nil {
 		t.Fatalf("last piece: %+v %v", up, err)
 	}
-	if b, err := os.ReadFile(filepath.Join(f.root, ".hako", "uploads", "1", "a.bin")); err != nil || string(b) != "abcdef" {
+	if b, err := os.ReadFile(filepath.Join(f.root, "好友", "mika", "分段", "a.bin")); err != nil || string(b) != "abcdef" {
 		t.Fatalf("file: %q %v", b, err)
 	}
 	if _, err := f.s.UploadStatus(ctx, f.friend, r.ID, up.ID); !errors.Is(err, ErrUploadNotFound) {

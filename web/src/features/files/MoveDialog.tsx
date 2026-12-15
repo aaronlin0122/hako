@@ -8,14 +8,18 @@ import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { useFilesChanged } from './FileBrowser';
 
-/** Chooses a folder of the library to move entry into, starting where it is. */
-export function MoveDialog({ entry, from, onClose }: { entry: FileEntry; from: string; onClose: () => void }) {
+type MoveDialogProps = { entry: FileEntry; from: string; own: boolean; onClose: () => void };
+
+/** Chooses a folder of the library, or of a friend's own, to move entry into, starting where it is. */
+export function MoveDialog({ entry, from, own, onClose }: MoveDialogProps) {
   const [dir, setDir] = useState(from);
-  const listing = $api.useQuery('get', '/files', { params: { query: { path: dir } } });
+  const listing = $api.useQuery('get', own ? '/me/files' : '/files', { params: { query: { path: dir } } });
   const changed = useFilesChanged();
   const move = useMutation({
     mutationFn: async () => {
-      const { error } = await api.POST('/files/move', { body: { paths: [entry.path], to: dir } });
+      const { error } = await api.POST(own ? '/me/files/move' : '/files/move', {
+        body: { paths: [entry.path], to: dir },
+      });
       if (error) throw error;
     },
     onSuccess: async () => {
@@ -34,7 +38,7 @@ export function MoveDialog({ entry, from, onClose }: { entry: FileEntry; from: s
           <DialogTitle>{m.files_move_title({ name: entry.name })}</DialogTitle>
         </DialogHeader>
         <nav aria-label={m.files_path()} className="flex flex-wrap items-center gap-0.5">
-          <Step label={m.files_title()} onClick={() => setDir('')} current={!dir} />
+          <Step label={own ? m.files_own_title() : m.files_title()} onClick={() => setDir('')} current={!dir} />
           {names.map((name, i) => (
             <Fragment key={i}>
               <ChevronRight size={14} aria-hidden className="text-faint-foreground" />

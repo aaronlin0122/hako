@@ -86,17 +86,26 @@ func TestListMakeRenameMove(t *testing.T) {
 	ctx := context.Background()
 	f.write(t, "雜物/b.txt", "b")
 	f.write(t, "a.txt", "a")
+	f.write(t, "好友/mika/上傳/c.txt", "c")
 	l, err := f.s.List(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Folders first, hako's own .hako left out, the category folders locked.
-	if got := names(l); len(got) != len(library.Folders)+2 || got[len(got)-1] != "a.txt" {
+	// Folders first, hako's own .hako left out, the category folders and
+	// 好友 locked.
+	if got := names(l); len(got) != len(library.Folders)+3 || got[len(got)-1] != "a.txt" {
 		t.Fatalf("root: %v", got)
 	}
 	for _, e := range l.Entries {
 		if e.Locked != (e.Name != "雜物" && e.Name != "a.txt") {
 			t.Errorf("%s locked = %v", e.Name, e.Locked)
+		}
+	}
+	// So is each friend's folder, their uploads' home; what is in it is not.
+	for rel, locked := range map[string]bool{"好友": true, "好友/mika": false} {
+		l, err := f.s.List(ctx, rel)
+		if err != nil || len(l.Entries) != 1 || l.Entries[0].Locked != locked {
+			t.Errorf("%s: %+v %v", rel, l, err)
 		}
 	}
 	for _, bad := range []string{"..", ".hako", "雜物/../..", `a\b`, "c:x"} {
