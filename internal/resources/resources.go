@@ -406,12 +406,36 @@ func (s *Service) Published(ctx context.Context, id int64) (*Resource, error) {
 	return r, err
 }
 
-// FilePath returns where one of a resource's files is on this computer.
+// Find returns a resource u may see without its files, for what serves one
+// file of it, or its cover: a picture book holds thousands, and its grid
+// asks for each.
+func (s *Service) Find(ctx context.Context, u *auth.User, id int64) (*Resource, error) {
+	return s.viewable(ctx, u, id)
+}
+
+// FilePath returns where one of a resource's files is on this computer,
+// from its files when they were loaded and otherwise from the database.
 // The caller has already checked that the resource may be seen.
 func (s *Service) FilePath(ctx context.Context, r *Resource, fileID int64) (string, *File, error) {
 	root, err := s.root(ctx)
 	if err != nil {
 		return "", nil, err
+	}
+	if r.Files == nil {
+		var (
+			f     File
+			added int64
+		)
+		err := s.db.QueryRowContext(ctx, `SELECT id, name, size_bytes, added_at FROM resource_files
+			WHERE id = ? AND resource_id = ?`, fileID, r.ID).Scan(&f.ID, &f.Name, &f.Size, &added)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil, ErrFileNotFound
+		}
+		if err != nil {
+			return "", nil, err
+		}
+		f.AddedAt = time.Unix(added, 0)
+		return abs(root, r.folder+"/"+f.Name), &f, nil
 	}
 	for i := range r.Files {
 		if f := &r.Files[i]; f.ID == fileID {

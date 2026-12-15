@@ -69,7 +69,7 @@ func (s *server) registerResourceFiles() {
 		Middlewares: user,
 		Responses:   binaryResponse("application/octet-stream"),
 	}, func(ctx context.Context, in *fileDownloadInput) (*huma.StreamResponse, error) {
-		r, err := s.deps.Resources.Get(ctx, currentUser(ctx), in.ID)
+		r, err := s.deps.Resources.Find(ctx, currentUser(ctx), in.ID)
 		if err != nil {
 			return nil, toHTTP(err)
 		}
@@ -105,7 +105,7 @@ func (s *server) registerResourceFiles() {
 		Middlewares: user,
 		Responses:   binaryResponse("image/jpeg"),
 	}, func(ctx context.Context, in *coverGetInput) (*huma.StreamResponse, error) {
-		r, err := s.deps.Resources.Get(ctx, currentUser(ctx), in.ID)
+		r, err := s.deps.Resources.Find(ctx, currentUser(ctx), in.ID)
 		if err != nil {
 			return nil, toHTTP(err)
 		}

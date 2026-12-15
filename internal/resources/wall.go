@@ -2,7 +2,6 @@ package resources
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/aaronlin0122/hako/internal/auth"
@@ -116,7 +115,7 @@ func (s *Service) matching(ctx context.Context, list []Resource, q string, limit
 	if len(named) >= limit || len(holding) == 0 {
 		return named[:min(limit, len(named))], nil
 	}
-	names, err := s.publishedFileNames(ctx)
+	matched, err := s.matchingFileNames(ctx, holding, q)
 	if err != nil {
 		return nil, err
 	}
@@ -125,27 +124,29 @@ func (s *Service) matching(ctx context.Context, list []Resource, q string, limit
 		if len(out) == limit {
 			break
 		}
-		for _, name := range names[r.ID] {
-			if textfold.Contains(name, q) {
-				r.MatchedFile = name
-				out = append(out, r)
-				break
-			}
+		if name, ok := matched[r.ID]; ok {
+			r.MatchedFile = name
+			out = append(out, r)
 		}
 	}
 	return out, nil
 }
 
-// publishedFileNames lists the file names of every published resource, in
-// list order, by resource.
-func (s *Service) publishedFileNames(ctx context.Context) (map[int64][]string, error) {
+// matchingFileNames finds, for each of list, the first of its files in list
+// order whose name holds q. Only the matches are ordered: a library holds a
+// hundred thousand names.
+func (s *Service) matchingFileNames(ctx context.Context, list []Resource, q string) (map[int64]string, error) {
+	wanted := make(map[int64]bool, len(list))
+	for _, r := range list {
+		wanted[r.ID] = true
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT f.resource_id, f.name FROM resource_files f
 		JOIN resources r ON r.id = f.resource_id WHERE r.status = 'published'`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	names := map[int64][]string{}
+	first := map[int64]string{}
 	for rows.Next() {
 		var (
 			id   int64
@@ -154,10 +155,12 @@ func (s *Service) publishedFileNames(ctx context.Context) (map[int64][]string, e
 		if err := rows.Scan(&id, &name); err != nil {
 			return nil, err
 		}
-		names[id] = append(names[id], name)
+		if !wanted[id] || !textfold.Contains(name, q) {
+			continue
+		}
+		if have, ok := first[id]; !ok || library.NaturalCompare(name, have) < 0 {
+			first[id] = name
+		}
 	}
-	for _, list := range names {
-		slices.SortFunc(list, library.NaturalCompare)
-	}
-	return names, rows.Err()
+	return first, rows.Err()
 }
