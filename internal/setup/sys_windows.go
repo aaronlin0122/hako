@@ -218,20 +218,24 @@ func samePath(a, b string) bool {
 // hakoAt returns the version of the hako listening on addr, if one
 // answers there.
 func hakoAt(addr string) (string, bool) {
+	st, ok := statusAt(addr)
+	return st.Version, ok
+}
+
+// statusAt asks what answers on addr, and reports whether it is hako.
+func statusAt(addr string) (hakoStatus, bool) {
 	client := &http.Client{Timeout: 2 * time.Second}
 	resp, err := client.Get(tray.LocalURL(addr) + "/api/system/status")
 	if err != nil {
-		return "", false
+		return hakoStatus{}, false
 	}
 	defer resp.Body.Close()
-	var body struct {
-		Version       string `json:"version"`
-		SetupRequired *bool  `json:"setupRequired"`
+	var st hakoStatus
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&st); err != nil ||
+		st.SetupRequired == nil && !st.Starting {
+		return hakoStatus{}, false
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&body); err != nil || body.SetupRequired == nil {
-		return "", false
-	}
-	return body.Version, true
+	return st, true
 }
 
 // openBrowser opens url in the default browser.

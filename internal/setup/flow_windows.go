@@ -338,15 +338,13 @@ func startAndWait(cfg config.Config, version string) error {
 	return nil
 }
 
-// answersAs waits for the service to answer as version, up to five minutes,
-// and reports whether it did; a service that stops first did not.
+// answersAs waits for the service to answer as version and reports whether
+// it did; a service that stops first did not. It waits five minutes for an
+// answer, and while the version says it is starting, as the first start
+// after an update may take long, up to two hours.
 func answersAs(cfg config.Config, version string) bool {
-	for deadline := time.Now().Add(5 * time.Minute); time.Now().Before(deadline) && !winsvc.Stopped(); time.Sleep(500 * time.Millisecond) {
-		if v, ok := hakoAt(cfg.Addr); ok && v == version {
-			return true
-		}
-	}
-	return false
+	return waitAnswer(func() (hakoStatus, bool) { return statusAt(cfg.Addr) }, winsvc.Stopped, version,
+		5*time.Minute, 2*time.Hour, 500*time.Millisecond)
 }
 
 // Answers waits for the installed service, just started, to answer as

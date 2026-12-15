@@ -67,6 +67,19 @@ func HoldDataDir(dataDir string) (io.Closer, error) {
 
 // Run opens the data directory and serves until ctx is cancelled.
 func Run(ctx context.Context, cfg config.Config, version string) error {
+	// The web port first, answering that hako is starting: what comes
+	// before the site is up can take minutes the first time after an
+	// update, and whoever waits for it can tell.
+	ln, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
+	}
+	site := newSite(version)
+	srv := newServer(ctx, site)
+	defer srv.Close() // after a failed start; a stop has shut it down already
+	errc := make(chan error, 2)
+	go func() { errc <- srv.Serve(ln) }()
+
 	// Private before anything is written in it, and from the start when it
 	// is new: a link another account left there could send even the log
 	// elsewhere.
@@ -324,14 +337,8 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 		slog.Warn("analysis not queued", "err", err)
 	}
 
-	ln, err := net.Listen("tcp", cfg.Addr)
-	if err != nil {
-		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
-	}
-	srv := newServer(ctx, handler)
+	site.set(handler)
 	slog.Info("hako started", "version", version, "addr", ln.Addr().String(), "data", cfg.DataDir)
-	errc := make(chan error, 2)
-	go func() { errc <- srv.Serve(ln) }()
 
 	// The public address. If the port cannot be opened, hako still runs
 	// at home and the settings page says why friends cannot connect.
