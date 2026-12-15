@@ -4,6 +4,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { errorStatus, isProblemCode } from './api/client';
 import { meQuery } from './api/queries';
+import { rememberPages } from './lib/leave';
 import { followTheme } from './lib/theme';
 import { RouteError } from './features/shell/RouteError';
 import { routeTree } from './routeTree.gen';
@@ -68,6 +69,7 @@ const router = createRouter({
   scrollRestoration: true,
   defaultErrorComponent: RouteError,
 });
+rememberPages(router);
 
 declare module '@tanstack/react-router' {
   interface Register {

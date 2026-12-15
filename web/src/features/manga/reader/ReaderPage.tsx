@@ -9,11 +9,13 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
 import { $api, api, type MangaReader } from '@/api/client';
 import { invalidatePaths } from '@/api/queries';
 import { useTitle } from '@/components/ui/use-title';
+import { useLeave } from '@/lib/leave';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { volumeLabel } from '../volume';
@@ -169,6 +171,7 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   useEffect(() => onSeen?.(seen, ended), [onSeen, seen, ended]);
 
   const src = source.page;
+  const { leave, onClick: onLeave } = useLeave(source.back);
   const openVolume = useCallback(
     (id: number) => void navigate({ ...source.volume(id), replace: true }),
     [navigate, source],
@@ -193,16 +196,22 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      // The slider takes the arrows; a button takes Space and Enter.
-      if (e.target instanceof HTMLInputElement) return;
-      if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         // The settings first, then the reader.
         if (panel) setPanel(false);
-        else void navigate(source.back);
+        else leave();
         return;
       }
+      // Tab reaches the bars, which a page turn hid.
+      if (e.key === 'Tab') {
+        setBars(true);
+        return;
+      }
+      if (e.shiftKey) return;
+      // The slider takes the arrows; a button takes Space and Enter.
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
       if (layout === 'scroll') return;
       const step = keyStep(e.key, settings.direction);
       if (step === 0) return;
@@ -264,6 +273,8 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
   useLayoutEffect(() => {
     if (layout !== 'scroll') {
       placed.current = false;
+      // Where the column was is not where it opens again.
+      anchor.current = undefined;
       return;
     }
     if (placed.current) return;
@@ -281,7 +292,14 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
     }
   };
 
-  const end = <EndCard reader={v} back={source.back} onNext={v.next ? () => openVolume(v.next!.id) : undefined} />;
+  const end = (
+    <EndCard
+      reader={v}
+      back={source.back}
+      onLeave={onLeave}
+      onNext={v.next ? () => openVolume(v.next!.id) : undefined}
+    />
+  );
 
   return (
     <main
@@ -339,9 +357,10 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
 
       {(bars || peek) && (
         <>
-          <div className="absolute inset-x-0 top-0 flex items-center gap-2 bg-player-bg/85 px-3 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 backdrop-blur md:px-5">
+          <div className="absolute inset-x-0 top-0 flex items-center gap-2 bg-player-bg/85 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 backdrop-blur pr-[max(env(safe-area-inset-right),0.75rem)] pl-[max(env(safe-area-inset-left),0.75rem)] md:pr-[max(env(safe-area-inset-right),1.25rem)] md:pl-[max(env(safe-area-inset-left),1.25rem)]">
             <Link
               {...source.back}
+              onClick={onLeave}
               aria-label={m.manga_reader_back()}
               title={m.manga_reader_back()}
               className={barButton}
@@ -385,7 +404,7 @@ export function Reader({ reader: v, source }: { reader: MangaReader; source: Rea
                 <SettingsPanel settings={settings} onChange={change} />
               </div>
             )}
-            <div className="bg-player-bg/85 px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] backdrop-blur md:px-5">
+            <div className="bg-player-bg/85 pt-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] backdrop-blur pr-[max(env(safe-area-inset-right),0.75rem)] pl-[max(env(safe-area-inset-left),0.75rem)] md:pr-[max(env(safe-area-inset-right),1.25rem)] md:pl-[max(env(safe-area-inset-left),1.25rem)]">
               <div className={cn('flex items-center gap-2', settings.direction === 'rtl' && 'flex-row-reverse')}>
                 <VolumeButton to={v.prev} label={m.manga_reader_prev_volume()} onOpen={openVolume}>
                   {settings.direction === 'rtl' ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
@@ -587,9 +606,14 @@ function Choice<T extends string>({ label, value, options, onChange }: ChoicePro
 }
 
 /** The end of a volume: on to the next, or back to the series. */
-type EndCardProps = { reader: MangaReader; back: ToOptions; onNext: (() => void) | undefined };
+type EndCardProps = {
+  reader: MangaReader;
+  back: ToOptions;
+  onLeave: (e: MouseEvent) => void;
+  onNext: (() => void) | undefined;
+};
 
-function EndCard({ reader: v, back, onNext }: EndCardProps) {
+function EndCard({ reader: v, back, onLeave, onNext }: EndCardProps) {
   return (
     <div
       className="mx-auto flex max-w-[360px] flex-col items-center gap-4 px-6 text-center"
@@ -610,6 +634,7 @@ function EndCard({ reader: v, back, onNext }: EndCardProps) {
       )}
       <Link
         {...back}
+        onClick={onLeave}
         className="rounded-full px-5 py-2.5 text-player-muted transition hover:bg-on-scrim/10 hover:text-player-fg"
       >
         {m.manga_reader_back()}

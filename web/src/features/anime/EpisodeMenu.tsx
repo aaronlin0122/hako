@@ -34,7 +34,14 @@ export function EpisodeMenu({ episode, first, canDownload, className }: EpisodeM
     mark.mutate({ params: { path: { id: episode.id } }, body: { watched, earlier } });
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        // A failure from before is not this time's.
+        if (o) mark.reset();
+      }}
+    >
       <DropdownMenuTrigger
         aria-label={m.anime_episode_menu()}
         className={cn(

@@ -31,7 +31,14 @@ export function VolumeMenu({ volume, canDownload, className }: VolumeMenuProps) 
   });
   const read = !(volume.finished || volume.started);
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        // A failure from before is not this time's.
+        if (o) mark.reset();
+      }}
+    >
       <DropdownMenuTrigger
         aria-label={m.manga_volume_menu()}
         className={cn(

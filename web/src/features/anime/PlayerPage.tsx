@@ -11,6 +11,7 @@ import { $api, api, errorMessage, errorStatus, type Episode, type Playback, type
 import { invalidatePaths } from '@/api/queries';
 import { cn } from 'cn';
 import { formatEpisode } from '@/lib/format';
+import { useLeave } from '@/lib/leave';
 import { Progress } from '@/components/ui/progress';
 import { finishedAt, watchedFraction } from './progress';
 import { PlayerStage } from './player/PlayerStage';
@@ -122,6 +123,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   // swipe on the filled player still scrolls the page under it: that is
   // what has Safari fold its own bars away.
   const router = useRouter();
+  const { onClick: onLeave } = useLeave(source.back);
   const filled = useLocation({ select: (l) => (l.state as FillState).fill === true });
   const fill = (on: boolean) => {
     const { href, state } = router.history.location;
@@ -355,7 +357,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
           title: m.player_finished({ title: work.title }),
           note: playable.length < work.total ? m.player_finished_more() : undefined,
           action: (className) => (
-            <Link {...source.back} className={cn(buttonVariants(), className)}>
+            <Link {...source.back} onClick={onLeave} className={cn(buttonVariants(), className)}>
               {m.player_back_to_work()}
             </Link>
           ),
@@ -386,6 +388,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
           <div className="flex min-w-0 flex-col gap-1">
             <Link
               {...source.back}
+              onClick={onLeave}
               className="self-start text-[13px] font-medium text-subtle-foreground hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:py-2.5"
             >
               {work.title}
