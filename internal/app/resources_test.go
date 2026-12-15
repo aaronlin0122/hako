@@ -193,7 +193,7 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	w = stranger.do("POST", "/api/s/"+share.Token+"/unlock", map[string]string{"password": "芝麻開門"})
 	expect(t, w, http.StatusNoContent)
 	ck := w.Result().Cookies()[0]
-	if ck.Path != "/api/s/"+share.Token || !ck.HttpOnly {
+	if ck.Path != "/api/s/"+share.Token || !ck.HttpOnly || ck.MaxAge != 30*24*60*60 {
 		t.Fatalf("share cookie: %+v", ck)
 	}
 	stranger.headers = map[string]string{"Cookie": ck.Name + "=" + ck.Value}

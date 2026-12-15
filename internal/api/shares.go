@@ -164,6 +164,9 @@ type updateShareInput struct {
 
 const shareCookie = "hako_share"
 
+// shareRemembered is how long a browser keeps a link's password once given.
+const shareRemembered = 30 * 24 * time.Hour
+
 type shareTokenInput struct {
 	Token  string `path:"token" maxLength:"64"`
 	Cookie string `header:"Cookie"`
@@ -631,7 +634,7 @@ func (s *server) registerShares() {
 		}
 		return &unlockShareOutput{SetCookie: http.Cookie{
 			Name: shareCookie, Value: g, Path: Prefix + "/s/" + in.Token, HttpOnly: true, Secure: info.tls,
-			SameSite: http.SameSiteLaxMode,
+			SameSite: http.SameSiteLaxMode, MaxAge: int(shareRemembered.Seconds()),
 		}}, nil
 	})
 
