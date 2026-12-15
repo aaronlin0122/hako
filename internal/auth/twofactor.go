@@ -122,7 +122,9 @@ func (s *Service) BeginTwoFactor(ctx context.Context, userID int64, password str
 
 // EnableTwoFactor turns two-step verification on once the user proves the
 // app works by sending a code. It returns the recovery codes, shown once.
-func (s *Service) EnableTwoFactor(ctx context.Context, userID int64, code string) ([]string, error) {
+// Every session but currentToken's ends: one turns it on for fear someone
+// else is signed in, and that one must come back through the second step.
+func (s *Service) EnableTwoFactor(ctx context.Context, userID int64, code, currentToken string) ([]string, error) {
 	var (
 		sealed  []byte
 		enabled sql.NullInt64
@@ -157,6 +159,10 @@ func (s *Service) EnableTwoFactor(ctx context.Context, userID int64, code string
 	}
 	codes, err := replaceRecoveryCodes(ctx, tx, userID)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`,
+		userID, secret.HashToken(currentToken)); err != nil {
 		return nil, err
 	}
 	return codes, tx.Commit()

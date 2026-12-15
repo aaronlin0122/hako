@@ -65,7 +65,7 @@ const (
 	// capped to keep a flood of requests from filling memory; past it, a new
 	// one takes the oldest login's place.
 	maxCeremonies = 1000
-	// One address (an IPv6 /64 counts as one) keeps this many logins open
+	// One address (an IPv6 /56 counts as one) keeps this many logins open
 	// at most: a flood from it pushes out its own oldest, not other people's.
 	maxCeremoniesPerAddress = 10
 )

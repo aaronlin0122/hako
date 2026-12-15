@@ -14,7 +14,7 @@ import (
 const perAddressConns = 64
 
 // publicConns is how many connections the public port holds open in all:
-// an IPv6 client can hold many addresses, a /48 thousands of /64s.
+// an IPv6 client can hold many addresses, a /48 hundreds of /56s.
 const publicConns = 1024
 
 // addressLimit closes a connection from an address that already holds max,

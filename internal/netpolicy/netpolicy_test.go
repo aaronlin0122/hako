@@ -98,8 +98,9 @@ func TestAddressKey(t *testing.T) {
 	for ip, want := range map[string]string{
 		"203.0.113.9":          "203.0.113.9",
 		"::ffff:203.0.113.9":   "::ffff:203.0.113.9",
-		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
-		"2001:db8:1:2::ff":     "2001:db8:1:2::/64",
+		"2001:db8:1:2:3:4:5:6": "2001:db8:1::/56",
+		"2001:db8:1:ff::ff":    "2001:db8:1::/56",
+		"2001:db8:1:100::1":    "2001:db8:1:100::/56",
 		"not an address":       "not an address",
 	} {
 		if got := AddressKey(ip); got != want {

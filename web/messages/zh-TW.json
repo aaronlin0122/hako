@@ -152,7 +152,7 @@
   "twofactor_renew": "重新產生復原碼",
   "twofactor_disable": "關閉兩步驟驗證",
   "twofactor_enable": "開啟兩步驟驗證",
-  "twofactor_enable_note": "先輸入目前的密碼，再用驗證器 App 掃描接下來的 QR 碼。",
+  "twofactor_enable_note": "先輸入目前的密碼，再用驗證器 App 掃描接下來的 QR 碼。開啟後，其他裝置都會被登出。",
   "twofactor_enable_confirm": "繼續",
   "twofactor_qr_label": "加入驗證器 App 的 QR code",
   "twofactor_step_open": "打開手機的驗證器 App，選「加入帳號」或「掃描 QR code」。",

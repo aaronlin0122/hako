@@ -151,14 +151,16 @@ func LocalAddr(ctx context.Context) string {
 	return ""
 }
 
-// AddressKey is what wrong passwords are counted by for a client at ip: the
-// address, or for IPv6 its /64, what one home or server gets.
+// AddressKey is what wrong passwords and connections are counted by for a
+// client at ip: the address, or for IPv6 its /56. A home or a rented server
+// gets a /56 or more; counted by /64, one guesser would have hundreds of
+// fresh starts.
 func AddressKey(ip string) string {
 	a, err := netip.ParseAddr(ip)
 	if err != nil || a.Unmap().Is4() {
 		return ip
 	}
-	p, _ := a.Prefix(64)
+	p, _ := a.Prefix(56)
 	return p.String()
 }
 

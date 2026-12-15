@@ -102,7 +102,7 @@ func (s *server) registerTwoFactor() {
 		Tags:        tags,
 		Middlewares: user,
 	}, func(ctx context.Context, in *twoFactorCodeInput) (*recoveryCodesOutput, error) {
-		codes, err := s.deps.Auth.EnableTwoFactor(ctx, currentUser(ctx).ID, in.Body.Code)
+		codes, err := s.deps.Auth.EnableTwoFactor(ctx, currentUser(ctx).ID, in.Body.Code, currentSession(ctx))
 		if err != nil {
 			return nil, toHTTP(err)
 		}

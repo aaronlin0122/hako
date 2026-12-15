@@ -87,6 +87,18 @@ func TestKnownDeviceSignsInWhileLocked(t *testing.T) {
 		stranger := Client{IP: fmt.Sprintf("203.0.113.%d", i+1), Limited: true}
 		_, _, _ = login(s, ctx, "aaron", "wrong password!", stranger)
 	}
+	device := func(id int64) string {
+		t.Helper()
+		token, err := s.DeviceToken(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	if _, err := s.db.Exec(`INSERT INTO users (id, username, display_name, password_hash, role, created_at)
+		VALUES (?, 'mika', 'Mika', 'x', 'friend', 0)`, aaron.ID+1); err != nil {
+		t.Fatal(err)
+	}
 	phone := Client{IP: "198.51.100.7", Limited: true}
 	if _, _, err := login(s, ctx, "aaron", goodPassword, phone); !errors.As(err, new(*LockedError)) {
 		t.Fatalf("an unknown browser while locked: %v", err)
@@ -95,7 +107,7 @@ func TestKnownDeviceSignsInWhileLocked(t *testing.T) {
 		name   string
 		device string
 	}{
-		{"another account's", s.DeviceToken(aaron.ID + 1)},
+		{"another account's", device(aaron.ID + 1)},
 		{"forged", "device:1:1"},
 	} {
 		phone.Device = c.device
@@ -103,10 +115,31 @@ func TestKnownDeviceSignsInWhileLocked(t *testing.T) {
 			t.Fatalf("%s device token while locked: %v", c.name, err)
 		}
 	}
-	phone.Device = s.DeviceToken(aaron.ID)
+	phone.Device = device(aaron.ID)
 	if _, _, err := login(s, ctx, "aaron", goodPassword, phone); err != nil {
 		t.Fatalf("a known browser while locked: %v", err)
 	}
+	// Under another password it is a stranger again: a browser that knew
+	// the old one is not let past the lock with the new.
+	known := Client{IP: "198.51.100.8", Limited: true, Device: device(aaron.ID)}
+	var hash string
+	if err := s.db.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, aaron.ID).Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+	setHash := func(h string) {
+		t.Helper()
+		if _, err := s.db.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, h, aaron.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setHash("changed")
+	if ok, err := s.knownDevice(ctx, known, "aaron"); ok || err != nil {
+		t.Fatalf("a browser known under the old password: %v %v", ok, err)
+	}
+	if ok, err := s.knownDevice(ctx, Client{Device: device(aaron.ID)}, "aaron"); !ok || err != nil {
+		t.Fatalf("a browser known under the password now: %v %v", ok, err)
+	}
+	setHash(hash)
 	// Its own wrong passwords still lock its address.
 	for range freeFailures - 1 {
 		_, _, _ = login(s, ctx, "aaron", "wrong password!", phone)
@@ -115,7 +148,7 @@ func TestKnownDeviceSignsInWhileLocked(t *testing.T) {
 		t.Fatalf("a known browser guessing: %v", err)
 	}
 	// And a token goes stale.
-	old := Client{IP: "192.0.2.50", Limited: true, Device: s.DeviceToken(aaron.ID)}
+	old := Client{IP: "192.0.2.50", Limited: true, Device: device(aaron.ID)}
 	*now = now.Add(deviceLife + time.Hour)
 	for i := range freeFailures {
 		stranger := Client{IP: fmt.Sprintf("203.0.113.%d", 100+i), Limited: true}

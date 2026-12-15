@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -93,7 +94,14 @@ func deviceToken(header string, secure bool) string {
 // mark that it is one its user signs in on.
 func (s *server) signInCookies(ctx context.Context, token string, userID int64) []http.Cookie {
 	secure := reqInfo(ctx).tls
-	return []http.Cookie{newSessionCookie(token, secure), newDeviceCookie(s.deps.Auth.DeviceToken(userID), secure)}
+	cookies := []http.Cookie{newSessionCookie(token, secure)}
+	if device, err := s.deps.Auth.DeviceToken(ctx, userID); err == nil {
+		cookies = append(cookies, newDeviceCookie(device, secure))
+	} else {
+		// Signed in all the same; this browser is only not marked.
+		slog.Warn("device token not made", "user", userID, "err", err)
+	}
+	return cookies
 }
 
 // clearedSessionCookie ends the session cookie.

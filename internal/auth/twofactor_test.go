@@ -45,15 +45,24 @@ func TestTwoFactor(t *testing.T) {
 	code := func() string { return totpCode(key, now.Unix()/totpStep) }
 
 	// Not on until a code is confirmed.
-	if _, _, err := login(s, ctx, "aaron", goodPassword, Client{}); err != nil {
+	other, _, err := login(s, ctx, "aaron", goodPassword, Client{})
+	if err != nil {
 		t.Fatalf("login before confirming: %v", err)
 	}
-	if _, err := s.EnableTwoFactor(ctx, admin.ID, "000000"); !errors.Is(err, ErrWrongCode) {
+	here, _, _ := login(s, ctx, "aaron", goodPassword, Client{})
+	if _, err := s.EnableTwoFactor(ctx, admin.ID, "000000", here); !errors.Is(err, ErrWrongCode) {
 		t.Fatalf("wrong confirm code: %v", err)
 	}
-	recovery, err := s.EnableTwoFactor(ctx, admin.ID, code())
+	recovery, err := s.EnableTwoFactor(ctx, admin.ID, code(), here)
 	if err != nil || len(recovery) != recoveryCount {
 		t.Fatalf("enable: %v, %d codes", err, len(recovery))
+	}
+	// Signed in elsewhere before, without the second step: out now.
+	if _, err := s.Authenticate(ctx, other); err == nil {
+		t.Error("another session outlived turning two-step on")
+	}
+	if _, err := s.Authenticate(ctx, here); err != nil {
+		t.Errorf("the session that turned it on: %v", err)
 	}
 	if _, err := s.BeginTwoFactor(ctx, admin.ID, goodPassword, Client{}); !errors.Is(err, ErrTwoFactorOn) {
 		t.Fatalf("begin again: %v", err)
@@ -182,7 +191,7 @@ func TestTwoFactorAdminOnlyAndRemove(t *testing.T) {
 
 	setup, _ := s.BeginTwoFactor(ctx, admin.ID, goodPassword, Client{})
 	key, _ := b32.DecodeString(setup.Key)
-	if _, err := s.EnableTwoFactor(ctx, admin.ID, totpCode(key, now.Unix()/totpStep)); err != nil {
+	if _, err := s.EnableTwoFactor(ctx, admin.ID, totpCode(key, now.Unix()/totpStep), ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RemoveTwoFactor(ctx, "mei"); !errors.Is(err, ErrTwoFactorOff) {
