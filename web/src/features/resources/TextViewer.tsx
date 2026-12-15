@@ -41,9 +41,11 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   };
 
-  const body = useMemo(() => pages?.join('') ?? '', [pages]);
+  // Each part is drawn on its own: one more does not lay out again the
+  // megabytes before it.
+  const length = useMemo(() => pages?.reduce((n, p) => n + p.length, 0) ?? 0, [pages]);
   const read = Math.min(size, (pages?.length ?? 0) * PART_BYTES);
-  const headings = useMemo(() => chapters(body), [body]);
+  const headings = useMemo(() => chapters(pages ?? []), [pages]);
 
   // The table of contents: opening it reads in the parts after this one
   // (up to CONTENTS_PARTS) for their chapters first.
@@ -77,14 +79,14 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
   const [where, setWhere] = useState<{ url: string; chapter: string | undefined; through: number }>();
 
   // The place is kept as the character at the top, with the parts it is in.
-  const latest = useRef({ url, pages, whole: !hasNextPage, headings, body, through: 0, keepPlace });
+  const latest = useRef({ url, pages, whole: !hasNextPage, headings, length, through: 0, keepPlace });
   useEffect(() => {
     latest.current = {
       url,
       pages,
       whole: !hasNextPage,
       headings,
-      body,
+      length,
       through: size > 0 ? read / size : 1,
       keepPlace,
     };
@@ -93,12 +95,12 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
   const save = useCallback(() => {
     clearTimeout(saving.current);
     const el = box.current;
-    const { url, pages, whole, headings, body, through, keepPlace } = latest.current;
+    const { url, pages, whole, headings, length, through, keepPlace } = latest.current;
     if (!el?.isConnected || !url || !pages) return;
     const char = charAt(el);
     const end = whole && el.scrollTop >= el.scrollHeight - el.clientHeight - 2;
     // The parts read in are about that much of the file.
-    const far = end ? 1 : body.length > 0 ? (char / body.length) * through : 0;
+    const far = end ? 1 : length > 0 ? (char / length) * through : 0;
     // A text of a few screens, as a readme, needs no telling where in it one is.
     const long = !whole || el.scrollHeight > 3 * el.clientHeight;
     setWhere(long ? { url, chapter: headings.findLast((h) => h.at <= char)?.title, through: far } : undefined);
@@ -270,9 +272,13 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
                 onScroll={(e) => onScroll(e.currentTarget)}
                 className="min-h-0 flex-1 overflow-auto rounded-md bg-muted p-4 outline-none"
               >
-                <pre style={{ fontSize }} className="font-reading leading-relaxed break-words whitespace-pre-wrap">
-                  {body}
-                </pre>
+                <div style={{ fontSize }} className="font-reading leading-relaxed break-words whitespace-pre-wrap">
+                  {pages?.map((part, i) => (
+                    // Parts only ever come after those read in.
+                    // eslint-disable-next-line react/no-array-index-key
+                    <div key={i}>{part}</div>
+                  ))}
+                </div>
                 {hasNextPage ? (
                   <>
                     <Button variant="outline" size="sm" className="mt-4" onClick={more} disabled={isFetchingNextPage}>
@@ -329,19 +335,39 @@ export function TextViewer({ file: open, onClose, href, keepPlace, canDownload }
   );
 }
 
-/** The text in the scrolling box: the one text node of its <pre>. */
-function textOf(box: HTMLDivElement): Text | undefined {
-  const node = box.firstElementChild?.firstChild;
-  return node instanceof Text ? node : undefined;
+/** The parts of the text in the scrolling box, each one text node. */
+function partsOf(box: HTMLDivElement): Text[] {
+  const out: Text[] = [];
+  for (const part of box.firstElementChild?.children ?? []) {
+    if (part.firstChild instanceof Text && part.firstChild.length > 0) out.push(part.firstChild);
+  }
+  return out;
+}
+
+/** How many characters the text in box has. */
+function lengthOf(box: HTMLDivElement): number {
+  return partsOf(box).reduce((n, t) => n + t.length, 0);
+}
+
+/** The text node holding the character at index at of the whole text, and its index there; the last one past the end. */
+function locate(box: HTMLDivElement, at: number): [Text, number] | undefined {
+  const parts = partsOf(box);
+  for (const node of parts) {
+    if (at < node.length) return [node, at];
+    at -= node.length;
+  }
+  const last = parts.at(-1);
+  return last && [last, last.length - 1];
 }
 
 /** How far down box's text the character at index at is, in its scroll. */
 function top(box: HTMLDivElement, at: number): number {
-  const node = textOf(box);
-  if (!node || node.length === 0) return 0;
+  const found = locate(box, Math.max(0, at));
+  if (!found) return 0;
+  const [node] = found;
   // A collapsed range has no box in some browsers, nor has a line break in
   // others: measure a character, the one before a break.
-  let from = Math.min(at, node.length - 1);
+  let from = found[1];
   if (from > 0 && node.data[from] === '\n') from--;
   const range = document.createRange();
   range.setStart(node, from);
@@ -358,11 +384,11 @@ function top(box: HTMLDivElement, at: number): number {
 
 /** The index of the first character on the line at the top of box's scroll. */
 function charAt(box: HTMLDivElement): number {
-  const node = textOf(box);
-  if (!node || box.scrollTop <= 0) return 0;
+  const length = lengthOf(box);
+  if (length === 0 || box.scrollTop <= 0) return 0;
   const y = box.scrollTop + 1;
   let lo = 0;
-  let hi = node.length - 1;
+  let hi = length - 1;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
     if (top(box, mid) <= y) lo = mid;

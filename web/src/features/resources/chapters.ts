@@ -11,11 +11,34 @@ const HEADING = new RegExp(
   'gmu',
 );
 
-/** The chapter headings of a novel, in order. Text with fewer than three is not taken for chaptered. */
-export function chapters(text: string): Chapter[] {
-  const found: Chapter[] = [];
-  for (const match of text.matchAll(HEADING)) {
-    found.push({ title: match[1]!, at: match.index + match[0].indexOf(match[1]!) });
+/** The headings found in parts read lately: a long novel's are not looked for again as each new part comes. */
+const found = new Map<string, Chapter[]>();
+const FOUND_KEPT = 128;
+
+function headingsIn(text: string): Chapter[] {
+  let list = found.get(text);
+  if (!list) {
+    list = [];
+    for (const match of text.matchAll(HEADING)) {
+      list.push({ title: match[1]!, at: match.index + match[0].indexOf(match[1]!) });
+    }
+    if (found.size >= FOUND_KEPT) found.clear();
+    found.set(text, list);
   }
-  return found.length >= 3 ? found : [];
+  return list;
+}
+
+/**
+ * The chapter headings of a novel read in parts, each ending at a line
+ * break, in order, with where they start in all the parts together. Text
+ * with fewer than three is not taken for chaptered.
+ */
+export function chapters(parts: readonly string[]): Chapter[] {
+  const all: Chapter[] = [];
+  let offset = 0;
+  for (const part of parts) {
+    for (const h of headingsIn(part)) all.push({ title: h.title, at: h.at + offset });
+    offset += part.length;
+  }
+  return all.length >= 3 ? all : [];
 }
