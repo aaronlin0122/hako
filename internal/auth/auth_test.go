@@ -288,7 +288,7 @@ func TestPermissionsAndPasswordReset(t *testing.T) {
 
 	// A password changed by its owner voids the links made before.
 	before, _, _ := s.CreatePasswordReset(ctx, admin.ID, friend.ID)
-	if err := s.ChangePassword(ctx, friend.ID, newPassword, "yet another passphrase", "", Client{}); err != nil {
+	if err := s.ChangePassword(ctx, friend.ID, newPassword, "yet another passphrase", false, "", Client{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.LookupPasswordReset(ctx, before); !errors.Is(err, ErrResetInvalid) {
@@ -325,7 +325,7 @@ func TestLoginOutlivedByPasswordChange(t *testing.T) {
 		t.Fatal(id, err)
 	}
 	here, _, _ := login(s, ctx, "aaron", goodPassword, Client{})
-	if err := s.ChangePassword(ctx, admin.ID, goodPassword, "another-good-password-7", here, Client{}); err != nil {
+	if err := s.ChangePassword(ctx, admin.ID, goodPassword, "another-good-password-7", false, here, Client{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.startSession(ctx, id, Client{}, nil, "password_hash = ?", hash); !errors.Is(err, ErrInvalidCredentials) {

@@ -131,6 +131,8 @@
   "account_password_saving": "更新中…",
   "account_password_save": "更新密碼",
   "account_password_done": "密碼已更新。",
+  "account_password_remove_passkeys": "同時移除全部 {count} 把通行金鑰",
+  "account_password_remove_passkeys_hint": "目前有：{names}。如果密碼可能外洩，請保持勾選：別人用你的密碼加的通行金鑰，改密碼後仍然能登入。你自己的之後可以重新加入；這台裝置不會被登出。",
   "passkey_title": "通行金鑰",
   "passkey_intro": "用指紋、臉部辨識或螢幕鎖登入，不用打密碼。",
   "passkey_added": "{site} · {date} 加入",

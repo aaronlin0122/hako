@@ -248,10 +248,10 @@ func TestDevicesAndPasswordChange(t *testing.T) {
 	// Changing the password needs the current one and logs out the others.
 	tablet, _, _ := login(s, ctx, "aaron", goodPassword, Client{UserAgent: "tablet"})
 	const next = "a brand new password"
-	if err := s.ChangePassword(ctx, u.ID, "not my password", next, laptop, Client{}); !errors.Is(err, ErrWrongPassword) {
+	if err := s.ChangePassword(ctx, u.ID, "not my password", next, false, laptop, Client{}); !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("wrong current password: %v", err)
 	}
-	if err := s.ChangePassword(ctx, u.ID, goodPassword, next, laptop, Client{}); err != nil {
+	if err := s.ChangePassword(ctx, u.ID, goodPassword, next, false, laptop, Client{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Authenticate(ctx, tablet); !errors.Is(err, ErrNotAuthenticated) {

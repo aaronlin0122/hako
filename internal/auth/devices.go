@@ -78,10 +78,13 @@ func (s *Service) EndOtherSessions(ctx context.Context, userID int64, currentTok
 }
 
 // ChangePassword sets a new password after checking the current one, and
-// logs out every other device. From the internet a wrong current password
-// counts towards the account's login lock, so a stolen session cannot be
-// used to guess the password.
-func (s *Service) ChangePassword(ctx context.Context, userID int64, current, next, currentToken string, c Client) error {
+// logs out every other device. With removePasskeys it also removes every
+// passkey of the account, which a new password does not stop, and so the
+// devices signed in with one; this device stays signed in. From the
+// internet a wrong current password counts towards the account's login
+// lock, so a stolen session cannot be used to guess the password.
+func (s *Service) ChangePassword(ctx context.Context, userID int64, current, next string, removePasskeys bool,
+	currentToken string, c Client) error {
 	if err := s.confirmPassword(ctx, userID, current, c); err != nil {
 		return err
 	}
@@ -103,6 +106,15 @@ func (s *Service) ChangePassword(ctx context.Context, userID int64, current, nex
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`,
 		userID, secret.HashToken(currentToken)); err != nil {
 		return err
+	}
+	if removePasskeys {
+		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET passkey_id = NULL WHERE token_hash = ?`,
+			secret.HashToken(currentToken)); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM passkeys WHERE user_id = ?`, userID); err != nil {
+			return err
+		}
 	}
 	if err := s.voidPasswordSteps(ctx, tx, userID); err != nil {
 		return err

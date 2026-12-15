@@ -74,8 +74,9 @@ type changePasswordOutput struct {
 type changePasswordInput struct {
 	UserAgent string `header:"User-Agent"`
 	Body      struct {
-		Current string `json:"current" maxLength:"256"`
-		Next    string `json:"next" maxLength:"256"`
+		Current        string `json:"current" maxLength:"256"`
+		Next           string `json:"next" maxLength:"256"`
+		RemovePasskeys bool   `json:"removePasskeys,omitempty" doc:"Also remove every passkey of the account, as one added by whoever had the password still signs in; this device stays signed in"`
 	}
 }
 
@@ -151,18 +152,21 @@ func (s *server) registerAccount() {
 		OperationID:   "changePassword",
 		Method:        http.MethodPut,
 		Path:          "/auth/password",
-		Summary:       "Change the password and log out every other device",
+		Summary:       "Change the password and log out every other device, perhaps removing every passkey too",
 		Tags:          tags,
 		Middlewares:   user,
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *changePasswordInput) (*changePasswordOutput, error) {
 		u := currentUser(ctx)
-		err := s.deps.Auth.ChangePassword(ctx, u.ID, in.Body.Current, in.Body.Next, currentSession(ctx),
-			client(ctx, in.UserAgent))
+		err := s.deps.Auth.ChangePassword(ctx, u.ID, in.Body.Current, in.Body.Next, in.Body.RemovePasskeys,
+			currentSession(ctx), client(ctx, in.UserAgent))
 		if err != nil {
 			return nil, toHTTP(err)
 		}
 		s.record(ctx, activity.PasswordChanged, u.DisplayName)
+		if in.Body.RemovePasskeys {
+			s.record(ctx, activity.UserPasskeysRemoved, u.DisplayName)
+		}
 		// The browser's mark is tied to the password: marked again, it is
 		// still one of the owner's at the account lock.
 		return &changePasswordOutput{SetCookie: s.deviceCookies(ctx, u.ID)}, nil

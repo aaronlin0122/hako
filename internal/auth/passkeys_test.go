@@ -181,3 +181,37 @@ func TestRemovePasskeys(t *testing.T) {
 		t.Fatal("removed the passkeys of nobody")
 	}
 }
+
+// A new password may take every passkey along, and the devices signed in
+// with one, but not the device it is changed on, signed in with one too.
+func TestChangePasswordRemovesPasskeys(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	admin, err := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO passkeys (id, user_id, name, rp_id, credential_id, credential, created_at)
+		VALUES (1, ?, 'x', 'localhost', x'01', '{}', 0)`, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	here, _, _ := login(s, ctx, "aaron", goodPassword, Client{})
+	if _, err := s.db.Exec(`UPDATE sessions SET passkey_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ChangePassword(ctx, admin.ID, goodPassword, "another-good-password-7", false, here, Client{}); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.Passkeys(ctx, admin.ID); len(list) != 1 {
+		t.Fatalf("kept unasked: %+v", list)
+	}
+	if err := s.ChangePassword(ctx, admin.ID, "another-good-password-7", "a third good password", true, here, Client{}); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.Passkeys(ctx, admin.ID); len(list) != 0 {
+		t.Fatalf("left: %+v", list)
+	}
+	if _, err := s.Authenticate(ctx, here); err != nil {
+		t.Fatalf("this device signed out: %v", err)
+	}
+}

@@ -1808,7 +1808,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** Change the password and log out every other device */
+    /** Change the password and log out every other device, perhaps removing every passkey too */
     put: operations['changePassword'];
     post?: never;
     delete?: never;
@@ -3207,6 +3207,8 @@ export interface components {
     ChangePasswordInputBody: {
       current: string;
       next: string;
+      /** @description Also remove every passkey of the account, as one added by whoever had the password still signs in; this device stays signed in */
+      removePasskeys?: boolean;
     };
     ChooseImagesInputBody: {
       /** @description One of backdrops, or empty for none */
