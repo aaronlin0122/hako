@@ -28,25 +28,41 @@ export function SubtitleLayer({ video, base, fontBase, track, fonts, delay }: Su
   const delayNow = useRef(delay);
   delayNow.current = delay;
 
+  // The track is fetched here, not by libass's worker: a worker waiting on
+  // a track the server is still taking out of the video could not be
+  // stopped, and flipping tracks or episodes would leave one after another
+  // running, each with its fonts.
   useEffect(() => {
     const el = video.current;
     if (!el || !track) return;
-    const r = new JASSUB({
-      video: el,
-      timeOffset: -delayNow.current,
-      subUrl: `${base}/subtitles/${encodeURIComponent(track)}`,
-      fonts: [new URL(fallbackFont, location.href).href, ...fonts.map((f) => `${fontBase}/${f}`)],
-      // libass matches the font's legacy family name (name ID 1), which for
-      // this weight carries the weight in it.
-      defaultFont: 'Noto Sans TC Medium',
-      queryFonts: false,
-    });
-    renderer.current = r;
-    // Picked while paused, the track shows on the frame shown.
-    if (el.paused && el.readyState > 0) drawPaused(r, el);
+    const ctl = new AbortController();
+    let r: JASSUB | undefined;
+    fetch(`${base}/subtitles/${encodeURIComponent(track)}`, { signal: ctl.signal })
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error(String(res.status)))))
+      .then((content) => {
+        r = new JASSUB({
+          video: el,
+          timeOffset: -delayNow.current,
+          subContent: content,
+          fonts: [new URL(fallbackFont, location.href).href, ...fonts.map((f) => `${fontBase}/${f}`)],
+          // libass matches the font's legacy family name (name ID 1), which for
+          // this weight carries the weight in it.
+          defaultFont: 'Noto Sans TC Medium',
+          queryFonts: false,
+        });
+        renderer.current = r;
+        // Picked while paused, the track shows on the frame shown.
+        if (el.paused && el.readyState > 0) drawPaused(r, el);
+      })
+      .catch(() => {
+        // Gone to another track, or none to be had: nothing to draw.
+      });
     return () => {
+      ctl.abort();
       renderer.current = null;
-      void r.destroy();
+      r?.destroy().catch(() => {
+        // It failed to start: its worker is stopped all the same.
+      });
     };
   }, [video, base, fontBase, track, fonts]);
 

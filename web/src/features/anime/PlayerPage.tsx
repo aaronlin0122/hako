@@ -55,19 +55,27 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
         void queryClient.prefetchQuery(
           $api.queryOptions('get', '/anime/episodes/{id}/playback', { params: { path: { id } } }),
         ),
-      // A save refreshes the list's progress.
-      save: (id, position, duration, keepalive) =>
-        void api
-          .PUT('/anime/episodes/{id}/progress', { params: { path: { id } }, body: { position, duration }, keepalive })
-          .then(() => {
+      // A save refreshes the list's progress. Each outlives the page: one
+      // made as an iPhone pauses the video it puts away goes out with it.
+      save: (id, position, duration, leaving) =>
+        api
+          .PUT('/anime/episodes/{id}/progress', {
+            params: { path: { id } },
+            body: { position, duration },
+            keepalive: true,
+          })
+          .then(({ error }) => {
+            if (error) return false;
             // The list shows each save: an episode the viewer finished is
             // ticked while the next plays.
             void queryClient.invalidateQueries(
               $api.queryOptions('get', '/anime/works/{id}', { params: { path: { id: workId } } }),
             );
             // Leaving refreshed the lists before this last save arrived.
-            if (keepalive) void invalidatePaths(queryClient, '/anime/home', '/anime/history');
-          }),
+            if (leaving) void invalidatePaths(queryClient, '/anime/home', '/anime/history');
+            return true;
+          })
+          .catch(() => false),
       leave: () => void invalidatePaths(queryClient, '/anime'),
     }),
     [poster, workId, queryClient],
@@ -90,8 +98,8 @@ export type PlayerSource = {
   moment: (id: number, t: number) => string;
   /** Asks for an episode's playback ahead of time. */
   prefetch: (id: number) => void;
-  /** Records how far the viewer got, when the player may. */
-  save?: (id: number, position: number, duration: number, keepalive: boolean) => void;
+  /** Records how far the viewer got, when the player may; true once it is recorded. */
+  save?: (id: number, position: number, duration: number, leaving: boolean) => Promise<boolean>;
   /** Called on leaving the player. */
   leave?: () => void;
 };
@@ -157,15 +165,21 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   );
 
   // The phone's lock screen and a headset's buttons show and skip episodes.
+  // Set again only when what they show changes, not at each save's refetch:
+  // the lock screen would blink.
   const previousId = previous?.id;
   const followingId = next?.id;
+  const sessionTitle =
+    episode && [formatEpisode(episode.number), episode.title].filter(Boolean).join(m.common_title_separator());
+  const workTitle = work.title;
+  const poster = source.poster;
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !episode) return;
+    if (!('mediaSession' in navigator) || sessionTitle === undefined) return;
     const session = navigator.mediaSession;
     session.metadata = new MediaMetadata({
-      title: [formatEpisode(episode.number), episode.title].filter(Boolean).join(m.common_title_separator()),
-      artist: work.title,
-      artwork: source.poster ? [{ src: source.poster, sizes: '400x600' }] : [],
+      title: sessionTitle,
+      artist: workTitle,
+      artwork: poster ? [{ src: poster, sizes: '400x600' }] : [],
     });
     const to = (id: number | undefined) => (id === undefined ? null : () => goTo(id));
     session.setActionHandler('previoustrack', to(previousId));
@@ -175,7 +189,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
       session.setActionHandler('previoustrack', null);
       session.setActionHandler('nexttrack', null);
     };
-  }, [episode, work, previousId, followingId, goTo, source]);
+  }, [sessionTitle, workTitle, poster, previousId, followingId, goTo]);
 
   // The episode on the stage. Going to another, the player stays with the
   // last one until the next one's playback is ready, so the one video
@@ -190,8 +204,9 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   const seen = useRef<{ id: number; position: number; duration: number }>(undefined);
   // Whether it has played since it was opened or last saved, and from
   // where: a player left paused, in another tab or on another device, does
-  // not send its old place again over newer progress made elsewhere.
-  const moved = useRef<{ id: number; from: number; saved: boolean; dirty: boolean }>(undefined);
+  // not send its old place again over newer progress made elsewhere. at is
+  // where the last update found it.
+  const moved = useRef<{ id: number; from: number; at: number; dirty: boolean }>(undefined);
   // Near the end, ask for the next episode's playback: it is ready when
   // this one ends, the server having read its file and stored its fonts.
   const nextId = next?.id;
@@ -202,14 +217,24 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   const places = useRef(new Map<number, { position: number; duration: number }>());
   useEffect(() => places.current.clear(), [work]);
   const onProgress = useCallback(
-    (v: HTMLVideoElement) => {
+    (v: HTMLVideoElement, storyOver: boolean) => {
       if (Number.isFinite(v.duration) && v.duration > 0) {
-        seen.current = { id: stageId, position: v.currentTime, duration: v.duration };
-        if (moved.current?.id !== stageId)
-          moved.current = { id: stageId, from: v.currentTime, saved: false, dirty: false };
+        // In an ending with only a preview after it the episode is watched,
+        // whether it plays on or the viewer goes to the next one.
+        const position = storyOver ? v.duration : v.currentTime;
+        seen.current = { id: stageId, position, duration: v.duration };
+        if (moved.current?.id !== stageId) moved.current = { id: stageId, from: position, at: position, dirty: false };
         const m = moved.current;
-        const before = !m.saved && work.episodes.find((e) => e.id === stageId)?.finished;
-        if (!v.paused && Math.abs(v.currentTime - m.from) >= (before ? REWATCH_AFTER_S : 1)) m.dirty = true;
+        // A watched episode played again, from its start or a scene in it,
+        // is saved only once it has played on a while from there: a glance
+        // does not take its tick away.
+        const place = places.current.get(stageId);
+        const watched = place
+          ? finishedAt(place.position, place.duration)
+          : work.episodes.find((e) => e.id === stageId)?.finished;
+        if (watched && Math.abs(position - m.at) > 2) m.from = position;
+        m.at = position;
+        if (!v.paused && Math.abs(position - m.from) >= (watched ? REWATCH_AFTER_S : 1)) m.dirty = true;
         if (nextId !== undefined && prefetched.current !== nextId && v.currentTime > v.duration * 0.8) {
           prefetched.current = nextId;
           source.prefetch(nextId);
@@ -218,14 +243,17 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
     },
     [stageId, nextId, source, work.episodes],
   );
+  // A save that does not get through is made again at the next one.
   const save = useCallback(
-    (keepalive = false) => {
+    (leaving = false) => {
       const p = seen.current;
       const m = moved.current;
       if (!p || m?.id !== p.id || !m.dirty) return;
-      Object.assign(m, { from: p.position, saved: true, dirty: false });
+      Object.assign(m, { from: p.position, dirty: false });
       places.current.set(p.id, { position: p.position, duration: p.duration });
-      source.save?.(p.id, p.position, p.duration, keepalive);
+      void source.save?.(p.id, p.position, p.duration, leaving).then((ok) => {
+        if (!ok && moved.current === m) m.dirty = true;
+      });
     },
     [source],
   );
@@ -342,7 +370,9 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
         fontBase={source.fonts}
         playback={stage.playback}
         startAt={resumeAt}
-        onNext={stageNext && (() => goTo(stageNext.id))}
+        // Another episode chosen while this one ends: the countdown on the
+        // stage does not take the viewer elsewhere.
+        onNext={stageNext && (() => stageId === episodeId && goTo(stageNext.id))}
         nextLabel={
           stageNext &&
           [formatEpisode(stageNext.number), stageNext.title].filter(Boolean).join(m.common_title_separator())

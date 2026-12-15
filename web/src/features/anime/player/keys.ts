@@ -36,7 +36,7 @@ function typing(e: KeyboardEvent): boolean {
   );
 }
 
-/** The player's own keys: S, N and P. Space, arrows and F are Video.js's. */
+/** The player's own keys: S, N and P, and Space on a clicked button. Space, arrows and F are otherwise Video.js's. */
 export function usePlayerKeys(
   videoRef: RefObject<HTMLVideoElement | null>,
   opening: Span | undefined,
@@ -63,4 +63,46 @@ export function usePlayerKeys(
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [videoRef, opening, onNext, onPrevious]);
+
+  useEffect(() => {
+    // Space on a button of the player that a click left focused, or that a
+    // menu picked with the pointer handed focus back to, pauses, as it does
+    // anywhere else on it: Video.js leaves Space to a focused button, which
+    // would skip the opening again or open the menu again. A button reached
+    // with the keyboard keeps Space, as a button does.
+    let pointing = false;
+    const onPointer = () => {
+      pointing = true;
+    };
+    const clicked = (e: KeyboardEvent) =>
+      pointing &&
+      e.key === ' ' &&
+      e.target instanceof HTMLButtonElement &&
+      e.target.closest('[data-player]') !== null &&
+      e.target.closest('[role="menu"]') === null;
+    // Kept from the button, which presses itself, and from Video.js's own Space.
+    const onSpace = (e: KeyboardEvent) => {
+      if (e.key !== ' ') pointing = false;
+      if (!clicked(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const v = videoRef.current;
+      if (!v || e.repeat) return;
+      if (v.paused) void v.play();
+      else v.pause();
+    };
+    const onSpaceUp = (e: KeyboardEvent) => {
+      if (!clicked(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    document.addEventListener('pointerdown', onPointer, true);
+    document.addEventListener('keydown', onSpace, true);
+    document.addEventListener('keyup', onSpaceUp, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer, true);
+      document.removeEventListener('keydown', onSpace, true);
+      document.removeEventListener('keyup', onSpaceUp, true);
+    };
+  }, [videoRef]);
 }

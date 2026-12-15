@@ -80,7 +80,11 @@ type PlayerStageProps = {
   nextLabel?: string;
   /** Goes to the previous episode; absent on the first one. */
   onPrevious?: () => void;
-  onProgress: (video: HTMLVideoElement) => void;
+  /**
+   * Where it has got to. storyOver: in an ending with nothing but a preview
+   * after it, so the episode has been watched.
+   */
+  onProgress: (video: HTMLVideoElement, storyOver: boolean) => void;
   /** Called when it stops, at the end too. */
   onPause: () => void;
   /**
@@ -160,6 +164,7 @@ export function PlayerStage({
   const [early, setEarly] = useState(startAt < OPENING_WINDOW);
   const [inEnding, setInEnding] = useState(false);
   const storyAfterEnding = ending !== undefined && playback.duration - ending.end > STORY_AFTER_ENDING;
+  const storyOver = (time: number) => ending !== undefined && !storyAfterEnding && time >= ending.start;
   // Without a marked opening, a skip by a guess is offered while one may still come.
   const guessSkip = !opening && early;
   const [autoSkip, setAutoSkip] = useState(autoSkipOpening);
@@ -253,7 +258,7 @@ export function PlayerStage({
       // Another audio track reloads the video: paused, it stays paused.
       if (keepPaused.current) e.currentTarget.pause();
       keepPaused.current = false;
-      onProgress(e.currentTarget);
+      onProgress(e.currentTarget, storyOver(e.currentTarget.currentTime));
     },
     onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => {
       if (loaded.current !== base) return;
@@ -273,19 +278,24 @@ export function PlayerStage({
       setInOpening(within(opening, e.currentTarget.currentTime));
       setEarly(e.currentTarget.currentTime < OPENING_WINDOW);
       setInEnding(within(ending, e.currentTarget.currentTime));
-      onProgress(e.currentTarget);
+      onProgress(e.currentTarget, storyOver(e.currentTarget.currentTime));
     },
     onPause: () => {
       if (loaded.current === base) onPause();
     },
     // A viewer who seeks into the opening, or past its start, means to be
     // there. The stream nudges the video a moment on when it starts or
-    // stalls: no one chose that.
+    // stalls: no one chose that. Going back from the end to watch a scene
+    // again stops the next episode coming.
     onSeeking: (e: SyntheticEvent<HTMLVideoElement>) => {
       const time = e.currentTarget.currentTime;
       if (loaded.current !== base || Math.abs(time - lastTime.current) < 2) return;
       lastTime.current = time;
       if (opening && time >= opening.start) autoSkipped.current = true;
+      if (time < e.currentTarget.duration - 1) {
+        setCountdown(undefined);
+        setOver(false);
+      }
     },
     onVolumeChange: (e: SyntheticEvent<HTMLVideoElement>) => savePreferences(e.currentTarget),
     // Loading a video resets its speed, which is not the viewer's choice.
@@ -326,6 +336,7 @@ export function PlayerStage({
             The player takes focus for its keys when tapped; the controls showing say so, and
             the browser's own ring (blue on iOS) would only draw a line along its bottom edge. */}
         <Container
+          data-player
           className={cn(
             'group/player relative aspect-video overflow-hidden bg-scrim outline-none not-data-controls-visible:cursor-none [&_.JASSUB]:transition-transform [&_.JASSUB]:duration-200 data-controls-visible:[&_.JASSUB]:-translate-y-14 pointer-coarse:data-controls-visible:[&_.JASSUB]:-translate-y-[7.5rem]',
             filled && 'aspect-auto flex-1',
@@ -421,8 +432,6 @@ export function PlayerStage({
                 {onPrevious && (
                   <button
                     type="button"
-                    // Not focused by a click: Space would press it again instead of pausing.
-                    onMouseDown={(e) => e.preventDefault()}
                     onClick={onPrevious}
                     aria-label={m.player_previous()}
                     className={`${button} max-sm:hidden`}
@@ -443,13 +452,7 @@ export function PlayerStage({
                   )}
                 />
                 {onNext && (
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={onNext}
-                    aria-label={m.player_next()}
-                    className={button}
-                  >
+                  <button type="button" onClick={onNext} aria-label={m.player_next()} className={button}>
                     <SkipForward size={18} fill="currentColor" aria-hidden />
                   </button>
                 )}
