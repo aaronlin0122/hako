@@ -763,3 +763,31 @@ func TestImportMoveCutShort(t *testing.T) {
 		}
 	}
 }
+
+// Deleting a resource trashes its own files; one the owner put in its
+// folder by hand stays.
+func TestDeleteLeavesOwnersFiles(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	r, err := f.s.Create(ctx, f.admin, Details{Title: "工具", Category: Software})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.upload(t, f.admin, r.ID, "setup.exe", "MZ")
+	if _, err := f.s.Submit(ctx, f.admin, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(f.root, "軟體", "工具")
+	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Delete(ctx, f.admin, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if exists(filepath.Join(dir, "setup.exe")) || !exists(filepath.Join(dir, "notes.txt")) {
+		t.Fatal("delete took the wrong files")
+	}
+	if got, _ := filepath.Glob(filepath.Join(f.root, ".hako", "trash", "*", "setup.exe")); len(got) != 1 {
+		t.Fatalf("trashed = %v", got)
+	}
+}

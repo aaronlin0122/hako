@@ -250,12 +250,19 @@ func (s *Service) remove(ctx context.Context, id int64, toTrash bool, still func
 		if err != nil {
 			return err
 		}
-		trash := abs(root, library.TrashDir+"/"+strconv.FormatInt(s.now().Unix(), 10)+"-"+strconv.FormatInt(r.ID, 10))
-		if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
+		files, err := s.files(ctx, r.ID)
+		if err != nil {
 			return err
 		}
-		if err := os.Rename(dir, trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return place.InUse(err)
+		own := make([]string, len(files))
+		for i, f := range files {
+			own[i] = abs(root, r.folder+"/"+f.Name)
+		}
+		// Only the resource's files go: what the owner put in its folder
+		// by hand stays where it is.
+		trash := abs(root, library.TrashDir+"/"+strconv.FormatInt(s.now().Unix(), 10)+"-"+strconv.FormatInt(r.ID, 10))
+		if err := library.TrashOwn(dir, own, trash); err != nil {
+			return err
 		}
 		// What an import already moved out is not in the trash. A rejected
 		// upload stopped counting when it was turned down.
