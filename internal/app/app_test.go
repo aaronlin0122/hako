@@ -121,7 +121,6 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 	t.Cleanup(func() { conn.Close() })
 	lib := library.NewService(conn)
 	runner := jobs.New(conn)
-	go func() { runner.Run(t.Context()) }()
 	cache := t.TempDir()
 	box, err := secret.OpenBox(cache)
 	if err != nil {
@@ -151,7 +150,7 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 	}
 	resourceSvc := resources.NewService(conn, resources.Options{Library: lib, Jobs: runner, Shares: shares,
 		CoverDir: filepath.Join(cache, "covers")})
-	return api.Deps{
+	deps := api.Deps{
 		Auth:     auth.NewService(conn, box),
 		Activity: activity.NewService(conn),
 		Library:  lib,
@@ -168,6 +167,9 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 		Presence:  presence.New(),
 		Version:   "test",
 	}
+	// Started once every service has registered its handlers, as at start.
+	go func() { runner.Run(t.Context()) }()
+	return deps
 }
 
 const pw = "correct horse battery"
