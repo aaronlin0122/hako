@@ -13,6 +13,8 @@ func TestLimitPerAddress(t *testing.T) {
 	}
 	l := limitPerAddress(inner, 2, 100)
 	defer l.Close()
+	// Loopback stands in for an address on the internet.
+	l.(*addressLimit).fromInternet = func(net.Conn) bool { return true }
 	accepted := make(chan net.Conn, 4)
 	go func() {
 		for {
@@ -64,6 +66,44 @@ func TestLimitPerAddress(t *testing.T) {
 		c.Close()
 	}
 	second.Close()
+}
+
+// A tunnel at home connects for every visitor: it is held only to the total.
+func TestLimitFromHome(t *testing.T) {
+	inner, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := limitPerAddress(inner, 1, 3)
+	defer l.Close()
+	accepted := make(chan net.Conn, 4)
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			accepted <- c
+		}
+	}()
+	for i := range 4 {
+		c, err := net.Dial("tcp", inner.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		select {
+		case got := <-accepted:
+			defer got.Close()
+			if i == 3 {
+				t.Fatal("a fourth connection was accepted past the total")
+			}
+		case <-time.After(time.Second):
+			if i < 3 {
+				t.Fatalf("connection %d from home was not accepted", i+1)
+			}
+		}
+	}
 }
 
 func TestLimitInAll(t *testing.T) {
