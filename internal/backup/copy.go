@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // copyFile copies src to dst and syncs it to disk; it stops once ctx is done.
@@ -44,10 +45,10 @@ func (c ctxReader) Read(p []byte) (int, error) {
 	return c.r.Read(p)
 }
 
-// copyTree copies the files under src to dst; a missing src copies nothing.
-// Anything else gone on the way fails the copy: a folder half copied is not
-// a copy.
-func copyTree(ctx context.Context, src, dst string) error {
+// copyTree copies the files under src to dst, but for the folders directly
+// in src named in leave; a missing src copies nothing. Anything else gone on
+// the way fails the copy: a folder half copied is not a copy.
+func copyTree(ctx context.Context, src, dst string, leave ...string) error {
 	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if p == src && errors.Is(err, fs.ErrNotExist) {
@@ -60,6 +61,9 @@ func copyTree(ctx context.Context, src, dst string) error {
 			return err
 		}
 		target := filepath.Join(dst, rel)
+		if d.IsDir() && slices.Contains(leave, rel) {
+			return fs.SkipDir
+		}
 		if d.IsDir() {
 			return os.MkdirAll(target, 0o700)
 		}

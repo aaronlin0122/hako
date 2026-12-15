@@ -54,14 +54,17 @@ const (
 
 // tree is a folder of hako's data that a copy holds beside the database.
 type tree struct {
-	live string // where hako keeps it
-	name string // its name in a copy
+	live  string   // where hako keeps it
+	name  string   // its name in a copy
+	leave []string // folders in it a copy leaves out
 }
 
 // trees are the folders a copy holds: the HTTPS certificates, and the
 // resource covers people uploaded, which nothing else could bring back.
+// The thumbnails beside them are made again when looked at, and can number
+// one per picture in every resource.
 func trees(certDir, coverDir string) []tree {
-	return []tree{{certDir, certsDir}, {coverDir, coversDir}}
+	return []tree{{live: certDir, name: certsDir}, {live: coverDir, name: coversDir, leave: []string{"thumbs"}}}
 }
 
 // Errors a person can act on.
@@ -401,7 +404,7 @@ func (s *Service) Snapshot(ctx context.Context, kind string) (c Copy, err error)
 		return Copy{}, errors.Join(ErrFailed, err)
 	}
 	for _, t := range trees(s.opts.CertDir, s.opts.CoverDir) {
-		if err := copyTree(ctx, t.live, filepath.Join(tmp, t.name)); err != nil {
+		if err := copyTree(ctx, t.live, filepath.Join(tmp, t.name), t.leave...); err != nil {
 			return Copy{}, errors.Join(ErrFailed, err)
 		}
 	}
@@ -491,6 +494,7 @@ func (s *Service) prune(root string) {
 			if err := os.RemoveAll(filepath.Join(root, c.Name)); err != nil {
 				slog.Warn("old backup not removed", "name", c.Name, "err", err)
 			}
+			sizes.Delete(filepath.Join(root, c.Name))
 		}
 	}
 }
@@ -546,10 +550,24 @@ func list(root string) ([]Copy, error) {
 		if err != nil {
 			continue
 		}
-		copies = append(copies, Copy{Name: e.Name(), Kind: m[2], At: at, Size: size(filepath.Join(root, e.Name()))})
+		copies = append(copies, Copy{Name: e.Name(), Kind: m[2], At: at, Size: copySize(filepath.Join(root, e.Name()))})
 	}
 	sort.Slice(copies, func(i, j int) bool { return copies[i].At.After(copies[j].At) })
 	return copies, nil
+}
+
+// sizes holds each copy's size once counted: a copy does not change once
+// in place, and counting it reads every file in it, which the admin pages
+// would otherwise do for every copy whenever they look.
+var sizes sync.Map // full path of a copy → int64
+
+func copySize(dir string) int64 {
+	if n, ok := sizes.Load(dir); ok {
+		return n.(int64)
+	}
+	n := size(dir)
+	sizes.Store(dir, n)
+	return n
 }
 
 func size(dir string) int64 {
