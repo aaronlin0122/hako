@@ -85,10 +85,8 @@ func (s *Service) Works(ctx context.Context) ([]WorkSummary, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	for i := range works {
-		if err := s.countFiles(ctx, root, &works[i]); err != nil {
-			return nil, err
-		}
+	if err := s.countFiles(ctx, root, works); err != nil {
+		return nil, err
 	}
 	return works, nil
 }
@@ -101,24 +99,36 @@ func fileGone(root, path string) bool {
 	return errors.Is(err, fs.ErrNotExist)
 }
 
-// countFiles fills in how many of the work's episode files are there.
-func (s *Service) countFiles(ctx context.Context, root string, w *WorkSummary) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT path FROM episodes WHERE work_id = ? AND path IS NOT NULL`, w.ID)
+// countFiles fills in how many of each work's episode files are there and
+// their size: one look at each file, which may be on a disk that has to
+// spin up, and one query for them all.
+func (s *Service) countFiles(ctx context.Context, root string, works []WorkSummary) error {
+	byID := make(map[int64]*WorkSummary, len(works))
+	for i := range works {
+		byID[works[i].ID] = &works[i]
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT work_id, path FROM episodes WHERE path IS NOT NULL`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
+		var id int64
 		var path string
-		if err := rows.Scan(&path); err != nil {
+		if err := rows.Scan(&id, &path); err != nil {
 			return err
 		}
-		w.Episodes++
-		if fileGone(root, path) {
-			w.Missing++
+		w := byID[id]
+		if w == nil {
 			continue
 		}
-		if fi, err := os.Stat(filepath.Join(root, filepath.FromSlash(path))); err == nil {
+		w.Episodes++
+		// As fileGone: one there but unreadable is not missing.
+		fi, err := os.Stat(filepath.Join(root, filepath.FromSlash(path)))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			w.Missing++
+		case err == nil:
 			w.SizeBytes += fi.Size()
 		}
 	}
