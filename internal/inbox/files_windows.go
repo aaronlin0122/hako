@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/aaronlin0122/hako/internal/winpath"
 )
 
 // latest is the later of when fi was written and when it was made here.
@@ -25,7 +27,7 @@ func latest(fi fs.FileInfo) time.Time {
 // writing reports whether a program has path open to write, as a copy
 // going on does: opening it while letting others only read is refused.
 func writing(path string) bool {
-	p, err := windows.UTF16PtrFromString(path)
+	p, err := windows.UTF16PtrFromString(winpath.Extended(path))
 	if err != nil {
 		return false
 	}

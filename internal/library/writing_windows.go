@@ -4,12 +4,14 @@ import (
 	"errors"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/aaronlin0122/hako/internal/winpath"
 )
 
 // beingWritten reports whether another program has the file at path open
 // for writing: opening it while allowing no one to write fails then.
 func beingWritten(path string) bool {
-	p, err := windows.UTF16PtrFromString(path)
+	p, err := windows.UTF16PtrFromString(winpath.Extended(path))
 	if err != nil {
 		return false
 	}

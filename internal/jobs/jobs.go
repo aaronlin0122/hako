@@ -202,8 +202,9 @@ const progressEvery = 500 * time.Millisecond
 var ErrImporting = apperr.New(apperr.Conflict, "import_busy")
 
 // Idle returns ErrImporting while a job of kind whose payload names the
-// item id in field is queued or running.
-func (r *Runner) Idle(ctx context.Context, kind, field string, id int64) error {
+// item (its id, or the path it is placed from) in field is queued or
+// running.
+func (r *Runner) Idle(ctx context.Context, kind, field string, id any) error {
 	var busy bool
 	if err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN (?, ?)
 		AND json_extract(payload, '$.' || ?) = ?)`, kind, Queued, Running, field, id).Scan(&busy); err != nil {

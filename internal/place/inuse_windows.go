@@ -5,6 +5,8 @@ import (
 	"os"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/aaronlin0122/hako/internal/winpath"
 )
 
 // inUse: Windows refuses to move or delete a file another program has open,
@@ -22,7 +24,7 @@ func otherVolume(err error) bool { return errors.Is(err, windows.ERROR_NOT_SAME_
 // ErrInUse) while a program has it open to write: a copy into the inbox
 // still going on would be copied cut short.
 func openSource(path string) (*os.File, error) {
-	p, err := windows.UTF16PtrFromString(path)
+	p, err := windows.UTF16PtrFromString(winpath.Extended(path))
 	if err != nil {
 		return nil, err
 	}

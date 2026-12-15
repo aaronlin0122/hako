@@ -590,6 +590,53 @@ func TestDeleteWaitsForImport(t *testing.T) {
 	}
 }
 
+// A source is imported once at a time, and a move whose source is away
+// before it placed anything fails, to be run again, instead of leaving
+// the resource empty.
+func TestImportSourceAwayOrTwice(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	dir := t.TempDir()
+	src := filepath.Join(dir, "工具")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "a.exe"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	req := ImportRequest{Source: src, Mode: place.ModeMove, Details: Details{Title: "工具 A", Category: Software}}
+	id, jobID, err := f.s.StartImport(ctx, f.admin, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Title = "工具 B"
+	if _, _, err := f.s.StartImport(ctx, f.admin, req); !errors.Is(err, jobs.ErrImporting) {
+		t.Fatalf("imported twice: %v", err)
+	}
+	job, err := f.jobs.Get(ctx, jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	away := filepath.Join(dir, "away")
+	if err := os.Rename(src, away); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.runImport(ctx, job, func(int, int) {}); err == nil {
+		t.Fatal("import with its source away done")
+	}
+	if err := os.Rename(away, src); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // once more after the move took the source along
+		if err := f.s.runImport(ctx, job, func(int, int) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r, err := f.s.Get(ctx, f.admin, id); err != nil || r.FileCount != 1 {
+		t.Fatalf("imported: %+v %v", r, err)
+	}
+}
+
 // A friend keeps at most maxOpen drafts and resources waiting for review.
 func TestOpenDraftsCapped(t *testing.T) {
 	f := setup(t)

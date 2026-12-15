@@ -196,11 +196,16 @@ func (s *Service) StartImport(ctx context.Context, admin *auth.User, req ImportR
 	}
 
 	s.moveMu.Lock()
+	defer s.moveMu.Unlock()
+	// Imported again before the first run placed it, a source would be
+	// split between two resources, or leave the second empty.
+	if err := s.jobs.Idle(ctx, importJobKind, "source", source); err != nil {
+		return 0, 0, err
+	}
 	folder, err := s.importFolder(ctx, root, source, req.Category, req.Title)
 	if err == nil {
 		resourceID, err = s.insert(ctx, admin.ID, req.Details, Published, folder)
 	}
-	s.moveMu.Unlock()
 	if err != nil {
 		return 0, 0, err
 	}
@@ -233,8 +238,11 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 		return err
 	}
 	files, err := scan(p.Source)
-	if errors.Is(err, library.ErrSourceNotFound) && p.Mode == place.ModeMove {
-		return nil // a move finished on an earlier run took the source along
+	// A move finished on an earlier run took the source along. A source not
+	// there before anything was placed is away (a drive not mounted yet):
+	// the job fails, to be run again once it is back.
+	if errors.Is(err, library.ErrSourceNotFound) && p.Mode == place.ModeMove && r.FileCount > 0 {
+		return nil
 	}
 	if err != nil {
 		return err
