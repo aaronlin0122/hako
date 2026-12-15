@@ -56,9 +56,6 @@ func (s *Service) Cleanup(ctx context.Context) error {
 		now.Add(-trashTTL).Unix()); err != nil {
 		errs = append(errs, err)
 	}
-	if err := removeParts(root, now); err != nil {
-		errs = append(errs, err)
-	}
 	entries, err := os.ReadDir(abs(root, library.TrashDir))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		errs = append(errs, err)
@@ -98,13 +95,22 @@ func removeParts(root string, now time.Time) error {
 	return errors.Join(append(errs, err)...)
 }
 
-// RunCleanup calls Cleanup now and then every hour until ctx ends.
+// RunCleanup calls Cleanup now and then every hour until ctx ends. Copies
+// cut short are looked for at start and then once a day: that walks the
+// whole library, millions of files on disks that would rather sleep.
 func (s *Service) RunCleanup(ctx context.Context) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
-	for {
+	for hour := 0; ; hour++ {
 		if err := s.Cleanup(ctx); err != nil && ctx.Err() == nil {
 			slog.Warn("resource cleanup", "err", err)
+		}
+		if hour%24 == 0 {
+			if root, err := s.root(ctx); err == nil {
+				if err := removeParts(root, s.now()); err != nil && ctx.Err() == nil {
+					slog.Warn("resource cleanup: cut-short copies", "err", err)
+				}
+			}
 		}
 		select {
 		case <-ctx.Done():
