@@ -184,7 +184,12 @@ func Start() error {
 		return err
 	}
 	defer s.Close()
-	return s.Start()
+	// The service manager's own restart after a crash may have come first:
+	// it runs, which is what was asked.
+	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
+		return err
+	}
+	return nil
 }
 
 // Restart stops the service and starts it again. With rollback, ready

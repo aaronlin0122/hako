@@ -86,6 +86,10 @@ func Launch(version string, cfg config.Config) error {
 	if !runInstall(self, cfg) {
 		return nil
 	}
+	// Where the service runs now: an older one may have lived elsewhere.
+	if dir, err := installDir(); err == nil {
+		exe = filepath.Join(dir, "hako.exe")
+	}
 	finish(exe, cfg)
 	if ask(dialog{instruction: fmt.Sprintf(done, version), content: textDeleteDownload,
 		buttons: []button{{idOpen, textOpen}, {idCloseButton, textClose}}, cancel: idCloseButton}) == idOpen {
@@ -231,7 +235,8 @@ func Install(version string, cfg config.Config) error {
 	exe := filepath.Join(dir, "hako.exe")
 	var firewallErr error
 	instruction := textInstalling
-	if _, _, ok, _ := winsvc.Installed(); ok {
+	_, _, installedBefore, _ := winsvc.Installed()
+	if installedBefore {
 		instruction = textUpdating
 	}
 	err = steps(instruction, []string{textStepCopy, textStepService, textStepFirewall, textStepStart}, func(next func()) error {
@@ -241,6 +246,14 @@ func Install(version string, cfg config.Config) error {
 		if err := winsvc.Stop(); err != nil {
 			return err
 		}
+		// Stopped: whatever fails from here on starts it again, on the
+		// file in place, rather than leave hako off until the next boot.
+		again := func(err error) error {
+			if installedBefore {
+				_ = winsvc.Start()
+			}
+			return err
+		}
 		// A running file can be renamed, not replaced: the tray icon may
 		// run this one. It goes on the service's next start.
 		previous := ""
@@ -248,30 +261,35 @@ func Install(version string, cfg config.Config) error {
 			if _, err := os.Stat(exe); err == nil {
 				previous = update.OldName(exe)
 				if err := os.Rename(exe, previous); err != nil {
-					return err
+					return again(err)
 				}
 			}
 			if err := copyFile(self, exe); err != nil {
 				if previous != "" {
 					_ = os.Rename(previous, exe)
 				}
-				return err
+				return again(err)
 			}
 		}
 		next()
-		// A step that fails from here on leaves hako as it was, running:
-		// the file it replaced back in place, the service started again.
+		// A step that fails from here on leaves hako as it was: the file it
+		// replaced back in place and the service started again, or, on a
+		// first install, no service left behind to start at every boot
+		// and fail.
 		undo := func(err error) error {
+			if !installedBefore {
+				err = errors.Join(err, winsvc.Remove(), deleteKey())
+				winsvc.RemoveFirewallRule()
+				return err
+			}
 			if previous != "" {
 				if rerr := errors.Join(os.Rename(exe, update.FailedName(exe)), os.Rename(previous, exe)); rerr != nil {
-					return errors.Join(err, rerr)
+					err = errors.Join(err, rerr)
+				} else {
+					err = fmt.Errorf("%s：%w", textRolledBack, err)
 				}
-				err = fmt.Errorf("%s：%w", textRolledBack, err)
 			}
-			if _, _, ok, _ := winsvc.Installed(); ok {
-				_ = winsvc.Start()
-			}
-			return err
+			return again(err)
 		}
 		if err := winsvc.Install(exe, []string{"run", "--data", cfg.DataDir, "--addr", cfg.Addr, "--https-addr", cfg.HTTPSAddr}); err != nil {
 			return undo(err)
@@ -285,8 +303,8 @@ func Install(version string, cfg config.Config) error {
 		firewallErr = winsvc.AllowThroughFirewall(exe)
 		next()
 		if err := startAndWait(cfg, version); err != nil {
-			if previous == "" {
-				return err
+			if installedBefore && previous == "" {
+				return err // the same file: nothing to put back
 			}
 			_ = winsvc.Stop()
 			return undo(err)
@@ -480,10 +498,12 @@ func unsafeToPurge(dataDir string) string {
 	}
 	dbPath := filepath.Join(dataDir, "hako.db")
 	if _, err := os.Stat(dbPath); err != nil {
-		if errors.Is(err, os.ErrNotExist) && !strings.EqualFold(filepath.Base(dataDir), "hako") {
-			return fmt.Sprintf(textPurgeSkipped, dataDir)
+		// No database yet, in a folder of hako's name: nothing in it to
+		// spare. Any other failure leaves unknown where the library is.
+		if errors.Is(err, os.ErrNotExist) && strings.EqualFold(filepath.Base(dataDir), "hako") {
+			return ""
 		}
-		return ""
+		return fmt.Sprintf(textPurgeSkipped, dataDir)
 	}
 	conn, err := db.Open(dbPath)
 	if err != nil {

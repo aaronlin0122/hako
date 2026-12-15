@@ -40,3 +40,11 @@ func given(std uint32) bool {
 	h, err := windows.GetStdHandle(std)
 	return err == nil && h != 0 && h != windows.InvalidHandle
 }
+
+// init keeps DLLs out of the folder hako.exe runs from, for the libraries
+// Windows itself loads later (the dialogs' common controls, COM): a
+// downloaded hako asked to run elevated may sit in Downloads beside a DLL
+// someone else put there.
+func init() {
+	_ = windows.SetDefaultDllDirectories(windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
+}
