@@ -574,14 +574,18 @@ func TestRunsForGuests(t *testing.T) {
 	}
 	g1, g2, user := mk(GuestPrefix+"1", time.Minute, 0), mk(GuestPrefix+"2", time.Second, 1), mk("user:1", time.Hour, 0)
 	s := &Streamer{MaxRunning: 3, sessions: map[string]*session{"k": {runs: []*run{g1, g2, user}}}}
-	if !s.makeRoomForGuests("user:2") || g1.stopped {
+	if !s.makeRoomForGuests("user:2", now) || g1.stopped {
 		t.Error("one signed in was held back by guests")
 	}
-	if !s.makeRoomForGuests(GuestPrefix+"3") || !g1.stopped || g2.stopped || user.stopped {
+	if !s.makeRoomForGuests(GuestPrefix+"3", now) || !g1.stopped || g2.stopped || user.stopped {
 		t.Errorf("stopped: g1 %v, g2 %v, user %v", g1.stopped, g2.stopped, user.stopped)
 	}
 	g1.stopped, g1.waiters = false, 1
-	if s.makeRoomForGuests(GuestPrefix + "3") {
+	if s.makeRoomForGuests(GuestPrefix+"3", now) {
 		t.Error("a guest started a run past the guests' share")
+	}
+	g1.waiters, g1.wanted = 0, now.Add(-5*time.Second)
+	if s.makeRoomForGuests(GuestPrefix+"3", now) || g1.stopped {
+		t.Error("a guest took the run another guest still watches")
 	}
 }

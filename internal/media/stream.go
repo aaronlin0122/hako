@@ -272,7 +272,7 @@ func (s *Streamer) next(key string, src StreamSource, index int) (path string, w
 		}
 	}
 	if r == nil {
-		if !s.makeRoomFor(src.Viewer) || !s.makeRoomForGuests(src.Viewer) || !s.makeRoom(now) {
+		if !s.makeRoomFor(src.Viewer) || !s.makeRoomForGuests(src.Viewer, now) || !s.makeRoom(now) {
 			return "", ss.changed, nil, nil
 		}
 		if r, err = s.start(ss, index); err != nil {
@@ -395,9 +395,10 @@ const GuestPrefix = "ip:"
 
 // makeRoomForGuests reports whether viewer may start another run: guests
 // together keep at most MaxRunning-1 encoding, stopping their least
-// recently watched one nobody waits on, so a few addresses with a link
-// cannot take every run from those signed in. s.mu is held.
-func (s *Streamer) makeRoomForGuests(viewer string) bool {
+// recently watched idle one, so a few addresses with a link cannot take
+// every run from those signed in. A run a guest still watches is kept: a
+// new guest waits for one to go idle rather than take it. s.mu is held.
+func (s *Streamer) makeRoomForGuests(viewer string, now time.Time) bool {
 	if !strings.HasPrefix(viewer, GuestPrefix) {
 		return true
 	}
@@ -411,7 +412,7 @@ func (s *Streamer) makeRoomForGuests(viewer string) bool {
 				continue
 			}
 			running++
-			if r.waiters == 0 && (oldest == nil || r.wanted.Before(oldest.wanted)) {
+			if r.idle(now) && (oldest == nil || r.wanted.Before(oldest.wanted)) {
 				oldest = r
 			}
 		}
