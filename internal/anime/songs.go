@@ -23,7 +23,7 @@ import (
 // Where openings and endings are listened for, and what may be one.
 const (
 	// songWindow is how much of each end of an episode is fingerprinted.
-	songWindow = 6 * 60.0
+	songWindow = 10 * 60.0
 	// shortestEpisode is the shortest episode listened to: a short's ends
 	// are most of it.
 	shortestEpisode = 5 * 60.0
@@ -384,7 +384,7 @@ func findSongs(ctx context.Context, eps []printedEpisode, found []foundSongs, re
 	}
 	// What each episode's start and end share with each episode near it,
 	// compared on several processors at once: a season is some sixty
-	// comparisons of six minutes each.
+	// comparisons of ten minutes each.
 	type pairing struct {
 		i, j int
 		tail bool
