@@ -465,6 +465,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/data-folder': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Where hako keeps its own files, and the space left there */
+    get: operations['getDataFolder'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/ffmpeg': {
     parameters: {
       query?: never;
@@ -3215,6 +3232,15 @@ export interface components {
     };
     Crumb: {
       name: string;
+      path: string;
+    };
+    DataFolderOutputBody: {
+      /**
+       * Format: int64
+       * @description Space left on its disk
+       */
+      freeBytes: number;
+      /** @description hako's own folder: the database, logs, and the pages and previews made from the library */
       path: string;
     };
     Device: {
@@ -6156,6 +6182,35 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['MakeFolderOutputBody'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getDataFolder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DataFolderOutputBody'];
         };
       };
       /** @description Error */

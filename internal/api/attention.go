@@ -135,7 +135,31 @@ func (s *server) dataLowSpace(lib library.Status) (uint64, bool) {
 	return free, true
 }
 
+type dataFolderOutput struct {
+	Body struct {
+		Path string `json:"path" doc:"hako's own folder: the database, logs, and the pages and previews made from the library"`
+		// FreeBytes is 0 when the system does not say.
+		FreeBytes uint64 `json:"freeBytes" doc:"Space left on its disk"`
+	}
+}
+
 func (s *server) registerAttention() {
+	huma.Register(s.api, huma.Operation{
+		OperationID: "getDataFolder",
+		Method:      http.MethodGet,
+		Path:        "/admin/data-folder",
+		Summary:     "Where hako keeps its own files, and the space left there",
+		Tags:        []string{"admin"},
+		Middlewares: huma.Middlewares{s.requireAdmin},
+	}, func(ctx context.Context, _ *struct{}) (*dataFolderOutput, error) {
+		out := &dataFolderOutput{}
+		out.Body.Path = s.deps.DataDir
+		if s.deps.DataDir != "" {
+			out.Body.FreeBytes, _ = disk.Free(s.deps.DataDir)
+		}
+		return out, nil
+	})
+
 	huma.Register(s.api, huma.Operation{
 		OperationID: "getAttention",
 		Method:      http.MethodGet,

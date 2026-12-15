@@ -1,7 +1,7 @@
 import { invalidatePaths } from '@/api/queries';
 import { Card } from '@/components/ui/card';
 import { cn } from 'cn';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage } from '@/api/client';
@@ -73,8 +73,25 @@ export function SettingsPage() {
           <dd>
             <FFmpegStatus />
           </dd>
+          <dt>{m.settings_data_folder()}</dt>
+          <dd>
+            <DataFolder />
+          </dd>
         </dl>
       </Card>
+    </div>
+  );
+}
+
+/** Where hako keeps its own files, which grow with the library, and the space left there. */
+function DataFolder() {
+  const { data } = useQuery($api.queryOptions('get', '/admin/data-folder'));
+  if (!data) return null;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <span className="font-mono text-[13px] break-all text-foreground">{data.path}</span>
+      {data.freeBytes > 0 && <span>{m.settings_free({ size: formatBytes(data.freeBytes) })}</span>}
+      <p className="text-[13px] text-subtle-foreground">{m.settings_data_folder_hint()}</p>
     </div>
   );
 }

@@ -936,6 +936,8 @@
   "settings_root_pick_title": "選擇媒體庫的位置",
   "settings_root_folders": "裡面的資料夾：{folders}",
   "settings_free": "這顆硬碟還有 {size}",
+  "settings_data_folder": "資料夾",
+  "settings_data_folder_hint": "資料庫、紀錄檔，以及漫畫的閱讀頁和影片預覽，會隨片庫變大。只有系統管理員打得開。",
   "settings_root_missing": "找不到這個資料夾：外接硬碟沒接上，或資料夾被搬走了。接回來就好，不用改這裡。",
   "users_intro": "朋友要有邀請連結才能建立帳號。",
   "users_quota": "（已用 {used}／{size}）",
