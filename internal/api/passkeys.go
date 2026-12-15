@@ -214,6 +214,6 @@ func (s *server) registerPasskeys() {
 			return nil, toHTTP(err)
 		}
 		s.recordAs(ctx, u.ID, u.DisplayName, activity.Login, "", activity.Detail{Method: activity.MethodPasskey})
-		return &userWithCookieOutput{SetCookie: newSessionCookie(token, reqInfo(ctx).tls), Body: toUser(u)}, nil
+		return &userWithCookieOutput{SetCookie: s.signInCookies(ctx, token, u.ID), Body: toUser(u)}, nil
 	})
 }

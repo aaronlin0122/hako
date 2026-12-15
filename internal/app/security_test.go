@@ -190,3 +190,37 @@ func TestPasskeysOnlyWhereBrowsersAllowThem(t *testing.T) {
 		t.Fatalf("log: %s", w.Body.String())
 	}
 }
+
+// A stranger typing a friend's name keeps the account locked, but not the
+// friend's own browser out of it.
+func TestKnownBrowserSignsInWhileLocked(t *testing.T) {
+	h := newHandler(t, nil)
+	admin := setupAdmin(t, h)
+	inviteFriend(t, h, admin, "mei", true)
+	phone := &client{t: t, h: h, remote: public}
+	w := phone.do("POST", "/api/auth/login", map[string]string{"username": "mei", "password": pw})
+	expect(t, w, http.StatusOK)
+	var device string
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "__Host-hako_device" && c.Secure && c.HttpOnly {
+			device = c.Value
+		}
+	}
+	if device == "" {
+		t.Fatalf("no device cookie: %v", w.Result().Cookies())
+	}
+	for i := range 5 {
+		stranger := &client{t: t, h: h, remote: fmt.Sprintf("203.0.113.%d:50000", 20+i)}
+		stranger.do("POST", "/api/auth/login", map[string]string{"username": "mei", "password": "wrong password!"})
+	}
+	elsewhere := &client{t: t, h: h, remote: "198.51.100.7:50000"}
+	expect(t, elsewhere.do("POST", "/api/auth/login", map[string]string{"username": "mei", "password": pw}),
+		http.StatusTooManyRequests)
+	known := &client{t: t, h: h, remote: "198.51.100.8:50000", headers: map[string]string{"Cookie": "__Host-hako_device=" + device}}
+	expect(t, known.do("POST", "/api/auth/login", map[string]string{"username": "mei", "password": pw}), http.StatusOK)
+	// Not over plain HTTP, where the host-only cookie is never sent.
+	planted := &client{t: t, h: h, remote: lan, headers: map[string]string{"Cookie": "__Host-hako_device=" + device}}
+	if got := planted.do("GET", "/api/auth/me", nil); got.Code != http.StatusUnauthorized {
+		t.Fatalf("a device cookie is no session: %d", got.Code)
+	}
+}

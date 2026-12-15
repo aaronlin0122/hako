@@ -147,6 +147,8 @@ type requestInfo struct {
 	// foreignName: from home, but under a name that does not show it, so
 	// counted as from the internet.
 	foreignName bool
+	// device is the device cookie the request carries.
+	device string
 }
 
 // origin is where a request came from. A page from elsewhere can have a
@@ -174,6 +176,7 @@ func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
 		ip = ctx.RemoteAddr()
 	}
 	info := requestInfo{ip: ip, tls: ctx.TLS() != nil, host: ctx.Host()}
+	info.device = deviceToken(ctx.Header("Cookie"), info.tls)
 	info.origin, info.foreignName = s.origin(ctx)
 	next(huma.WithValue(ctx, requestInfoKey, info))
 }

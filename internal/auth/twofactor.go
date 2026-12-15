@@ -303,7 +303,10 @@ func (s *Service) LoginWithCode(ctx context.Context, challenge, code string, c C
 	if err != nil {
 		return "", nil, err
 	}
-	keys := lockKeys(c, u.Username)
+	keys, err := s.lockKeys(ctx, c, u.Username)
+	if err != nil {
+		return "", u, err
+	}
 	done, err := s.checkLock(ctx, keys, c)
 	if err != nil {
 		return "", u, err

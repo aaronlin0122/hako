@@ -36,6 +36,8 @@ type Client struct {
 	// Limited is true for requests from the internet: their failed logins
 	// count towards a lock.
 	Limited bool
+	// Device is the DeviceToken the browser carries, if any.
+	Device string
 }
 
 // LockedError means logins are refused until Until, even with the right
@@ -79,7 +81,16 @@ type lockKey struct {
 	max time.Duration
 }
 
-func lockKeys(c Client, username string) []lockKey {
+// lockKeys are what a login as username from c is counted by: its address,
+// and the account, unless c is a browser the account was signed in on.
+// Wrong passwords from such a browser count against its address alone, so
+// a stranger who keeps the account locked does not keep its user out.
+func (s *Service) lockKeys(ctx context.Context, c Client, username string) ([]lockKey, error) {
+	keys := []lockKey{{"ip:" + netpolicy.AddressKey(c.IP), maxAddressLock}}
+	known, err := s.knownDevice(ctx, c, username)
+	if err != nil || known {
+		return keys, err
+	}
 	if len(username) > 64 {
 		// Cut at a character's start: half a character would not survive
 		// JSON, and the lock could then not be lifted by its listed name.
@@ -89,7 +100,7 @@ func lockKeys(c Client, username string) []lockKey {
 		}
 		username = username[:n]
 	}
-	return []lockKey{{"ip:" + netpolicy.AddressKey(c.IP), maxAddressLock}, {"user:" + username, maxAccountLock}}
+	return append(keys, lockKey{"user:" + username, maxAccountLock}), nil
 }
 
 // lockedUntil returns when the latest lock among keys ends, or the zero time

@@ -232,7 +232,10 @@ func (s *Service) Setup(ctx context.Context, username, displayName, password str
 // (WrongPasswordError).
 func (s *Service) Login(ctx context.Context, username, password string, c Client) (*LoginResult, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
-	keys := lockKeys(c, username)
+	keys, err := s.lockKeys(ctx, c, username)
+	if err != nil {
+		return nil, err
+	}
 	done, err := s.checkLock(ctx, keys, c)
 	if err != nil {
 		return nil, err

@@ -16,7 +16,7 @@ import (
 // the internet count towards a lock.
 func client(ctx context.Context, userAgent string) auth.Client {
 	info := reqInfo(ctx)
-	return auth.Client{IP: info.ip, UserAgent: userAgent, Limited: info.origin == netpolicy.Public}
+	return auth.Client{IP: info.ip, UserAgent: userAgent, Limited: info.origin == netpolicy.Public, Device: info.device}
 }
 
 // record adds an access log entry for the logged-in user, or for a guest

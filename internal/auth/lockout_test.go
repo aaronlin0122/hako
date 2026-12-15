@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -73,11 +74,66 @@ func TestLoginLockout(t *testing.T) {
 	}
 }
 
+// A stranger who keeps the account locked does not keep out a browser its
+// user signed in on: that one is held to its own address's count.
+func TestKnownDeviceSignsInWhileLocked(t *testing.T) {
+	s, now := newTestService(t)
+	ctx := context.Background()
+	aaron, err := s.Setup(ctx, "aaron", "Aaron", goodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range freeFailures {
+		stranger := Client{IP: fmt.Sprintf("203.0.113.%d", i+1), Limited: true}
+		_, _, _ = login(s, ctx, "aaron", "wrong password!", stranger)
+	}
+	phone := Client{IP: "198.51.100.7", Limited: true}
+	if _, _, err := login(s, ctx, "aaron", goodPassword, phone); !errors.As(err, new(*LockedError)) {
+		t.Fatalf("an unknown browser while locked: %v", err)
+	}
+	for _, c := range []struct {
+		name   string
+		device string
+	}{
+		{"another account's", s.DeviceToken(aaron.ID + 1)},
+		{"forged", "device:1:1"},
+	} {
+		phone.Device = c.device
+		if _, _, err := login(s, ctx, "aaron", goodPassword, phone); !errors.As(err, new(*LockedError)) {
+			t.Fatalf("%s device token while locked: %v", c.name, err)
+		}
+	}
+	phone.Device = s.DeviceToken(aaron.ID)
+	if _, _, err := login(s, ctx, "aaron", goodPassword, phone); err != nil {
+		t.Fatalf("a known browser while locked: %v", err)
+	}
+	// Its own wrong passwords still lock its address.
+	for range freeFailures - 1 {
+		_, _, _ = login(s, ctx, "aaron", "wrong password!", phone)
+	}
+	if _, _, err := login(s, ctx, "aaron", "wrong password!", phone); !errors.As(err, new(*LockedError)) {
+		t.Fatalf("a known browser guessing: %v", err)
+	}
+	// And a token goes stale.
+	old := Client{IP: "192.0.2.50", Limited: true, Device: s.DeviceToken(aaron.ID)}
+	*now = now.Add(deviceLife + time.Hour)
+	for i := range freeFailures {
+		stranger := Client{IP: fmt.Sprintf("203.0.113.%d", 100+i), Limited: true}
+		_, _, _ = login(s, ctx, "aaron", "wrong password!", stranger)
+	}
+	if _, _, err := login(s, ctx, "aaron", goodPassword, old); !errors.As(err, new(*LockedError)) {
+		t.Fatalf("a stale device token while locked: %v", err)
+	}
+}
+
 func TestLockoutCaps(t *testing.T) {
 	s, now := newTestService(t)
 	ctx := context.Background()
 	stranger := Client{IP: "203.0.113.9", Limited: true}
-	keys := lockKeys(stranger, "nobody")
+	keys, err := s.lockKeys(ctx, stranger, "nobody")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var until time.Time
 	for range 20 {
 		_, u, err := s.recordFailure(ctx, keys)
@@ -263,7 +319,12 @@ func TestLoginLockoutAtOnce(t *testing.T) {
 func TestLockKeyWholeCharacters(t *testing.T) {
 	// 22 three-byte characters: 66 bytes, so the cut at 64 falls inside one.
 	name := strings.Repeat("學", 22)
-	key := lockKeys(Client{IP: "203.0.113.9"}, name)[1].key
+	s, _ := newTestService(t)
+	keys, err := s.lockKeys(context.Background(), Client{IP: "203.0.113.9"}, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := keys[1].key
 	if !utf8.ValidString(key) || key != "user:"+strings.Repeat("學", 21) {
 		t.Fatalf("key = %q", key)
 	}

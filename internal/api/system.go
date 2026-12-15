@@ -37,7 +37,7 @@ type setupInput struct {
 }
 
 type userWithCookieOutput struct {
-	SetCookie http.Cookie `header:"Set-Cookie"`
+	SetCookie []http.Cookie `header:"Set-Cookie"`
 	Body      User
 }
 
@@ -101,7 +101,7 @@ func (s *server) registerSystem() {
 			return nil, toHTTP(err)
 		}
 		s.recordAs(ctx, u.ID, u.DisplayName, activity.Setup, u.Username, activity.Detail{})
-		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
+		return &userWithCookieOutput{SetCookie: s.signInCookies(ctx, token, u.ID), Body: toUser(u)}, nil
 	})
 }
 

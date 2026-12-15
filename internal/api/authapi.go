@@ -121,7 +121,7 @@ func (s *server) registerAuth() {
 		}
 		s.recordAs(ctx, res.User.ID, res.User.DisplayName, activity.Login, "", activity.Detail{})
 		u := toUser(res.User)
-		return &loginOutput{SetCookie: []http.Cookie{newSessionCookie(res.Token, reqInfo(ctx).tls)},
+		return &loginOutput{SetCookie: s.signInCookies(ctx, res.Token, res.User.ID),
 			Body: LoginResponse{User: &u}}, nil
 	})
 
@@ -142,7 +142,7 @@ func (s *server) registerAuth() {
 			return nil, toHTTP(err)
 		}
 		s.recordAs(ctx, u.ID, u.DisplayName, activity.Login, "", activity.Detail{Method: activity.MethodTwoFactor})
-		return &userWithCookieOutput{SetCookie: newSessionCookie(token, reqInfo(ctx).tls), Body: toUser(u)}, nil
+		return &userWithCookieOutput{SetCookie: s.signInCookies(ctx, token, u.ID), Body: toUser(u)}, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -204,7 +204,6 @@ func (s *server) registerAuth() {
 		Summary:     "Create an account from an invite and log in",
 		Tags:        []string{"auth"},
 	}, func(ctx context.Context, in *acceptInviteInput) (*userWithCookieOutput, error) {
-		info := reqInfo(ctx)
 		u, err := s.deps.Auth.AcceptInvite(ctx, in.Token, in.Body.Username, in.Body.DisplayName, in.Body.Password)
 		if err != nil {
 			return nil, toHTTP(err)
@@ -214,7 +213,7 @@ func (s *server) registerAuth() {
 			return nil, toHTTP(err)
 		}
 		s.recordAs(ctx, u.ID, u.DisplayName, activity.InviteAccepted, u.Username, activity.Detail{})
-		return &userWithCookieOutput{SetCookie: newSessionCookie(token, info.tls), Body: toUser(u)}, nil
+		return &userWithCookieOutput{SetCookie: s.signInCookies(ctx, token, u.ID), Body: toUser(u)}, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -240,7 +239,6 @@ func (s *server) registerAuth() {
 		Summary:     "Set a new password through a reset link, log out other devices and log in here",
 		Tags:        []string{"auth"},
 	}, func(ctx context.Context, in *resetPasswordInput) (*resetPasswordOutput, error) {
-		info := reqInfo(ctx)
 		u, err := s.deps.Auth.ResetPassword(ctx, in.Token, in.Body.Password)
 		if err != nil {
 			return nil, toHTTP(err)
@@ -262,7 +260,7 @@ func (s *server) registerAuth() {
 		if err != nil {
 			return nil, toHTTP(err)
 		}
-		out := &resetPasswordOutput{SetCookie: []http.Cookie{newSessionCookie(token, info.tls)}}
+		out := &resetPasswordOutput{SetCookie: s.signInCookies(ctx, token, u.ID)}
 		user := toUser(u)
 		out.Body.User = &user
 		return out, nil

@@ -129,7 +129,10 @@ func (s *Service) confirmPassword(ctx context.Context, userID int64, password st
 	if err != nil {
 		return err
 	}
-	keys := lockKeys(c, u.Username)
+	keys, err := s.lockKeys(ctx, c, u.Username)
+	if err != nil {
+		return err
+	}
 	done, err := s.checkLock(ctx, keys, c)
 	if err != nil {
 		return err

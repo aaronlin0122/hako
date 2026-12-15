@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 )
@@ -61,6 +62,38 @@ func newSessionCookie(token string, secure bool) http.Cookie {
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 	}
+}
+
+// deviceCookie marks a browser its user signed in on (auth.DeviceToken):
+// from it they sign in while a stranger keeps their account locked.
+const deviceCookie = "hako_device"
+
+func newDeviceCookie(token string, secure bool) http.Cookie {
+	c := newSessionCookie(token, secure)
+	c.Name = deviceCookie
+	if secure {
+		c.Name = "__Host-" + c.Name
+	}
+	return c
+}
+
+// deviceToken is the device cookie a request carries, under the name its
+// scheme reads.
+func deviceToken(header string, secure bool) string {
+	name := newDeviceCookie("", secure).Name
+	for _, c := range cookies(header) {
+		if c.Name == name {
+			return c.Value
+		}
+	}
+	return ""
+}
+
+// signInCookies are what a browser gets on signing in: the session, and the
+// mark that it is one its user signs in on.
+func (s *server) signInCookies(ctx context.Context, token string, userID int64) []http.Cookie {
+	secure := reqInfo(ctx).tls
+	return []http.Cookie{newSessionCookie(token, secure), newDeviceCookie(s.deps.Auth.DeviceToken(userID), secure)}
 }
 
 // clearedSessionCookie ends the session cookie.
