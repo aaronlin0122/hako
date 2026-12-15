@@ -81,7 +81,11 @@ function Pending({ r }: { r: ReviewItem }) {
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border p-5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link to="/resources/$id" params={{ id: r.id }} className="text-[17px] font-semibold hover:underline">
+        <Link
+          to="/resources/$id"
+          params={{ id: r.id }}
+          className="text-[17px] font-semibold hover:underline pointer-coarse:-my-2 pointer-coarse:py-2"
+        >
           {r.title}
         </Link>
         <span className="text-[13px] text-subtle-foreground">

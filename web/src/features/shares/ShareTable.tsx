@@ -113,7 +113,8 @@ export function CopyLink({ token, title }: { token: string; title?: string }) {
 /** What the link opens, as a link to it here. */
 function Target({ link: l }: { link: ListedShareLink }) {
   const title = l.title || m.shares_no_title();
-  const className = 'w-fit max-w-full font-medium wrap-break-word hover:underline hover:underline-offset-4';
+  const className =
+    'w-fit max-w-full font-medium wrap-break-word hover:underline hover:underline-offset-4 pointer-coarse:-my-2 pointer-coarse:py-2';
   if (l.kind === 'anime')
     return (
       <Link to="/works/$workId" params={{ workId: l.targetId }} className={className}>

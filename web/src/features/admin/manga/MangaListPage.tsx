@@ -94,7 +94,7 @@ function SeriesRow({ series: s, onManage }: { series: AdminManga; onManage: () =
         <Link
           to="/manga/$mangaId"
           params={{ mangaId: s.id }}
-          className="truncate font-medium hover:underline hover:underline-offset-4"
+          className="truncate font-medium hover:underline hover:underline-offset-4 pointer-coarse:-my-2 pointer-coarse:py-2"
         >
           {s.title}
         </Link>
