@@ -376,9 +376,13 @@ func newServer(ctx context.Context, h http.Handler) *http.Server {
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    64 << 10,
 		HTTP2: &http.HTTP2Config{
-			WriteByteTimeout: time.Minute,
-			SendPingTimeout:  30 * time.Second,
-			PingTimeout:      15 * time.Second,
+			// Requests at once on one connection: with the cap on
+			// connections an address may hold, what one stranger can ask
+			// of hako at a time.
+			MaxConcurrentStreams: 32,
+			WriteByteTimeout:     time.Minute,
+			SendPingTimeout:      30 * time.Second,
+			PingTimeout:          15 * time.Second,
 		},
 		ErrorLog: newServerLog(),
 	}

@@ -150,7 +150,7 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, via *s
 	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
 	preview, t := resources.PreviewOf(name)
 	if (view == "text" || view == "traditional") && preview == resources.PreviewText {
-		text, err := resources.ReadText(path, charset, part, view == "traditional")
+		text, err := resources.ReadText(ctx, path, charset, part, view == "traditional")
 		if err != nil {
 			return nil, toHTTP(err)
 		}

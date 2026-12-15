@@ -119,6 +119,15 @@ func (s *Service) AcceptInvite(ctx context.Context, token, username, displayName
 	if !live {
 		return nil, ErrInviteInvalid
 	}
+	// Nor is a name already taken hashed for: the link, not used up by
+	// it, would else keep the hashing busy for as long as it lasts.
+	var nameTaken bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE username = ?)`, username).Scan(&nameTaken); err != nil {
+		return nil, err
+	}
+	if nameTaken {
+		return nil, ErrUsernameTaken
+	}
 	hash, err := secret.HashPassword(ctx, password)
 	if err != nil {
 		return nil, err

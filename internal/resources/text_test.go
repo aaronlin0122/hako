@@ -1,6 +1,7 @@
 package resources
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,12 +40,12 @@ func TestReadText(t *testing.T) {
 		// A file cut off partway through 们: the half is left out.
 		{"cut.txt", "utf-8", []byte("我们")[:5], false, "我"},
 	} {
-		got, err := ReadText(write(c.name, c.body), c.charset, 0, c.traditional)
+		got, err := ReadText(context.Background(), write(c.name, c.body), c.charset, 0, c.traditional)
 		if err != nil || got != c.want {
 			t.Errorf("%s: %q, %v; want %q", c.name, got, err, c.want)
 		}
 	}
-	if _, err := ReadText(write("x.txt", nil), "latin1", 0, false); err == nil {
+	if _, err := ReadText(context.Background(), write("x.txt", nil), "latin1", 0, false); err == nil {
 		t.Error("an unknown charset is read")
 	}
 
@@ -75,7 +76,7 @@ func TestReadText(t *testing.T) {
 		p := write("long.txt", []byte(body))
 		var parts []string
 		for n := 0; ; n++ {
-			part, err := ReadText(p, c.charset, n, false)
+			part, err := ReadText(context.Background(), p, c.charset, n, false)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -2,6 +2,7 @@ package resources
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -46,16 +47,27 @@ var boms = map[string][]byte{
 	"utf-16be": {0xfe, 0xff},
 }
 
+// readingText holds a place for each part of a text file being read.
+var readingText = make(chan struct{}, 4)
+
 // ReadText reads part n of the text file at path, from 0, in charset, one
 // the page names, as UTF-8; with traditional, its Simplified Chinese is in
 // Traditional characters, and lines of Japanese stay as they are. A part
 // holds the characters that start in its TextPart bytes, so no character
 // is cut in two. Parts end after a line break where one comes soon, so each
 // converts whole lines. Past the end of the file, or TextParts, it is empty.
-func ReadText(path, charset string, n int, traditional bool) (string, error) {
+// Parts are read a few at a time, however many are asked for: each holds
+// a part and its conversion in memory. A wait ends with ctx.
+func ReadText(ctx context.Context, path, charset string, n int, traditional bool) (string, error) {
 	enc, ok := charsets[charset]
 	if !ok {
 		return "", fmt.Errorf("unknown charset %q", charset)
+	}
+	select {
+	case readingText <- struct{}{}:
+		defer func() { <-readingText }()
+	case <-ctx.Done():
+		return "", ctx.Err()
 	}
 	f, err := os.Open(path)
 	if err != nil {
