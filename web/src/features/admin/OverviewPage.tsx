@@ -170,7 +170,9 @@ function Stats() {
           !backup.data
             ? '—'
             : !backup.data.dir
-              ? m.overview_backup_off()
+              ? backup.data.heldDir
+                ? m.overview_backup_held()
+                : m.overview_backup_off()
               : last
                 ? formatWhen(last.at)
                 : m.overview_backup_none()

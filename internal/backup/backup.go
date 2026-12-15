@@ -87,6 +87,10 @@ var (
 
 const dirSetting = "backup_dir"
 
+// heldDirSetting keeps the backup folder of a copy restored from another
+// computer, until the admin chooses a folder again.
+const heldDirSetting = "backup_dir_held"
+
 // The daily copy is made at this hour, local time; one is made soon after
 // start when the last is older than a day (the PC was off).
 const (
@@ -113,8 +117,11 @@ type Copy struct {
 // Status is what the admin sees.
 type Status struct {
 	// Dir is the chosen folder; empty when backups are off.
-	Dir    string
-	Copies []Copy // newest first
+	Dir string
+	// HeldDir, while backups are off after a restore of a copy made on
+	// another computer, is the folder they went to there, to choose again.
+	HeldDir string
+	Copies  []Copy // newest first
 	// Running is true while a copy is being made.
 	Running bool
 	// LastError is why the last attempt failed; nil when it worked.
@@ -194,7 +201,7 @@ func (s *Service) Dir(ctx context.Context) string {
 func (s *Service) SetDir(ctx context.Context, dir string) (Status, error) {
 	dir = strings.TrimSpace(dir)
 	if dir == "" {
-		_, err := s.opts.DB.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, dirSetting)
+		_, err := s.opts.DB.ExecContext(ctx, `DELETE FROM settings WHERE key IN (?, ?)`, dirSetting, heldDirSetting)
 		if err != nil {
 			return Status{}, err
 		}
@@ -216,6 +223,9 @@ func (s *Service) SetDir(ctx context.Context, dir string) (Status, error) {
 	_, err := s.opts.DB.ExecContext(ctx,
 		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
 		dirSetting, dir)
+	if err == nil {
+		_, err = s.opts.DB.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, heldDirSetting)
+	}
 	if err != nil {
 		return Status{}, err
 	}
@@ -246,6 +256,7 @@ func (s *Service) Status(ctx context.Context) Status {
 	st.Passphrase = s.hasPassphrase(ctx)
 	st.Dir = s.Dir(ctx)
 	if st.Dir == "" {
+		_ = s.opts.DB.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, heldDirSetting).Scan(&st.HeldDir)
 		return st
 	}
 	st.Resources = s.mirrorStatus(ctx)

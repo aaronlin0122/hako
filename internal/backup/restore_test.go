@@ -75,6 +75,9 @@ func TestRestore(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(r.Aside, secretFile)); string(b) != newKey {
 		t.Errorf("kept secret.key = %q", b)
 	}
+	if exists(filepath.Join(f.data, movedFile)) {
+		t.Error("a copy made here holds its backups back")
+	}
 
 	conn, err := db.Open(filepath.Join(f.data, dbFile))
 	if err != nil {
@@ -482,6 +485,31 @@ func TestRestoreOnAnotherComputer(t *testing.T) {
 	}
 	if exists(filepath.Join(f.data, pendingKeyFile)) {
 		t.Error("the restored key is left beside it")
+	}
+
+	// The other computer may still back up to the folder the copy names:
+	// backups wait for the admin to choose it again.
+	conn, err := db.Open(filepath.Join(f.data, dbFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	svc := New(Options{DB: conn, DataDir: f.data, CertDir: certDir})
+	held := svc.Status(ctx).Dir
+	if held == "" {
+		t.Fatal("the copy names no backup folder")
+	}
+	if err := svc.HoldMovedDir(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if st := svc.Status(ctx); st.Dir != "" || st.HeldDir != held || exists(filepath.Join(f.data, movedFile)) {
+		t.Fatalf("after the restore: dir %q, held %q", st.Dir, st.HeldDir)
+	}
+	if _, err := svc.SetDir(ctx, held); err != nil {
+		t.Fatal(err)
+	}
+	if st := svc.Status(ctx); st.Dir != held || st.HeldDir != "" {
+		t.Fatalf("chosen again: dir %q, held %q", st.Dir, st.HeldDir)
 	}
 }
 

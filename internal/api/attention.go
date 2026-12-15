@@ -14,7 +14,7 @@ import (
 
 // Attention is something only the admin can deal with.
 type Attention struct {
-	Kind string `json:"kind" enum:"library_missing,reviews_waiting,jobs_failed,library_low_space,data_low_space,backup_off,backup_failed,backup_overdue,backup_low_space,backup_resources_failed,update_available,update_token_needed,update_token_expiring,ffmpeg_failed,cert_overdue"`
+	Kind string `json:"kind" enum:"library_missing,reviews_waiting,jobs_failed,library_low_space,data_low_space,backup_off,backup_held,backup_failed,backup_overdue,backup_low_space,backup_resources_failed,update_available,update_token_needed,update_token_expiring,ffmpeg_failed,cert_overdue"`
 	// Count is the number of uploads to review, or of failed jobs.
 	Count int `json:"count,omitempty"`
 	// Path is the library folder that is not there, for library_missing.
@@ -83,6 +83,8 @@ func (s *server) attention(ctx context.Context) ([]Attention, error) {
 
 	b := s.deps.Backup.Status(ctx)
 	switch {
+	case b.Dir == "" && b.HeldDir != "":
+		items = append(items, Attention{Kind: "backup_held"})
 	case b.Dir == "":
 		items = append(items, Attention{Kind: "backup_off"})
 	case b.LastError != nil:

@@ -23,6 +23,7 @@ type BackupCopy struct {
 // Backup is where backups go, the copies there and how the last one went.
 type Backup struct {
 	Dir       string       `json:"dir" doc:"The chosen folder; empty when backups are off"`
+	HeldDir   string       `json:"heldDir,omitempty" doc:"While backups are off after a restore of a copy made on another computer: the folder they went to there, to choose again"`
 	Copies    []BackupCopy `json:"copies" doc:"Newest first"`
 	Running   bool         `json:"running"`
 	LastTry   *time.Time   `json:"lastTry,omitempty" doc:"When the last backup was attempted since hako started"`
@@ -90,7 +91,7 @@ type backupDirInput struct {
 }
 
 func toBackup(st backup.Status) Backup {
-	out := Backup{Dir: st.Dir, Copies: []BackupCopy{}, Running: st.Running, LastError: failure(st.LastError),
+	out := Backup{Dir: st.Dir, HeldDir: st.HeldDir, Copies: []BackupCopy{}, Running: st.Running, LastError: failure(st.LastError),
 		SameDisk: st.SameDisk, Free: st.Free, LowSpace: st.LowSpace}
 	for _, c := range st.Copies {
 		out.Copies = append(out.Copies, BackupCopy{Name: c.Name, Kind: c.Kind, At: c.At, Size: c.Size})

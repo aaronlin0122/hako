@@ -173,6 +173,9 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	if restoreErr != nil {
 		backups.NoteRestoreFailed(restoreErr)
 	}
+	if err := backups.HoldMovedDir(ctx); err != nil {
+		slog.Error("backups not held back after a restore from another computer", "err", err)
+	}
 	// Before anything reads the library: a library from before each kind
 	// had its own folder moves to the new layout, the database copied first
 	// when there is a backup folder.

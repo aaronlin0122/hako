@@ -20,6 +20,8 @@ function attentionText(a: Attention): ReactNode {
       return m.attention_data_low_space({ free: formatBytes(a.freeBytes ?? 0) });
     case 'backup_off':
       return m.attention_backup_off();
+    case 'backup_held':
+      return m.attention_backup_held();
     case 'backup_failed':
       return m.attention_backup_failed({ reason: a.error ? failureMessage(a.error) : '' });
     case 'backup_overdue':

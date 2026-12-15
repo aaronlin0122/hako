@@ -3031,6 +3031,7 @@ export interface components {
         | 'library_low_space'
         | 'data_low_space'
         | 'backup_off'
+        | 'backup_held'
         | 'backup_failed'
         | 'backup_overdue'
         | 'backup_low_space'
@@ -3068,6 +3069,8 @@ export interface components {
        * @description Bytes free where the folder is
        */
       free: number;
+      /** @description While backups are off after a restore of a copy made on another computer: the folder they went to there, to choose again */
+      heldDir?: string;
       /** @description Why the last attempt failed */
       lastError?: components['schemas']['Failure'];
       /**

@@ -42,6 +42,12 @@ const pendingFile = "restore-pending.json"
 // restoredSetting records the last restore, for the admin to see.
 const restoredSetting = "backup_restored"
 
+// movedFile, in the data folder, marks a restore of a copy made on another
+// computer: its backup folder may be that computer's too, where two hakos
+// would each thin out the other's copies. The next start holds the folder
+// back until the admin chooses it again (HoldMovedDir).
+const movedFile = "restored-from-elsewhere"
+
 // AsidePrefix names the folder, under the data folder, that keeps the files
 // a restore replaced; when it happened follows.
 const AsidePrefix = "before-restore-"
@@ -314,6 +320,11 @@ func ApplyPending(dataDir, certDir, coverDir string) (*Restored, error) {
 		placed = append(placed, it)
 	}
 	slog.Info("backup restored", "copy", p.From, "replaced files kept in", aside)
+	if p.Key {
+		if err := atomicfile.Write(filepath.Join(dataDir, movedFile), nil); err != nil {
+			slog.Error("restore: backups not held back after a copy from another computer", "err", err)
+		}
+	}
 	return &Restored{Name: p.Name, At: now, Aside: aside}, nil
 }
 
@@ -381,6 +392,32 @@ func (s *Service) NoteRestored(ctx context.Context, r *Restored) error {
 	_, err = s.opts.DB.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, restoredSetting, string(data))
 	return err
+}
+
+// HoldMovedDir, after a restore of a copy made on another computer, turns
+// backups off and keeps their folder for the admin to choose again, which
+// SetDir does: the other computer may still be backing up there.
+func (s *Service) HoldMovedDir(ctx context.Context) error {
+	marker := filepath.Join(s.opts.DataDir, movedFile)
+	if !exists(marker) {
+		return nil
+	}
+	tx, err := s.opts.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO settings (key, value) SELECT ?, value FROM settings WHERE key = ?
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, heldDirSetting, dirSetting); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, dirSetting); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return os.Remove(marker)
 }
 
 // NoteRestoreFailed records that the restore tried at this start failed,

@@ -65,6 +65,11 @@ export function BackupStatus() {
           )}
           {b.lastError && <p className="text-destructive">{failureMessage(b.lastError)}</p>}
         </>
+      ) : b.heldDir ? (
+        <>
+          <p className="text-destructive">{m.settings_backup_held()}</p>
+          <span className="font-mono text-[13px] wrap-anywhere text-foreground">{b.heldDir}</span>
+        </>
       ) : (
         <p className="text-foreground">
           {m.settings_backup_off()}
@@ -88,13 +93,18 @@ export function BackupStatus() {
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
+          {!b.dir && b.heldDir && (
+            <Button size="sm" disabled={setDir.isPending} onClick={() => setDir.mutate({ body: { dir: b.heldDir! } })}>
+              {m.settings_backup_resume()}
+            </Button>
+          )}
           {b.dir && (
             <Button size="sm" disabled={run.isPending || b.running} onClick={() => run.mutate({})}>
               {run.isPending || b.running ? m.settings_backup_running() : m.settings_backup_now()}
             </Button>
           )}
           <Button
-            variant={b.dir ? 'outline' : 'default'}
+            variant={b.dir || b.heldDir ? 'outline' : 'default'}
             size="sm"
             onClick={() => {
               setDir.reset();
