@@ -151,10 +151,9 @@ func parent(rel string) string {
 
 // items are the tagged folders.
 func (s *Service) items(ctx context.Context) ([]Item, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT 'anime', id, ? || '/' || folder FROM works
-		UNION ALL SELECT 'manga', id, ? || '/' || folder FROM manga
-		UNION ALL SELECT 'general', id, folder FROM resources WHERE folder NOT LIKE '.hako/%'`,
-		library.AnimeDir, library.MangaDir)
+	rows, err := s.db.QueryContext(ctx, `SELECT 'anime', id, folder FROM works
+		UNION ALL SELECT 'manga', id, folder FROM manga
+		UNION ALL SELECT 'general', id, folder FROM resources WHERE folder NOT LIKE '.hako/%'`)
 	if err != nil {
 		return nil, err
 	}

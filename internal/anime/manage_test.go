@@ -42,7 +42,7 @@ func TestManageWorks(t *testing.T) {
 		works[0].TotalEpisodes != 4 || works[0].SizeBytes != int64(len("episode one")) {
 		t.Fatalf("works: %+v", works)
 	}
-	folder := filepath.Join(f.root, library.AnimeDir, works[0].Folder)
+	folder := filepath.Join(f.root, works[0].Folder)
 
 	if err := f.svc.Rename(ctx, id, "  芙莉蓮  "); err != nil {
 		t.Fatal(err)
@@ -89,14 +89,13 @@ func TestManageWorks(t *testing.T) {
 	if err := f.svc.SaveProgress(ctx, f.user, epID, 300, 1440); err != nil {
 		t.Fatal(err)
 	}
-	anime := filepath.Join(f.root, library.AnimeDir)
-	if err := os.Rename(anime, anime+".away"); err != nil {
+	if err := os.Rename(f.root, f.root+".away"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.svc.ForgetMissing(ctx, id); !errors.Is(err, ErrLibraryUnreachable) {
 		t.Fatalf("drive away: %v", err)
 	}
-	if err := os.Rename(anime+".away", anime); err != nil {
+	if err := os.Rename(f.root+".away", f.root); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := f.svc.ForgetMissing(ctx, id); err != nil || n != 1 {
@@ -282,7 +281,7 @@ func TestMoveCutShortIsRecorded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := f.svc.animeRoot(ctx)
+	root, err := f.svc.libRoot(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +312,7 @@ func TestReplacedFileGoesToTrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := f.svc.animeRoot(ctx)
+	root, err := f.svc.libRoot(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +344,7 @@ func TestReplacedSameType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := f.svc.animeRoot(ctx)
+	root, err := f.svc.libRoot(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -373,7 +372,7 @@ func TestReplacedSameTypeFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := f.svc.animeRoot(ctx)
+	root, err := f.svc.libRoot(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,13 +413,13 @@ func TestRemoveEpisodeFile(t *testing.T) {
 	if err != nil || len(subs) != 1 {
 		t.Fatalf("subtitles imported = %v, %v", subs, err)
 	}
-	sub := filepath.Join(f.root, library.AnimeDir, filepath.FromSlash(subs[0]))
+	sub := filepath.Join(f.root, filepath.FromSlash(subs[0]))
 	eps, err := f.svc.EpisodeFiles(ctx, id)
 	if err != nil || len(eps) != 1 || eps[0].Number != 1 || eps[0].Size != int64(len("episode one")) {
 		t.Fatalf("episode files = %+v, %v", eps, err)
 	}
 	ep := eps[0]
-	file := filepath.Join(f.root, library.AnimeDir, filepath.FromSlash(ep.Path))
+	file := filepath.Join(f.root, filepath.FromSlash(ep.Path))
 	if _, err := f.db.Exec(`INSERT INTO watch_progress (user_id, episode_id, position_seconds, duration_seconds, updated_at)
 		VALUES (?, ?, 60, 1400, 0)`, f.user, ep.ID); err != nil {
 		t.Fatal(err)

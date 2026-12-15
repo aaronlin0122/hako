@@ -623,7 +623,7 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 	if !exists {
 		return nil, ErrWorkNotFound
 	}
-	root, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return nil, err
 	}

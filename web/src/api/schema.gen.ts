@@ -3076,7 +3076,7 @@ export interface components {
       id: number;
       /** Format: double */
       number: number;
-      /** @description Inside the anime folder, '/'-separated */
+      /** @description In the library, '/'-separated */
       path: string;
       /** Format: int64 */
       sizeBytes: number;
@@ -3155,7 +3155,7 @@ export interface components {
        * @description Episodes with a file
        */
       episodes: number;
-      /** @description Its folder under the library's anime folder */
+      /** @description Its folder in the library, '/'-separated */
       folder: string;
       hasPoster: boolean;
       /** Format: int64 */
@@ -4448,7 +4448,7 @@ export interface components {
       source: string;
       /** @description Subtitle files that go with it, Traditional Chinese first */
       subtitles: string[];
-      /** @description Path it would get under the anime folder */
+      /** @description Path it would get in the library */
       target: string;
     };
     PreviewInputBody: {
@@ -4506,7 +4506,7 @@ export interface components {
       size: number;
       skip: boolean;
       source: string;
-      /** @description Path it would get under the manga folder */
+      /** @description Path it would get in the library */
       target: string;
     };
     Problem: {

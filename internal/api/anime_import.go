@@ -46,7 +46,7 @@ type PreviewFile struct {
 	Skip      bool     `json:"skip"`
 	Reason    string   `json:"reason" enum:"extra,unknown_number,duplicate,already_have," doc:"Why it is skipped"`
 	Subtitles []string `json:"subtitles" doc:"Subtitle files that go with it, Traditional Chinese first"`
-	Target    string   `json:"target" doc:"Path it would get under the anime folder"`
+	Target    string   `json:"target" doc:"Path it would get in the library"`
 }
 
 type previewOutput struct {

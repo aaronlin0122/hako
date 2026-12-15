@@ -32,7 +32,7 @@ func (s *Service) WorkFiles(ctx context.Context, workID int64) (title string, fi
 	if err != nil {
 		return "", nil, err
 	}
-	root, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return "", nil, err
 	}

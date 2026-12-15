@@ -58,7 +58,7 @@ func TestMangaImportReadDownload(t *testing.T) {
 			Skip   bool
 		}
 	}](t, w)
-	if preview.Title != "測試漫畫" || preview.Folder != "測試漫畫 (2020)" || len(preview.Volumes) != 2 ||
+	if preview.Title != "測試漫畫" || preview.Folder != "漫畫/測試漫畫 (2020)" || len(preview.Volumes) != 2 ||
 		preview.Volumes[0].Number != 1 || preview.Volumes[1].Number != 2 || preview.Volumes[0].Format != "zip" ||
 		len(preview.Authors) != 1 {
 		t.Fatalf("preview: %s", w.Body.String())

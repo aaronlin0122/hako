@@ -283,7 +283,7 @@ func TestWorksLocked(t *testing.T) {
 	ctx := context.Background()
 	f.write(t, "動漫/芙莉蓮/01.mkv", "v")
 	f.write(t, "動漫/待整理/01.mkv", "v")
-	if _, err := f.s.db.Exec(`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (7, '芙莉蓮', '芙莉蓮', 0, 0)`); err != nil {
+	if _, err := f.s.db.Exec(`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (7, '芙莉蓮', '動漫/芙莉蓮', 0, 0)`); err != nil {
 		t.Fatal(err)
 	}
 	l, err := f.s.List(ctx, "動漫")

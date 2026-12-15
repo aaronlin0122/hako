@@ -16,7 +16,7 @@ type AdminWork struct {
 	Title         string     `json:"title"`
 	OriginalTitle string     `json:"originalTitle"`
 	AirDate       string     `json:"airDate" doc:"YYYY-MM-DD, or empty"`
-	Folder        string     `json:"folder" doc:"Its folder under the library's anime folder"`
+	Folder        string     `json:"folder" doc:"Its folder in the library, '/'-separated"`
 	CustomTitle   bool       `json:"customTitle" doc:"The admin typed the title"`
 	R18           bool       `json:"r18" doc:"Hidden from those who may not see R18"`
 	Episodes      int        `json:"episodes" doc:"Episodes with a file"`
@@ -115,7 +115,7 @@ func toSongFound(span *anime.Span, from anime.SongSource) SongFound {
 type AdminEpisodeFile struct {
 	ID        int64   `json:"id" doc:"The episode's id"`
 	Number    float64 `json:"number"`
-	Path      string  `json:"path" doc:"Inside the anime folder, '/'-separated"`
+	Path      string  `json:"path" doc:"In the library, '/'-separated"`
 	SizeBytes int64   `json:"sizeBytes"`
 }
 

@@ -188,7 +188,7 @@ func TestPreviewRecognisesEpisodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Folder != "葬送的芙莉蓮 (2023)" || p.Episodes != 4 || p.LastMode != place.ModeLink || !p.SameVolume {
+	if p.Folder != "動漫/葬送的芙莉蓮 (2023)" || p.Episodes != 4 || p.LastMode != place.ModeLink || !p.SameVolume {
 		t.Fatalf("preview: %+v", p)
 	}
 	got := map[string]PreviewFile{}
@@ -202,7 +202,7 @@ func TestPreviewRecognisesEpisodes(t *testing.T) {
 	if one.Number != 1 || one.Skip || len(one.Subtitles) != 2 ||
 		filepath.Base(one.Subtitles[0]) != "[Group] Frieren - 01 [1080p].tc.ass" ||
 		filepath.Base(one.Subtitles[1]) != "[Group] Frieren - 01 [1080p].sc.ass" ||
-		one.Target != "葬送的芙莉蓮 (2023)/Season 01/葬送的芙莉蓮 - S01E01.mp4" {
+		one.Target != "動漫/葬送的芙莉蓮 (2023)/Season 01/葬送的芙莉蓮 - S01E01.mp4" {
 		t.Errorf("episode 1: %+v", one)
 	}
 	// Files are sorted by name, so "02v2" comes before "14".
@@ -341,7 +341,7 @@ func TestImportThenWatch(t *testing.T) {
 			t.Errorf("re-import: %+v", file)
 		}
 	}
-	if p.WorkID != workID || p.Folder != "葬送的芙莉蓮 (2023)" {
+	if p.WorkID != workID || p.Folder != "動漫/葬送的芙莉蓮 (2023)" {
 		t.Errorf("re-import work: %d %q", p.WorkID, p.Folder)
 	}
 

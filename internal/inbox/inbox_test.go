@@ -43,8 +43,8 @@ func TestList(t *testing.T) {
 	}
 	for _, q := range []string{
 		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (1, 'aaron', 'Aaron', 'x', 'admin', 0)`,
-		`INSERT INTO works (title, folder, created_at, updated_at) VALUES ('芙莉蓮', '葬送的芙莉蓮 (2023)', 0, 0)`,
-		`INSERT INTO manga (title, folder, created_at, updated_at) VALUES ('芙莉蓮', '葬送的芙莉蓮 (2020)', 0, 0)`,
+		`INSERT INTO works (title, folder, created_at, updated_at) VALUES ('芙莉蓮', '動漫/葬送的芙莉蓮 (2023)', 0, 0)`,
+		`INSERT INTO manga (title, folder, created_at, updated_at) VALUES ('芙莉蓮', '漫畫/葬送的芙莉蓮 (2020)', 0, 0)`,
 		`INSERT INTO resources (title, category, status, folder, created_by, created_at, updated_at)
 			VALUES ('工具', 'software', 'published', '軟體/工具', 1, 0, 0)`,
 	} {

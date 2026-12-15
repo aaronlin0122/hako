@@ -105,8 +105,9 @@ func (s *Service) Search(ctx context.Context, keyword string) ([]bangumi.Subject
 	return s.bgm.Search(ctx, bangumi.Anime, keyword, 20)
 }
 
-// animeRoot is the library's anime folder.
-func (s *Service) animeRoot(ctx context.Context) (string, error) {
+// libRoot is the library root, which works' folders and episodes' files
+// are stored relative to.
+func (s *Service) libRoot(ctx context.Context) (string, error) {
 	st, err := s.lib.Status(ctx)
 	if err != nil {
 		return "", err
@@ -114,7 +115,7 @@ func (s *Service) animeRoot(ctx context.Context) (string, error) {
 	if !st.Configured {
 		return "", library.ErrNotSet
 	}
-	return st.AnimeDir, nil
+	return st.Root, nil
 }
 
 type workRow struct {
@@ -202,7 +203,7 @@ func (s *Service) saveWork(ctx context.Context, id int64, subj *bangumi.Subject,
 	}
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		folder := FolderName(title, subj.Date)
+		folder := library.AnimeDir + "/" + FolderName(title, subj.Date)
 		// Windows matches names regardless of case, and a removed work may
 		// have left its folder: either way the files would mix.
 		var taken bool
@@ -210,7 +211,7 @@ func (s *Service) saveWork(ctx context.Context, id int64, subj *bangumi.Subject,
 			Scan(&taken); err != nil {
 			return 0, err
 		}
-		if root, err := s.animeRoot(ctx); err == nil && !taken {
+		if root, err := s.libRoot(ctx); err == nil && !taken {
 			dir := filepath.Join(root, folder)
 			_, err := os.Lstat(dir)
 			taken = err == nil && !(source != "" && library.Within(dir, source))

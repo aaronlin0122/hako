@@ -123,13 +123,13 @@ func (s *Service) List(ctx context.Context) ([]Entry, error) {
 		out = append(out, e)
 	}
 	for _, name := range names(st.AnimeDir) {
-		if !works[strings.ToLower(name)] {
-			add(path.Join(library.AnimeDir, name), Anime, "")
+		if rel := path.Join(library.AnimeDir, name); !works[strings.ToLower(rel)] {
+			add(rel, Anime, "")
 		}
 	}
 	for _, name := range names(st.Dir(library.MangaDir)) {
-		if !series[strings.ToLower(name)] {
-			add(path.Join(library.MangaDir, name), Manga, "")
+		if rel := path.Join(library.MangaDir, name); !series[strings.ToLower(rel)] {
+			add(rel, Manga, "")
 		}
 	}
 	for _, c := range resources.Categories {

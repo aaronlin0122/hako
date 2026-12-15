@@ -55,7 +55,7 @@ type PreviewFile struct {
 	// Subtitles are the subtitle files that go with it, Traditional
 	// Chinese first.
 	Subtitles []string
-	// Target is the path under the anime folder it would get.
+	// Target is the path in the library it would get.
 	Target string
 }
 
@@ -89,7 +89,7 @@ type Preview struct {
 // Preview scans source (a folder or one video) for episodes of a Bangumi
 // subject. title, if not empty, replaces the title found on TMDB or Bangumi.
 func (s *Service) Preview(ctx context.Context, source string, subjectID int64, title string) (*Preview, error) {
-	animeRoot, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 			p.Title = w.title // more episodes keep the name it has
 		}
 	}
-	p.Folder = FolderName(p.Title, subj.Date)
+	p.Folder = library.AnimeDir + "/" + FolderName(p.Title, subj.Date)
 	have := map[float64]bool{}
 	if w != nil {
 		p.WorkID, p.Folder = w.id, w.folder
@@ -200,13 +200,13 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 	if fi, err := os.Stat(source); err == nil && !fi.IsDir() {
 		srcDir = filepath.Dir(source)
 	}
-	p.SameVolume, _ = disk.SameVolume(srcDir, animeRoot)
-	p.Linkable = disk.Linkable(srcDir, animeRoot)
+	p.SameVolume, _ = disk.SameVolume(srcDir, root)
+	p.Linkable = disk.Linkable(srcDir, root)
 	if !p.Linkable && p.LastMode == place.ModeLink {
 		p.LastMode = place.ModeCopy
 	}
 	p.InLibrary = inLibrary
-	p.FreeBytes, _ = disk.Free(animeRoot)
+	p.FreeBytes, _ = disk.Free(root)
 	return p, nil
 }
 
@@ -351,7 +351,7 @@ func traditionalFirst(subs []string) []string {
 	return subs
 }
 
-// targetPath is the episode's path under the anime folder, with / separators.
+// targetPath is the episode's path in the library, with / separators.
 func targetPath(folder, title string, number float64, video string) string {
 	return folder + "/" + seasonFolder + "/" + EpisodeBase(title, number) + strings.ToLower(filepath.Ext(video))
 }
@@ -400,7 +400,7 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (workID, j
 	if len(req.Items) == 0 {
 		return 0, 0, library.ErrNothingToImport
 	}
-	if _, err := s.animeRoot(ctx); err != nil {
+	if _, err := s.libRoot(ctx); err != nil {
 		return 0, 0, err
 	}
 	root := filepath.Clean(strings.TrimSpace(req.Source))
@@ -495,7 +495,7 @@ func (s *Service) checkSource(ctx context.Context, source string) (bool, error) 
 		if err := rows.Scan(&folder); err != nil {
 			return false, err
 		}
-		taken = append(taken, library.AnimeDir+"/"+folder)
+		taken = append(taken, folder)
 	}
 	if err := rows.Err(); err != nil {
 		return false, err
@@ -510,7 +510,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if err := json.Unmarshal(job.Payload, &p); err != nil {
 		return err
 	}
-	animeRoot, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return err
 	}
@@ -518,7 +518,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(animeRoot, filepath.FromSlash(w.folder), seasonFolder), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(w.folder), seasonFolder), 0o755); err != nil {
 		return err
 	}
 
@@ -534,7 +534,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 
 	var failed []string
 	for i, it := range p.Items {
-		if err := s.importOne(ctx, animeRoot, w, p.Mode, it, func(n int64) {
+		if err := s.importOne(ctx, root, w, p.Mode, it, func(n int64) {
 			done += n
 			progress(int(done), int(total))
 		}); err != nil {
@@ -551,7 +551,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	if err := s.EnqueueAnalysis(ctx, w.id); err != nil {
 		slog.Warn("analysis not queued", "work", w.id, "err", err)
 	}
-	if p.Mode == place.ModeMove && p.Source != "" && library.Within(animeRoot, p.Source) {
+	if p.Mode == place.ModeMove && p.Source != "" && library.Within(filepath.Join(root, library.AnimeDir), p.Source) {
 		place.RemoveEmptyDirs(p.Source) // what was dropped into anime and is now sorted
 	}
 	if len(failed) > 0 {
@@ -568,9 +568,9 @@ func sumUpTo(sizes []int64, n int) int64 {
 	return t
 }
 
-func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, mode place.Mode, it ImportItem, copied func(int64)) error {
+func (s *Service) importOne(ctx context.Context, root string, w *workRow, mode place.Mode, it ImportItem, copied func(int64)) error {
 	rel := targetPath(w.folder, w.title, it.Number, it.Source)
-	dst := filepath.Join(animeRoot, filepath.FromSlash(rel))
+	dst := filepath.Join(root, filepath.FromSlash(rel))
 
 	// A move done on an earlier run has no source left, recorded or cut
 	// short before it was: the file in place is recorded (again).
@@ -617,7 +617,7 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 	}
 	var subs []string
 	for _, sub := range it.Subtitles {
-		dst := filepath.Join(animeRoot, filepath.FromSlash(subtitleTarget(rel, it.Source, sub)))
+		dst := filepath.Join(root, filepath.FromSlash(subtitleTarget(rel, it.Source, sub)))
 		if slices.Contains(subs, dst) {
 			continue // two sources that would get one name
 		}
@@ -640,7 +640,7 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 	if err != nil {
 		return err
 	}
-	if err := s.setSubtitles(ctx, episodeID, animeRoot, subs); err != nil {
+	if err := s.setSubtitles(ctx, episodeID, root, subs); err != nil {
 		return err
 	}
 	// A file of another type or name replaced: the old one would stay in
@@ -653,7 +653,7 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 		keep[keepKey(sub)] = true
 	}
 	for _, p := range old {
-		abs := filepath.Join(animeRoot, filepath.FromSlash(p))
+		abs := filepath.Join(root, filepath.FromSlash(p))
 		if keep[keepKey(abs)] || !filepath.IsLocal(filepath.FromSlash(p)) {
 			continue
 		}
@@ -666,7 +666,7 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 }
 
 // episodePaths lists the files recorded for an episode, its video first,
-// relative to the anime folder; none for an episode without a file.
+// relative to the library folder; none for an episode without a file.
 func (s *Service) episodePaths(ctx context.Context, workID int64, number float64) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT e.path FROM episodes e WHERE e.work_id = ? AND e.number = ? AND e.path IS NOT NULL
 		UNION ALL SELECT es.path FROM episode_subtitles es JOIN episodes e ON e.id = es.episode_id

@@ -247,7 +247,7 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
             totalBytes={totalBytes}
             freeBytes={p.freeBytes}
             fileCount={chosen.length}
-            target={`${m.nav_manga()}/${p.folder}`}
+            target={p.folder}
             inLibrary={p.inLibrary}
           />
 

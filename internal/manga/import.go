@@ -83,7 +83,7 @@ type PreviewVolume struct {
 	Number float64
 	Skip   bool
 	Reason string
-	// Target is the path under the manga folder it would get.
+	// Target is the path in the library it would get.
 	Target string
 }
 
@@ -260,7 +260,7 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 	}
 	p := &Preview{
 		Title: md.title, OriginalTitle: md.originalTitle, Authors: md.authors, Date: md.date,
-		TotalVolumes: md.volumes, LastMode: s.lastMode(ctx), Folder: FolderName(md.title, md.date), R18: md.r18,
+		TotalVolumes: md.volumes, LastMode: s.lastMode(ctx), Folder: library.MangaDir + "/" + FolderName(md.title, md.date), R18: md.r18,
 	}
 	have := map[float64]bool{}
 	var taken []string
@@ -380,7 +380,7 @@ func (s *Service) checkSource(ctx context.Context, source string) (bool, error) 
 		if err := rows.Scan(&folder); err != nil {
 			return false, err
 		}
-		taken = append(taken, library.MangaDir+"/"+folder)
+		taken = append(taken, folder)
 	}
 	if err := rows.Err(); err != nil {
 		return false, err
@@ -480,7 +480,7 @@ func (s *Service) saveSeries(ctx context.Context, md metadata, source string) (i
 		}
 		return 0, err
 	}
-	folder := FolderName(md.title, md.date)
+	folder := library.MangaDir + "/" + FolderName(md.title, md.date)
 	root, rootErr := s.root(ctx)
 	// Two series of one name and year get folders of their own. Windows
 	// matches names regardless of case, and a removed series may have left
@@ -499,7 +499,7 @@ func (s *Service) saveSeries(ctx context.Context, md metadata, source string) (i
 		if !taken {
 			break
 		}
-		folder = fmt.Sprintf("%s %d", FolderName(md.title, md.date), n)
+		folder = fmt.Sprintf("%s/%s %d", library.MangaDir, FolderName(md.title, md.date), n)
 	}
 	subject := sql.NullInt64{Int64: md.subjectID, Valid: md.subjectID != 0}
 	now := time.Now().Unix()
@@ -564,7 +564,7 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 			if err := s.uploads.FinishMangaUpload(ctx, upload); err != nil {
 				slog.Warn("manga upload not finished", "upload", upload, "err", err)
 			}
-		case library.Within(root, p.Source):
+		case library.Within(filepath.Join(root, library.MangaDir), p.Source):
 			place.RemoveEmptyDirs(p.Source)
 		}
 	}

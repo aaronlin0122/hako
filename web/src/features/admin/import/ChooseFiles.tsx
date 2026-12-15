@@ -228,7 +228,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
             totalBytes={totalBytes}
             freeBytes={p.freeBytes}
             fileCount={chosen.length}
-            target={`${m.nav_anime()}/${p.folder}/Season 01`}
+            target={`${p.folder}/Season 01`}
             inLibrary={p.inLibrary}
           />
 

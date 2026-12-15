@@ -637,7 +637,7 @@ func (s *Service) EpisodeFile(ctx context.Context, episodeID int64) (string, err
 	if err != nil {
 		return "", err
 	}
-	root, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return "", err
 	}

@@ -24,7 +24,7 @@ type WorkSummary struct {
 	Title         string
 	OriginalTitle string
 	AirDate       string
-	// Folder is the work's folder under the library's anime folder.
+	// Folder is the work's folder in the library, '/'-separated.
 	Folder string
 	// CustomTitle is true when the admin typed the title.
 	CustomTitle bool
@@ -46,7 +46,7 @@ type WorkSummary struct {
 
 // Works lists every work, newest first, with how its files stand.
 func (s *Service) Works(ctx context.Context) ([]WorkSummary, error) {
-	root, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +199,7 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 	return s.refreshWork(ctx, id)
 }
 
-// ErrLibraryUnreachable is returned when the anime folder itself cannot be
+// ErrLibraryUnreachable is returned when the library folder itself cannot be
 // read, as when its drive is unplugged: every file would look gone.
 var ErrLibraryUnreachable = apperr.New(apperr.Conflict, "library_unreachable")
 
@@ -208,7 +208,7 @@ var ErrLibraryUnreachable = apperr.New(apperr.Conflict, "library_unreachable")
 // stays, and importing the file again brings the episode back. It returns
 // how many episodes it changed.
 func (s *Service) ForgetMissing(ctx context.Context, workID int64) (int, error) {
-	root, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -317,7 +317,7 @@ func dropFile(ctx context.Context, tx *sql.Tx, id int64, path string) (bool, err
 type EpisodeFile struct {
 	ID     int64
 	Number float64
-	// Path is the file's, inside the anime folder, '/'-separated.
+	// Path is the file's, in the library, '/'-separated.
 	Path string
 	Size int64
 }
@@ -354,7 +354,7 @@ func (s *Service) EpisodeFiles(ctx context.Context, workID int64) ([]EpisodeFile
 // stays, and importing a file for it brings it back. A file an import
 // linked from elsewhere stays where it came from.
 func (s *Service) RemoveEpisodeFile(ctx context.Context, id int64) error {
-	root, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return err
 	}
@@ -414,7 +414,7 @@ func (s *Service) RemoveEpisodeFile(ctx context.Context, id int64) error {
 }
 
 // subtitlePaths lists the subtitle files recorded for an episode, relative
-// to the anime folder.
+// to the library folder.
 func (s *Service) subtitlePaths(ctx context.Context, id int64) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT path FROM episode_subtitles WHERE episode_id = ?`, id)
 	if err != nil {
@@ -439,7 +439,7 @@ func (s *Service) subtitlePaths(ctx context.Context, id int64) ([]string, error)
 // and shows up to be sorted again. Files an import linked
 // from elsewhere stay where they came from.
 func (s *Service) RemoveWork(ctx context.Context, id int64, deleteFiles bool) error {
-	root, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return err
 	}
@@ -577,7 +577,7 @@ func (s *Service) Reanalyze(ctx context.Context, id int64) error {
 // its video that are named after it ("<video>.sc.ass"), as import names
 // them.
 func (s *Service) findSubtitles(ctx context.Context, workID int64) error {
-	root, err := s.animeRoot(ctx)
+	root, err := s.libRoot(ctx)
 	if err != nil {
 		return err
 	}

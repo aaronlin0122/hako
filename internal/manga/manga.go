@@ -84,7 +84,8 @@ func (s *Service) Search(ctx context.Context, keyword string) ([]bangumi.Subject
 	return s.bgm.Search(ctx, bangumi.Book, keyword, 20)
 }
 
-// root is the library's manga folder.
+// root is the library root, which series' folders and volumes' files are
+// stored relative to.
 func (s *Service) root(ctx context.Context) (string, error) {
 	st, err := s.lib.Status(ctx)
 	if err != nil {
@@ -93,10 +94,10 @@ func (s *Service) root(ctx context.Context) (string, error) {
 	if !st.Configured {
 		return "", library.ErrNotSet
 	}
-	return st.Dir(library.MangaDir), nil
+	return st.Root, nil
 }
 
-// abs is a path stored relative to the manga folder, as a full path.
+// abs is a path stored relative to the library root, as a full path.
 func abs(root, rel string) string { return filepath.Join(root, filepath.FromSlash(rel)) }
 
 // FolderName is a series' folder: its title, and the year it began.

@@ -122,7 +122,7 @@ func TestImportAndWatch(t *testing.T) {
 			Skip   bool
 		}
 	}](t, w)
-	if preview.Folder != "測試 (2024)" || len(preview.Files) != 1 || preview.Files[0].Number != 1 {
+	if preview.Folder != "動漫/測試 (2024)" || len(preview.Files) != 1 || preview.Files[0].Number != 1 {
 		t.Fatalf("preview: %s", w.Body.String())
 	}
 

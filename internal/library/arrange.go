@@ -95,6 +95,8 @@ func (s *Service) holdsOurs(ctx context.Context, root string) bool {
 		if rows.Scan(&folder) != nil || folder == "" || !filepath.IsLocal(folder) {
 			continue
 		}
+		// Stored under 動漫 since migration 0049; anime was its old name.
+		folder = strings.TrimPrefix(folder, AnimeDir+"/")
 		if fi, err := os.Stat(filepath.Join(root, oldAnimeDir, folder)); err == nil && fi.IsDir() {
 			return true
 		}
@@ -215,8 +217,8 @@ func moveIn(from, to string, merge bool) error {
 }
 
 // repoint changes the database's paths that are still in the old layout,
-// each once its folder has moved. Works and episodes are kept relative to
-// the anime folder, so only its name changed for them.
+// each once its folder has moved. Works and episodes are stored under
+// 動漫 already (migration 0049): the old anime folder becomes it.
 func (s *Service) repoint(ctx context.Context, root string) error {
 	moved := func(rel string) (string, bool) {
 		to := newPlace(rel)

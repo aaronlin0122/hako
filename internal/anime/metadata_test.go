@@ -62,7 +62,7 @@ func TestTextFromTMDB(t *testing.T) {
 	if p, err = f.svc.Preview(ctx, f.src, 400602, ""); err != nil {
 		t.Fatal(err)
 	}
-	if p.Title != "葬送的芙莉蓮" || p.Metadata != FromTMDB || p.Folder != "葬送的芙莉蓮 (2023)" {
+	if p.Title != "葬送的芙莉蓮" || p.Metadata != FromTMDB || p.Folder != "動漫/葬送的芙莉蓮 (2023)" {
 		t.Fatalf("with a key: %+v", p)
 	}
 

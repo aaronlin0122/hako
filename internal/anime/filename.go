@@ -161,7 +161,7 @@ func pad2(n int) string {
 	return strconv.Itoa(n)
 }
 
-// FolderName is the work's folder under anime: "Title (2023)".
+// FolderName is the name of the work's folder: "Title (2023)".
 func FolderName(title, airDate string) string {
 	name := place.SafeName(title)
 	if len(airDate) >= 4 {
