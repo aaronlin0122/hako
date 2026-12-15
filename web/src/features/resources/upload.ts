@@ -166,13 +166,10 @@ export async function uploadFile(
       up = await sendPiece(resourceId, up, file, onProgress, signal);
       tries = 0;
     } catch (err) {
-      if (err instanceof Dropped && !(await readable(file))) {
-        // Nothing sent again can finish it: what arrived only holds its quota.
-        void api.DELETE('/resources/{id}/uploads/{uploadId}', {
-          params: { path: { id: resourceId, uploadId: up.id } },
-        });
-        changed();
-      }
+      // What arrived stays: the same file picked again from where it went
+      // (moved, or on a drive that came back) goes on from there, and one
+      // that changed is started over by the server.
+      if (err instanceof Dropped && !(await readable(file))) changed();
       if (!(err instanceof Dropped) || ++tries >= maxTries) throw err;
       await wait(backoff[Math.min(tries, backoff.length) - 1]!, signal);
       const status = await api
@@ -245,7 +242,12 @@ function sendPiece(
     xhr.upload.onprogress = (e) => onProgress(up.received + e.loaded);
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(JSON.parse(xhr.responseText) as Upload);
+        // Something on the way that answered in its stead: ask where it stopped.
+        try {
+          resolve(JSON.parse(xhr.responseText) as Upload);
+        } catch {
+          reject(new Dropped(m.upload_dropped()));
+        }
         return;
       }
       let detail: string = m.upload_failed_status({ status: xhr.status });

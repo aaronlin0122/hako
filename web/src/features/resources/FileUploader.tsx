@@ -89,7 +89,11 @@ export function FileUploader({ resourceId, existing, unfinished, onBusy }: FileU
     // out, and so is what is still queued. One that failed is tried again,
     // as the file picked now.
     const key = (name: string, size: number) => `${name.toLowerCase()}\0${size}`;
-    const have = new Set(existing.map((f) => key(f.name, f.size)));
+    // Sent whole by this page since the resource was last read count as arrived.
+    const have = new Set([
+      ...existing.map((f) => key(f.name, f.size)),
+      ...items.filter((it) => it.state === 'done').map((it) => key(it.name, it.file.size)),
+    ]);
     const queued = new Set(items.filter((it) => it.state !== 'done').map((it) => key(it.name, it.file.size)));
     const fresh = files.filter((f) => !have.has(key(f.name, f.file.size)));
     const again = new Map(fresh.map((f) => [key(f.name, f.file.size), f]));
@@ -110,13 +114,18 @@ export function FileUploader({ resourceId, existing, unfinished, onBusy }: FileU
   };
 
   const pending = items.filter((it) => it.state === 'waiting' || it.state === 'sending');
+  // The server already holds room for the file being sent and for each it
+  // has part of: only those not started yet are still to count.
+  const started = new Set(unfinished.map((u) => u.name.toLowerCase()));
   const quota = quotaNote(
     mine,
-    pending.map((it) => ({ name: it.name, size: it.file.size })),
+    pending
+      .filter((it) => it.state === 'waiting' && !started.has(it.name.toLowerCase()))
+      .map((it) => ({ name: it.name, size: it.file.size })),
     existing,
   );
-  // Those this page is not sending or showing in its own list.
-  const shown = new Set(items.filter((it) => it.state !== 'done').map((it) => it.name.toLowerCase()));
+  // Those this page is not sending, has not finished, nor shows in its own list.
+  const shown = new Set(items.map((it) => it.name.toLowerCase()));
   const stopped = unfinished.filter((u) => !shown.has(u.name.toLowerCase()));
   const sending = pending.length > 0;
   useEffect(() => onBusy(sending), [sending, onBusy]);
