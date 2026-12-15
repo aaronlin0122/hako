@@ -201,19 +201,23 @@ type unlockShareOutput struct {
 	SetCookie http.Cookie `header:"Set-Cookie"`
 }
 
-func shareGrant(cookieHeader string) string {
+// shareGrants are the share cookies sent: one set elsewhere for a longer
+// path (a page on another part of the site, or over plain HTTP) comes
+// first, and must not hide the one this link set.
+func shareGrants(cookieHeader string) []string {
+	var grants []string
 	for _, c := range cookies(cookieHeader) {
 		if c.Name == shareCookie {
-			return c.Value
+			grants = append(grants, c.Value)
 		}
 	}
-	return ""
+	return grants
 }
 
 // openLink returns the live link for token when it opens kind. A link to
 // something else fails like any other dead link.
 func (s *server) openLink(ctx context.Context, in *shareTokenInput, kind share.Kind) (*share.Link, error) {
-	l, err := s.deps.Shares.Open(ctx, in.Token, shareGrant(in.Cookie))
+	l, err := s.deps.Shares.Open(ctx, in.Token, shareGrants(in.Cookie)...)
 	if err != nil && !errors.Is(err, share.ErrLocked) {
 		return nil, err
 	}
@@ -570,7 +574,7 @@ func (s *server) registerShares() {
 		Tags:        public,
 	}, func(ctx context.Context, in *shareTokenInput) (*openShareOutput, error) {
 		out := &openShareOutput{}
-		l, err := s.deps.Shares.Open(ctx, in.Token, shareGrant(in.Cookie))
+		l, err := s.deps.Shares.Open(ctx, in.Token, shareGrants(in.Cookie)...)
 		if errors.Is(err, share.ErrLocked) {
 			out.Body.Locked, out.Body.ExpiresAt = true, l.ExpiresAt
 			return out, nil
@@ -704,8 +708,9 @@ func (s *server) recordDownload(ctx context.Context, action activity.Action, sub
 	if u := currentUser(ctx); u != nil {
 		user = u.ID
 	}
-	key := fmt.Sprint(share.Sender(reqInfo(ctx).ip), "\x00", user, "\x00", d.Share, "\x00", action, "\x00", subject)
-	if !s.downloads.first(key, time.Now()) {
+	sender := share.Sender(reqInfo(ctx).ip)
+	key := fmt.Sprint(user, "\x00", d.Share, "\x00", action, "\x00", subject)
+	if !s.downloads.first(sender, key, time.Now()) {
 		return false
 	}
 	if via != nil {
@@ -720,37 +725,58 @@ func (s *server) recordDownload(ctx context.Context, action activity.Action, sub
 // one asking over and over must not fill the log and the counts.
 const downloadAgain = 10 * time.Minute
 
-// maxDownloadsKept bounds the downloads remembered at once; past it, a
-// download is not counted until older ones are forgotten.
-const maxDownloadsKept = 10000
+// maxDownloadsPerSender bounds the downloads remembered at once for one
+// address, and maxDownloadsKept those for all; past either, a download is
+// not counted until older ones are forgotten. One address fetching
+// thousands of files holds up only its own count, not everyone's.
+const (
+	maxDownloadsPerSender = 1000
+	maxDownloadsKept      = 100000
+)
 
 // downloadLog remembers the downloads counted lately.
 type downloadLog struct {
-	mu   sync.Mutex
-	last map[string]time.Time
+	mu        sync.Mutex
+	last      map[downloadKey]time.Time
+	perSender map[string]int
 }
 
-// first reports whether key, a download, was not counted in the last
-// downloadAgain, and notes it if so.
-func (l *downloadLog) first(key string, now time.Time) bool {
+// downloadKey is a download by an address.
+type downloadKey struct{ sender, what string }
+
+// first reports whether what, downloaded by sender, was not counted in
+// the last downloadAgain, and notes it if so.
+func (l *downloadLog) first(sender, what string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.last == nil {
-		l.last = map[string]time.Time{}
+		l.last, l.perSender = map[downloadKey]time.Time{}, map[string]int{}
 	}
+	key := downloadKey{sender, what}
 	if at, ok := l.last[key]; ok && now.Sub(at) < downloadAgain {
 		return false
 	}
-	if len(l.last) >= maxDownloadsKept {
+	if _, ok := l.last[key]; !ok && (l.perSender[sender] >= maxDownloadsPerSender || len(l.last) >= maxDownloadsKept) {
 		for k, at := range l.last {
 			if now.Sub(at) >= downloadAgain {
-				delete(l.last, k)
+				l.forget(k)
 			}
 		}
-		if len(l.last) >= maxDownloadsKept {
+		if l.perSender[sender] >= maxDownloadsPerSender || len(l.last) >= maxDownloadsKept {
 			return false
 		}
 	}
+	if _, ok := l.last[key]; !ok {
+		l.perSender[sender]++
+	}
 	l.last[key] = now
 	return true
+}
+
+// forget drops key.
+func (l *downloadLog) forget(key downloadKey) {
+	delete(l.last, key)
+	if l.perSender[key.sender]--; l.perSender[key.sender] <= 0 {
+		delete(l.perSender, key.sender)
+	}
 }

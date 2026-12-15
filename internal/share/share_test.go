@@ -123,6 +123,10 @@ func TestPasswordGrant(t *testing.T) {
 	if _, err := s.Open(ctx, token, g); err != nil {
 		t.Fatalf("with grant: %v", err)
 	}
+	// A cookie planted beside it does not hide it.
+	if _, err := s.Open(ctx, token, "planted", g); err != nil {
+		t.Fatalf("with a planted grant first: %v", err)
+	}
 	other, _, _ := s.Create(ctx, 1, target, "7d", "secret", true)
 	if _, err := s.Open(ctx, other, g); !errors.Is(err, ErrLocked) {
 		t.Fatalf("grant reused on another link: got %v", err)
@@ -179,13 +183,13 @@ func TestPasswordGrant(t *testing.T) {
 	if _, err := s.Unlock(ctx, token, "secret", "192.0.2.1"); err != nil {
 		t.Fatalf("link locked for everyone: %v", err)
 	}
-	// Past maxRecords addresses, the one that guessed longest ago goes.
-	for i := range maxRecords + 1 {
+	// Past maxPerLink addresses for a link, the one that guessed longest ago goes.
+	for i := range maxPerLink + 1 {
 		*now = now.Add(time.Millisecond)
 		s.reserve(failureKey{0, fmt.Sprint(i)})
 	}
-	if len(s.failures) != maxRecords {
-		t.Errorf("%d records kept, want at most %d", len(s.failures), maxRecords)
+	if s.perLink[0] != maxPerLink {
+		t.Errorf("%d records kept for the link, want at most %d", s.perLink[0], maxPerLink)
 	}
 	if _, ok := s.failures[failureKey{0, "0"}]; ok {
 		t.Error("the oldest record was kept")
@@ -199,13 +203,18 @@ func TestPasswordGrant(t *testing.T) {
 	if locked != 1 {
 		t.Error("a locked address was let go to make room")
 	}
-	// Full of locked addresses, a new one waits instead.
+	// Full of locked addresses, a new one waits instead, for that link
+	// alone: one guesser with many addresses does not lock the others.
 	for _, f := range s.failures {
 		f.until = now.Add(time.Hour)
 	}
-	if _, ok := s.reserve(failureKey{0, "new"}); ok || len(s.failures) != maxRecords {
-		t.Errorf("a new address took a locked one's place: %v, %d records", ok, len(s.failures))
+	if _, ok := s.reserve(failureKey{0, "new"}); ok || s.perLink[0] != maxPerLink {
+		t.Errorf("a new address took a locked one's place: %v, %d records", ok, s.perLink[0])
 	}
+	if _, ok := s.reserve(failureKey{1, "new"}); !ok {
+		t.Error("a new address waits on another link")
+	}
+	s.release(failureKey{1, "new"})
 	// A day after its last wrong password, an address is forgotten.
 	*now = now.Add(failureMemory + maxLock)
 	_, _ = s.Unlock(ctx, token, "secret", "203.0.113.1")
@@ -354,6 +363,28 @@ func TestUpdateKeepsTheAddress(t *testing.T) {
 	}
 	if err := s.Update(ctx, pub.ID, Change{CanDownload: &yes}); !errors.Is(err, ErrLinkNotFound) {
 		t.Fatalf("revoked link changed: %v", err)
+	}
+	// Made public twice at once: both get the one link.
+	var wg sync.WaitGroup
+	ids := make([]int64, 8)
+	for i := range ids {
+		wg.Go(func() {
+			l, err := s.MakePublic(ctx, 1, target, true)
+			if err != nil {
+				t.Errorf("made public at once: %v", err)
+				return
+			}
+			ids[i] = l.ID
+		})
+	}
+	wg.Wait()
+	for _, id := range ids {
+		if id != ids[0] {
+			t.Fatalf("two public links: %v", ids)
+		}
+	}
+	if err := s.MakePrivate(ctx, target); err != nil {
+		t.Fatal(err)
 	}
 }
 

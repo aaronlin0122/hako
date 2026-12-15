@@ -115,10 +115,18 @@ const (
 	guesserPrefix = 56
 )
 
-// maxRecords bounds the addresses remembered at once: past it, the one
-// that guessed longest ago is forgotten, so guesses from ever new
-// addresses cannot fill the memory.
-const maxRecords = 10000
+// maxPerLink bounds the addresses remembered for one link, and maxRecords
+// those for all: past either, the one that guessed longest ago is
+// forgotten, so guesses from ever new addresses cannot fill the memory.
+// While all of a link's are locked, a new address waits for that link
+// alone: one guesser with many addresses must not lock every link.
+const (
+	maxPerLink = 2000
+	maxRecords = 100000
+)
+
+// sweepEvery is how often records a day old are looked for.
+const sweepEvery = time.Minute
 
 // maxChecks is how many share passwords are checked at once: each takes
 // one of the few password hashing slots logins also wait for, and guesses
@@ -138,6 +146,8 @@ type Service struct {
 
 	mu       sync.Mutex
 	failures map[failureKey]*failures
+	perLink  map[int64]int // records in failures, by link
+	swept    time.Time
 	checks   chan struct{}
 }
 
@@ -157,7 +167,7 @@ type failures struct {
 // NewService returns a Service using db, keeping tokens sealed with box.
 func NewService(db *sql.DB, box *secret.Box) *Service {
 	return &Service{db: db, box: box, now: time.Now, failures: map[failureKey]*failures{},
-		checks: make(chan struct{}, maxChecks)}
+		perLink: map[int64]int{}, checks: make(chan struct{}, maxChecks)}
 }
 
 // Create makes a link to t that lasts expiry (a key of Expiries), with an
@@ -300,8 +310,15 @@ func (s *Service) MakePublic(ctx context.Context, createdBy int64, t Target, can
 	if l, err := s.Public(ctx, t); l != nil || err != nil {
 		return l, err
 	}
-	return s.insert(ctx, &Link{Target: t, CanDownload: canDownload, CreatedBy: createdBy, Public: true}, 0,
+	l, err := s.insert(ctx, &Link{Target: t, CanDownload: canDownload, CreatedBy: createdBy, Public: true}, 0,
 		sql.NullString{})
+	// Made public at the same moment by another request: that link it is.
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed") {
+		if pub, perr := s.Public(ctx, t); pub != nil || perr != nil {
+			return pub, perr
+		}
+	}
+	return l, err
 }
 
 // Public returns t's public link, nil when t is private.
@@ -382,16 +399,22 @@ func grant(token, passwordHash string) string {
 }
 
 // Open returns the live link for token. A link with a password also needs
-// the grant that Unlock handed out, or it fails with ErrLocked.
-func (s *Service) Open(ctx context.Context, token, grantValue string) (*Link, error) {
+// the grant that Unlock handed out among grants, or it fails with ErrLocked.
+func (s *Service) Open(ctx context.Context, token string, grants ...string) (*Link, error) {
 	r, err := s.byToken(ctx, token)
 	if err != nil {
 		return nil, err
 	}
-	if r.HasPassword && subtle.ConstantTimeCompare([]byte(grantValue), []byte(grant(token, r.passwordHash))) != 1 {
-		return &r.Link, ErrLocked
+	if !r.HasPassword {
+		return &r.Link, nil
 	}
-	return &r.Link, nil
+	want := []byte(grant(token, r.passwordHash))
+	for _, g := range grants {
+		if subtle.ConstantTimeCompare([]byte(g), want) == 1 {
+			return &r.Link, nil
+		}
+	}
+	return &r.Link, ErrLocked
 }
 
 // Unlock checks a link's password and returns the grant to keep in a cookie.
@@ -457,20 +480,27 @@ func (s *Service) reserve(key failureKey) (time.Time, bool) {
 	now := s.now()
 	// Old records go, from every key: an address that never comes back
 	// would otherwise stay for good.
-	for k, f := range s.failures {
-		if now.Sub(f.last) > failureMemory && !now.Before(f.until) {
-			delete(s.failures, k)
+	if now.Sub(s.swept) >= sweepEvery {
+		s.swept = now
+		for k, f := range s.failures {
+			if now.Sub(f.last) > failureMemory && !now.Before(f.until) {
+				s.forget(k)
+			}
 		}
 	}
 	f := s.failures[key]
 	if f == nil {
 		// Full of addresses still locked: a new one waits, rather than
 		// one of them being let go to make room.
-		if len(s.failures) >= maxRecords && !s.forgetOldest(now) {
+		if s.perLink[key.link] >= maxPerLink && !s.forgetOldest(now, func(k failureKey) bool { return k.link == key.link }) {
+			return now.Add(firstLock), false
+		}
+		if len(s.failures) >= maxRecords && !s.forgetOldest(now, func(failureKey) bool { return true }) {
 			return now.Add(firstLock), false
 		}
 		f = &failures{}
 		s.failures[key] = f
+		s.perLink[key.link]++
 	}
 	if now.Before(f.until) {
 		return f.until, false
@@ -484,14 +514,15 @@ func (s *Service) reserve(key failureKey) (time.Time, bool) {
 }
 
 // forgetOldest drops the record whose last wrong password is oldest, of
-// those not locked now, and reports whether there was one.
-func (s *Service) forgetOldest(now time.Time) bool {
+// those not locked now whose key among accepts, and reports whether there
+// was one.
+func (s *Service) forgetOldest(now time.Time, among func(failureKey) bool) bool {
 	var (
 		oldest failureKey
 		at     time.Time
 	)
 	for k, f := range s.failures {
-		if now.Before(f.until) {
+		if now.Before(f.until) || !among(k) {
 			continue
 		}
 		if at.IsZero() || f.last.Before(at) {
@@ -501,15 +532,26 @@ func (s *Service) forgetOldest(now time.Time) bool {
 	if at.IsZero() {
 		return false
 	}
-	delete(s.failures, oldest)
+	s.forget(oldest)
 	return true
+}
+
+// forget drops key's record, if it has one.
+func (s *Service) forget(key failureKey) {
+	if _, ok := s.failures[key]; !ok {
+		return
+	}
+	delete(s.failures, key)
+	if s.perLink[key.link]--; s.perLink[key.link] <= 0 {
+		delete(s.perLink, key.link)
+	}
 }
 
 // release forgets key's wrong passwords: the right one came.
 func (s *Service) release(key failureKey) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.failures, key)
+	s.forget(key)
 }
 
 // Filter narrows List: to links to Target, made by CreatedBy, or both; the

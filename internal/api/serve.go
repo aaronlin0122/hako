@@ -126,9 +126,10 @@ func (s *stallWriter) ReadFrom(src io.Reader) (int64, error) {
 func (s *stallWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // serveDownload sends a file to be saved as name, calling started when
-// what goes out begins at its first byte: a whole file, or one range from
-// the start. A resumed download is not counted again, nor is a HEAD, a
-// one-byte probe or an answer of several ranges.
+// what goes out begins at its first byte: a whole file, one range from the
+// start, or several ranges at once (no browser asks for those; asked for,
+// they can carry the whole file). A resumed download is not counted again,
+// nor is a HEAD or a one-byte probe.
 func serveDownload(path, name string, started func()) *huma.StreamResponse {
 	return &huma.StreamResponse{Body: func(ctx huma.Context) {
 		r, w := humago.Unwrap(ctx)
@@ -152,10 +153,9 @@ func (d *downloadWriter) WriteHeader(code int) {
 		d.written = true
 		h := d.ResponseWriter.Header()
 		rng := h.Get("Content-Range")
-		// Several ranges in one answer (multipart) are pieces picked out,
-		// not a download.
 		if code == http.StatusOK || (code == http.StatusPartialContent &&
-			strings.HasPrefix(rng, "bytes 0-") && !strings.HasPrefix(rng, "bytes 0-0/")) {
+			(strings.HasPrefix(rng, "bytes 0-") && !strings.HasPrefix(rng, "bytes 0-0/") ||
+				strings.HasPrefix(h.Get("Content-Type"), "multipart/byteranges"))) {
 			d.started()
 		}
 	}
