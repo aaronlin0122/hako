@@ -3855,6 +3855,7 @@ export interface components {
       inLibrary: boolean;
       /** @enum {string} */
       lastMode: 'link' | 'copy' | 'move';
+      linkable: boolean;
       /**
        * Format: int64
        * @description Set when the series is already in the library
@@ -4154,6 +4155,7 @@ export interface components {
       inLibrary: boolean;
       /** @enum {string} */
       lastMode: 'link' | 'copy' | 'move';
+      linkable: boolean;
       /**
        * @description Where the title and summary come from: TMDB's Traditional Chinese, or Bangumi's text as it is because TMDB has none or no key is set
        * @enum {string}
@@ -4587,6 +4589,7 @@ export interface components {
       freeBytes: number;
       /** @description The source is already in the library: it can only be moved */
       inLibrary: boolean;
+      linkable: boolean;
       sameVolume: boolean;
       /** @description The source's own name */
       title: string;

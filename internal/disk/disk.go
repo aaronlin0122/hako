@@ -22,6 +22,22 @@ func SameVolume(a, b string) (bool, error) {
 	return va == vb, nil
 }
 
+// Linkable reports whether a link to a file at src can be made in dir,
+// which must exist: a hard link on the same volume, or a symbolic link,
+// as FAT32 and exFAT drives have neither. When the system does not say, it
+// is taken to work.
+func Linkable(src, dir string) bool {
+	hard, symbolic, err := links(dir)
+	if err != nil {
+		return true
+	}
+	if symbolic {
+		return true
+	}
+	same, err := SameVolume(src, dir)
+	return hard && (same || err != nil)
+}
+
 // SameDisk reports whether a and b, which must exist, are on the same
 // physical disk, so a broken disk would take both. Where the system does not
 // say, it falls back to whether they are on the same volume.

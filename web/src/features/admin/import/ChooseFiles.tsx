@@ -212,6 +212,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
             mode={mode}
             onChange={setMode}
             sameVolume={p.sameVolume}
+            linkable={p.linkable}
             totalBytes={totalBytes}
             freeBytes={p.freeBytes}
             fileCount={chosen.length}

@@ -18,6 +18,9 @@ func free(path string) (uint64, error) {
 
 func label(string) string { return "" }
 
+// links is true for both: the file systems hako meets here have them.
+func links(string) (hard, symbolic bool, err error) { return true, true, nil }
+
 func volumeID(path string) (string, error) {
 	var st unix.Stat_t
 	if err := unix.Stat(path, &st); err != nil {

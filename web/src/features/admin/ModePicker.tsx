@@ -11,6 +11,8 @@ type ModePickerProps = {
   mode: Mode;
   onChange: (mode: Mode) => void;
   sameVolume: boolean;
+  /** The library's drive can hold links. */
+  linkable: boolean;
   totalBytes: number;
   freeBytes: number;
   fileCount: number;
@@ -25,6 +27,7 @@ export function ModePicker({
   mode,
   onChange,
   sameVolume,
+  linkable,
   totalBytes,
   freeBytes,
   fileCount,
@@ -32,12 +35,13 @@ export function ModePicker({
   inLibrary,
 }: ModePickerProps) {
   const enough = freeBytes === 0 || totalBytes <= freeBytes;
-  const options: { value: Mode; label: string; space: string; desc: string }[] = [
+  const options: { value: Mode; label: string; space: string; desc: string; disabled?: boolean }[] = [
     {
       value: 'link',
       label: m.mode_link(),
       space: m.mode_no_space(),
-      desc: m.mode_link_desc(),
+      desc: linkable ? m.mode_link_desc() : m.mode_link_unsupported(),
+      disabled: !linkable,
     },
     {
       value: 'copy',
@@ -94,10 +98,10 @@ export function ModePicker({
         {options.map((o) => (
           <Label
             key={o.value}
-            className="flex cursor-pointer flex-col items-stretch gap-2 rounded-lg border border-border p-4 leading-normal font-normal hover:bg-accent has-data-checked:border-foreground has-data-checked:hover:bg-transparent"
+            className="flex cursor-pointer flex-col items-stretch gap-2 rounded-lg border border-border p-4 leading-normal font-normal hover:bg-accent has-data-checked:border-foreground has-data-checked:hover:bg-transparent has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60 has-data-disabled:hover:bg-transparent"
           >
             <span className="flex items-center gap-2.5">
-              <RadioGroupItem value={o.value} />
+              <RadioGroupItem value={o.value} disabled={o.disabled} />
               <span className="font-semibold">{o.label}</span>
               <span className="ml-auto text-[13px] text-subtle-foreground">{o.space}</span>
             </span>

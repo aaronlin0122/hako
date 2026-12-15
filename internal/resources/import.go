@@ -90,6 +90,9 @@ type ImportPreview struct {
 	// SameVolume is true when a link would be a hard link and a move a
 	// rename.
 	SameVolume bool
+	// Linkable is false where the library's drive can hold no links
+	// (FAT32, exFAT): then files are copied or moved.
+	Linkable bool
 	// InLibrary is true when the source is already inside the library,
 	// dropped into a category folder by hand: it can only be moved.
 	InLibrary bool
@@ -123,6 +126,7 @@ func (s *Service) PreviewImport(ctx context.Context, source string) (*ImportPrev
 		srcDir = filepath.Dir(source)
 	}
 	p.SameVolume, _ = disk.SameVolume(srcDir, root)
+	p.Linkable = disk.Linkable(srcDir, root)
 	p.FreeBytes, _ = disk.Free(root)
 	return p, nil
 }

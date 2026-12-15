@@ -76,6 +76,9 @@ type Preview struct {
 	// SameVolume is true when a link would be a hard link and a move a
 	// rename; false means a symbolic link, or copy then delete.
 	SameVolume bool
+	// Linkable is false where the library's drive can hold no links
+	// (FAT32, exFAT): then files are copied or moved.
+	Linkable bool
 	// InLibrary is true when the source is already inside the library,
 	// dropped into the anime folder by hand: it can only be moved.
 	InLibrary bool
@@ -198,6 +201,10 @@ func (s *Service) Preview(ctx context.Context, source string, subjectID int64, t
 		srcDir = filepath.Dir(source)
 	}
 	p.SameVolume, _ = disk.SameVolume(srcDir, animeRoot)
+	p.Linkable = disk.Linkable(srcDir, animeRoot)
+	if !p.Linkable && p.LastMode == place.ModeLink {
+		p.LastMode = place.ModeCopy
+	}
 	p.InLibrary = inLibrary
 	p.FreeBytes, _ = disk.Free(animeRoot)
 	return p, nil

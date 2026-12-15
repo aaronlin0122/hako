@@ -231,6 +231,7 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
             mode={mode}
             onChange={setMode}
             sameVolume={p.sameVolume}
+            linkable={p.linkable}
             totalBytes={totalBytes}
             freeBytes={p.freeBytes}
             fileCount={chosen.length}

@@ -26,8 +26,14 @@ export function ResourceImportPage({ source: initialSource, category = 'software
   const [picking, setPicking] = useState(false);
   const [mode, setMode] = useState<Mode>('link');
   const preview = $api.useMutation('post', '/admin/resources/preview', {
-    // From the library only a move; leaving it, not a move kept from before.
-    onSuccess: (p) => setMode((was) => (p.inLibrary ? 'move' : was === 'move' ? 'link' : was)),
+    // From the library only a move; leaving it, not a move kept from before;
+    // to a drive without links, a copy.
+    onSuccess: (p) =>
+      setMode((was) => {
+        if (p.inLibrary) return 'move';
+        const mode = was === 'move' ? 'link' : was;
+        return mode === 'link' && !p.linkable ? 'copy' : mode;
+      }),
   });
   const { mutate } = preview;
   useEffect(() => {
@@ -92,6 +98,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
             mode={mode}
             onChange={setMode}
             sameVolume={p.sameVolume}
+            linkable={p.linkable}
             totalBytes={p.totalBytes}
             freeBytes={p.freeBytes}
             fileCount={p.fileCount}

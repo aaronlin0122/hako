@@ -658,6 +658,7 @@
   "mode_move_desc": "把原檔搬進媒體庫。",
   "mode_link_same": "同一顆硬碟：不多佔空間，原檔保留。",
   "mode_link_other": "原檔在另一顆硬碟：原檔被刪或搬走，這裡就會失效。",
+  "mode_link_unsupported": "媒體庫所在的硬碟（FAT32、exFAT）不能放連結，請用複製或移動。",
   "mode_copy_enough": "{count} 個檔案，共 {size}；剩 {free}，夠用。",
   "mode_copy_short": "{count} 個檔案，共 {size}；只剩 {free}，不夠。",
   "mode_copy_unknown": "{count} 個檔案，共 {size}；剩餘空間不明。",

@@ -34,6 +34,23 @@ func label(root string) string {
 	return windows.UTF16ToString(name)
 }
 
+// links reports what the file system of the volume holding path supports.
+func links(path string) (hard, symbolic bool, err error) {
+	p, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return false, false, err
+	}
+	root := make([]uint16, windows.MAX_PATH+1)
+	if err := windows.GetVolumePathName(p, &root[0], uint32(len(root))); err != nil {
+		return false, false, err
+	}
+	var flags uint32
+	if err := windows.GetVolumeInformation(&root[0], nil, 0, nil, nil, &flags, nil, 0); err != nil {
+		return false, false, err
+	}
+	return flags&windows.FILE_SUPPORTS_HARD_LINKS != 0, flags&windows.FILE_SUPPORTS_REPARSE_POINTS != 0, nil
+}
+
 // volumeID is the volume's GUID path, so a drive mounted in a folder counts
 // as its own volume.
 func volumeID(path string) (string, error) {

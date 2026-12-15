@@ -47,6 +47,7 @@ type resourcePreviewOutput struct {
 		FileCount  int    `json:"fileCount"`
 		TotalBytes int64  `json:"totalBytes"`
 		SameVolume bool   `json:"sameVolume"`
+		Linkable   bool   `json:"linkable"`
 		InLibrary  bool   `json:"inLibrary" doc:"The source is already in the library: it can only be moved"`
 		FreeBytes  uint64 `json:"freeBytes"`
 	}
@@ -175,7 +176,7 @@ func (s *server) registerResourcesAdmin() {
 		out := &resourcePreviewOutput{}
 		b := &out.Body
 		b.Title, b.FileCount, b.TotalBytes = p.Title, p.FileCount, p.TotalBytes
-		b.SameVolume, b.InLibrary, b.FreeBytes = p.SameVolume, p.InLibrary, p.FreeBytes
+		b.SameVolume, b.Linkable, b.InLibrary, b.FreeBytes = p.SameVolume, p.Linkable, p.InLibrary, p.FreeBytes
 		return out, nil
 	})
 
