@@ -167,3 +167,53 @@ func TestArrangeLeavesOtherFolders(t *testing.T) {
 		t.Fatal("pending for a root that is not hako's")
 	}
 }
+
+// TestArrangeLaterFolders leaves anime and files folders the owner makes in
+// a library that was never in the old layout, even after hako restarts.
+func TestArrangeLaterFolders(t *testing.T) {
+	conn, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := context.Background()
+	root := t.TempDir()
+	for _, q := range []string{
+		`INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (1, 'a', 'A', 'x', 'admin', 0)`,
+		`INSERT INTO works (id, title, folder, created_at, updated_at) VALUES (1, 'W', 'W', 0, 0)`,
+		`INSERT INTO resources (title, category, status, folder, created_by, created_at, updated_at)
+			VALUES ('7-Zip', 'software', 'published', '軟體/7-Zip', 1, 0, 0)`,
+	} {
+		if _, err := conn.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(root, AnimeDir, "W"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(conn)
+	if _, err := s.SetRoot(ctx, root); err != nil {
+		t.Fatal(err)
+	}
+	rels := []string{"anime/mine.mkv", "files/taxes.pdf"}
+	for _, rel := range rels {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.Pending(ctx) {
+		t.Fatal("pending for a library that was never in the old layout")
+	}
+	if err := s.Arrange(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range rels {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+			t.Fatalf("%s moved: %v", rel, err)
+		}
+	}
+}

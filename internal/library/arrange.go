@@ -31,10 +31,11 @@ const (
 // is not moved twice, and a path in the database changes only once its
 // folder is in the new place. Something whose new place is taken stays
 // where it is and is reported in the error. Only a root that holds both
-// old folders, while the database holds works or resources, is taken for
-// hako's: a folder named files that is not is left alone. Once a root is
-// fully arranged its folders are left alone too, so a folder the owner
-// later names anime is theirs; the database is still checked, for a backup
+// old folders, with what the database knows in them, is taken for hako's:
+// a folder named files that is not is left alone. Once any root is fully
+// arranged, or found not laid out the old way, no root is arranged again,
+// so a folder the owner later names anime is theirs, there or in a root
+// the library moves to; the database is still checked, for a backup
 // restored from before.
 func (s *Service) Arrange(ctx context.Context) error {
 	st, err := s.Status(ctx)
@@ -52,7 +53,7 @@ func (s *Service) Pending(ctx context.Context) bool {
 	}
 	var done string
 	_ = s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, arrangedKey).Scan(&done)
-	return done != st.Root && s.oldLayout(ctx, st.Root)
+	return done == "" && s.oldLayout(ctx, st.Root)
 }
 
 // oldLayout reports whether root is a library hako laid out the old way:
@@ -70,9 +71,35 @@ func (s *Service) oldLayout(ctx context.Context, root string) bool {
 	if arranging == root {
 		return found > 0
 	}
-	var used bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works) OR EXISTS (SELECT 1 FROM resources)`).Scan(&used)
-	return found == 2 && err == nil && used
+	return found == 2 && s.holdsOurs(ctx, root)
+}
+
+// holdsOurs reports whether the old folders under root hold what the
+// database knows: a resource it places in files, or a work's folder in
+// anime. Folders the owner named so hold none of it.
+func (s *Service) holdsOurs(ctx context.Context, root string) bool {
+	var files bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM resources WHERE folder LIKE 'files/%')`).Scan(&files); err != nil {
+		return false
+	}
+	if files {
+		return true
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT folder FROM works`)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var folder string
+		if rows.Scan(&folder) != nil || folder == "" || !filepath.IsLocal(folder) {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(root, oldAnimeDir, folder)); err == nil && fi.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) setSetting(ctx context.Context, key, value string) error {
@@ -87,8 +114,17 @@ func (s *Service) arrange(ctx context.Context, root string) error {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	if done == root || !s.oldLayout(ctx, root) {
-		return s.repoint(ctx, root)
+	// Arranged once, the database is in the new layout, and any root it
+	// moves to after is taken as one: so is a root that is not laid out
+	// the old way. Folders named anime or files there are the owner's.
+	if done != "" || !s.oldLayout(ctx, root) {
+		if err := s.repoint(ctx, root); err != nil {
+			return err
+		}
+		if done == root {
+			return nil
+		}
+		return s.setSetting(ctx, arrangedKey, root)
 	}
 	if err := s.setSetting(ctx, arrangingKey, root); err != nil {
 		return err
