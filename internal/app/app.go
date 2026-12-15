@@ -325,6 +325,11 @@ func newServer(ctx context.Context, h http.Handler) *http.Server {
 // and then every day.
 func dailyUpkeep(ctx context.Context, conn *sql.DB, authSvc *auth.Service, log *activity.Service, runner *jobs.Runner, animeSvc *anime.Service) {
 	for {
+		// First: a new or restored database has no statistics yet, and some
+		// pages take a second each without them.
+		if err := db.Optimize(ctx, conn); err != nil {
+			slog.Warn("database not optimized", "err", err)
+		}
 		if err := runner.Prune(ctx); err != nil {
 			slog.Warn("finished jobs not pruned", "err", err)
 		}
@@ -339,9 +344,6 @@ func dailyUpkeep(ctx context.Context, conn *sql.DB, authSvc *auth.Service, log *
 		}
 		if err := animeSvc.PruneFonts(time.Now()); err != nil {
 			slog.Warn("unused fonts not removed", "err", err)
-		}
-		if err := db.Optimize(ctx, conn); err != nil {
-			slog.Warn("database not optimized", "err", err)
 		}
 		select {
 		case <-ctx.Done():
