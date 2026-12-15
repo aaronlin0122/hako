@@ -124,6 +124,11 @@ func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.P
 		firstFailed int64
 	)
 	for i, id := range ids {
+		// An import waits for no analysis: this one goes on after it, from
+		// the start, where each episode read already is passed over quickly.
+		if s.jobs.Wanted(ctx) {
+			return jobs.ErrYield
+		}
 		ok, err := s.analyzeUnlessBroken(ctx, id)
 		if err != nil {
 			return err

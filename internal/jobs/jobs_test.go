@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -298,6 +300,51 @@ func TestListQueued(t *testing.T) {
 	}
 	if len(list) != 2 || list[0].ID != 2 || list[1].ID != 1 || more != 1 {
 		t.Fatalf("list %+v, %d more", list, more)
+	}
+}
+
+// A background job runs after the others queued, and stops for one queued
+// while it runs, to go on after it.
+func TestBackgroundYields(t *testing.T) {
+	r := newRunner(t)
+	ctx := context.Background()
+	var (
+		mu    sync.Mutex
+		order []string
+	)
+	note := func(s string) {
+		mu.Lock()
+		defer mu.Unlock()
+		order = append(order, s)
+	}
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	r.HandleInBackground("library.analyze", func(ctx context.Context, _ *Job, _ Progress) error {
+		note("analyze")
+		select {
+		case started <- struct{}{}:
+			<-release
+		default:
+		}
+		if r.Wanted(ctx) {
+			return ErrYield
+		}
+		return nil
+	})
+	r.Handle("item.import", func(context.Context, *Job, Progress) error { note("import"); return nil })
+	analyze, _ := r.Enqueue(ctx, "library.analyze", "", nil)
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() { r.Run(runCtx) }()
+	<-started
+	imp, _ := r.Enqueue(ctx, "item.import", "", nil)
+	close(release)
+	waitFor(t, r, imp, Done)
+	waitFor(t, r, analyze, Done)
+	mu.Lock()
+	defer mu.Unlock()
+	if strings.Join(order, ",") != "analyze,import,analyze" {
+		t.Fatalf("ran %v", order)
 	}
 }
 

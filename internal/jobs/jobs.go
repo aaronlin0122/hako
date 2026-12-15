@@ -65,22 +65,50 @@ type Progress func(done, total int)
 // sees its code, or a fault for an error without one.
 type Handler func(ctx context.Context, job *Job, progress Progress) error
 
+// ErrYield is returned by a background job's handler that stops for other
+// jobs waiting: it is queued again, to go on after them.
+var ErrYield = errors.New("jobs: yield to waiting jobs")
+
 // Runner stores and runs jobs.
 type Runner struct {
 	db       *sql.DB
 	handlers map[string]Handler
 	retries  map[string]func(context.Context, *Job) error
-	wake     chan struct{}
+	// background lists the kinds run only when nothing else waits, as a
+	// JSON array for the queries.
+	background string
+	wake       chan struct{}
 }
 
 // New returns a Runner using db. Register handlers before calling Run.
 func New(db *sql.DB) *Runner {
 	return &Runner{db: db, handlers: map[string]Handler{}, retries: map[string]func(context.Context, *Job) error{},
-		wake: make(chan struct{}, 1)}
+		background: "[]", wake: make(chan struct{}, 1)}
 }
 
 // Handle registers the handler for a kind of job.
 func (r *Runner) Handle(kind string, h Handler) { r.handlers[kind] = h }
+
+// HandleInBackground registers the handler for a kind of long job that
+// runs after every other kind queued, however much earlier it was queued.
+// Its handler asks Wanted between steps and returns ErrYield to let a job
+// queued since go first: a library's analysis takes hours, an import a
+// minute.
+func (r *Runner) HandleInBackground(kind string, h Handler) {
+	r.handlers[kind] = h
+	var kinds []string
+	_ = json.Unmarshal([]byte(r.background), &kinds)
+	b, _ := json.Marshal(append(kinds, kind))
+	r.background = string(b)
+}
+
+// Wanted reports whether a job not of a background kind is queued.
+func (r *Runner) Wanted(ctx context.Context) bool {
+	var wanted bool
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE status = ?
+		AND kind NOT IN (SELECT value FROM json_each(?)))`, Queued, r.background).Scan(&wanted)
+	return err == nil && wanted
+}
 
 // OnRetry registers what to do before a failed job of a kind is queued
 // again, such as forgetting what made it skip work it would otherwise
@@ -262,7 +290,8 @@ func (r *Runner) Run(ctx context.Context) {
 }
 
 func (r *Runner) next(ctx context.Context) (*Job, error) {
-	row := r.db.QueryRowContext(ctx, selectJob+` WHERE status = ? ORDER BY id LIMIT 1`, Queued)
+	row := r.db.QueryRowContext(ctx, selectJob+` WHERE status = ?
+		ORDER BY kind IN (SELECT value FROM json_each(?)), id LIMIT 1`, Queued, r.background)
 	job, err := scanJob(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -315,6 +344,13 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 	err := r.call(ctx, job, progress)
 	if !stopRequeue() {
 		<-requeued
+		return
+	}
+	if errors.Is(err, ErrYield) {
+		if _, err := r.db.ExecContext(context.WithoutCancel(ctx), `UPDATE jobs SET status = ?, started_at = NULL
+			WHERE id = ?`, Queued, job.ID); err != nil {
+			slog.Error("jobs: requeue", "job", job.ID, "err", err)
+		}
 		return
 	}
 	status, msg := Done, ""
