@@ -173,7 +173,7 @@ func TestInterlaced(t *testing.T) {
 	tools, _ := fixtures(t)
 	src := filepath.Join(t.TempDir(), "tv.mkv")
 	if _, err := tools.run(t.Context(), tools.FFmpeg, "-v", "error", "-nostdin", "-f", "lavfi", "-t", "2",
-		"-i", "testsrc2=size=320x240:rate=25", "-c:v", "libx264", "-flags", "+ildct+ilme", "-top", "1", src); err != nil {
+		"-i", "testsrc2=size=320x240:rate=25", "-vf", "setfield=tff", "-c:v", "libx264", "-flags", "+ildct+ilme", src); err != nil {
 		t.Fatal(err)
 	}
 	info, err := tools.Probe(t.Context(), src)
