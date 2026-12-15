@@ -230,7 +230,13 @@ func streamZip(title string, entries []zipEntry, started func()) (*huma.StreamRe
 			return
 		}
 		started()
-		zw := zip.NewWriter(hctx.BodyWriter())
+		var body io.Writer = hctx.BodyWriter()
+		if rw, ok := body.(http.ResponseWriter); ok {
+			guarded, done := stallGuard(rw)
+			defer done()
+			body = guarded
+		}
+		zw := zip.NewWriter(body)
 		for _, e := range entries {
 			if err := addToZip(zw, e.path, e.name); err != nil {
 				zipStopped(title, e.name, err)

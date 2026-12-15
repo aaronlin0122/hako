@@ -55,8 +55,75 @@ func sendFile(w http.ResponseWriter, r *http.Request, path, contentType, cacheCo
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", cacheControl)
+	w, done := stallGuard(w)
+	defer done()
 	http.ServeContent(w, r, filepath.Base(path), fi.ModTime(), f)
 }
+
+// stallGuard ends an answer that its reader stops taking for stallWait:
+// a download paused on a phone put away would otherwise hold its file
+// open, which Windows will not then move or delete, until TCP gives up,
+// which may be never. done clears the deadline, for the next answer on
+// the connection.
+func stallGuard(w http.ResponseWriter) (http.ResponseWriter, func()) {
+	rc := http.NewResponseController(w)
+	s := &stallWriter{ResponseWriter: w, rc: rc}
+	if s.renew() != nil {
+		return w, func() {}
+	}
+	return s, func() { _ = rc.SetWriteDeadline(time.Time{}) }
+}
+
+// stallWriter keeps the write deadline stallWait ahead while bytes go.
+type stallWriter struct {
+	http.ResponseWriter
+	rc *http.ResponseController
+}
+
+func (s *stallWriter) renew() error {
+	return s.rc.SetWriteDeadline(time.Now().Add(stallWait))
+}
+
+func (s *stallWriter) Write(b []byte) (int, error) {
+	_ = s.renew()
+	return s.ResponseWriter.Write(b)
+}
+
+// stallChunk is how much of a file goes out per deadline: at the slowest
+// a download goes on with, it is sent well within stallWait.
+const stallChunk = 4 << 20
+
+// ReadFrom keeps the server's own copy (sendfile) for a file's bytes, in
+// pieces, the deadline renewed before each.
+func (s *stallWriter) ReadFrom(src io.Reader) (int64, error) {
+	rf, ok := s.ResponseWriter.(io.ReaderFrom)
+	if !ok {
+		return io.Copy(struct{ io.Writer }{s}, src)
+	}
+	// A range comes as a LimitedReader round the file: one level is what
+	// sendfile looks through, so the pieces are cut from it, not round it.
+	lr, ok := src.(*io.LimitedReader)
+	if !ok {
+		lr = &io.LimitedReader{R: src, N: 1<<63 - 1}
+	}
+	var total int64
+	for lr.N > 0 {
+		_ = s.renew()
+		piece := &io.LimitedReader{R: lr.R, N: min(lr.N, stallChunk)}
+		n, err := rf.ReadFrom(piece)
+		total += n
+		lr.N -= n
+		if err != nil {
+			return total, err
+		}
+		if piece.N > 0 {
+			return total, nil // the file ended first
+		}
+	}
+	return total, nil
+}
+
+func (s *stallWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // serveDownload sends a file to be saved as name, calling started when
 // what goes out begins at its first byte: a whole file, or one range from
