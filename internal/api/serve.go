@@ -151,7 +151,10 @@ func serveGzipped(path, contentType, cacheControl string) *huma.StreamResponse {
 		if r.Method == http.MethodHead {
 			return
 		}
-		zw := gzip.NewWriter(w)
+		// BestSpeed: a font runs to tens of megabytes and is zipped again
+		// for each viewer; the default level costs several times the CPU
+		// for a few percent less.
+		zw, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
 		if _, err := io.Copy(zw, f); err != nil {
 			return
 		}
