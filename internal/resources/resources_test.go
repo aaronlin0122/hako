@@ -251,6 +251,19 @@ func TestAdminPublishRenameDelete(t *testing.T) {
 		!exists(filepath.Join(f.root, "軟體", "工具 (2)", "setup.exe")) {
 		t.Fatal("published folders not numbered")
 	}
+	// Sent again, a published file is replaced and the old one kept in
+	// the trash.
+	f.upload(t, f.admin, a.ID, "SETUP.exe", "MZ2")
+	if b, err := os.ReadFile(filepath.Join(f.root, "軟體", "工具", "setup.exe")); err != nil || string(b) != "MZ2" {
+		t.Fatalf("replaced = %q %v", b, err)
+	}
+	old, err := filepath.Glob(filepath.Join(f.root, filepath.FromSlash(library.TrashDir), "*-replaced-*", "setup.exe"))
+	if err != nil || len(old) != 1 {
+		t.Fatalf("replaced file in the trash: %v %v", old, err)
+	}
+	if b, err := os.ReadFile(old[0]); err != nil || string(b) != "MZ" {
+		t.Fatalf("trashed = %q %v", b, err)
+	}
 	if _, err := f.s.Update(ctx, f.admin, b.ID, Details{Title: "新工具", Category: Music}); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +298,7 @@ func TestAdminPublishRenameDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	trash, _ := os.ReadDir(filepath.Join(f.root, ".hako", "trash"))
-	if len(trash) != 1 || exists(filepath.Join(f.root, "軟體", "工具")) {
+	if len(trash) != 2 || exists(filepath.Join(f.root, "軟體", "工具")) {
 		t.Fatalf("delete did not go to the trash: %v", trash)
 	}
 	*f.now = f.now.Add(trashTTL + time.Hour)

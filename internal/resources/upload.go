@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/aaronlin0122/hako/internal/apperr"
 	"github.com/aaronlin0122/hako/internal/auth"
 	"github.com/aaronlin0122/hako/internal/disk"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/place"
 )
 
@@ -476,9 +478,29 @@ func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, u
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return nil, err
 		}
+		// In a published resource a file of that name goes to the trash,
+		// as RemoveFile would put it, rather than be overwritten: sent
+		// again by mistake, what people were downloading is still there
+		// for 30 days. A draft's uploader only replaces their own file,
+		// which would else count against their quota twice.
+		var old string
+		var oldUploaded int64
+		if r.Status == Published {
+			if old, oldUploaded, err = s.setAside(ctx, root, r.ID, up.ID, dst, up.Name); err != nil {
+				return nil, err
+			}
+		}
 		// On Windows a file being downloaded or watched cannot be replaced.
 		if err := os.Rename(src, dst); err != nil {
+			if old != "" {
+				_ = os.Rename(old, dst)
+			}
 			return nil, place.InUse(err)
+		}
+		if old != "" {
+			if err := s.keepInQuota(ctx, r.CreatedBy, oldUploaded); err != nil {
+				return nil, err
+			}
 		}
 	}
 	// A file sent in over the web is from the internet to whoever opens
@@ -493,6 +515,35 @@ func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, u
 		return nil, err
 	}
 	return up, nil
+}
+
+// setAside moves the file at dst, recorded in resource id as name, into
+// the trash, a place of its own for the upload replacing it, and says where it went and how many of its bytes were
+// uploaded, to count against the uploader's quota once the new file is in.
+// Nothing there, it moves nothing.
+func (s *Service) setAside(ctx context.Context, root string, id, uploadID int64, dst, name string) (string, int64, error) {
+	fi, err := os.Stat(dst)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", 0, nil
+	}
+	if err != nil {
+		return "", 0, err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", 0, ErrNameClash
+	}
+	uploaded, err := s.uploadedBytes(ctx, `resource_id = ? AND name = ?`, id, name)
+	if err != nil {
+		return "", 0, err
+	}
+	trash := abs(root, fmt.Sprintf("%s/%d-%d-replaced-%d/%s", library.TrashDir, s.now().Unix(), id, uploadID, path.Base(name)))
+	if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
+		return "", 0, err
+	}
+	if err := os.Rename(dst, trash); err != nil {
+		return "", 0, place.InUse(err)
+	}
+	return trash, uploaded, nil
 }
 
 // letGo throws away an upload that can never be put in, as the resource
