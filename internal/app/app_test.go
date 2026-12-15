@@ -38,9 +38,11 @@ const (
 )
 
 type client struct {
-	t       *testing.T
-	h       http.Handler
-	remote  string
+	t      *testing.T
+	h      http.Handler
+	remote string
+	// cookie is the session token, sent in the cookie the request's scheme
+	// reads.
 	cookie  string
 	headers map[string]string
 	// plain sends a request from the internet over HTTP instead of the
@@ -68,7 +70,11 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 		r.TLS = &tls.ConnectionState{}
 	}
 	if c.cookie != "" {
-		r.Header.Set("Cookie", c.cookie)
+		name := "hako_session"
+		if r.TLS != nil {
+			name = "__Host-hako_session"
+		}
+		r.Header.Set("Cookie", name+"="+c.cookie)
 	}
 	for k, v := range c.headers {
 		r.Header.Set(k, v)
@@ -80,10 +86,8 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 		if strings.TrimPrefix(ck.Name, "__Host-") != "hako_session" {
 			continue
 		}
-		switch {
-		case ck.MaxAge >= 0:
-			c.cookie = ck.Name + "=" + ck.Value
-		case strings.HasPrefix(c.cookie, ck.Name+"="):
+		c.cookie = ck.Value
+		if ck.MaxAge < 0 {
 			c.cookie = ""
 		}
 	}

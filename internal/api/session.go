@@ -25,30 +25,22 @@ func cookies(header string) []*http.Cookie {
 	return r.Cookies()
 }
 
-// sessionCredential is a session token a request carries, and whether it
-// came in the host-only cookie.
-type sessionCredential struct {
-	token    string
-	hostOnly bool
-}
-
 // maxSessionCookies bounds the session cookies tried for one request.
 const maxSessionCookies = 4
 
-// sessionTokens lists the session tokens a request carries, the
-// host-only ones first. There can be several: a cookie another site set for
-// a parent domain is sent beside this site's own, and may come first.
-func sessionTokens(header string) []sessionCredential {
-	var host, plain []sessionCredential
+// sessionTokens lists the session tokens a request carries. There can be
+// several: a cookie another site set for a parent domain is sent beside this
+// site's own, and may come first. Over HTTPS only the host-only cookie
+// counts: a plain one may have been planted by a forged plain-HTTP answer
+// or a sibling under the same parent domain.
+func sessionTokens(header string, secure bool) []string {
+	name := sessionCookieName(secure)
+	var all []string
 	for _, c := range cookies(header) {
-		switch c.Name {
-		case hostSessionCookie:
-			host = append(host, sessionCredential{c.Value, true})
-		case sessionCookie:
-			plain = append(plain, sessionCredential{c.Value, false})
+		if c.Name == name {
+			all = append(all, c.Value)
 		}
 	}
-	all := append(host, plain...)
 	return all[:min(len(all), maxSessionCookies)]
 }
 
@@ -71,16 +63,9 @@ func newSessionCookie(token string, secure bool) http.Cookie {
 	}
 }
 
-// clearedSessionCookies ends the session cookies a browser may hold: over
-// HTTPS, the plain one from before the host-only one too.
-func clearedSessionCookies(secure bool) []http.Cookie {
+// clearedSessionCookie ends the session cookie.
+func clearedSessionCookie(secure bool) http.Cookie {
 	c := newSessionCookie("", secure)
 	c.MaxAge = -1
-	if !secure {
-		return []http.Cookie{c}
-	}
-	plain := newSessionCookie("", false)
-	plain.Secure = true
-	plain.MaxAge = -1
-	return []http.Cookie{c, plain}
+	return c
 }
