@@ -284,8 +284,8 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	})
 
 	background.Go(func() {
-		// Reads every volume's page list: done before the jobs run, which
-		// it queues, but not before the site answers.
+		// Lists the made views: done before the jobs run, which it
+		// queues, but not before the site answers.
 		if err := mangaSvc.Recheck(bgCtx); err != nil && bgCtx.Err() == nil {
 			slog.Warn("manga pages not checked", "err", err)
 		}

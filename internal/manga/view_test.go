@@ -2,6 +2,7 @@ package manga
 
 import (
 	"context"
+	"os"
 	"testing"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
@@ -92,5 +93,37 @@ func TestViewOfRemovedVolumeIsDone(t *testing.T) {
 	s := progressDB(t)
 	if err := s.runView(context.Background(), &jobs.Job{Payload: []byte(`{"volumeId":999}`)}, func(int, int) {}); err != nil {
 		t.Fatalf("view of a removed volume: %v", err)
+	}
+}
+
+// At start a ready volume whose view folder is gone is made again; one
+// whose folder is there is left alone.
+func TestRecheckRemakesMissingViews(t *testing.T) {
+	s := progressDB(t)
+	s.viewDir = t.TempDir()
+	s.jobs = jobs.New(s.db)
+	s.jobs.Handle(viewJobKind, func(context.Context, *jobs.Job, jobs.Progress) error { return nil })
+	addSeries(t, s.db, 1, 2, 10)
+	if err := os.MkdirAll(s.viewPath(101), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Recheck(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var queued []int64
+	rows, err := s.db.Query(`SELECT json_extract(payload, '$.volumeId') FROM jobs WHERE status = ?`, jobs.Queued)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		queued = append(queued, id)
+	}
+	if len(queued) != 1 || queued[0] != 102 {
+		t.Fatalf("queued %v, want only volume 102", queued)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"math"
 	"os"
@@ -166,6 +167,17 @@ func (s *Service) Recheck(ctx context.Context) error {
 		viewJobKind, jobs.Queued, jobs.Running); err != nil {
 		return err
 	}
+	// A view is made in a folder of its own and renamed into place only once
+	// it is whole: one listing tells which volumes have theirs, without
+	// reading thousands of page lists.
+	entries, err := os.ReadDir(s.viewDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	made := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		made[e.Name()] = e.IsDir()
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, view FROM manga_volumes WHERE view != 'failed'`)
 	if err != nil {
 		return err
@@ -178,7 +190,7 @@ func (s *Service) Recheck(ctx context.Context) error {
 			rows.Close()
 			return err
 		}
-		if _, err := comic.ReadView(s.viewPath(id)); err != nil || view == "pending" {
+		if !made[strconv.FormatInt(id, 10)] || view == "pending" {
 			redo = append(redo, id)
 		}
 	}
