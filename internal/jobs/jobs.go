@@ -333,17 +333,26 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 	// stop begins, not once it has returned. Windows gives a service only
 	// seconds when it shuts down; a job still running when hako is killed
 	// would otherwise count as cut short by a crash.
-	requeued := make(chan struct{})
-	stopRequeue := context.AfterFunc(ctx, func() {
-		defer close(requeued)
+	requeue := func() {
 		if _, err := r.db.ExecContext(context.WithoutCancel(ctx), `UPDATE jobs SET status = ? WHERE id = ?`,
 			Queued, job.ID); err != nil {
 			slog.Error("jobs: requeue", "job", job.ID, "err", err)
 		}
+	}
+	requeued := make(chan struct{})
+	stopRequeue := context.AfterFunc(ctx, func() {
+		defer close(requeued)
+		requeue()
 	})
 	err := r.call(ctx, job, progress)
 	if !stopRequeue() {
 		<-requeued
+		return
+	}
+	// The job can see the stop before the queueing above has begun: a
+	// failure then is the stop's, not the job's.
+	if err != nil && ctx.Err() != nil {
+		requeue()
 		return
 	}
 	if errors.Is(err, ErrYield) {
@@ -374,10 +383,7 @@ func (r *Runner) run(ctx context.Context, job *Job) {
 		slog.Error("jobs: finish", "job", job.ID, "try", try, "err", err)
 		select {
 		case <-ctx.Done():
-			if _, err := r.db.ExecContext(context.WithoutCancel(ctx), `UPDATE jobs SET status = ? WHERE id = ?`,
-				Queued, job.ID); err != nil {
-				slog.Error("jobs: requeue", "job", job.ID, "err", err)
-			}
+			requeue()
 			return
 		case <-time.After(wait):
 		}
