@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Autocomplete } from '@base-ui/react/autocomplete';
-import { useDeferredValue, useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { $api } from '@/api/client';
 import { Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -46,10 +46,22 @@ function useVisibleHeight(): number | undefined {
   return useSyncExternalStore(onViewport, () => window.visualViewport?.height);
 }
 
+/** value once it has stayed the same for ms. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
+
 /** Search works, manga and resources by name; arrows pick, Enter opens. A shadcn Dialog round Base UI's Autocomplete. */
 export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('');
-  const deferred = useDeferredValue(q.trim());
+  // A search per pause in typing, not per key: each can read every file name.
+  const settled = useSettled(q.trim(), 200);
+  const term = q.trim() === '' ? '' : settled;
   const navigate = useNavigate();
   const visible = useVisibleHeight();
 
@@ -61,14 +73,14 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
   }, [open]);
 
   const result = useQuery({
-    ...$api.queryOptions('get', '/search', { params: { query: { q: deferred } } }),
-    enabled: open && deferred !== '',
+    ...$api.queryOptions('get', '/search', { params: { query: { q: term } } }),
+    enabled: open && term !== '',
   });
-  // No previous term's answer while this one loads: its hits under the new
-  // term would open the wrong thing on Enter.
-  const found = result.data;
+  // No previous term's answer while this one waits or loads: its hits under
+  // the new term would open the wrong thing on Enter.
+  const found = settled === q.trim() ? result.data : undefined;
   const hits: Hit[] =
-    deferred === ''
+    term === ''
       ? recent
       : !found
         ? []
@@ -152,7 +164,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
             // Below the dialog's top (12vh) and the search box (3.5rem), with a margin.
             style={visible === undefined ? undefined : { maxHeight: `min(60vh, ${visible}px - 12vh - 4.5rem)` }}
           >
-            {deferred === '' ? (
+            {term === '' ? (
               recent.length > 0 ? (
                 <p className="px-3 pt-1 pb-1.5 text-[12px] font-medium text-subtle-foreground">{m.search_recent()}</p>
               ) : (
@@ -165,7 +177,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
             ) : !found ? (
               <p className="px-3 py-6 text-center text-subtle-foreground">{m.common_loading()}</p>
             ) : hits.length === 0 ? (
-              <p className="px-3 py-6 text-center text-subtle-foreground">{m.search_none({ query: deferred })}</p>
+              <p className="px-3 py-6 text-center text-subtle-foreground">{m.search_none({ query: term })}</p>
             ) : null}
             <Autocomplete.List aria-label={m.search_title()} className="flex flex-col gap-0.5 empty:hidden">
               {(h: Hit) => (
