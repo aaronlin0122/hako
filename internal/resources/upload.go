@@ -577,8 +577,8 @@ func (s *Service) releaseUpload(id int64) {
 // cleanUploads deletes uploads nobody sent to for a day, and partial files
 // left without an upload, such as those of a deleted resource.
 func (s *Service) cleanUploads(ctx context.Context, root string) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM uploads WHERE updated_at < ?`,
-		s.now().Add(-uploadTTL).Unix())
+	before := s.now().Add(-uploadTTL).Unix()
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM uploads WHERE updated_at < ?`, before)
 	if err != nil {
 		return err
 	}
@@ -597,11 +597,21 @@ func (s *Service) cleanUploads(ctx context.Context, root string) error {
 	}
 	var errs []error
 	for _, id := range stale {
-		// One written to this very moment is not stale after all.
+		// One written to this very moment, or since the list, is not stale
+		// after all.
 		if !s.claimUpload(id) {
 			continue
 		}
-		if err := s.dropUpload(ctx, root, id); err != nil {
+		res, err := s.db.ExecContext(ctx, `DELETE FROM uploads WHERE id = ? AND updated_at < ?`, id, before)
+		if err == nil {
+			if n, _ := res.RowsAffected(); n > 0 {
+				err = os.Remove(partialPath(root, id))
+				if errors.Is(err, fs.ErrNotExist) {
+					err = nil
+				}
+			}
+		}
+		if err != nil {
 			errs = append(errs, err)
 		}
 		s.releaseUpload(id)
