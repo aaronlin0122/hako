@@ -11,8 +11,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -216,6 +218,18 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 				}
 				_, err := backups.Snapshot(ctx, backup.Update)
 				return err
+			},
+			Check: func(ctx context.Context, path, tag string) error {
+				ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+				defer cancel()
+				out, err := exec.CommandContext(ctx, path, "version").Output()
+				if err != nil {
+					return err
+				}
+				if got := strings.TrimSpace(string(out)); got != tag {
+					return fmt.Errorf("it says it is %q", got)
+				}
+				return nil
 			}})
 		background.Go(func() { updater.Run(bgCtx) })
 		ffmpegMgr = ffmpeg.New(ffmpeg.Options{Dir: filepath.Dir(exe), StateFile: cfg.FFmpegState(),

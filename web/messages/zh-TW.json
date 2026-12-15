@@ -1067,6 +1067,7 @@
   "error_update_not_managed": "這台 hako 無法自己更新（只支援 Windows）",
   "error_update_token_rejected": "GitHub 不接受這組權杖。請確認有選 aaronlin0122/hako，並開啟 Contents 讀取權限",
   "error_update_rolled_back": "新版本啟動失敗，已換回原本的版本",
+  "error_update_does_not_start": "下載的新版本無法執行，沒有換上，現在的版本照常運作。請稍後再試",
   "error_folder_not_found": "找不到這個資料夾",
   "error_folder_unreadable": "沒有權限打開這個資料夾",
   "error_folder_name_invalid": "資料夾名稱不能是空的，不能有 \\ / : * ? \" < > |，也不能用 CON、NUL 這類系統保留的名稱",

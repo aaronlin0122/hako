@@ -242,6 +242,38 @@ func TestRestartFailurePutsOldBack(t *testing.T) {
 	}
 }
 
+// A download that does not run, or says it is another version, is not put
+// in place, and leaves nothing behind.
+func TestUpdateThatDoesNotStart(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "hako.exe")
+	os.WriteFile(exe, []byte("old"), 0o755)
+	srv := fakeGitHub(t, "v1.3.0", []byte("new"), "")
+	var checked, tag string
+	restarted := false
+	m := withToken(t, Options{Current: "v1.2.9", Exe: exe, APIURL: srv.URL + "/latest",
+		Check: func(_ context.Context, path, want string) error {
+			b, _ := os.ReadFile(path)
+			checked, tag = string(b), want
+			return errors.New(`it says it is "v1.2.9"`)
+		},
+		Restart: func(string) error { restarted = true; return nil }})
+	m.Install(context.Background(), false)
+	waitState(t, m, Failed)
+	if st := m.Status(context.Background()); st.Error != ErrDoesNotStart {
+		t.Errorf("status = %+v", st)
+	}
+	if checked != "new" || tag != "v1.3.0" || restarted {
+		t.Errorf("checked %q as %q, restarted %v", checked, tag, restarted)
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "old" {
+		t.Errorf("hako.exe = %q", b)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) != 1 {
+		t.Errorf("files left: %v", left)
+	}
+}
+
 func TestRolledBackIsReported(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "hako.exe")

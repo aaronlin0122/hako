@@ -74,10 +74,18 @@ func (m *Manager) install(ctx context.Context, r release, token string, skip <-c
 	if err != nil {
 		return errors.Join(ErrDownloadFailed, err)
 	}
-	next := m.opts.Exe + ".new"
+	next := newName(m.opts.Exe)
 	defer os.Remove(next) // gone already once renamed
 	if err := m.download(ctx, r.asset(Asset), token, next, sum); err != nil {
 		return err
+	}
+	// A file that is whole may still not run, nor be the version it was
+	// published as: it is not put in place to find that out.
+	if m.opts.Check != nil {
+		if err := m.opts.Check(ctx, next, r.Tag); err != nil {
+			slog.Warn("downloaded update does not start", "version", r.Tag, "err", err)
+			return errors.Join(ErrDoesNotStart, err)
+		}
 	}
 	m.waitIdle(ctx, skip)
 	if m.opts.Prepare != nil {
@@ -202,6 +210,10 @@ func OldName(exe string) string {
 	return strings.TrimSuffix(exe, ".exe") + ".old-" + time.Now().Format(oldStamp) + ".exe"
 }
 
+// newName is where an update is downloaded: a name ending in .exe, so it
+// can be run to check it before it is put in place.
+func newName(exe string) string { return strings.TrimSuffix(exe, ".exe") + ".new.exe" }
+
 // FailedName is where a new hako.exe that did not start is moved when the
 // old one is put back.
 func FailedName(exe string) string {
@@ -214,7 +226,7 @@ func FailedName(exe string) string {
 // this may be the new version starting, which could still be rolled back.
 func (m *Manager) cleanUp() (rolledBack bool) {
 	base := strings.TrimSuffix(m.opts.Exe, ".exe")
-	for _, pattern := range []string{base + ".old-*.exe", base + ".failed-*.exe", m.opts.Exe + ".new"} {
+	for _, pattern := range []string{base + ".old-*.exe", base + ".failed-*.exe", newName(m.opts.Exe)} {
 		matches, _ := filepath.Glob(pattern)
 		for _, p := range matches {
 			if strings.Contains(p, ".failed-") {

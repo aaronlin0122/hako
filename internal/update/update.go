@@ -63,6 +63,9 @@ var (
 	// ErrRolledBack means the last update did not start, and the version
 	// before it was put back.
 	ErrRolledBack = apperr.New(apperr.Upstream, "update_rolled_back")
+	// ErrDoesNotStart: the downloaded hako.exe did not run, or said it is
+	// another version; it was not put in place.
+	ErrDoesNotStart = apperr.New(apperr.Upstream, "update_does_not_start")
 )
 
 // States of an update.
@@ -112,6 +115,9 @@ type Options struct {
 	// Prepare runs once the new file is downloaded and checked, before it
 	// is put in place (a backup of the database); an error stops the update.
 	Prepare func(ctx context.Context) error
+	// Check runs the downloaded file at path, which must say it is version
+	// tag; an error stops the update. Nil checks nothing.
+	Check func(ctx context.Context, path, tag string) error
 	// Active is how many people are watching or transferring files; an
 	// update waits until it is 0 unless told to go now. Nil never waits.
 	Active func() int
