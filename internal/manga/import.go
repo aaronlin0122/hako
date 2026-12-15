@@ -445,7 +445,7 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (mangaID, 
 		return 0, 0, err
 	}
 	md.r18 = md.r18 || req.R18
-	if mangaID, err = s.saveSeries(ctx, md); err != nil {
+	if mangaID, err = s.saveSeries(ctx, md, source); err != nil {
 		return 0, 0, err
 	}
 	if md.cover != "" {
@@ -461,8 +461,8 @@ func (s *Service) StartImport(ctx context.Context, req ImportRequest) (mangaID, 
 }
 
 // saveSeries adds the series, or for one already in the library, keeps it
-// and its title.
-func (s *Service) saveSeries(ctx context.Context, md metadata) (int64, error) {
+// and its title. source is where its volumes come from.
+func (s *Service) saveSeries(ctx context.Context, md metadata, source string) (int64, error) {
 	existing, err := s.existing(ctx, md.subjectID, md.title)
 	if err != nil || existing != nil {
 		if existing != nil {
@@ -471,11 +471,20 @@ func (s *Service) saveSeries(ctx context.Context, md metadata) (int64, error) {
 		return 0, err
 	}
 	folder := FolderName(md.title, md.date)
-	// Two series of one name and year get folders of their own.
+	root, rootErr := s.root(ctx)
+	// Two series of one name and year get folders of their own. Windows
+	// matches names regardless of case, and a removed series may have left
+	// its folder: either way the volumes would mix, and removing one series
+	// with its files would take the other's.
 	for n := 2; ; n++ {
 		var taken bool
-		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM manga WHERE folder = ?)`, folder).Scan(&taken); err != nil {
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM manga WHERE fold(folder) = fold(?))`, folder).Scan(&taken); err != nil {
 			return 0, err
+		}
+		if !taken && rootErr == nil {
+			dir := filepath.Join(root, folder)
+			_, err := os.Lstat(dir)
+			taken = err == nil && !library.Within(dir, source)
 		}
 		if !taken {
 			break

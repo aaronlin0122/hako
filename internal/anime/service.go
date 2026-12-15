@@ -204,7 +204,7 @@ func (s *Service) saveWork(ctx context.Context, id int64, subj *bangumi.Subject,
 		// Windows matches names regardless of case, and a removed work may
 		// have left its folder: either way the files would mix.
 		var taken bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE lower(folder) = lower(?))`, folder).
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM works WHERE fold(folder) = fold(?))`, folder).
 			Scan(&taken); err != nil {
 			return 0, err
 		}
