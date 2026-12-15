@@ -33,15 +33,19 @@ const done = ".private"
 // becomes the administrators' with the folder's permissions. A link the
 // administrators made, there or in place of the folder, is theirs to keep
 // and is left as it is, as are hako's own files with a second name
-// elsewhere. ErrForeign means the folder is another account's and must not
-// be used.
+// elsewhere. A folder neither the service nor the administrators own is
+// another account's: ErrForeign, and it must not be used.
 //
 // Nothing here follows a link: the service runs as SYSTEM, and changing
 // what a link points at would change something outside the folder. Each
 // item is opened from the folder it was listed in, as itself, and judged
 // and changed through that one handle.
 func Folder(dir string) (removed []string, err error) {
-	defer privileged()()
+	// A share's computer keeps its own accounts and permissions.
+	if root, err := windows.UTF16PtrFromString(filepath.VolumeName(dir) + `\`); err == nil &&
+		windows.GetDriveType(root) == windows.DRIVE_REMOTE {
+		return nil, nil
+	}
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return nil, err
 	}
@@ -52,22 +56,31 @@ func Folder(dir string) (removed []string, err error) {
 	}
 
 	h, err := open(dir, itemAccess&^windows.DELETE)
+	if errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+		return nil, ErrForeign // hako's own lets the service in
+	}
 	if err != nil {
 		return nil, err
 	}
 	defer windows.CloseHandle(h)
+	var flags uint32
+	if err := windows.GetVolumeInformationByHandle(h, nil, 0, nil, nil, &flags, nil, 0); err != nil {
+		return nil, err
+	}
+	if flags&windows.FILE_PERSISTENT_ACLS == 0 {
+		return nil, nil // a drive without permissions (FAT32, exFAT): nothing to keep anyone out
+	}
 	info, err := attributes(h)
 	if err != nil {
 		return nil, err
 	}
+	// Only one hako or an administrator made is used, and taken over.
+	if ok, err := ownedByUs(h); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, ErrForeign
+	}
 	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-		ok, err := ownedByUs(h)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, ErrForeign
-		}
 		return nil, nil
 	}
 	if info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY == 0 {
@@ -77,16 +90,11 @@ func Folder(dir string) (removed []string, err error) {
 		return nil, nil
 	}
 
+	defer privileged()()
 	if err := set(h, folderSD); err != nil {
-		if ok, _ := ownedByUs(h); !ok {
-			return nil, ErrForeign
-		}
 		return nil, &fs.PathError{Op: "lockdown", Path: dir, Err: err}
 	}
 	if ok, err := private(h); err != nil || !ok {
-		if ok, _ := ownedByUs(h); !ok {
-			return nil, ErrForeign
-		}
 		return nil, &fs.PathError{Op: "lockdown", Path: dir, Err: errors.Join(errors.New("permissions did not take"), err)}
 	}
 
