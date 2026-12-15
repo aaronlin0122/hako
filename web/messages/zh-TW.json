@@ -1064,7 +1064,7 @@
   "error_no_videos": "這裡沒有影片檔（mp4、mkv、webm）",
   "error_not_authenticated": "需要登入",
   "error_not_draft": "已經送出的資源不能再改檔案",
-  "error_file_in_use": "檔案正在使用中（可能有人在下載或觀看），請稍後再試。",
+  "error_file_in_use": "檔案正在使用中（可能有人在下載或觀看），請稍後再試；一直失敗的話，可能是 hako 沒有權限動這個檔案。",
   "error_file_name_clash": "已經有同名的資料夾或檔案，請換個名稱。",
   "error_not_enough_space": "媒體庫那顆硬碟的空間不夠",
   "error_not_found": "找不到要找的東西",

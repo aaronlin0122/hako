@@ -7,7 +7,8 @@ import (
 )
 
 // inUse: Windows refuses to move or delete a file another program has open,
-// and a folder holding one.
+// and a folder holding one. A folder's refusal reads like a lack of
+// permission, so the message names both.
 func inUse(err error) bool {
 	return errors.Is(err, windows.ERROR_SHARING_VIOLATION) || errors.Is(err, windows.ERROR_ACCESS_DENIED) ||
 		errors.Is(err, windows.ERROR_LOCK_VIOLATION)
