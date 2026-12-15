@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png" // posters and covers come as PNG too
+	"io"
 )
 
 // maxPixels is the largest picture Shrink decodes: a 50-megapixel scan,
@@ -18,6 +19,13 @@ const maxPixels = 50_000_000
 // maxScans is the most scans Shrink decodes a JPEG of: a progressive one
 // from a camera or an editor has about ten.
 const maxScans = 64
+
+// Huge reports whether the picture r begins claims more pixels than any
+// browser should be asked to show: a few kilobytes can claim 60000 square.
+func Huge(r io.Reader) bool {
+	cfg, _, err := image.DecodeConfig(r)
+	return err == nil && int64(cfg.Width)*int64(cfg.Height) > 4*maxPixels
+}
 
 // decoding holds a place for each picture being decoded: a few hundred
 // kilobytes can claim maxPixels, and friends can send covers in parallel.

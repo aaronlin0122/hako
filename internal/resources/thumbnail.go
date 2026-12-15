@@ -75,6 +75,17 @@ func madeFrom(path string, mod time.Time) bool {
 	return err == nil && fi.ModTime().Equal(mod)
 }
 
+// huge reports whether the picture at p claims a size that would take a
+// browser showing it down: not sent as its own thumbnail or for the screen.
+func huge(p string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	return picture.Huge(f)
+}
+
 // Scaled returns one of r's pictures scaled down to size, and its content
 // type. It is made the first time and again whenever the picture changes,
 // a few pictures at a time however many ask. A picture that cannot be
@@ -94,7 +105,7 @@ func (s *Service) Scaled(ctx context.Context, r *Resource, fileID int64, size Si
 		return "", "", ErrFileNotFound
 	}
 	asIs := func() (string, string, error) {
-		if size.maxAsIs > 0 && fi.Size() > size.maxAsIs {
+		if size.maxAsIs > 0 && fi.Size() > size.maxAsIs || huge(src) {
 			return "", "", ErrFileNotFound
 		}
 		return src, typ, nil

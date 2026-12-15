@@ -96,6 +96,9 @@ func TestShrink(t *testing.T) {
 	if _, ok := Shrink(context.Background(), bomb, 400, 0); ok {
 		t.Error("a 60000-pixel-square picture was decoded")
 	}
+	if !Huge(bytes.NewReader(bomb)) || Huge(bytes.NewReader(encoded(t, 1600, 1000, red, true))) {
+		t.Error("Huge wrong")
+	}
 }
 
 // A JPEG of more scans than any camera makes is not decoded: each scan
