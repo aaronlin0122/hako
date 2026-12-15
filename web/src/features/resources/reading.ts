@@ -1,4 +1,4 @@
-const KEY = 'hako.reading';
+export const READING_KEY = 'hako.reading';
 const KEPT = 50;
 
 /**
@@ -15,7 +15,7 @@ const fraction = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 1 ? v 
 
 function places(): Places {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    const v: unknown = JSON.parse(localStorage.getItem(READING_KEY) ?? '[]');
     return Array.isArray(v)
       ? (v as unknown[]).filter(
           (p): p is Places[number] => Array.isArray(p) && typeof p[0] === 'string' && count(p[1], 0) && count(p[2], 1),
@@ -58,7 +58,7 @@ export function keepReadingPlace(file: string, place: ReadingPlace | undefined) 
       : [file, place.char, place.parts, Math.round(place.through * 1000) / 1000]);
   const next: Places = kept ? [...rest, kept] : rest;
   try {
-    localStorage.setItem(KEY, JSON.stringify(next.slice(-KEPT)));
+    localStorage.setItem(READING_KEY, JSON.stringify(next.slice(-KEPT)));
   } catch {
     // Not kept: the text still reads from the top.
   }
@@ -69,7 +69,7 @@ const resourceFile = /^\/api\/resources\/(\d+)\/files\/(\d+)$/;
 /** A resource with a text left part way: which, and how far through it is. */
 export type Reading = { id: number; file: number; through: number | undefined };
 
-const HIDDEN_KEY = 'hako.reading-hidden';
+export const HIDDEN_KEY = 'hako.reading-hidden';
 
 /** Places taken out of continue reading, as file and character: reading on moves the place, and brings it back. */
 function hiddenPlaces(): [file: string, char: number][] {
@@ -137,7 +137,7 @@ export function keepTextSize(px: number) {
   }
 }
 
-const PICTURES_KEY = 'hako.pictures';
+export const PICTURES_KEY = 'hako.pictures';
 
 /** The picture last looked at in each picture book, by file id, oldest first. */
 function seenPictures(): number[] {

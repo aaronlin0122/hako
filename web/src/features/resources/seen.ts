@@ -1,5 +1,5 @@
-const KEY = 'hako.resources.seen';
-const SINCE_KEY = 'hako.resources.since';
+export const SEEN_KEY = 'hako.resources.seen';
+export const SINCE_KEY = 'hako.resources.since';
 
 /**
  * When the card wall was last looked at before this visit, as milliseconds,
@@ -10,9 +10,9 @@ const SINCE_KEY = 'hako.resources.since';
 export function newSince(now = Date.now()): number | undefined {
   try {
     const kept = sessionStorage.getItem(SINCE_KEY);
-    const since = kept ?? localStorage.getItem(KEY) ?? '';
+    const since = kept ?? localStorage.getItem(SEEN_KEY) ?? '';
     if (kept === null) sessionStorage.setItem(SINCE_KEY, since);
-    localStorage.setItem(KEY, String(now));
+    localStorage.setItem(SEEN_KEY, String(now));
     return Number(since) || undefined;
   } catch {
     // Storage off (a private window): nothing is marked.

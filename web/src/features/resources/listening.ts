@@ -1,4 +1,4 @@
-const KEY = 'hako.listening';
+export const LISTENING_KEY = 'hako.listening';
 const KEPT = 50;
 
 /** Tracks at least this long, in seconds, carry on where they were left: a drama or a talk, not a song. */
@@ -9,7 +9,7 @@ type Places = [file: string, seconds: number][];
 
 function places(): Places {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    const v: unknown = JSON.parse(localStorage.getItem(LISTENING_KEY) ?? '[]');
     return Array.isArray(v)
       ? (v as unknown[]).filter(
           (p): p is Places[number] =>
@@ -36,7 +36,7 @@ export function keepListeningPlace(file: string, seconds: number, duration: numb
   const keep = duration >= LONG && seconds >= 30 && duration - seconds > 60;
   const next: Places = keep ? [...rest, [file, Math.floor(seconds)]] : rest;
   try {
-    localStorage.setItem(KEY, JSON.stringify(next.slice(-KEPT)));
+    localStorage.setItem(LISTENING_KEY, JSON.stringify(next.slice(-KEPT)));
   } catch {
     // Not kept: the track starts from the top next time.
   }

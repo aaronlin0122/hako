@@ -15,7 +15,7 @@ import { continueLabel, watchedFraction } from '@/features/anime/progress';
 import { Poster } from '@/features/anime/Poster';
 import { WorkTile } from '@/features/anime/WorkTile';
 import { Cover as SeriesCover } from '@/features/manga/Cover';
-import { HideFromContinue, hideCorner } from '@/features/manga/HideFromContinue';
+import { HideFromContinue, clearOfHide, hideCorner } from '@/features/manga/HideFromContinue';
 import { SeriesTile } from '@/features/manga/SeriesTile';
 import { pageLabel, volumeLabel } from '@/features/manga/volume';
 import { categoryLabel } from '@/features/resources/categories';
@@ -220,7 +220,7 @@ function ResumeCard({ link, image, kind, title, detail, progress, hide }: Resume
       <span className="w-[64px] shrink-0">{image}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-1 py-0.5">
         <span className="text-[12px] text-subtle-foreground">{kind}</span>
-        <span className={cn('line-clamp-2 leading-snug font-semibold', hide && 'pr-6')}>{title}</span>
+        <span className={cn('line-clamp-2 leading-snug font-semibold', hide && clearOfHide)}>{title}</span>
         {detail && <span className="text-[13px] text-muted-foreground">{detail}</span>}
         {progress > 0 && <Progress aria-label={m.home_progress()} value={progress * 100} className="mt-auto h-1" />}
       </span>

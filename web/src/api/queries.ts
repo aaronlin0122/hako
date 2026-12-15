@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { $api, api, isProblemCode, type User } from './client';
-import { keepRecentHitsFor } from '@/features/search/recent';
+import { keepPersonalFor } from '@/features/account/personal';
 
 /** Shared queries with options of their own; everything else uses $api at the call site. */
 
@@ -28,7 +28,7 @@ export function pageVersion(current: string): string {
  */
 export function loggedInAs(queryClient: QueryClient, user: User) {
   queryClient.clear();
-  keepRecentHitsFor(user.id);
+  keepPersonalFor(user.id);
   queryClient.setQueryData(meQuery.queryKey, user);
 }
 

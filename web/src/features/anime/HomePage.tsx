@@ -55,7 +55,8 @@ export function HomePage({ user, show, onShow }: HomePageProps) {
   const [latest, ...older] = data.shelves;
   return (
     <main id="main" className={`${page} gap-12 pt-5 pb-24 md:pt-8`}>
-      {first && <Hero item={first} />}
+      {/* The hero's title is the page's heading; without one, the page is named for those who hear it. */}
+      {first ? <Hero item={first} /> : <h1 className="sr-only">{m.nav_anime()}</h1>}
       {more.length > 0 && (
         <Row title={m.anime_continue()} className="gap-4">
           {more.map((item) => (

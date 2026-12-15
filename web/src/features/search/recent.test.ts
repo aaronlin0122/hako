@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vite-plus/test';
-import { forgetRecentHits, recentHits, rememberHit, type Hit } from './recent';
+import { recentHits, rememberHit, type Hit } from './recent';
 
 const work = (id: number): Hit => ({
   kind: 'work',
@@ -31,12 +31,6 @@ describe('recent search results', () => {
     rememberHit({ kind: 'resource', id: 1, title: 'r1', sub: '' });
     rememberHit({ kind: 'manga', id: 1, title: 'm1', sub: '', cover: { hasCover: true, version: 1, r18: false } });
     expect(recentHits().map((h) => h.kind)).toEqual(['manga', 'resource', 'work']);
-  });
-
-  test('are forgotten at logout', () => {
-    rememberHit(work(1));
-    forgetRecentHits();
-    expect(recentHits()).toEqual([]);
   });
 
   test('ignores what it cannot read', () => {

@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { Link } from '@tanstack/react-router';
 import { pageFrame } from '@/components/ui/page';
 import { Upload } from 'lucide-react';
@@ -10,7 +11,7 @@ import { Row } from '@/components/ui/row';
 import { useTitle } from '@/components/ui/use-title';
 import { m } from '@/paraglide/messages';
 import { Cover } from './Cover';
-import { HideFromContinue, hideCorner } from './HideFromContinue';
+import { HideFromContinue, clearOfHide, hideCorner } from './HideFromContinue';
 import { SeriesTile } from './SeriesTile';
 import { pageLabel, volumeLabel } from './volume';
 
@@ -108,7 +109,7 @@ function ReadingLink({ item }: { item: ReadingItem }) {
     >
       <Cover series={item.series} className="w-[72px] shrink-0 rounded-md" />
       <span className="flex min-w-0 flex-1 flex-col gap-1 py-1">
-        <span className="line-clamp-2 pr-6 leading-snug font-semibold">{item.series.title}</span>
+        <span className={cn('line-clamp-2 leading-snug font-semibold', clearOfHide)}>{item.series.title}</span>
         <span className="text-[13px] text-muted-foreground">{volumeLabel(item.volume)}</span>
         <span className="mt-auto text-[12px] text-subtle-foreground">{pageLabel(item.page, item.pages)}</span>
         {item.page > 0 && (

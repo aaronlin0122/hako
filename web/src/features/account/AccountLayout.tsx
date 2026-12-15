@@ -9,7 +9,7 @@ import { pageFrame } from '@/components/ui/page';
 import { NavMenu, SideNav, type NavGroup } from '@/components/ui/side-nav';
 import { useTitle } from '@/components/ui/use-title';
 import { canUse } from '@/features/auth/guard';
-import { forgetRecentHits } from '@/features/search/recent';
+import { forgetPersonal } from './personal';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 
@@ -99,7 +99,7 @@ function LogoutButton({ className }: { className?: string }) {
   const logout = $api.useMutation('post', '/auth/logout', {
     onSuccess: async () => {
       queryClient.clear();
-      forgetRecentHits();
+      forgetPersonal();
       await navigate({ to: '/login' });
     },
   });

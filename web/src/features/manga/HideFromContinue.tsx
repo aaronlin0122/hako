@@ -9,6 +9,8 @@ import { m } from '@/paraglide/messages';
 /** Where a card's remove button sits: its top corner, shown on hover or always on touch. */
 export const hideCorner =
   'absolute top-2 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100';
+/** Keeps a card's title out from under hideCorner's button, larger to touch. */
+export const clearOfHide = 'pr-6 [@media(hover:none)]:pr-10';
 
 /** Takes a series out of continue reading until it is read again. */
 export function HideFromContinue({ seriesId, className }: { seriesId: number; className: string }) {

@@ -58,10 +58,14 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   const [recent, setRecent] = useState<Hit[]>([]);
   useEffect(() => {
-    if (!open) return;
-    setQ('');
-    setRecent(recentHits());
+    if (open) setRecent(recentHits());
   }, [open]);
+  // Emptied as it closes: opened again, it must not search the last words
+  // before it has drawn the empty field.
+  const close = () => {
+    setQ('');
+    onClose();
+  };
 
   const result = useQuery({
     ...$api.queryOptions('get', '/search', { params: { query: { q: settled } } }),
@@ -108,14 +112,14 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   const go = async (h: Hit) => {
     rememberHit(h);
-    onClose();
+    close();
     if (h.kind === 'work') await navigate({ to: '/works/$workId', params: { workId: h.id } });
     else if (h.kind === 'manga') await navigate({ to: '/manga/$mangaId', params: { mangaId: h.id } });
     else await navigate({ to: '/resources/$id', params: { id: h.id } });
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent
         showCloseButton={false}
         className="top-[12vh] max-h-[76vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[600px] sm:p-0"
@@ -146,7 +150,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
             {/* A phone has no Esc, and with the keyboard up the backdrop is hard to reach. */}
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               className="-mr-2 min-h-tap cursor-pointer px-2 text-[15px] text-muted-foreground sm:hidden"
             >
               {m.common_cancel()}
