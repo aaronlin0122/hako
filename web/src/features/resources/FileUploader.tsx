@@ -71,7 +71,11 @@ export function FileUploader({ resourceId, existing, unfinished, onBusy }: FileU
         void invalidatePaths(queryClient, '/resources/mine');
       })
       .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          // Mounted again (StrictMode), it waits to be sent anew.
+          if (abort.current?.signal !== signal) update({ state: 'waiting' });
+          return;
+        }
         update({ state: 'failed', error: errorMessage(err) });
       })
       .finally(() => {

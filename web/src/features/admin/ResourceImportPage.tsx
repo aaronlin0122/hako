@@ -1,7 +1,7 @@
 import { buttonVariants } from '@/components/ui/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { $api, errorMessage, failureMessage, isProblemCode, type Category } from '@/api/client';
 import { invalidatePaths, jobQuery } from '@/api/queries';
 import { Button } from '@/components/ui/button';
@@ -25,20 +25,30 @@ export function ResourceImportPage({ source: initialSource, category = 'software
   const [source, setSource] = useState(initialSource ?? '');
   const [picking, setPicking] = useState(false);
   const [mode, setMode] = useState<Mode>('link');
-  const preview = $api.useMutation('post', '/admin/resources/preview', {
-    // From the library only a move; leaving it, not a move kept from before;
-    // to a drive without links, a copy.
-    onSuccess: (p) =>
-      setMode((was) => {
-        if (p.inLibrary) return 'move';
-        const mode = was === 'move' ? 'link' : was;
-        return mode === 'link' && !p.linkable ? 'copy' : mode;
-      }),
-  });
+  const preview = $api.useMutation('post', '/admin/resources/preview');
   const { mutate } = preview;
+  // Given to mutate, not the hook, so only the last path picked sets the
+  // mode: an earlier preview answering late does not. From the library only
+  // a move; leaving it, not a move kept from before; to a drive without
+  // links, a copy.
+  const check = useCallback(
+    (path: string) =>
+      mutate(
+        { body: { source: path } },
+        {
+          onSuccess: (p) =>
+            setMode((was) => {
+              if (p.inLibrary) return 'move';
+              const mode = was === 'move' ? 'link' : was;
+              return mode === 'link' && !p.linkable ? 'copy' : mode;
+            }),
+        },
+      ),
+    [mutate],
+  );
   useEffect(() => {
-    if (initialSource) mutate({ body: { source: initialSource } });
-  }, [initialSource, mutate]);
+    if (initialSource) check(initialSource);
+  }, [initialSource, check]);
   const start = $api.useMutation('post', '/admin/resources/import');
 
   if (start.data) {
@@ -84,7 +94,7 @@ export function ResourceImportPage({ source: initialSource, category = 'software
         onChoose={(path) => {
           setPicking(false);
           setSource(path);
-          preview.mutate({ body: { source: path } });
+          check(path);
         }}
         accept="any"
         title={m.resource_import_pick_title()}

@@ -181,7 +181,7 @@ function VolumeRow({ volume: v }: { volume: MangaVolume }) {
   const remove = $api.useMutation('delete', '/admin/manga/volumes/{id}', { onSuccess: refresh });
   const failed = renumber.error ?? rebuild.error ?? remove.error;
   const typed = number.trim() ? Number(number) : 0;
-  const valid = typed >= 0 && typed < 1000;
+  const valid = typed >= 0 && typed <= 999;
   // Saved on Enter, on leaving the field, or with its button: the iPhone's
   // number pad has no Enter, and closing the dialog does not leave it.
   const unsaved = valid && typed !== v.number;

@@ -12,7 +12,7 @@ import { invalidatePaths } from '@/api/queries';
 import { cn } from 'cn';
 import { formatEpisode } from '@/lib/format';
 import { Progress } from '@/components/ui/progress';
-import { watchedFraction } from './progress';
+import { finishedAt, watchedFraction } from './progress';
 import { PlayerStage } from './player/PlayerStage';
 import { m } from '@/paraglide/messages';
 
@@ -54,19 +54,18 @@ export function PlayerPage({ workId, episodeId, startAt }: PlayerPageProps) {
         void queryClient.prefetchQuery(
           $api.queryOptions('get', '/anime/episodes/{id}/playback', { params: { path: { id } } }),
         ),
-      // A save on switching episodes or leaving refreshes the list's progress
-      // and where an episode resumes, should the viewer come back to it.
+      // A save refreshes the list's progress.
       save: (id, position, duration, keepalive) =>
         void api
           .PUT('/anime/episodes/{id}/progress', { params: { path: { id } }, body: { position, duration }, keepalive })
           .then(() => {
+            // The list shows each save: an episode the viewer finished is
+            // ticked while the next plays.
+            void queryClient.invalidateQueries(
+              $api.queryOptions('get', '/anime/works/{id}', { params: { path: { id: workId } } }),
+            );
             // Leaving refreshed the lists before this last save arrived.
-            if (keepalive) {
-              void queryClient.invalidateQueries(
-                $api.queryOptions('get', '/anime/works/{id}', { params: { path: { id: workId } } }),
-              );
-              void invalidatePaths(queryClient, '/anime/home', '/anime/history');
-            }
+            if (keepalive) void invalidatePaths(queryClient, '/anime/home', '/anime/history');
           }),
       leave: () => void invalidatePaths(queryClient, '/anime'),
     }),
@@ -183,6 +182,11 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   // this one ends, the server having read its file and stored its fonts.
   const nextId = next?.id;
   const prefetched = useRef<number>(undefined);
+  // Where each episode was last saved on this page: coming back to one,
+  // the work may not yet have been refetched with it. A refetched work has
+  // them, and what was marked watched since.
+  const places = useRef(new Map<number, { position: number; duration: number }>());
+  useEffect(() => places.current.clear(), [work]);
   const onProgress = useCallback(
     (v: HTMLVideoElement) => {
       if (Number.isFinite(v.duration) && v.duration > 0) {
@@ -206,6 +210,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
       const m = moved.current;
       if (!p || m?.id !== p.id || !m.dirty) return;
       Object.assign(m, { from: p.position, saved: true, dirty: false });
+      places.current.set(p.id, { position: p.position, duration: p.duration });
       source.save?.(p.id, p.position, p.duration, keepalive);
     },
     [source],
@@ -245,9 +250,13 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
   useEffect(() => () => save(true), [episodeId, save]);
 
   const staged = work.episodes.find((e) => e.id === stageId);
+  const place = places.current.get(stageId);
+  const left = place
+    ? { position: place.position, finished: finishedAt(place.position, place.duration) }
+    : { position: staged?.position ?? 0, finished: staged?.finished ?? false };
   const resumeAt =
     (stageId === episodeId ? startAt : undefined) ??
-    (staged && !staged.finished && staged.position > 0 ? Math.max(0, staged.position - 3) : 0);
+    (!left.finished && left.position > 0 ? Math.max(0, left.position - 3) : 0);
   const momentLink = () => {
     const p = seen.current;
     return source.moment(episodeId, p?.id === episodeId ? Math.floor(p.position) : 0);

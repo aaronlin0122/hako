@@ -13,6 +13,14 @@ export function watchedFraction(position: number, duration: number): number {
   return duration > 0 ? Math.min(1, position / duration) : 0;
 }
 
+/**
+ * Whether position counts as finished, as the server counts it: in the last
+ * 90 seconds, or the last tenth if that is shorter.
+ */
+export function finishedAt(position: number, duration: number): boolean {
+  return duration > 0 && duration - position <= Math.min(duration * 0.1, 90);
+}
+
 /** "第 6 集 · 剩 15 分鐘" or "第 7 集 · 還沒看". */
 export function continueLabel(number: number, position: number, duration: number): string {
   if (position <= 0 || duration <= 0) return m.anime_not_watched({ episode: formatEpisode(number) });

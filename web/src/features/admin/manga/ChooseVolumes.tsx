@@ -1,5 +1,5 @@
 import { Facts } from '@/components/ui/facts';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { $api, errorMessage, type MangaImportPreview, type PreviewVolume } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,7 +45,7 @@ type ChooseVolumesProps = {
 function parseNumber(text: string): number | undefined {
   if (!text.trim()) return 0;
   const n = Number(text);
-  return n > 0 && n < 1000 ? n : undefined;
+  return n > 0 && n <= 999 ? n : undefined;
 }
 
 /** Step 3: check each volume's number and choose how to bring them in. */
@@ -60,8 +60,12 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
   // The last preview that came, kept while a new name is asked about: the
   // table and the import button stay instead of going while it is answered.
   const [p, setP] = useState<MangaImportPreview>();
+  // Only the last preview asked for counts: one for an earlier name that
+  // answers late does not show its folder.
+  const asked = useRef<object>(undefined);
   const preview = $api.useMutation('post', '/admin/manga/preview', {
-    onSuccess: (p) => {
+    onSuccess: (p, vars) => {
+      if (vars !== asked.current) return;
       setP(p);
       // A new name only moves the folder: the rows and mode chosen stay.
       if (!renamed.current) {
@@ -87,9 +91,17 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
 
   // The volumes are read straight away; a new name only changes the folder.
   const { mutate } = preview;
+  const ask = useCallback(
+    (body: Parameters<typeof mutate>[0]['body']) => {
+      const vars = { body };
+      asked.current = vars;
+      mutate(vars);
+    },
+    [mutate],
+  );
   useEffect(() => {
-    mutate({ body: { source, subjectId: book.id, ...(book.id === 0 && { title: book.title }) } });
-  }, [source, book, mutate]);
+    ask({ source, subjectId: book.id, ...(book.id === 0 && { title: book.title }) });
+  }, [source, book, ask]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -129,7 +141,7 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
           onBlur={() => {
             if (p && title?.trim() && title.trim() !== p.title) {
               renamed.current = true;
-              preview.mutate({ body: { source, subjectId: book.id, title: title.trim() } });
+              ask({ source, subjectId: book.id, title: title.trim() });
             }
           }}
         />

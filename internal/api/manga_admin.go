@@ -72,7 +72,7 @@ type mangaPreviewOutput struct {
 // MangaImportItem is one volume to add.
 type MangaImportItem struct {
 	Source string  `json:"source"`
-	Number float64 `json:"number" minimum:"0" doc:"0 for none: sorted by name"`
+	Number float64 `json:"number" minimum:"0" maximum:"999" doc:"0 for none: sorted by name"`
 }
 
 type mangaImportInput struct {

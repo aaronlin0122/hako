@@ -22,7 +22,7 @@ export function NetworkSection() {
       queryClient.setQueryData(networkQuery.queryKey, data);
       setHost(data.host);
       test.reset();
-      void invalidatePaths(queryClient, '/system/status');
+      void invalidatePaths(queryClient, '/system/status', '/admin/attention');
     },
   });
   const test = $api.useMutation('post', '/admin/network/test');

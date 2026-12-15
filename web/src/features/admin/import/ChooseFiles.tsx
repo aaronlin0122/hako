@@ -1,5 +1,5 @@
 import { Facts } from '@/components/ui/facts';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { $api, errorMessage, type BangumiSubject, type ImportPreview, type PreviewFile } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,8 +49,12 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
   // The last preview that came, kept while a new name is asked about: the
   // table and the import button stay instead of going while it is answered.
   const [p, setP] = useState<ImportPreview>();
+  // Only the last preview asked for counts: one for an earlier name that
+  // answers late does not show its folder.
+  const asked = useRef<object>(undefined);
   const preview = $api.useMutation('post', '/admin/anime/preview', {
-    onSuccess: (p) => {
+    onSuccess: (p, vars) => {
+      if (vars !== asked.current) return;
       setP(p);
       // A new name only moves the folder: the rows and mode chosen stay.
       if (!renamed.current) {
@@ -75,9 +79,17 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
 
   // The files are read straight away; a new name only changes the folder.
   const { mutate } = preview;
+  const ask = useCallback(
+    (body: Parameters<typeof mutate>[0]['body']) => {
+      const vars = { body };
+      asked.current = vars;
+      mutate(vars);
+    },
+    [mutate],
+  );
   useEffect(() => {
-    mutate({ body: { source, subjectId: subject.id } });
-  }, [source, subject, mutate]);
+    ask({ source, subjectId: subject.id });
+  }, [source, subject, ask]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -114,7 +126,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
           onBlur={() => {
             if (p && title?.trim() && title.trim() !== p.title) {
               renamed.current = true;
-              preview.mutate({ body: { source, subjectId: subject.id, title: title.trim() } });
+              ask({ source, subjectId: subject.id, title: title.trim() });
             }
           }}
         />

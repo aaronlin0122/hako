@@ -292,7 +292,9 @@ func canView(u *auth.User, r *Resource) bool {
 }
 
 // ownUnpublished: r is u's upload, not yet published.
-func ownUnpublished(u *auth.User, r *Resource) bool { return u.ID == r.CreatedBy && r.Status != Published }
+func ownUnpublished(u *auth.User, r *Resource) bool {
+	return u.ID == r.CreatedBy && r.Status != Published
+}
 
 // hidden: r is marked R18 and u may not see that; it is not there for them.
 func hidden(u *auth.User, r *Resource) bool { return r.R18 && !u.SeesR18() }
