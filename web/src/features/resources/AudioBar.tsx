@@ -6,6 +6,7 @@ import { FilePath } from '@/components/ui/file-path';
 import { cn } from 'cn';
 import { m } from '@/paraglide/messages';
 import { keepAudioPlace } from './listening';
+import { useMediaPosition } from '@/lib/media-session';
 
 /** The <audio> whose track the lock screen shows, if any. */
 let sessionOwner: HTMLAudioElement | null = null;
@@ -97,6 +98,7 @@ export function AudioBar({
     audio.addEventListener('play', claim);
     return () => audio.removeEventListener('play', claim);
   }, [audioRef, track, previous, next, onPlay, album?.title, album?.cover]);
+  useMediaPosition(audioRef);
   // Closed, or gone with its page: the lock screen lets go of it.
   const closed = track === undefined;
   useEffect(() => {

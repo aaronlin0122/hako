@@ -7,6 +7,7 @@ import {
   useAutoPictureInPicture,
   useLandscapeFullscreen,
 } from './device';
+import { useMediaPosition } from '@/lib/media-session';
 import {
   ChevronRight,
   Maximize,
@@ -200,7 +201,8 @@ export function PlayerStage({
   }
 
   useLandscapeFullscreen();
-  useAutoPictureInPicture(videoRef);
+  useAutoPictureInPicture(videoRef, playback.mode);
+  useMediaPosition(videoRef, playback.mode);
 
   // An opening found while the episode plays (its analysis just finished)
   // counts as one it started past when it is already behind: going back to

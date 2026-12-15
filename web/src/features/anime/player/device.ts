@@ -50,8 +50,17 @@ export function useLandscapeFullscreen() {
   }, []);
 }
 
-/** Lets Chrome turn a playing video into picture-in-picture when the viewer leaves the tab. */
-export function useAutoPictureInPicture(videoRef: RefObject<HTMLVideoElement | null>) {
+/**
+ * Lets a playing video go on in picture-in-picture when the viewer leaves
+ * the tab or app, where the browser does that by itself: Chrome, and
+ * Safari for a video in the iPhone's own player. element changes when
+ * videoRef comes to hold another video.
+ */
+export function useAutoPictureInPicture(videoRef: RefObject<HTMLVideoElement | null>, element: unknown) {
+  // Safari's word for it, on the element.
+  useEffect(() => {
+    videoRef.current?.setAttribute('autopictureinpicture', '');
+  }, [videoRef, element]);
   useEffect(() => {
     // Chrome turns a playing video into picture-in-picture by itself when
     // the viewer switches tab or app, for a page that handles this action.
