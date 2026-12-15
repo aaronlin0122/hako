@@ -87,3 +87,10 @@ func TestRecheckKeepsRebuiltVolume(t *testing.T) {
 		t.Fatalf("rebuilt volume: %s %v", view, err)
 	}
 }
+
+func TestViewOfRemovedVolumeIsDone(t *testing.T) {
+	s := progressDB(t)
+	if err := s.runView(context.Background(), &jobs.Job{Payload: []byte(`{"volumeId":999}`)}, func(int, int) {}); err != nil {
+		t.Fatalf("view of a removed volume: %v", err)
+	}
+}

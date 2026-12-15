@@ -2,6 +2,7 @@ package manga
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,8 +67,11 @@ func (s *Service) runView(ctx context.Context, job *jobs.Job, progress jobs.Prog
 	var rel string
 	var mangaID int64
 	err := s.db.QueryRowContext(ctx, `SELECT path, manga_id FROM manga_volumes WHERE id = ?`, p.VolumeID).Scan(&rel, &mangaID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // removed before its view was made: nothing to make
+	}
 	if err != nil {
-		return ErrVolumeNotFound
+		return err
 	}
 	root, err := s.root(ctx)
 	if err != nil {
