@@ -226,8 +226,9 @@ func TestProblems(t *testing.T) {
 	}
 }
 
-// After a failure, visits do not ask Let's Encrypt again for failedWait;
-// Prefetch does. A client that takes no ECDSA certificate asks for nothing.
+// After a failure, neither visits nor Prefetch order again for failedWait,
+// whatever case the name is in, and not after a restart either. A client
+// that takes no ECDSA certificate asks for nothing. Success clears it.
 func TestFailedCertificateWaits(t *testing.T) {
 	s, _ := newTestService(t)
 	const host = "hako.example.com"
@@ -241,20 +242,71 @@ func TestFailedCertificateWaits(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	ecdsaHello := &tls.ClientHelloInfo{ServerName: host, SignatureSchemes: []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256},
+	ecdsaHello := &tls.ClientHelloInfo{ServerName: "HAKO.Example.com.", SignatureSchemes: []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256},
 		SupportedCurves: []tls.CurveID{tls.CurveP256}, CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
 		SupportedVersions: []uint16{tls.VersionTLS12}}
 	at := s.Status(t.Context()).LastErrorAt
 	time.Sleep(5 * time.Millisecond)
-	if _, err := s.certificate(ecdsaHello, false); err == nil || !s.Status(t.Context()).LastErrorAt.Equal(at) {
+	if _, err := s.certificate(ecdsaHello); err == nil || !s.Status(t.Context()).LastErrorAt.Equal(at) {
 		t.Errorf("a visit asked again: %v", err)
 	}
 	rsaHello := &tls.ClientHelloInfo{ServerName: host, SignatureSchemes: []tls.SignatureScheme{tls.PKCS1WithSHA256},
 		CipherSuites: []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256}, SupportedVersions: []uint16{tls.VersionTLS12}}
-	if _, err := s.certificate(rsaHello, true); err == nil || !s.Status(t.Context()).LastErrorAt.Equal(at) {
+	if _, err := s.certificate(rsaHello); err == nil || !s.Status(t.Context()).LastErrorAt.Equal(at) {
 		t.Errorf("an RSA-only client asked: %v", err)
 	}
-	if _, err := s.certificate(ecdsaHello, true); err == nil || s.Status(t.Context()).LastErrorAt.Equal(at) {
-		t.Errorf("Prefetch did not ask again: %v", err)
+	s.Prefetch()
+	if !s.Status(t.Context()).LastErrorAt.Equal(at) {
+		t.Error("Prefetch asked again")
+	}
+	if err := s.SetHost(t.Context(), host); err != nil || !s.Status(t.Context()).LastErrorAt.Equal(at) {
+		t.Errorf("saving the same name asked again: %v", err)
+	}
+
+	again, err := New(t.Context(), s.db, Options{CertDir: t.TempDir(), Box: nil, Directory: "http://127.0.0.1:1/directory"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := again.Status(t.Context()); st.LastError != s.Status(t.Context()).LastError || !st.LastErrorAt.Equal(at.Truncate(time.Second)) {
+		t.Fatalf("after restart: %+v", st)
+	}
+	if _, err := again.certificate(ecdsaHello); err == nil || !again.Status(t.Context()).LastErrorAt.Equal(at.Truncate(time.Second)) {
+		t.Errorf("a visit after restart asked again: %v", err)
+	}
+
+	s.record(nil)
+	if st := s.Status(t.Context()); st.LastError != "" {
+		t.Errorf("the failure was kept: %+v", st)
+	}
+	if fresh, err := New(t.Context(), s.db, Options{CertDir: t.TempDir()}); err != nil || fresh.Status(t.Context()).LastError != "" {
+		t.Errorf("the failure was kept across a restart: %v", err)
+	}
+}
+
+// Let's Encrypt's challenge connections, which anyone can send, are no
+// certificate problem: one for the public name with no challenge waiting
+// neither shows as a failure nor turns visitors away.
+func TestChallengeHelloNotAFailure(t *testing.T) {
+	s, _ := newTestService(t)
+	const host = "hako.example.com"
+	if err := s.manager.Cache.Put(t.Context(), host, testCert(t, host, time.Now().Add(60*24*time.Hour))); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetHost(t.Context(), host); err != nil {
+		t.Fatal(err)
+	}
+	probe := &tls.ClientHelloInfo{ServerName: host, SupportedProtos: []string{acme.ALPNProto},
+		SignatureSchemes: []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256}, SupportedCurves: []tls.CurveID{tls.CurveP256},
+		CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256}, SupportedVersions: []uint16{tls.VersionTLS12}}
+	if _, err := s.certificate(probe); err == nil {
+		t.Fatal("a challenge with none waiting was answered")
+	}
+	visit := *probe
+	visit.SupportedProtos = []string{"h2"}
+	if _, err := s.certificate(&visit); err != nil {
+		t.Fatalf("a visit after the probe: %v", err)
+	}
+	if st := s.Status(t.Context()); st.LastError != "" {
+		t.Errorf("the probe showed as a failure: %+v", st)
 	}
 }

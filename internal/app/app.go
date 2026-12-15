@@ -49,7 +49,7 @@ func Handler(deps api.Deps) http.Handler {
 	mux := http.NewServeMux()
 	api.New(mux, deps)
 	mux.Handle(api.Prefix+"/", http.NotFoundHandler()) // unknown API paths are not client routes
-	mux.Handle("/", web.Handler(api.Previews(deps)))
+	mux.Handle("/", api.StallGuarded(web.Handler(api.Previews(deps))))
 	return httpsFromInternet(deps.Public, securityHeaders(sameOrigin(mux)))
 }
 
@@ -350,14 +350,23 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 }
 
 // newServer serves h. Requests end with ctx, the program's: a stream to a
-// friend stops at shutdown instead of holding it up.
+// friend stops at shutdown instead of holding it up. An HTTP/2 client that
+// stops reading, or answering pings, is let go, as stallGuard lets go of
+// one on HTTP/1: a few could otherwise hold every connection the internet
+// gets.
 func newServer(ctx context.Context, h http.Handler) *http.Server {
 	return &http.Server{
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		Handler:           h,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
-		ErrorLog:          newServerLog(),
+		MaxHeaderBytes:    64 << 10,
+		HTTP2: &http.HTTP2Config{
+			WriteByteTimeout: time.Minute,
+			SendPingTimeout:  30 * time.Second,
+			PingTimeout:      15 * time.Second,
+		},
+		ErrorLog: newServerLog(),
 	}
 }
 

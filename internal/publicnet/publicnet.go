@@ -17,10 +17,12 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -30,9 +32,14 @@ import (
 	"github.com/aaronlin0122/hako/internal/secret"
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
+	"golang.org/x/net/idna"
 )
 
-const hostSetting = "public_host"
+const (
+	hostSetting = "public_host"
+	// failedSetting is the last failed order: "<unix time> <certProblem>".
+	failedSetting = "public_cert_failed"
+)
 
 // ErrInvalidHost means the name is not a plain DNS host name.
 var ErrInvalidHost = apperr.New(apperr.Invalid, "invalid_host")
@@ -105,6 +112,9 @@ func New(ctx context.Context, db *sql.DB, opts Options) (*Service, error) {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
+	if err := s.loadFailure(ctx); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -116,11 +126,15 @@ func (s *Service) Host() string {
 }
 
 // SetHost changes the public host name; "" turns the public address off.
-// A certificate for a new name is requested in the background.
+// A certificate for a new name is requested in the background; saving the
+// same name again changes nothing.
 func (s *Service) SetHost(ctx context.Context, host string) error {
 	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
 	if host != "" && !hostRe.MatchString(host) {
 		return ErrInvalidHost
+	}
+	if host == s.Host() {
+		return nil
 	}
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, hostSetting, host); err != nil {
@@ -128,6 +142,7 @@ func (s *Service) SetHost(ctx context.Context, host string) error {
 	}
 	s.mu.Lock()
 	s.host, s.lastErr, s.lastErrAt, s.failed = host, "", time.Time{}, nil
+	s.saveFailure(ctx)
 	s.mu.Unlock()
 	if host != "" {
 		go s.Prefetch()
@@ -136,7 +151,7 @@ func (s *Service) SetHost(ctx context.Context, host string) error {
 }
 
 func (s *Service) allowHost(_ context.Context, host string) error {
-	if h := s.Host(); h == "" || host != h {
+	if h := s.Host(); h == "" || canonical(host) != h {
 		return fmt.Errorf("host %q is not hako's public name", host)
 	}
 	return nil
@@ -149,7 +164,7 @@ func (s *Service) TLSConfig() *tls.Config {
 		MinVersion: tls.VersionTLS12,
 		NextProtos: []string{"h2", "http/1.1", acme.ALPNProto},
 		GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-			return s.certificate(hello, false)
+			return s.certificate(hello)
 		},
 	}
 }
@@ -162,39 +177,110 @@ func takesECDSA(hello *tls.ClientHelloInfo) bool {
 	return anyName.SupportsCertificate(ecdsaOnly) == nil
 }
 
-// certificate gets the certificate for hello; a visit (not now) waits
-// failedWait after a failure before asking Let's Encrypt again.
-func (s *Service) certificate(hello *tls.ClientHelloInfo, now bool) (*tls.Certificate, error) {
+// challenge reports whether hello is Let's Encrypt checking a TLS-ALPN
+// challenge: autocert answers it from the challenge it set up, and anyone
+// can send one, so it says nothing about the certificate.
+func challenge(hello *tls.ClientHelloInfo) bool {
+	return len(hello.SupportedProtos) == 1 && hello.SupportedProtos[0] == acme.ALPNProto
+}
+
+// canonical is a server name as autocert reads it: "HAKO.example.com." and
+// "hako.example.com" are one name.
+func canonical(name string) string {
+	ascii, err := idna.Lookup.ToASCII(strings.TrimSuffix(name, "."))
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(ascii)
+}
+
+// certificate gets the certificate for hello. After a failed order for the
+// public name, neither a visit nor Prefetch orders again for failedWait.
+func (s *Service) certificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
 	// Strangers scanning the address with other names, or none, are not a
 	// certificate problem; autocert refuses them itself.
-	ours := hello.ServerName != "" && hello.ServerName == s.Host()
-	if ours && !takesECDSA(hello) {
+	host := s.Host()
+	if challenge(hello) || host == "" || canonical(hello.ServerName) != host {
+		return s.manager.GetCertificate(hello)
+	}
+	if !takesECDSA(hello) {
 		return nil, errors.New("publicnet: the client takes no ECDSA certificate")
 	}
-	if ours && !now {
-		s.mu.Lock()
-		failed, at := s.failed, s.lastErrAt
-		s.mu.Unlock()
-		if failed != nil && time.Since(at) < failedWait {
-			return nil, failed
-		}
+	if err := s.waiting(); err != nil {
+		return nil, err
 	}
 	cert, err := s.manager.GetCertificate(hello)
-	if ours {
-		s.mu.Lock()
-		if err != nil {
-			s.lastErr, s.lastErrAt, s.failed = certProblem(err), time.Now(), err
-		} else {
-			s.failed = nil
-		}
-		s.mu.Unlock()
-	}
+	s.record(err)
 	return cert, err
 }
 
+// waiting returns the last failure while it is under failedWait old.
+func (s *Service) waiting() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failed != nil && time.Since(s.lastErrAt) < failedWait {
+		return s.failed
+	}
+	return nil
+}
+
+// record keeps how getting the public name's certificate went, across
+// restarts too: a service restarting after a failure does not order again
+// at once.
+func (s *Service) record(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err == nil {
+		if s.failed != nil {
+			s.lastErr, s.lastErrAt, s.failed = "", time.Time{}, nil
+			s.saveFailure(ctx)
+		}
+		return
+	}
+	s.lastErr, s.lastErrAt, s.failed = certProblem(err), time.Now(), err
+	s.saveFailure(ctx)
+}
+
+// saveFailure stores the last failure, or its absence; s.mu is held.
+func (s *Service) saveFailure(ctx context.Context) {
+	var err error
+	if s.failed == nil {
+		_, err = s.db.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, failedSetting)
+	} else {
+		_, err = s.db.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
+			ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+			failedSetting, fmt.Sprintf("%d %s", s.lastErrAt.Unix(), s.lastErr))
+	}
+	if err != nil {
+		slog.Warn("certificate failure not saved", "err", err)
+	}
+}
+
+// loadFailure reads the failure saveFailure stored.
+func (s *Service) loadFailure(ctx context.Context) error {
+	var v string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, failedSetting).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	at, problem, _ := strings.Cut(v, " ")
+	unix, err := strconv.ParseInt(at, 10, 64)
+	if err != nil || problem == "" {
+		return nil
+	}
+	s.lastErr, s.lastErrAt = problem, time.Unix(unix, 0)
+	s.failed = fmt.Errorf("publicnet: getting the certificate failed: %s", problem)
+	return nil
+}
+
 // Prefetch obtains the certificate now rather than on the first visit, so
-// a problem shows in the settings at once. It asks for the ECDSA certificate
-// that browsers use.
+// a problem shows in the settings at once and autocert starts renewing a
+// certificate it has. It asks for the ECDSA certificate that browsers use.
 func (s *Service) Prefetch() {
 	host := s.Host()
 	if host == "" {
@@ -206,7 +292,7 @@ func (s *Service) Prefetch() {
 		SupportedCurves:   []tls.CurveID{tls.CurveP256},
 		CipherSuites:      []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
 		SupportedVersions: []uint16{tls.VersionTLS13, tls.VersionTLS12},
-	}, true)
+	})
 }
 
 // Why the HTTPS port is not open.
@@ -224,8 +310,9 @@ func (s *Service) SetListenError(err *apperr.Error) {
 }
 
 // overdue is how long before its end a certificate still not renewed is
-// overdue: ten days of renewal tries have failed.
-const overdue = 20 * 24 * time.Hour
+// overdue: renewal starts 30 days before and is tried about every hour,
+// so five days of tries have failed.
+const overdue = 25 * 24 * time.Hour
 
 // Status is what the settings page shows about the public address.
 type Status struct {

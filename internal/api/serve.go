@@ -60,6 +60,16 @@ func sendFile(w http.ResponseWriter, r *http.Request, path, contentType, cacheCo
 	http.ServeContent(w, r, filepath.Base(path), fi.ModTime(), f)
 }
 
+// StallGuarded serves h with stallGuard round each answer: the web app's
+// files, megabytes of fonts among them, to a reader that stops taking them.
+func StallGuarded(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w, done := stallGuard(w)
+		defer done()
+		h.ServeHTTP(w, r)
+	})
+}
+
 // stallGuard ends an answer that its reader stops taking for stallWait:
 // a download paused on a phone put away would otherwise hold its file
 // open, which Windows will not then move or delete, until TCP gives up,
