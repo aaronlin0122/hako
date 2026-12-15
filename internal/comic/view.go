@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -37,6 +38,9 @@ const (
 	// viewKeep is the largest JPEG page kept as it is when it needs no
 	// scaling.
 	viewKeep = 1 << 20
+	// viewSlack is what a view may take beyond four times its volume's
+	// size, for pages that grow when made JPEGs (drawn in few colours).
+	viewSlack = 256 << 20
 	// maxPixels is the largest page decoded: a 50-megapixel scan.
 	maxPixels = 50_000_000
 )
@@ -65,11 +69,15 @@ func ReadView(dir string) ([]Page, error) {
 	return pages, json.Unmarshal(data, &pages)
 }
 
+// newDir is where BuildView makes the view of dir before it takes dir's
+// place.
+func newDir(dir string) string { return dir + ".new" }
+
 // BuildView makes the view of v in dir, replacing what was there only once
 // every page is made, and returns its pages. progress, when not nil, hears
 // how many pages are done.
 func BuildView(ctx context.Context, v *Volume, dir string, progress func(done, total int)) ([]Page, error) {
-	tmp := dir + ".new"
+	tmp := newDir(dir)
 	if err := os.RemoveAll(tmp); err != nil {
 		return nil, err
 	}
@@ -90,11 +98,15 @@ func BuildView(ctx context.Context, v *Volume, dir string, progress func(done, t
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	jobs := make(chan job)
+	// The view is not let grow much past the volume: pages that compress
+	// to nothing in an archive would else fill the data drive.
+	limit := viewSlack + 4*sourceSize(v.Path)
 	var (
-		mu    sync.Mutex
-		sizes = map[int]Page{}
-		first error
-		wg    sync.WaitGroup
+		mu      sync.Mutex
+		written int64
+		sizes   = map[int]Page{}
+		first   error
+		wg      sync.WaitGroup
 	)
 	fail := func(err error) {
 		mu.Lock()
@@ -109,6 +121,15 @@ func BuildView(ctx context.Context, v *Volume, dir string, progress func(done, t
 		wg.Go(func() {
 			for j := range jobs {
 				out, size, err := viewPageSafely(j.data)
+				if err == nil {
+					mu.Lock()
+					written += int64(len(out))
+					over := written > limit
+					mu.Unlock()
+					if over {
+						err = ErrViewTooLarge
+					}
+				}
 				if err == nil {
 					err = os.WriteFile(filepath.Join(tmp, fmt.Sprintf("p%d.jpg", j.i)), out, 0o644)
 				}
@@ -170,6 +191,21 @@ func BuildView(ctx context.Context, v *Volume, dir string, progress func(done, t
 	return pages, nil
 }
 
+// sourceSize is the size of the volume at p, a file or a folder of
+// pictures; what cannot be read counts nothing.
+func sourceSize(p string) int64 {
+	var n int64
+	_ = filepath.WalkDir(p, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() {
+			if fi, err := d.Info(); err == nil {
+				n += fi.Size()
+			}
+		}
+		return nil
+	})
+	return n
+}
+
 // viewPage makes a page of the view from a page's file: scaled to fit
 // viewWidth by viewHeight, as a JPEG, grey when the page is. A JPEG that
 // fits and is small enough is kept as it is.
@@ -193,7 +229,10 @@ func viewPage(data []byte) ([]byte, Page, error) {
 		return nil, Page{}, ErrPageTooLarge
 	}
 	scale := min(1, float64(viewHeight)/float64(cfg.Height), float64(viewWidth)/float64(cfg.Width))
-	if scale == 1 && kind == "jpeg" && len(data) <= viewKeep {
+	// Kept as it is only when its bytes are what such a picture takes:
+	// what follows a JPEG's header is not read to see its size, so a small
+	// picture padded out would else be written whole.
+	if scale == 1 && kind == "jpeg" && len(data) <= min(viewKeep, 2*cfg.Width*cfg.Height) {
 		return data, Page{cfg.Width, cfg.Height}, nil
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))

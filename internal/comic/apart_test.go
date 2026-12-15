@@ -12,7 +12,10 @@ import (
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == ChildCommand {
 		if os.Getenv("HAKO_TEST_CRASH") != "" {
-			os.Exit(2) // as out of memory does: no word said
+			// A page made, then out of memory: no word said.
+			_ = os.MkdirAll(newDir(os.Args[3]), 0o755)
+			_ = os.WriteFile(filepath.Join(newDir(os.Args[3]), "p0.jpg"), []byte("page"), 0o644)
+			os.Exit(2)
 		}
 		if RunChild(os.Args[2:]) != nil {
 			os.Exit(1)
@@ -47,5 +50,8 @@ func TestBuildViewApart(t *testing.T) {
 	t.Setenv("HAKO_TEST_CRASH", "1")
 	if _, err := BuildViewApart(ctx, os.Args[0], src, view, nil); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("crashed: got %v", err)
+	}
+	if _, err := os.Stat(newDir(view)); err == nil {
+		t.Error("pages of the crashed process left behind")
 	}
 }

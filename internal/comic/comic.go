@@ -40,6 +40,9 @@ var (
 	ErrPDFTooLarge   = apperr.New(apperr.TooLarge, "comic_pdf_too_large")
 	// ErrTooLarge is a volume that would unpack to more than maxUnpacked.
 	ErrTooLarge = apperr.New(apperr.TooLarge, "comic_too_large")
+	// ErrViewTooLarge is a volume whose pages, made for reading, would
+	// take far more room than the volume itself.
+	ErrViewTooLarge = apperr.New(apperr.TooLarge, "comic_view_too_large")
 )
 
 // Limits on what a volume may hold: a page's file, and the number of pages.

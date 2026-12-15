@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
+	"os"
 
 	"github.com/nwaples/rardecode/v2"
 )
@@ -21,10 +23,26 @@ func rarError(err error) error {
 	return ErrUnreadable
 }
 
-// rarPages lists the pictures in a RAR, and in the parts after it when it
-// is the first of several.
+// onlyFile is a file system holding the one file at its path: a RAR marked
+// as the first of several parts reads none of the files beside it, which
+// are other volumes, not its parts.
+type onlyFile string
+
+func (o onlyFile) Open(name string) (fs.File, error) {
+	if name != string(o) {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return os.Open(name)
+}
+
+// rarOptions are what a RAR at p is read with.
+func rarOptions(p string) []rardecode.Option {
+	return []rardecode.Option{rardecode.MaxDictionarySize(rarDictionary), rardecode.FileSystem(onlyFile(p))}
+}
+
+// rarPages lists the pictures in a RAR.
 func rarPages(p string) ([]string, error) {
-	files, err := rardecode.List(p, rardecode.MaxDictionarySize(rarDictionary))
+	files, err := rardecode.List(p, rarOptions(p)...)
 	if err != nil {
 		return nil, rarError(err)
 	}
@@ -65,7 +83,7 @@ func walkRar(ctx context.Context, p string, pages []string, fn func(int, []byte)
 	for i, name := range pages {
 		at[name] = i
 	}
-	r, err := rardecode.OpenReader(p, rardecode.MaxDictionarySize(rarDictionary))
+	r, err := rardecode.OpenReader(p, rarOptions(p)...)
 	if err != nil {
 		return rarError(err)
 	}

@@ -58,13 +58,22 @@ func epubPages(p string) ([]string, error) {
 	var pages []string
 	shows := map[string]string{}
 	budget := int64(maxMarkup)
+	// A picture is a page once: a spine naming one picture thousands of
+	// times would else make thousands of pages of a small file.
+	listed := map[string]bool{}
+	add := func(pg string) {
+		if !listed[pg] {
+			listed[pg] = true
+			pages = append(pages, pg)
+		}
+	}
 	for _, ref := range opf.Spine {
 		it, ok := items[ref.IDRef]
 		if !ok {
 			continue
 		}
 		if strings.HasPrefix(it.kind, "image/") {
-			pages = append(pages, it.href)
+			add(it.href)
 			continue
 		}
 		src, seen := shows[it.href]
@@ -73,7 +82,7 @@ func epubPages(p string) ([]string, error) {
 			shows[it.href] = src
 		}
 		if src != "" {
-			pages = append(pages, resolve(path.Dir(it.href), src))
+			add(resolve(path.Dir(it.href), src))
 		}
 	}
 	// A book of text with a picture here and there is not a comic.

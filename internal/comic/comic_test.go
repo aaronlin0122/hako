@@ -215,6 +215,20 @@ func TestEPUB(t *testing.T) {
 		t.Errorf("widths = %v", got)
 	}
 
+	// A picture the spine names again is one page.
+	opf := files["OEBPS/content.opf"]
+	files["OEBPS/content.opf"] = bytes.Replace(opf, []byte(`<itemref idref="p2"/>`),
+		[]byte(`<itemref idref="p2"/><itemref idref="i1"/><itemref idref="cover"/>`), 1)
+	writeZip(t, p, files, "mimetype", "META-INF/container.xml", "OEBPS/content.opf", "OEBPS/text/p1.xhtml",
+		"OEBPS/text/p2.xhtml", "OEBPS/images/cover page.png", "OEBPS/images/a.jpg", "OEBPS/images/b.png")
+	if v, err = Open(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	if got := widths(t, v); !slices.Equal(got, []int{101, 102, 103}) {
+		t.Errorf("widths with pictures named again = %v", got)
+	}
+	files["OEBPS/content.opf"] = opf
+
 	// A novel: text pages, one picture.
 	files["OEBPS/text/p1.xhtml"] = []byte(`<html><body><p>Once upon a time</p></body></html>`)
 	files["OEBPS/text/p2.xhtml"] = []byte(`<html><body><p>The end</p></body></html>`)
@@ -336,5 +350,27 @@ func TestAddUnpacked(t *testing.T) {
 	}
 	if got := addUnpacked(maxUnpacked-1, 1); got != maxUnpacked {
 		t.Errorf("at the limit: %d", got)
+	}
+}
+
+// A small JPEG padded out past its picture is not written whole into the
+// view: it is made again at what such a picture takes.
+func TestPaddedJPEGRemade(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src")
+	os.MkdirAll(src, 0o755)
+	padded := append(page(t, 5, true), make([]byte, 500<<10)...)
+	os.WriteFile(filepath.Join(src, "1.jpg"), padded, 0o644)
+	v, err := Open(context.Background(), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := filepath.Join(dir, "view")
+	if _, err := BuildView(context.Background(), v, view, nil); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(PagePath(view, 0))
+	if err != nil || fi.Size() > 64<<10 {
+		t.Fatalf("page kept padded: %v %v", fi, err)
 	}
 }

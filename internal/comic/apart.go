@@ -74,6 +74,11 @@ func BuildViewApart(ctx context.Context, exe, path, dir string, progress func(do
 		}
 	}
 	waitErr := cmd.Wait()
+	// A process stopped or killed part way leaves the pages it made, which
+	// only it would have cleared away.
+	if f := strings.Fields(result); len(f) != 1 || f[0] != "ok" {
+		_ = os.RemoveAll(newDir(dir))
+	}
 	if err := context.Cause(ctx); err != nil {
 		return nil, err
 	}
@@ -93,7 +98,7 @@ func BuildViewApart(ctx context.Context, exe, path, dir string, progress func(do
 var childErrors = func() map[string]error {
 	m := map[string]error{}
 	for _, err := range []error{ErrUnknownFormat, ErrNoPages, ErrEncrypted, ErrNotPictures, ErrUnreadable,
-		ErrPageTooLarge, ErrPDFTooLarge, ErrTooLarge} {
+		ErrPageTooLarge, ErrPDFTooLarge, ErrTooLarge, ErrViewTooLarge} {
 		if e, ok := apperr.From(err); ok {
 			m[e.Code] = err
 		}

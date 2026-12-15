@@ -1018,6 +1018,7 @@
   "error_comic_page_too_large": "有一頁的圖片太大，讀不出來",
   "error_comic_pdf_too_large": "PDF 超過 1 GB，太大了沒辦法讀，請改成 ZIP 或 CBZ",
   "error_comic_too_large": "這本解開後超過 4 GB，太大了沒辦法讀",
+  "error_comic_view_too_large": "這本轉成閱讀頁後會比原檔大太多（可能是損壞或特製的檔案），沒有建立閱讀頁",
   "error_comic_too_slow": "這本處理了很久都沒有進度，已經停下來，檔案可能有問題",
   "error_comic_unknown_format": "不是能讀的漫畫格式",
   "error_comic_unreadable": "檔案壞了或格式不對，讀不出來",
