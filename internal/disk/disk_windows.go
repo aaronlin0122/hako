@@ -22,6 +22,11 @@ func free(path string) (uint64, error) {
 	return avail, nil
 }
 
+func fixed(root string) bool {
+	p, err := windows.UTF16PtrFromString(root)
+	return err == nil && windows.GetDriveType(p) == windows.DRIVE_FIXED
+}
+
 func label(root string) string {
 	p, err := windows.UTF16PtrFromString(root)
 	if err != nil {

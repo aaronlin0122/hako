@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/aaronlin0122/hako/internal/apperr"
+	"github.com/aaronlin0122/hako/internal/disk"
 	"github.com/aaronlin0122/hako/internal/place"
 )
 
@@ -58,6 +59,28 @@ func Drives() []string {
 		}
 	}
 	return drives
+}
+
+// SuggestRoot is a library root to offer at first run: a Library folder on
+// the built-in drive with the most room, or "" where there are no drive
+// letters.
+func SuggestRoot() string {
+	if runtime.GOOS != "windows" {
+		return ""
+	}
+	best, room := "", uint64(0)
+	for _, d := range Drives() {
+		if !disk.Fixed(d) {
+			continue
+		}
+		if free, err := disk.Free(d); err == nil && (best == "" || free > room) {
+			best, room = d, free
+		}
+	}
+	if best == "" {
+		return ""
+	}
+	return filepath.Join(best, "Library")
 }
 
 // Browse lists the folders and files in dir, folders first. Hidden and

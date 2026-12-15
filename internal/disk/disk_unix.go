@@ -18,6 +18,8 @@ func free(path string) (uint64, error) {
 
 func label(string) string { return "" }
 
+func fixed(string) bool { return true }
+
 // links is true for both: the file systems hako meets here have them.
 func links(string) (hard, symbolic bool, err error) { return true, true, nil }
 

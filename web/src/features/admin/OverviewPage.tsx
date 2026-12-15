@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { $api } from '@/api/client';
-import { Box, TvMinimalPlay, User } from 'lucide-react';
+import { BookOpen, Box, TvMinimalPlay, User } from 'lucide-react';
 import { formatBytes, formatClock, formatEpisode, formatWhen } from '@/lib/format';
 import { getLocale } from '@/paraglide/runtime';
 import { m } from '@/paraglide/messages';
@@ -39,8 +39,8 @@ export function OverviewPage() {
         <h2 className={sectionTitle}>{m.overview_actions()}</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Action to="/admin/anime/import" icon={<TvMinimalPlay size={20} />} label={m.admin_import_anime()} />
+          <Action to="/admin/manga/import" icon={<BookOpen size={20} />} label={m.overview_import_manga()} />
           <Action to="/admin/resources" icon={<Box size={20} />} label={m.admin_tab_resources()} />
-          <Action to="/admin/anime" icon={<TvMinimalPlay size={20} />} label={m.overview_manage_anime()} />
           <Action to="/admin/users" icon={<User size={20} />} label={m.overview_invite()} />
         </div>
       </section>
@@ -103,9 +103,10 @@ function WatchingNow() {
 
 const count = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString(getLocale()));
 
-/** Four numbers that say how the server is doing; each loads on its own. */
+/** Five numbers that say how the server is doing; each loads on its own. */
 function Stats() {
   const works = useQuery($api.queryOptions('get', '/admin/anime/works'));
+  const manga = useQuery($api.queryOptions('get', '/admin/manga'));
   const resources = useQuery($api.queryOptions('get', '/resources', { params: { query: {} } }));
   const users = useQuery($api.queryOptions('get', '/admin/users'));
   const backup = useQuery($api.queryOptions('get', '/admin/backup'));
@@ -115,7 +116,7 @@ function Stats() {
   const free = library.data?.freeBytes;
   const last = backup.data?.copies[0];
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <Stat
         to="/admin/anime"
         label={m.overview_stat_anime()}
@@ -124,6 +125,18 @@ function Stats() {
           used !== undefined && free
             ? m.overview_stat_anime_hint({ used: formatBytes(used), free: formatBytes(free) })
             : undefined
+        }
+      />
+      <Stat
+        to="/admin/manga"
+        label={m.overview_stat_manga()}
+        value={count(manga.data?.length)}
+        hint={
+          manga.data &&
+          m.overview_stat_manga_hint({
+            volumes: manga.data.reduce((sum, s) => sum + s.volumes, 0).toLocaleString(getLocale()),
+            used: formatBytes(manga.data.reduce((sum, s) => sum + s.sizeBytes, 0)),
+          })
         }
       />
       <Stat
@@ -162,6 +175,7 @@ function Stats() {
                 : m.overview_backup_none()
         }
         small
+        wide
       />
     </div>
   );
@@ -171,13 +185,24 @@ function Stat({
   label,
   value,
   small,
+  wide,
   hint,
   ...link
-}: LinkProps & { label: string; value: string; small?: boolean; hint?: string }) {
+}: LinkProps & {
+  label: string;
+  value: string;
+  small?: boolean;
+  /** Across both columns on a phone, where it would be left alone in a row. */
+  wide?: boolean;
+  hint?: string;
+}) {
   return (
     <Card
       render={<Link {...link} />}
-      className="shadow-card flex flex-col gap-1 p-4 transition hover:-translate-y-0.5 hover:shadow-lift"
+      className={cn(
+        'shadow-card flex flex-col gap-1 p-4 transition hover:-translate-y-0.5 hover:shadow-lift',
+        wide && 'max-lg:col-span-2',
+      )}
     >
       <span className="text-[13px] text-subtle-foreground">{label}</span>
       <span className={small ? 'text-lg font-semibold' : 'text-[28px] leading-tight font-bold tabular-nums'}>

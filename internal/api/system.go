@@ -10,6 +10,7 @@ import (
 
 	"github.com/aaronlin0122/hako/internal/activity"
 	"github.com/aaronlin0122/hako/internal/auth"
+	"github.com/aaronlin0122/hako/internal/library"
 	"github.com/aaronlin0122/hako/internal/netpolicy"
 )
 
@@ -20,6 +21,7 @@ type statusOutput struct {
 		Origin        string `json:"origin" enum:"loopback,lan,tailscale,public" doc:"Where this request comes from"`
 		ForeignName   bool   `json:"foreignName" doc:"From home, but over plain HTTP under a name a site elsewhere could also use, so counted as public: the admin pages need this computer's address, its name or localhost"`
 		PublicURL     string `json:"publicUrl" doc:"The address friends use, e.g. https://hako.example.com; empty while none is set. Links made for others start with it."`
+		SuggestedRoot string `json:"suggestedRoot,omitempty" doc:"Before first-run setup, from this computer: a library root to offer, on the built-in drive with the most room; empty where there is none to offer."`
 		HomeURL       string `json:"homeUrl,omitempty" doc:"For a request from this computer with no public address set: this computer's address on the home network, e.g. http://192.168.1.20:8080, for links made for others; empty when it has none."`
 	}
 }
@@ -57,6 +59,9 @@ func (s *server) registerSystem() {
 		out.Body.Origin = string(reqInfo(ctx).origin)
 		out.Body.ForeignName = reqInfo(ctx).foreignName
 		out.Body.PublicURL = s.publicURL()
+		if required && reqInfo(ctx).origin == netpolicy.Loopback {
+			out.Body.SuggestedRoot = library.SuggestRoot()
+		}
 		if info := reqInfo(ctx); info.origin == netpolicy.Loopback && out.Body.PublicURL == "" {
 			out.Body.HomeURL = homeURL(info.tls, netpolicy.LocalAddr(ctx))
 		}

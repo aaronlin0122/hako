@@ -29,7 +29,8 @@ export function SetupPage({ allowedHere }: { allowedHere: boolean }) {
   const { data: status } = useQuery(statusQuery);
 
   const form = useForm({
-    defaultValues: { username: '', displayName: '', password: '', libraryRoot: 'D:\\Library' },
+    // The route has loaded the status, so its suggestion is here at once.
+    defaultValues: { username: '', displayName: '', password: '', libraryRoot: status?.suggestedRoot || 'D:\\Library' },
     validators: { onSubmit: setupSchema },
     onSubmit: async ({ value }) => {
       setSubmitError(undefined);

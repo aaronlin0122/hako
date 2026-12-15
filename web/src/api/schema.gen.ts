@@ -4846,6 +4846,8 @@ export interface components {
       publicUrl: string;
       /** @description No account exists yet */
       setupRequired: boolean;
+      /** @description Before first-run setup, from this computer: a library root to offer, on the built-in drive with the most room; empty where there is none to offer. */
+      suggestedRoot?: string;
       version: string;
     };
     SubtitleTrack: {

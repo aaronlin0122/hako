@@ -4,6 +4,10 @@ package disk
 // Free returns the bytes available to hako on the volume containing path.
 func Free(path string) (uint64, error) { return free(path) }
 
+// Fixed reports whether root is a drive built into the computer, not one
+// that may be taken away, such as a USB stick, or a network drive.
+func Fixed(root string) bool { return fixed(root) }
+
 // Label returns the name a person gave the volume at root, such as 資料,
 // or "" if it has none or the system keeps none.
 func Label(root string) string { return label(root) }
