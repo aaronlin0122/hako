@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
+import { redact } from '@tanstack/redact/vite';
 import { defineConfig, type Plugin } from 'vite-plus';
 
 // Go embeds web/dist, so the folder must exist (with a tracked placeholder)
@@ -28,6 +29,7 @@ export default defineConfig({
     }),
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
     react(),
+    redact(),
     tailwindcss(),
     keepDist,
   ],
