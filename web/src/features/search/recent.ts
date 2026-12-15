@@ -28,6 +28,8 @@ export type Hit =
     };
 
 const KEY = 'hako.search.recent';
+// Whose they are: a login that ran out, or was ended elsewhere, leaves them.
+const OWNER = 'hako.search.recent.user';
 const CATEGORIES: Category[] = ['software', 'book', 'music', 'other'];
 const KEPT = 5;
 
@@ -67,6 +69,20 @@ function isHit(v: unknown): v is Hit {
         ? typeof h.cover === 'object' && h.cover !== null
         : typeof h.poster === 'object' && h.poster !== null)
   );
+}
+
+/**
+ * Keeps the recent results only for who made them: someone else logging in
+ * on this browser starts without them, R18 titles they may not see included.
+ */
+export function keepRecentHitsFor(userId: number) {
+  try {
+    if (localStorage.getItem(OWNER) === String(userId)) return;
+    localStorage.removeItem(KEY);
+    localStorage.setItem(OWNER, String(userId));
+  } catch {
+    // Storage off: nothing was kept.
+  }
 }
 
 /** Forgets the recent results, when someone logs out of a shared browser. */

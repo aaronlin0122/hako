@@ -1,7 +1,7 @@
 import { useQueryErrorResetBoundary } from '@tanstack/react-query';
 import { SearchParamError, useLocation, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
-import { errorMessage, errorStatus } from '@/api/client';
+import { errorMessage, errorStatus, isUnreached } from '@/api/client';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Logo } from '@/components/ui/logo';
 import { m } from '@/paraglide/messages';
@@ -15,9 +15,9 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   const missing = status === 404;
   const way = wayBack(useLocation({ select: (l) => l.pathname }), error);
   // Not reached at all, or a proxy saying hako is away: it is likely
-  // restarting, after an update or a reboot. A failed fetch is a TypeError;
-  // any other Error is a fault in the page, which waiting will not mend.
-  const unreached = status === undefined && !(error instanceof Error && !(error instanceof TypeError));
+  // restarting, after an update or a reboot. Any other Error is a fault in
+  // the page, which waiting will not mend.
+  const unreached = status === undefined && (isUnreached(error) || !(error instanceof Error));
   const away = unreached || status === 502 || status === 503 || status === 504;
   const retry = useCallback(() => {
     queries.reset();

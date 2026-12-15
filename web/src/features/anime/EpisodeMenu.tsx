@@ -45,13 +45,15 @@ export function EpisodeMenu({ episode, first, canDownload, className }: EpisodeM
         <Ellipsis size={18} />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        {episode.finished || episode.position > 0 ? (
-          <DropdownMenuItem closeOnClick={false} disabled={mark.isPending} onClick={() => send(false)}>
-            {m.anime_mark_unwatched()}
-          </DropdownMenuItem>
-        ) : (
+        {/* One stopped part way can go either way: watched, or back to unwatched. */}
+        {!episode.finished && (
           <DropdownMenuItem closeOnClick={false} disabled={mark.isPending} onClick={() => send(true)}>
             {m.anime_mark_watched()}
+          </DropdownMenuItem>
+        )}
+        {(episode.finished || episode.position > 0) && (
+          <DropdownMenuItem closeOnClick={false} disabled={mark.isPending} onClick={() => send(false)}>
+            {m.anime_mark_unwatched()}
           </DropdownMenuItem>
         )}
         {!first && (

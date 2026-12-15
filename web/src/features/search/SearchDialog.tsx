@@ -51,8 +51,8 @@ function useVisibleHeight(): number | undefined {
 export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('');
   // A search per pause in typing, not per key: each can read every file name.
-  const settled = useSettled(q.trim(), 200);
-  const term = q.trim() === '' ? '' : settled;
+  const typed = q.trim();
+  const settled = useSettled(typed, 200);
   const navigate = useNavigate();
   const visible = useVisibleHeight();
 
@@ -64,14 +64,16 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
   }, [open]);
 
   const result = useQuery({
-    ...$api.queryOptions('get', '/search', { params: { query: { q: term } } }),
-    enabled: open && term !== '',
+    ...$api.queryOptions('get', '/search', { params: { query: { q: settled } } }),
+    enabled: open && settled !== '',
   });
   // No previous term's answer while this one waits or loads: its hits under
   // the new term would open the wrong thing on Enter.
-  const found = settled === q.trim() ? result.data : undefined;
+  const found = settled === typed ? result.data : undefined;
+  // By what is typed, not what has settled: the recent list must go at the
+  // first key, or Enter while the search waits would open one of those.
   const hits: Hit[] =
-    term === ''
+    typed === ''
       ? recent
       : !found
         ? []
@@ -155,7 +157,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
             // Below the dialog's top (12vh) and the search box (3.5rem), with a margin.
             style={visible === undefined ? undefined : { maxHeight: `min(60vh, ${visible}px - 12vh - 4.5rem)` }}
           >
-            {term === '' ? (
+            {typed === '' ? (
               recent.length > 0 ? (
                 <p className="px-3 pt-1 pb-1.5 text-[12px] font-medium text-subtle-foreground">{m.search_recent()}</p>
               ) : (
@@ -168,7 +170,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
             ) : !found ? (
               <p className="px-3 py-6 text-center text-subtle-foreground">{m.common_loading()}</p>
             ) : hits.length === 0 ? (
-              <p className="px-3 py-6 text-center text-subtle-foreground">{m.search_none({ query: term })}</p>
+              <p className="px-3 py-6 text-center text-subtle-foreground">{m.search_none({ query: typed })}</p>
             ) : null}
             <Autocomplete.List aria-label={m.search_title()} className="flex flex-col gap-0.5 empty:hidden">
               {(h: Hit) => (

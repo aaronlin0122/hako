@@ -93,11 +93,27 @@ export function failureMessage(failure: Pick<Failure, 'code' | 'params'>): strin
   return message(failure.params ?? {});
 }
 
+/**
+ * Whether err is a request, or a page's code, that never reached the
+ * server. Browsers throw a TypeError for that, but also for a plain fault
+ * in the page ("undefined is not an object"): only the messages a failed
+ * fetch or module load gives count (Chrome, Firefox, Safari).
+ */
+export function isUnreached(err: unknown): boolean {
+  return (
+    err instanceof TypeError &&
+    /failed to fetch|networkerror|load failed|network connection|importing a module|dynamically imported/i.test(
+      err.message,
+    )
+  );
+}
+
 /** The message to show for any thrown error. */
 export function errorMessage(err: unknown): string {
   if (isProblem(err)) {
     return 'code' in err && err.code ? failureMessage(err) : m.api_connection_failed({ status: err.status });
   }
-  if (err instanceof Error && !(err instanceof TypeError)) return err.message;
+  if (isUnreached(err)) return m.api_unreachable();
+  if (err instanceof Error) return err.message;
   return m.api_unreachable();
 }

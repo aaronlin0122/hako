@@ -130,6 +130,18 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
     else if ((state as FillState).fillOf === href) router.history.back();
     else router.history.replace(href, { ...state, fill: false } as HistoryState);
   };
+  // The second a link asked for starts this visit only: left in the address,
+  // going back to it, or Safari reloading the tab, would start there again
+  // and overwrite the place saved since.
+  const [asked, setAsked] = useState({ episodeId, at: startAt });
+  if (asked.episodeId !== episodeId) setAsked({ episodeId, at: startAt });
+  useEffect(() => {
+    if (startAt === undefined) return;
+    const { href, state } = router.history.location;
+    const url = new URL(href, window.location.origin);
+    url.searchParams.delete('t');
+    router.history.replace(url.pathname + url.search + url.hash, state);
+  }, [startAt, router]);
   // Going to another episode while filled, it stays filled, in the place of
   // the one before: leaving the filled player then stays on this episode.
   const goTo = useCallback(
@@ -255,7 +267,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
     ? { position: place.position, finished: finishedAt(place.position, place.duration) }
     : { position: staged?.position ?? 0, finished: staged?.finished ?? false };
   const resumeAt =
-    (stageId === episodeId ? startAt : undefined) ??
+    (stageId === episodeId && asked.episodeId === episodeId ? asked.at : undefined) ??
     (!left.finished && left.position > 0 ? Math.max(0, left.position - 3) : 0);
   const momentLink = () => {
     const p = seen.current;

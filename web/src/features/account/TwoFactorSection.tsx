@@ -33,13 +33,7 @@ export function TwoFactorSection() {
         </p>
       </div>
       {codes ? (
-        <RecoveryCodes
-          codes={codes}
-          onDone={() => {
-            setCodes(undefined);
-            void refresh();
-          }}
-        />
+        <RecoveryCodes codes={codes} onDone={() => setCodes(undefined)} />
       ) : st.enabled ? (
         <div className="flex flex-col gap-3">
           <p>
@@ -61,6 +55,9 @@ export function TwoFactorSection() {
           onEnabled={(c) => {
             setSetup(undefined);
             setCodes(c);
+            // Asked again at once, not when the codes are put away: adding
+            // a passkey meanwhile asks for a code from now on.
+            void refresh();
           }}
         />
       ) : (
@@ -75,6 +72,7 @@ export function TwoFactorSection() {
         onCodes={(c) => {
           setAsking(undefined);
           setCodes(c);
+          void refresh();
         }}
         onSetup={(s) => {
           setAsking(undefined);
