@@ -132,6 +132,10 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if _, err := f.s.StartUpload(ctx, f.friend, r.ID, "more.txt", 1, ""); !errors.Is(err, ErrNotDraft) {
 		t.Fatalf("upload after submit: got %v", err)
 	}
+	// What waits for review stays as the admin will see it.
+	if _, err := f.s.Update(ctx, f.friend, r.ID, Details{Title: "換掉了", Category: Book}); !errors.Is(err, ErrNotDraft) {
+		t.Fatalf("friend edits pending: got %v", err)
+	}
 	staged := filepath.Join(f.root, ".hako", "uploads", "1", "書", "第一冊.txt")
 	if !exists(staged) {
 		t.Fatal("staged file missing")
@@ -157,6 +161,25 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	}
 	if _, err := f.s.Update(ctx, f.friend, r.ID, Details{Title: "y", Category: Book}); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("friend edits published: got %v", err)
+	}
+	// Published, the uploader's own upload follows their access like
+	// anything else: shut out, they no longer see it.
+	shut := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend}
+	if _, err := f.s.Get(ctx, shut, r.ID); !errors.Is(err, ErrCannotUse) {
+		t.Fatalf("shut-out uploader sees it: got %v", err)
+	}
+	if CanDownload(shut, got) {
+		t.Fatal("shut-out uploader may download it")
+	}
+	noR18 := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessDownload}}
+	if _, err := f.s.db.Exec(`UPDATE resources SET r18 = 1 WHERE id = ?`, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Get(ctx, noR18, r.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("uploader without R18 sees it once marked: got %v", err)
+	}
+	if _, err := f.s.db.Exec(`UPDATE resources SET r18 = 0 WHERE id = ?`, r.ID); err != nil {
+		t.Fatal(err)
 	}
 
 	token, _, _ := f.shares.Create(ctx, 1, share.Target{Kind: share.KindResource, ID: r.ID}, "7d", "", true)

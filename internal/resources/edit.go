@@ -178,9 +178,12 @@ func (s *Service) SetPublic(ctx context.Context, u *auth.User, id int64, public 
 // Delete takes a resource away. Its folder goes to the trash under the
 // library root for 30 days, and its share links stop working.
 func (s *Service) Delete(ctx context.Context, u *auth.User, id int64) error {
-	r, err := s.editable(ctx, u, id)
+	r, err := s.viewable(ctx, u, id)
 	if err != nil {
 		return err
+	}
+	if !CanDelete(u, r) {
+		return ErrForbidden
 	}
 	// An import still placing files would put them back in the folder.
 	if err := s.jobs.Idle(ctx, importJobKind, "resourceId", id); err != nil {

@@ -4543,6 +4543,7 @@ export interface components {
       updatedAt: string;
     };
     ResourceDetail: {
+      canDelete: boolean;
       /** @description The viewer may download the files, not only see them on the page */
       canDownload: boolean;
       canEdit: boolean;

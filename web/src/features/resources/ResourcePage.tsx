@@ -79,7 +79,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
                 {m.common_edit()}
               </Button>
             )}
-            {r.canEdit && <DeleteButton r={r} />}
+            {r.canDelete && <DeleteButton r={r} />}
           </div>
           {/* Published, only the admin at home may edit it, and only there decide this. */}
           {user.role === 'admin' && r.canEdit && r.status === 'published' && !r.manga && <ResourcePublic r={r} />}

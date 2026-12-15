@@ -258,6 +258,20 @@ func TestMakerWithoutAccess(t *testing.T) {
 	if _, err := s.Open(ctx, token, ""); err != nil {
 		t.Fatalf("let in again: %v", err)
 	}
+	// Marked R18, it waits for a maker who may see that.
+	if _, err := s.db.Exec(`INSERT INTO resources (id, title, category, status, folder, created_by, created_at,
+			updated_at, r18) VALUES (?, 'x', 'other', 'published', 'x', 2, 0, 0, 1)`, target.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("R18 link of a friend who may not see R18: got %v", err)
+	}
+	if _, err := s.db.Exec(`UPDATE users SET can_r18 = 1 WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, token, ""); err != nil {
+		t.Fatalf("let see R18: %v", err)
+	}
 	// The admin's links do not depend on levels.
 	admin, _, _ := s.Create(ctx, 1, Target{Kind: KindAnime, ID: 3}, "7d", "", true)
 	if _, err := s.Open(ctx, admin, ""); err != nil {

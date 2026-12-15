@@ -282,13 +282,17 @@ func (s *Service) files(ctx context.Context, id int64) ([]File, error) {
 	return out, rows.Err()
 }
 
-// canView: the admin at home and the uploader see it in any state, everyone
-// let into the resource area once it is published, if it is marked R18 only
-// those who may see that.
+// canView: the admin at home sees it in any state, the uploader until it is
+// published, and then everyone let into the resource area, if it is marked
+// R18 only those who may see that: an uploader the admin later shuts out of
+// either is shut out of their own uploads too.
 func canView(u *auth.User, r *Resource) bool {
-	return u.Manages() || u.ID == r.CreatedBy ||
+	return u.Manages() || ownUnpublished(u, r) ||
 		(r.Status == Published && u.Can(auth.KindResources, auth.AccessView) && !hidden(u, r))
 }
+
+// ownUnpublished: r is u's upload, not yet published.
+func ownUnpublished(u *auth.User, r *Resource) bool { return u.ID == r.CreatedBy && r.Status != Published }
 
 // hidden: r is marked R18 and u may not see that; it is not there for them.
 func hidden(u *auth.User, r *Resource) bool { return r.R18 && !u.SeesR18() }
@@ -298,22 +302,26 @@ func hidden(u *auth.User, r *Resource) bool { return r.R18 && !u.SeesR18() }
 const shown = `(? OR r.r18 = 0)`
 
 // CanDownload reports whether u may have r's files, not just see them on
-// the page: the admin, the uploader, and friends let download resources.
+// the page: the admin, the uploader until it is published, and friends let
+// download resources.
 func CanDownload(u *auth.User, r *Resource) bool {
-	return u.IsAdmin() || u.ID == r.CreatedBy || u.Can(auth.KindResources, auth.AccessDownload)
+	return u.IsAdmin() || ownUnpublished(u, r) || u.Can(auth.KindResources, auth.AccessDownload)
 }
 
-// canEdit: the admin at home edits anything; the uploader until it is
-// published.
-func canEdit(u *auth.User, r *Resource) bool {
-	return u.Manages() || (u.ID == r.CreatedBy && r.Status != Published)
+// CanEdit reports whether u may change r: the admin at home anything, the
+// uploader only a draft. What waits for review stays as the admin saw it.
+func CanEdit(u *auth.User, r *Resource) bool {
+	return u.Manages() || (u.ID == r.CreatedBy && r.Status == Draft)
 }
+
+// CanDelete reports whether u may take r away: the admin at home anything,
+// the uploader until it is published, which also withdraws it from review.
+func CanDelete(u *auth.User, r *Resource) bool { return u.Manages() || ownUnpublished(u, r) }
 
 // CanShare reports whether u may make share links to r once it is
-// published: the admin at home, or the uploader while still let use
-// resources.
+// published: the admin at home, or the uploader while still let see it.
 func CanShare(u *auth.User, r *Resource) bool {
-	return r.Status == Published && (u.Manages() || (u.ID == r.CreatedBy && u.Can(auth.KindResources, auth.AccessView)))
+	return r.Status == Published && (u.Manages() || (u.ID == r.CreatedBy && canView(u, r)))
 }
 
 func (s *Service) viewable(ctx context.Context, u *auth.User, id int64) (*Resource, error) {
@@ -335,10 +343,13 @@ func (s *Service) editable(ctx context.Context, u *auth.User, id int64) (*Resour
 	if err != nil {
 		return nil, err
 	}
-	if !canEdit(u, r) {
-		return nil, ErrForbidden
+	switch {
+	case CanEdit(u, r):
+		return r, nil
+	case ownUnpublished(u, r):
+		return nil, ErrNotDraft
 	}
-	return r, nil
+	return nil, ErrForbidden
 }
 
 // Mine returns the viewer's own resources, newest first, and how much of

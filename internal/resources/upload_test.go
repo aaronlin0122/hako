@@ -128,8 +128,9 @@ func TestPiecewiseUpload(t *testing.T) {
 	if err := f.s.Cleanup(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.s.UploadStatus(ctx, f.friend, r.ID, c2.ID); !errors.Is(err, ErrUploadNotFound) {
-		t.Fatalf("stale upload kept: %v", err)
+	var left int
+	if err := f.s.db.QueryRow(`SELECT COUNT(*) FROM uploads WHERE id = ?`, c2.ID).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("stale upload kept: %d %v", left, err)
 	}
 	if exists(stray) || exists(partialPath(f.root, c2.ID)) {
 		t.Fatal("partial files kept")

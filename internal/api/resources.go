@@ -57,6 +57,7 @@ type ResourceDetail struct {
 	Files        []ResourceFile     `json:"files"`
 	CanEdit      bool               `json:"canEdit"`
 	CanEditFiles bool               `json:"canEditFiles"`
+	CanDelete    bool               `json:"canDelete"`
 	CanShare     bool               `json:"canShare"`
 	CanDownload  bool               `json:"canDownload" doc:"The viewer may download the files, not only see them on the page"`
 	PublicToken  string             `json:"publicToken,omitempty" doc:"What follows /s/ in its public link; only for the admin, and only while it is public"`
@@ -98,10 +99,11 @@ func toResourceFiles(files []resources.File) []ResourceFile {
 
 func (s *server) resourceDetail(ctx context.Context, r *resources.Resource) (*resourceOutput, error) {
 	u := currentUser(ctx)
-	edit := u.Manages() || (u.ID == r.CreatedBy && r.Status != resources.Published)
+	edit := resources.CanEdit(u, r)
 	out := &resourceOutput{Body: ResourceDetail{
 		ResourceCard: toResourceCard(u, r), Description: r.Description, Files: toResourceFiles(r.Files),
 		CanEdit:      edit,
+		CanDelete:    resources.CanDelete(u, r),
 		CanEditFiles: edit && (r.Status == resources.Draft || (u.Manages() && r.Status == resources.Published)),
 		CanShare:     resources.CanShare(u, r),
 		CanDownload:  resources.CanDownload(u, r),

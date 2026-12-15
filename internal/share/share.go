@@ -323,13 +323,17 @@ func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 		expires, revoke sql.NullInt64
 	)
 	// A link stops with its maker's account: deleted, it takes its links
-	// along; disabled, or no longer let use what it opens, they wait until
-	// the maker is let in again.
+	// along; disabled, or no longer let use what it opens, or see it once it
+	// is marked R18, they wait until the maker is let in again.
 	err := s.db.QueryRowContext(ctx, `SELECT l.id, l.target_kind, l.target_id, l.password_hash, l.can_download,
 			l.created_by, l.created_at, l.expires_at, l.revoked_at
 		FROM share_links l JOIN users u ON u.id = l.created_by
-		WHERE l.token_hash = ? AND u.disabled_at IS NULL AND (u.role = 'admin' OR CASE l.target_kind
-			WHEN ? THEN u.resources_access WHEN ? THEN u.anime_access WHEN ? THEN u.manga_access END >= ?)`,
+		WHERE l.token_hash = ?1 AND u.disabled_at IS NULL AND (u.role = 'admin' OR (CASE l.target_kind
+			WHEN ?2 THEN u.resources_access WHEN ?3 THEN u.anime_access WHEN ?4 THEN u.manga_access END >= ?5
+			AND (u.can_r18 = 1 OR NOT COALESCE(CASE l.target_kind
+				WHEN ?2 THEN (SELECT r18 FROM resources WHERE id = l.target_id)
+				WHEN ?3 THEN (SELECT r18 FROM works WHERE id = l.target_id)
+				WHEN ?4 THEN (SELECT r18 FROM manga WHERE id = l.target_id) END, 0))))`,
 		secret.HashToken(token), KindResource, KindAnime, KindManga, auth.AccessView).
 		Scan(&r.ID, &r.Target.Kind, &r.Target.ID, &pw, &r.CanDownload, &r.CreatedBy, &created, &expires, &revoke)
 	if errors.Is(err, sql.ErrNoRows) {
