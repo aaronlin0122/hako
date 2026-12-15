@@ -167,18 +167,37 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 		return e, false
 	}
 	e = Entry{Path: rel, Source: full, IsDir: fi.IsDir()}
-	note := func(fi fs.FileInfo) {
+	// changed is the latest a file was written or made here: a copy keeps
+	// the original's write time, or marks a part done with a date long
+	// past (robocopy), but the file it makes is new. newest is the file
+	// made or written last, the one a copy going on writes.
+	var (
+		changed time.Time
+		newest  string
+	)
+	note := func(p string, fi fs.FileInfo) {
 		if t := fi.ModTime(); t.After(e.ModifiedAt) {
 			e.ModifiedAt = t
 		}
+		if t := latest(fi); t.After(changed) {
+			changed = t
+			if !fi.IsDir() {
+				newest = p
+			}
+		}
 	}
-	note(fi)
+	note(full, fi)
 	if !fi.IsDir() {
 		e.Files, e.Size = 1, fi.Size()
 	} else {
 		_ = filepath.WalkDir(full, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil // unreadable parts are left out
+			}
+			// Past walkLimit only folders are read: their times still
+			// show files being added to them.
+			if e.More && !d.IsDir() {
+				return nil
 			}
 			fi, err := d.Info()
 			if err != nil {
@@ -190,22 +209,19 @@ func (s *Service) entry(root, rel string) (e Entry, ok bool) {
 				}
 				return nil
 			}
-			note(fi)
+			note(p, fi)
 			if !d.IsDir() {
 				e.Files++
 				e.Size += fi.Size()
-				if e.Files >= walkLimit {
-					e.More = true
-					return filepath.SkipAll
-				}
+				e.More = e.Files >= walkLimit
 			}
 			return nil
 		})
 	}
 	// A time ahead of the clock (a drive written in another time zone, an
 	// archive's dates) is no sign of a copy going on.
-	age := s.now().Sub(e.ModifiedAt)
-	e.Settling = age >= 0 && age < settleTime
+	age := s.now().Sub(changed)
+	e.Settling = age >= 0 && age < settleTime || newest != "" && writing(newest)
 	return e, e.Files > 0
 }
 

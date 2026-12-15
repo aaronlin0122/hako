@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -196,5 +197,35 @@ func TestListStopsInAHugeFolder(t *testing.T) {
 	}
 	if len(list) != 1 || !list[0].More || list[0].Files != walkLimit {
 		t.Fatalf("list = %+v", list)
+	}
+
+	// Long since put there, but for a folder past the limit still being
+	// filled: its own time shows it.
+	old := time.Now().Add(-time.Hour)
+	later := filepath.Join(folder, "zz")
+	write(t, filepath.Join(later, "a.jpg"), "x", old)
+	for _, p := range []string{folder, filepath.Dir(folder)} {
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = filepath.WalkDir(folder, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			err = os.Chtimes(p, old, old)
+		}
+		return err
+	})
+	list, err = NewService(conn, lib).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || !list[0].Settling {
+		t.Fatalf("a folder being filled past the limit is not settling: %+v", list)
+	}
+	if err := os.Chtimes(later, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ = NewService(conn, lib).List(context.Background()); len(list) != 1 || list[0].Settling {
+		t.Fatalf("settled folder: %+v", list)
 	}
 }
