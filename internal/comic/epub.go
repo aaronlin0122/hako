@@ -85,7 +85,7 @@ func epubPages(p string) ([]string, error) {
 		if files[pg] == nil || !IsPicture(pg) {
 			return nil, ErrNotPictures
 		}
-		unpacked += files[pg].UncompressedSize64
+		unpacked = addUnpacked(unpacked, files[pg].UncompressedSize64)
 	}
 	if unpacked > maxUnpacked {
 		return nil, ErrTooLarge

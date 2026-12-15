@@ -25,7 +25,7 @@ func zipPages(p string) ([]string, error) {
 		names = append(names, f.Name)
 		// archive/zip refuses an entry that unpacks past the size its
 		// header gives, so the headers' sum holds.
-		unpacked += f.UncompressedSize64
+		unpacked = addUnpacked(unpacked, f.UncompressedSize64)
 	}
 	if unpacked > maxUnpacked {
 		return nil, ErrTooLarge

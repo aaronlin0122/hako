@@ -40,7 +40,7 @@ func rarPages(p string) ([]string, error) {
 		if f.UnKnownSize && !page {
 			sofar = maxUnpacked + 1
 		} else if !f.UnKnownSize {
-			sofar += uint64(max(f.UnPackedSize, 0))
+			sofar = addUnpacked(sofar, uint64(max(f.UnPackedSize, 0)))
 		}
 		if !page {
 			continue

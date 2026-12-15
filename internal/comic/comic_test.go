@@ -325,3 +325,16 @@ func TestBuildView(t *testing.T) {
 		t.Error("a failed build left its folder")
 	}
 }
+
+// Sizes a made-up header gives cannot wrap the total back under the limit.
+func TestAddUnpacked(t *testing.T) {
+	total := addUnpacked(0, 1<<20)
+	total = addUnpacked(total, 1<<63)
+	total = addUnpacked(total, 1<<63)
+	if total <= maxUnpacked {
+		t.Errorf("total %d after two huge entries", total)
+	}
+	if got := addUnpacked(maxUnpacked-1, 1); got != maxUnpacked {
+		t.Errorf("at the limit: %d", got)
+	}
+}

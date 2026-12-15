@@ -7,11 +7,13 @@ var unsafeChars = strings.NewReplacer(
 )
 
 // SafeName makes s usable as a Windows file or folder name, replacing
-// reserved characters with their full-width forms.
+// reserved characters with their full-width forms. It also drops the
+// marks that turn text around, with which "photo\u202egpj.exe" shows as
+// "photoexe.jpg" in a list or in Explorer.
 func SafeName(s string) string {
 	s = unsafeChars.Replace(strings.TrimSpace(s))
 	s = strings.Map(func(r rune) rune {
-		if r < 32 {
+		if r < 32 || turnsText(r) {
 			return -1
 		}
 		return r
@@ -28,6 +30,12 @@ func SafeName(s string) string {
 		}
 	}
 	return s
+}
+
+// turnsText reports whether r is one of Unicode's direction marks and
+// overrides.
+func turnsText(r rune) bool {
+	return r == 0x061c || r == 0x200e || r == 0x200f || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069)
 }
 
 // reserved are the base names Windows keeps for devices.

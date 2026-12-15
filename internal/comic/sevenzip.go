@@ -30,7 +30,7 @@ func sevenZipPages(p string) ([]string, error) {
 		if f.FileInfo().IsDir() {
 			continue
 		}
-		sofar += f.UncompressedSize
+		sofar = addUnpacked(sofar, f.UncompressedSize)
 		if skipped(f.Name) || !IsPicture(f.Name) {
 			continue
 		}

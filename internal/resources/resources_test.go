@@ -118,6 +118,14 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if err := f.s.CancelUpload(ctx, f.friend, r.ID, short.ID); err != nil {
 		t.Fatal(err)
 	}
+	// A shortcut Explorer would read to show the folder is kept as text.
+	link, err := f.s.StartUpload(ctx, f.friend, r.ID, "官網.URL", 4, "")
+	if err != nil || link.Name != "官網.URL.txt" {
+		t.Fatalf("shortcut: %+v %v", link, err)
+	}
+	if err := f.s.CancelUpload(ctx, f.friend, r.ID, link.ID); err != nil {
+		t.Fatal(err)
+	}
 	for _, bad := range []string{"../x", ".hidden", "a//b", ""} {
 		if _, err := f.s.StartUpload(ctx, f.friend, r.ID, bad, 1, ""); !errors.Is(err, ErrInvalidFileName) {
 			t.Fatalf("name %q: got %v", bad, err)

@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -79,6 +80,12 @@ func partialPath(root string, id int64) string {
 	return abs(root, partialFolder+"/"+strconv.FormatInt(id, 10))
 }
 
+// explorerReads are the kinds of file Explorer opens by itself to show a
+// folder holding one: their icon can name a computer elsewhere, which
+// Windows then signs in to as whoever browses the folder. An uploaded one is
+// kept as text.
+var explorerReads = map[string]bool{".lnk": true, ".url": true, ".scf": true, ".library-ms": true, ".searchconnector-ms": true}
+
 // StartUpload begins sending a file of size bytes, whose first and last
 // bytes make sample (empty when unknown), to name inside the resource, or
 // returns the upload of that same file already under way. An empty file is
@@ -93,6 +100,11 @@ func (s *Service) StartUpload(ctx context.Context, u *auth.User, id int64, name 
 	}
 	if name, err = cleanName(name); err != nil {
 		return nil, err
+	}
+	if explorerReads[strings.ToLower(path.Ext(name))] {
+		if name, err = cleanName(name + ".txt"); err != nil {
+			return nil, err
+		}
 	}
 	if size < 0 {
 		return nil, ErrIncomplete
@@ -469,6 +481,9 @@ func (s *Service) finishUpload(ctx context.Context, u *auth.User, root string, u
 			return nil, place.InUse(err)
 		}
 	}
+	// A file sent in over the web is from the internet to whoever opens
+	// it here.
+	place.MarkFromInternet(dst)
 	// The file is recorded before the upload goes, so its bytes count
 	// against the quota all the while.
 	if up.File, err = s.recordFile(ctx, id, up.Name, up.Size, "upload", ""); err != nil {

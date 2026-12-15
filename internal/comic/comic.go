@@ -51,6 +51,16 @@ const (
 	maxUnpacked = 4 << 30
 )
 
+// addUnpacked adds an entry's size as its header gives it to a running
+// total, stopping just past maxUnpacked: made-up sizes near 2^64 would
+// otherwise wrap the sum back under the limit.
+func addUnpacked(total, n uint64) uint64 {
+	if n > maxUnpacked || total+n > maxUnpacked {
+		return maxUnpacked + 1
+	}
+	return total + n
+}
+
 // formats maps a file's extension to its form.
 var formats = map[string]Format{
 	".zip": FormatZip, ".cbz": FormatZip,
