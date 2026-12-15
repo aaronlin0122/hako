@@ -579,13 +579,28 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 		_, dstErr := os.Stat(dst)
 		return mode == place.ModeMove && errors.Is(srcErr, fs.ErrNotExist) && dstErr == nil
 	}
+	// What the episode had before, to be put away if this replaces it.
+	old, err := s.episodePaths(ctx, w.id, it.Number)
+	if err != nil {
+		return err
+	}
 	storage := place.StorageMove
 	if !moved(it.Source, dst) {
 		if _, err := os.Stat(it.Source); errors.Is(err, fs.ErrNotExist) {
 			return errors.New("the source file is gone")
 		}
-		var err error
-		if storage, err = place.Place(ctx, it.Source, dst, mode, copied); err != nil {
+		storage, err = place.Place(ctx, it.Source, dst, mode, copied)
+		if errors.Is(err, place.ErrTaken) && slices.Contains(old, rel) {
+			// A better file of the same type takes the old one's name: the
+			// old one goes to the trash first. Cut short after that, the
+			// episode is placed again on the next run.
+			what := "anime-work-" + strconv.FormatInt(w.id, 10) + "-" + filepath.Base(dst)
+			if err := s.toTrash(ctx, dst, what); err != nil {
+				return err
+			}
+			storage, err = place.Place(ctx, it.Source, dst, mode, copied)
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -604,11 +619,6 @@ func (s *Service) importOne(ctx context.Context, animeRoot string, w *workRow, m
 		} else if _, err := place.Place(ctx, sub, dst, mode, nil); err == nil {
 			subs = append(subs, dst)
 		}
-	}
-	// What the episode had before, to be put away if this replaces it.
-	old, err := s.episodePaths(ctx, w.id, it.Number)
-	if err != nil {
-		return err
 	}
 	var episodeID int64
 	err = s.db.QueryRowContext(ctx, `INSERT INTO episodes

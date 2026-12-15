@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -42,6 +43,9 @@ const (
 // ErrNotEnoughSpace is returned before copying when the library's volume is
 // too full.
 var ErrNotEnoughSpace = apperr.New(apperr.Invalid, "not_enough_space")
+
+// ErrTaken is returned when another file already holds dst.
+var ErrTaken = errors.New("another file is already there")
 
 // PartSuffix ends the name of a copy still being written. One older than a
 // day was cut short by a crash; the cleanup deletes it.
@@ -84,7 +88,7 @@ func Place(ctx context.Context, src, dst string, mode Mode, copied func(n int64)
 			}
 			return StorageCopy, nil
 		}
-		return "", fmt.Errorf("%s: another file is already there", filepath.Base(dst))
+		return "", fmt.Errorf("%s: %w", filepath.Base(dst), ErrTaken)
 	}
 	if _, err := os.Lstat(dst); err == nil {
 		// A symbolic link whose target is gone: replace it.

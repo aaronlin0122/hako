@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/aaronlin0122/hako/internal/library"
+	"github.com/aaronlin0122/hako/internal/place"
 )
 
 // TestSeriesFolderClash checks that a new series does not share a folder
@@ -64,5 +65,49 @@ func TestSeriesFolderClash(t *testing.T) {
 	}
 	if got := folderOf(here); got != "Here (2002)" {
 		t.Errorf("folder %q, want Here (2002)", got)
+	}
+}
+
+// TestMovedVolumeRecorded checks that a volume moved on a run cut short
+// before it was recorded is recorded on the next run.
+func TestMovedVolumeRecorded(t *testing.T) {
+	ctx := context.Background()
+	s := progressDB(t)
+	addSeries(t, s.db, 1, 0, 0)
+	series, err := s.seriesByID(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, src := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, series.folder), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Moved, then the run stopped.
+	it := ImportItem{Source: filepath.Join(src, "v2.cbz"), Number: 2}
+	if err := os.WriteFile(filepath.Join(root, series.folder, "v2.cbz"), []byte("zip"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	id, err := s.importOne(ctx, root, series, place.ModeMove, it)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var path, format string
+	if err := s.db.QueryRow(`SELECT path, format FROM manga_volumes WHERE id = ?`, id).Scan(&path, &format); err != nil {
+		t.Fatal(err)
+	}
+	if path != series.folder+"/v2.cbz" || format != "zip" {
+		t.Errorf("recorded %q as %q", path, format)
+	}
+	// Run again: the same volume.
+	if again, err := s.importOne(ctx, root, series, place.ModeMove, it); err != nil || again != id {
+		t.Errorf("again = %d, %v; want %d", again, err, id)
+	}
+	// A copy whose source is gone is not taken for done.
+	gone := ImportItem{Source: filepath.Join(src, "v3.cbz"), Number: 3}
+	if err := os.WriteFile(filepath.Join(root, series.folder, "v3.cbz"), []byte("zip"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.importOne(ctx, root, series, place.ModeCopy, gone); err == nil {
+		t.Error("a copy with no source was recorded")
 	}
 }

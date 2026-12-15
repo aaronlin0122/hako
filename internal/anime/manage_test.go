@@ -335,6 +335,35 @@ func TestReplacedFileGoesToTrash(t *testing.T) {
 	}
 }
 
+// A better file of the same type takes the old one's name; the old one goes
+// to the trash.
+func TestReplacedSameType(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	id := f.importOne(t, "Frieren - 01.mp4")
+	w, err := f.svc.workByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := f.svc.animeRoot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	better := filepath.Join(f.src, "Frieren - 01 BD.mp4")
+	writeFile(t, better, "episode one, better")
+	if err := f.svc.importOne(ctx, root, w, place.ModeMove, ImportItem{Source: better, Number: 1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	first := filepath.Join(root, filepath.FromSlash(targetPath(w.folder, w.title, 1, "x.mp4")))
+	if b, err := os.ReadFile(first); err != nil || string(b) != "episode one, better" {
+		t.Fatalf("episode file = %q, %v", b, err)
+	}
+	trash, _ := filepath.Glob(filepath.Join(f.root, filepath.FromSlash(library.TrashDir), "*-anime-work-*"))
+	if len(trash) != 1 {
+		t.Fatalf("trash: %v", trash)
+	}
+}
+
 // One episode's file goes to the trash; the episode stays, without a file,
 // and so does its watch progress.
 func TestRemoveEpisodeFile(t *testing.T) {

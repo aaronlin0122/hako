@@ -533,6 +533,9 @@ func (s *Service) runImport(ctx context.Context, job *jobs.Job, progress jobs.Pr
 	progress(0, len(p.Items))
 	var failed []string
 	for i, it := range p.Items {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		id, err := s.importOne(ctx, root, series, p.Mode, it)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -589,26 +592,41 @@ func (s *Service) uploadAt(ctx context.Context, source string) (int64, error) {
 // importOne places one volume, a file or a folder of pictures, and records
 // it.
 func (s *Service) importOne(ctx context.Context, root string, series *seriesRow, mode place.Mode, it ImportItem) (int64, error) {
-	format, ok := comic.FormatOf(it.Source)
 	rel := series.folder + "/" + place.SafeName(filepath.Base(it.Source))
 	dst := abs(root, rel)
-	if !ok {
-		// A move finished on an earlier run has no source left.
+	// A move done on an earlier run has no source left, recorded or cut
+	// short before it was: what is in place is recorded (again).
+	_, srcErr := os.Stat(it.Source)
+	_, dstErr := os.Stat(dst)
+	moved := errors.Is(srcErr, fs.ErrNotExist)
+	if moved {
 		var id int64
 		if err := s.db.QueryRowContext(ctx, `SELECT id FROM manga_volumes WHERE path = ?`, rel).Scan(&id); err == nil {
 			return id, nil
 		}
-		return 0, errors.New("the source is gone")
+		if mode != place.ModeMove || dstErr != nil {
+			return 0, errors.New("the source is gone")
+		}
 	}
-	var storage place.Storage
-	var err error
-	if format == comic.FormatFolder {
-		storage, err = placeFolder(ctx, it.Source, dst, mode)
-	} else {
-		storage, err = place.Place(ctx, it.Source, dst, mode, nil)
+	at := it.Source
+	if moved {
+		at = dst
 	}
-	if err != nil {
-		return 0, err
+	format, ok := comic.FormatOf(at)
+	if !ok {
+		return 0, errors.New("not a volume")
+	}
+	storage := place.StorageMove
+	if !moved {
+		var err error
+		if format == comic.FormatFolder {
+			storage, err = placeFolder(ctx, it.Source, dst, mode)
+		} else {
+			storage, err = place.Place(ctx, it.Source, dst, mode, nil)
+		}
+		if err != nil {
+			return 0, err
+		}
 	}
 	size := int64(0)
 	if format == comic.FormatFolder {
@@ -622,7 +640,7 @@ func (s *Service) importOne(ctx context.Context, root string, series *seriesRow,
 		name = filepath.Base(it.Source)
 	}
 	var id int64
-	err = s.db.QueryRowContext(ctx, `INSERT INTO manga_volumes
+	err := s.db.QueryRowContext(ctx, `INSERT INTO manga_volumes
 		(manga_id, number, name, path, format, size_bytes, storage, source_path, added_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (path) DO UPDATE SET number = excluded.number, size_bytes = excluded.size_bytes,
