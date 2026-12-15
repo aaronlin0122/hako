@@ -431,7 +431,7 @@ const smallCoverWidth = 600
 
 // SmallCoverFile returns the resource's cover scaled down for its card,
 // made from the cover the first time and whenever that changes. A cover
-// small already, unreadable or transparent is returned as it is.
+// small already, unreadable or transparent is kept as it is.
 func (s *Service) SmallCoverFile(r *Resource) (string, error) {
 	full, err := s.CoverFile(r)
 	if err != nil {
@@ -449,9 +449,11 @@ func (s *Service) SmallCoverFile(r *Resource) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// One that stays as it is is kept as the small one too, so it is not
+	// decoded again for every card.
 	scaled, ok := picture.Shrink(data, smallCoverWidth, 200<<10)
 	if !ok {
-		return full, nil
+		scaled = data
 	}
 	// On Windows the old small cover cannot be replaced while someone is
 	// fetching it; the full one serves until a later request can.

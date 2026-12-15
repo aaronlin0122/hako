@@ -992,7 +992,7 @@
   "error_backup_no_such_copy": "找不到這份備份，可能已被刪除",
   "error_backup_restore_failed": "還原失敗，原本的檔案已經放回去",
   "error_backup_restore_pending": "已經有一份等著還原了",
-  "error_bad_cover": "封面要是 JPEG、PNG 或 WebP，最大 10 MB",
+  "error_bad_cover": "封面要是 JPEG、PNG 或 WebP，最大 10 MB、1600 萬像素",
   "error_bad_episode_number": "集數要大於 0，而且不能重複",
   "error_bad_request": "送出的內容不完整，請再試一次",
   "error_bangumi_not_found": "在 Bangumi 上找不到這部作品",

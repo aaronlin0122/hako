@@ -1,10 +1,12 @@
 package resources
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -408,6 +410,9 @@ func (s *Service) SetCover(ctx context.Context, u *auth.User, id int64, body io.
 	return s.saveCover(ctx, id, body, false)
 }
 
+// maxCoverPixels is the largest cover taken: a 16-megapixel photo.
+const maxCoverPixels = 16_000_000
+
 // saveCover stores body as resource id's cover, scaled down when large.
 // With keep, a cover the resource already has stays: the pictures only stand
 // in until someone chooses one.
@@ -417,6 +422,11 @@ func (s *Service) saveCover(ctx context.Context, id int64, body io.Reader, keep 
 		return err
 	}
 	if len(data) > maxCoverBytes || !coverTypes[http.DetectContentType(data)] {
+		return ErrBadCover
+	}
+	// A cover kept as it is (transparent and narrow, say 600x80000) would
+	// be decoded again for each card made from it.
+	if cfg, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil && cfg.Width*cfg.Height > maxCoverPixels {
 		return ErrBadCover
 	}
 	// A phone photo is megabytes; the page shows it a few hundred pixels wide.
