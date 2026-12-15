@@ -137,8 +137,11 @@ func (s *Service) runAnalyze(ctx context.Context, job *jobs.Job, progress jobs.P
 		progress(i+1, len(ids))
 	}
 	// Episodes are compared once all of them are fingerprinted: a work
-	// imported at once is compared once.
-	if err := s.matchPendingSongs(ctx); err != nil {
+	// imported at once is compared once. Comparing takes about as long
+	// per episode as reading one, so the bar counts both.
+	if err := s.matchPendingSongs(ctx, func(done, total int) {
+		progress(len(ids)+done, len(ids)+total)
+	}); err != nil {
 		return err
 	}
 	if failed == 0 {

@@ -119,30 +119,39 @@ func unpackPrint(b []byte) []uint32 {
 }
 
 // matchPendingSongs compares the episodes of every work with an episode
-// fingerprinted since its episodes were last compared.
-func (s *Service) matchPendingSongs(ctx context.Context) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT e.work_id FROM episode_songs s
-		JOIN episodes e ON e.id = s.episode_id WHERE s.pending = 1`)
+// fingerprinted since its episodes were last compared, telling progress how
+// many of the episodes waiting for it are done.
+func (s *Service) matchPendingSongs(ctx context.Context, progress func(done, total int)) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT e.work_id, COUNT(*) FROM episode_songs s
+		JOIN episodes e ON e.id = s.episode_id WHERE s.pending = 1 GROUP BY e.work_id`)
 	if err != nil {
 		return err
 	}
-	var works []int64
+	type work struct{ id, pending int64 }
+	var works []work
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var w work
+		if err := rows.Scan(&w.id, &w.pending); err != nil {
 			rows.Close()
 			return err
 		}
-		works = append(works, id)
+		works = append(works, w)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	for _, id := range works {
-		if err := s.matchSongs(ctx, id); err != nil {
+	var done, total int
+	for _, w := range works {
+		total += int(w.pending)
+	}
+	progress(0, total)
+	for _, w := range works {
+		if err := s.matchSongs(ctx, w.id); err != nil {
 			return err
 		}
+		done += int(w.pending)
+		progress(done, total)
 	}
 	return nil
 }
