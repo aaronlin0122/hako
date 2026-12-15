@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -689,12 +691,65 @@ func (s *server) registerShares() {
 }
 
 // recordDownload logs a download or ZIP, and counts it for the share link
-// it came through when via is not nil, noting the link in the log.
-func (s *server) recordDownload(ctx context.Context, action activity.Action, subject string, via *share.Link) {
+// it came through when via is not nil, noting the link in the log. It
+// reports whether it was a new download: the same address asking for the
+// same thing again soon is not, so other counts follow it.
+func (s *server) recordDownload(ctx context.Context, action activity.Action, subject string, via *share.Link) bool {
 	var d activity.Detail
 	if via != nil {
 		d.Share = via.ID
+	}
+	var user int64
+	if u := currentUser(ctx); u != nil {
+		user = u.ID
+	}
+	key := fmt.Sprint(share.Sender(reqInfo(ctx).ip), "\x00", user, "\x00", d.Share, "\x00", action, "\x00", subject)
+	if !s.downloads.first(key, time.Now()) {
+		return false
+	}
+	if via != nil {
 		s.deps.Shares.CountDownload(ctx, via.ID)
 	}
 	s.recordWith(ctx, action, subject, d)
+	return true
+}
+
+// downloadAgain is how long the same address fetching the same thing
+// counts as one download: a download manager asks for a file in pieces, and
+// one asking over and over must not fill the log and the counts.
+const downloadAgain = 10 * time.Minute
+
+// maxDownloadsKept bounds the downloads remembered at once; past it, a
+// download is not counted until older ones are forgotten.
+const maxDownloadsKept = 10000
+
+// downloadLog remembers the downloads counted lately.
+type downloadLog struct {
+	mu   sync.Mutex
+	last map[string]time.Time
+}
+
+// first reports whether key, a download, was not counted in the last
+// downloadAgain, and notes it if so.
+func (l *downloadLog) first(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.last == nil {
+		l.last = map[string]time.Time{}
+	}
+	if at, ok := l.last[key]; ok && now.Sub(at) < downloadAgain {
+		return false
+	}
+	if len(l.last) >= maxDownloadsKept {
+		for k, at := range l.last {
+			if now.Sub(at) >= downloadAgain {
+				delete(l.last, k)
+			}
+		}
+		if len(l.last) >= maxDownloadsKept {
+			return false
+		}
+	}
+	l.last[key] = now
+	return true
 }

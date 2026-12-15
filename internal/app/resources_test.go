@@ -211,17 +211,20 @@ func TestResourceUploadReviewShare(t *testing.T) {
 	expect(t, stranger.do("GET", fmt.Sprintf("/api/s/%s/files/%d", share.Token, 999), nil), http.StatusNotFound)
 	// The download counts for the link; looking at the file in the page does not.
 	expect(t, stranger.do("GET", fmt.Sprintf("/api/s/%s/files/%d?view=page", share.Token, detail.Files[0].ID), nil), http.StatusOK)
+	// The same address saving it again soon is the same download.
+	sharedFile := fmt.Sprintf("/api/s/%s/files/%d", share.Token, detail.Files[0].ID)
+	expect(t, stranger.do("GET", sharedFile, nil), http.StatusOK)
 	// What is sent decides, not how the range was written: a suffix range
 	// longer than the file is the whole file; a resumed download, a
 	// one-byte probe and a HEAD are not downloads.
-	sharedFile := fmt.Sprintf("/api/s/%s/files/%d", share.Token, detail.Files[0].ID)
+	other := &client{t: t, h: h, remote: "198.51.100.7:50000", headers: map[string]string{"Cookie": ck.Name + "=" + ck.Value}}
 	for rng, want := range map[string]int{"bytes=-99999999": http.StatusPartialContent, "bytes=3-": http.StatusPartialContent,
 		"bytes=0-0": http.StatusPartialContent} {
-		stranger.headers["Range"] = rng
-		expect(t, stranger.do("GET", sharedFile, nil), want)
+		other.headers["Range"] = rng
+		expect(t, other.do("GET", sharedFile, nil), want)
 	}
-	delete(stranger.headers, "Range")
-	expect(t, stranger.do("HEAD", sharedFile, nil), http.StatusOK)
+	delete(other.headers, "Range")
+	expect(t, other.do("HEAD", sharedFile, nil), http.StatusOK)
 	links := decode[[]struct {
 		Downloads      *int
 		LastDownloadAt *time.Time

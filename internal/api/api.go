@@ -73,6 +73,9 @@ type server struct {
 	// failures counts the failed logins logged, to bound how many a
 	// stranger can add.
 	failures failureLog
+	// downloads remembers the downloads counted lately, so asking again
+	// does not count again.
+	downloads downloadLog
 }
 
 // New registers every operation on mux under Prefix and returns the API so

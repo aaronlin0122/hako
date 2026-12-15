@@ -379,7 +379,7 @@ func (s *Service) Unlock(ctx context.Context, token, password, ip string) (strin
 	if !r.HasPassword {
 		return "", nil
 	}
-	key := failureKey{r.ID, guesser(ip)}
+	key := failureKey{r.ID, Sender(ip)}
 	if until, ok := s.reserve(key); !ok {
 		return "", ErrTooManyAttempts.With("minutes", max(1, int(math.Ceil(until.Sub(s.now()).Minutes()))))
 	}
@@ -398,8 +398,9 @@ func (s *Service) Unlock(ctx context.Context, token, password, ip string) (strin
 	return grant(token, r.passwordHash), nil
 }
 
-// guesser is who sent a guess: an IPv4 address, or an IPv6 address's /56.
-func guesser(ip string) string {
+// Sender is who sent a request, as guesses and downloads are counted: an
+// IPv4 address, or an IPv6 address's /56.
+func Sender(ip string) string {
 	a, err := netip.ParseAddr(ip)
 	if err != nil {
 		return ip
@@ -438,8 +439,10 @@ func (s *Service) reserve(key failureKey) (time.Time, bool) {
 	}
 	f := s.failures[key]
 	if f == nil {
-		if len(s.failures) >= maxRecords {
-			s.forgetOldest()
+		// Full of addresses still locked: a new one waits, rather than
+		// one of them being let go to make room.
+		if len(s.failures) >= maxRecords && !s.forgetOldest(now) {
+			return now.Add(firstLock), false
 		}
 		f = &failures{}
 		s.failures[key] = f
@@ -455,18 +458,26 @@ func (s *Service) reserve(key failureKey) (time.Time, bool) {
 	return time.Time{}, true
 }
 
-// forgetOldest drops the record whose last wrong password is oldest.
-func (s *Service) forgetOldest() {
+// forgetOldest drops the record whose last wrong password is oldest, of
+// those not locked now, and reports whether there was one.
+func (s *Service) forgetOldest(now time.Time) bool {
 	var (
 		oldest failureKey
 		at     time.Time
 	)
 	for k, f := range s.failures {
+		if now.Before(f.until) {
+			continue
+		}
 		if at.IsZero() || f.last.Before(at) {
 			oldest, at = k, f.last
 		}
 	}
+	if at.IsZero() {
+		return false
+	}
 	delete(s.failures, oldest)
+	return true
 }
 
 // release forgets key's wrong passwords: the right one came.

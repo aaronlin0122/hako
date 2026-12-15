@@ -190,6 +190,22 @@ func TestPasswordGrant(t *testing.T) {
 	if _, ok := s.failures[failureKey{0, "0"}]; ok {
 		t.Error("the oldest record was kept")
 	}
+	locked := 0
+	for k := range s.failures {
+		if k.ip == "10.0.0.2" {
+			locked++
+		}
+	}
+	if locked != 1 {
+		t.Error("a locked address was let go to make room")
+	}
+	// Full of locked addresses, a new one waits instead.
+	for _, f := range s.failures {
+		f.until = now.Add(time.Hour)
+	}
+	if _, ok := s.reserve(failureKey{0, "new"}); ok || len(s.failures) != maxRecords {
+		t.Errorf("a new address took a locked one's place: %v, %d records", ok, len(s.failures))
+	}
 	// A day after its last wrong password, an address is forgotten.
 	*now = now.Add(failureMemory + maxLock)
 	_, _ = s.Unlock(ctx, token, "secret", "203.0.113.1")

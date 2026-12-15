@@ -169,8 +169,9 @@ func (s *server) downloadFile(ctx context.Context, r *resources.Resource, via *s
 		return nil, toHTTP(auth.ErrCannotDownload)
 	}
 	return serveDownload(path, name, func() {
-		s.recordDownload(ctx, activity.Download, r.Title+" / "+f.Name, via)
-		s.deps.Resources.CountDownload(ctx, r.ID)
+		if s.recordDownload(ctx, activity.Download, r.Title+" / "+f.Name, via) {
+			s.deps.Resources.CountDownload(ctx, r.ID)
+		}
 	}), nil
 }
 
@@ -199,8 +200,9 @@ func (s *server) zipResource(ctx context.Context, r *resources.Resource, via *sh
 		entries = append(entries, zipEntry{path, f.Name})
 	}
 	return streamZip(r.Title, entries, func() {
-		s.recordDownload(ctx, activity.Zip, r.Title, via)
-		s.deps.Resources.CountDownload(ctx, r.ID)
+		if s.recordDownload(ctx, activity.Zip, r.Title, via) {
+			s.deps.Resources.CountDownload(ctx, r.ID)
+		}
 	})
 }
 
