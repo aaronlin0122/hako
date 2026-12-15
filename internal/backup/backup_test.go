@@ -268,14 +268,33 @@ func TestSnapshotDamagedDatabase(t *testing.T) {
 func TestBeforeUpdate(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	// No folder: the one copy in the data folder, made again each time.
-	for range 2 {
+	// No folder: the one copy in the data folder, made once a start: a
+	// second change in the same start does not copy over the first.
+	for i := range 2 {
 		if err := f.svc.BeforeUpdate(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if err := check(ctx, filepath.Join(f.data, localCopyFile)); err != nil {
 			t.Fatalf("local copy: %v", err)
 		}
+		if i == 0 {
+			if _, err := f.conn.Exec(`INSERT INTO settings (key, value) VALUES ('migrated', '1')`); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	local, err := db.Open(filepath.Join(f.data, localCopyFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := local.QueryRow(`SELECT COUNT(*) FROM settings WHERE key = 'migrated'`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("the local copy holds the later change: %d, %v", n, err)
+	}
+	local.Close()
+	// The next start makes its own.
+	if err := New(f.svc.opts).localCopy(ctx); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := f.svc.SetDir(ctx, t.TempDir()); err != nil {
 		t.Fatal(err)

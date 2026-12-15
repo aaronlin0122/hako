@@ -63,6 +63,17 @@ func TestMirror(t *testing.T) {
 	if read("軟體/7-Zip/7z.exe") != "seven" || f.svc.Status(ctx).Resources.Error != ErrLibraryMissing {
 		t.Fatal("the mirror changed without the library")
 	}
+	// Nor with a new, empty disk in its place.
+	for _, name := range []string{"軟體", "音樂"} {
+		os.MkdirAll(filepath.Join(lib, name), 0o755)
+	}
+	if err := f.svc.Mirror(ctx); !errors.Is(err, ErrLibraryEmpty) {
+		t.Fatalf("mirror of an empty library: %v", err)
+	}
+	if read("軟體/7-Zip/7z.exe") != "seven" || read("音樂/OST/01.flac") != "one" {
+		t.Fatal("the mirror changed for an empty library")
+	}
+	os.RemoveAll(lib)
 	if err := os.Rename(away, lib); err != nil {
 		t.Fatal(err)
 	}
@@ -107,6 +118,15 @@ func TestMirror(t *testing.T) {
 	}
 	if read("音樂/OST/01.flac") != "one, remastered" {
 		t.Fatal("pruning touched the mirror")
+	}
+
+	// A category left with no file keeps its copies.
+	os.RemoveAll(filepath.Join(files, "音樂", "OST"))
+	if err := f.svc.Mirror(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if read("音樂/OST/01.flac") != "one, remastered" {
+		t.Fatal("an emptied category's copies were set aside")
 	}
 
 	if err := f.svc.SetMirror(ctx, false); err != nil {
@@ -236,6 +256,10 @@ func TestMirrorKeepsEveryVersionSetAside(t *testing.T) {
 	src, dst, aside := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "day")
 	p := filepath.Join(src, "a.bin")
 	if err := os.WriteFile(p, []byte("good"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Another file, so the folder is not left empty, which keeps its copies.
+	if err := os.WriteFile(filepath.Join(src, "b.bin"), []byte("b"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	old := time.Now().Add(-time.Hour)

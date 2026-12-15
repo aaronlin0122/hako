@@ -170,6 +170,8 @@ type Service struct {
 	mirrorErr *apperr.Error
 	// mirrorAsked carries a mirror MirrorLater claimed to Run, which does it.
 	mirrorAsked chan struct{}
+	// localCopied is true once localCopy made its copy at this start.
+	localCopied bool
 }
 
 // New returns a Service. It makes nothing until Run or Snapshot.
@@ -454,11 +456,18 @@ func (s *Service) BeforeUpdate(ctx context.Context) error {
 
 // localCopyFile, in the data folder, is the database as it was before the
 // last change hako made to it with no backup folder to copy it to; each
-// such change replaces it.
+// start that makes such changes replaces it, once: a second change in the
+// same start, arranging the library after migrating, would otherwise copy
+// the migrated database over the one from before.
 const localCopyFile = "hako-before-update.db"
 
 // localCopy writes localCopyFile.
 func (s *Service) localCopy(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.localCopied {
+		return nil
+	}
 	dst := filepath.Join(s.opts.DataDir, localCopyFile)
 	tmp := dst + ".tmp"
 	_ = os.Remove(tmp)
@@ -466,7 +475,11 @@ func (s *Service) localCopy(ctx context.Context) error {
 	if _, err := s.opts.DB.ExecContext(ctx, `VACUUM INTO ?`, tmp); err != nil {
 		return err
 	}
-	return os.Rename(tmp, dst)
+	if err := os.Rename(tmp, dst); err != nil {
+		return err
+	}
+	s.localCopied = true
+	return nil
 }
 
 // removeUnfinished removes what earlier snapshots left half made, when

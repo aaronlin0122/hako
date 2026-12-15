@@ -1273,6 +1273,7 @@
   "error_backup_resources_no_space": "備份硬碟空間不夠放資源檔案",
   "error_backup_resources_no_library": "還沒設定媒體庫，沒有資源檔案可備份",
   "error_backup_resources_library_missing": "找不到片庫資料夾（外接硬碟沒接上？），這次沒有備份資源檔案；已經備份的保持原樣",
+  "error_backup_resources_library_empty": "片庫裡一個資源檔案都沒有（換了新硬碟？），這次沒有備份資源檔案；已經備份的保持原樣，不會被移走。要把檔案找回來，請到備份資料夾的 resources 裡複製回片庫",
   "account_theme": "外觀",
   "account_theme_intro": "只影響這台裝置。",
   "account_theme_system": "跟著系統",

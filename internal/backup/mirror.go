@@ -47,6 +47,10 @@ var (
 	// ErrLibraryMissing: the library folder is not there (a drive not
 	// plugged in). Mirroring then would set every copy aside as removed.
 	ErrLibraryMissing = apperr.New(apperr.Conflict, "backup_resources_library_missing")
+	// ErrLibraryEmpty: the library holds no resource file at all while the
+	// mirror does, as on a new or replaced disk: mirroring then would set
+	// every copy aside, and a month later delete it.
+	ErrLibraryEmpty = apperr.New(apperr.Conflict, "backup_resources_library_empty")
 )
 
 // MirrorStatus is how the resource mirror stands.
@@ -153,6 +157,9 @@ func (s *Service) mirrorClaimed(ctx context.Context) (err error) {
 	if inResources(root, dir) {
 		return ErrDirInFiles
 	}
+	if !anyFile(root) && anyFile(filepath.Join(dir, ResourcesDir)) {
+		return ErrLibraryEmpty
+	}
 	now := s.opts.Now()
 	var copied, removed int
 	var bytes int64
@@ -193,6 +200,10 @@ func mirror(ctx context.Context, src, dst, aside string) (copied int, bytes int6
 	if err != nil {
 		return 0, 0, 0, errors.Join(ErrMirrorFailed, err)
 	}
+	// Nor is a category with no file left: its copies stay.
+	if len(want) == 0 {
+		return 0, 0, 0, nil
+	}
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		return 0, 0, 0, errors.Join(ErrDirUnwritable, err)
 	}
@@ -220,6 +231,23 @@ func mirror(ctx context.Context, src, dst, aside string) (copied int, bytes int6
 		return copied, bytes, removed, errors.Join(ErrMirrorFailed, err)
 	}
 	return copied, bytes, removed, nil
+}
+
+// anyFile reports whether a resource category under root holds a file.
+func anyFile(root string) bool {
+	found := errors.New("found")
+	for _, name := range library.ResourceDirs {
+		err := filepath.WalkDir(filepath.Join(root, name), func(_ string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && !unfinished(d.Name()) {
+				return found
+			}
+			return nil
+		})
+		if errors.Is(err, found) {
+			return true
+		}
+	}
+	return false
 }
 
 // unfinished is a file still being written into the library or the mirror,

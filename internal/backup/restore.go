@@ -326,14 +326,27 @@ func takeBack(dataDir, aside string, folders []tree) error {
 	if aside == "" {
 		return nil
 	}
+	// What stands in their place is moved aside too, never deleted: should
+	// the record have outlived a restore that finished, as when it could
+	// not be removed, that is everything since.
 	var errs []error
+	superseded := aside + "-taken-back"
+	for n := 2; exists(superseded); n++ {
+		superseded = fmt.Sprintf("%s-taken-back-%d", aside, n)
+	}
 	back := func(kept, live string) {
 		if !exists(kept) {
 			return
 		}
-		if err := os.RemoveAll(live); err != nil {
-			errs = append(errs, err)
-			return
+		if exists(live) {
+			if err := os.MkdirAll(superseded, 0o700); err != nil {
+				errs = append(errs, err)
+				return
+			}
+			if err := os.Rename(live, filepath.Join(superseded, filepath.Base(kept))); err != nil {
+				errs = append(errs, err)
+				return
+			}
 		}
 		errs = append(errs, os.Rename(kept, live))
 	}

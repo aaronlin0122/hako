@@ -297,6 +297,11 @@ func TestRestoreCutShortAfterPlacing(t *testing.T) {
 	if _, err := ApplyPending(f.data, filepath.Join(f.data, "certs"), covers); err == nil {
 		t.Fatal("a copy that is gone was restored")
 	}
+	// What stood in its place is kept, not deleted: had the record outlived
+	// a restore that finished, it would be everything since.
+	if b, err := os.ReadFile(filepath.Join(aside+"-taken-back", dbFile)); err != nil || string(b) != "the copy's" {
+		t.Errorf("the database taken back from was not kept: %q, %v", b, err)
+	}
 	if b, err := os.ReadFile(filepath.Join(covers, "1.jpg")); err != nil || string(b) != "cover" {
 		t.Errorf("covers not put back: %q %v", b, err)
 	}
