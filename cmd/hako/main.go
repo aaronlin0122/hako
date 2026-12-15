@@ -8,6 +8,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/signal"
@@ -208,6 +209,9 @@ func rollbackTo(exe, previous string) func() error {
 	}
 }
 
+// errNeedsAdmin: hako's data folder is open to administrators only.
+var errNeedsAdmin = errors.New("需要系統管理員權限：請在開始選單的「命令提示字元」按右鍵 →「以系統管理員身分執行」，再執行一次")
+
 // twoFactorCmd turns two-step verification off for an account, for an
 // owner who lost both the phone and the recovery codes. Running it needs
 // access to this computer, which is the proof of ownership.
@@ -219,7 +223,9 @@ func twoFactorCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(cfg.DBPath()); err != nil {
+	if _, err := os.Stat(cfg.DBPath()); errors.Is(err, fs.ErrPermission) {
+		return errNeedsAdmin
+	} else if err != nil {
 		return fmt.Errorf("找不到資料庫 %s，請用 --data 指定 hako 的資料夾", cfg.DBPath())
 	}
 	conn, err := db.Open(cfg.DBPath())
@@ -256,6 +262,8 @@ func restoreCmd(args []string) error {
 		return fmt.Errorf("%s 裡沒有 hako.db，請指定 database 底下的某一份備份", from)
 	}
 	switch err := backup.SchedulePending(context.Background(), cfg.DataDir, from, filepath.Base(from), passphrase); {
+	case errors.Is(err, fs.ErrPermission):
+		return errNeedsAdmin
 	case errors.Is(err, backup.ErrPassphraseNeeded):
 		return errors.New("這份備份是在別台電腦（或重灌前）做的，請加上 --password 備份密碼")
 	case errors.Is(err, backup.ErrPassphraseWrong):
