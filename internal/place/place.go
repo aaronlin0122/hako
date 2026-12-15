@@ -182,9 +182,9 @@ func copyFile(ctx context.Context, src, dst string, size int64, copied func(n in
 	if free, err := disk.Free(filepath.Dir(dst)); err == nil && uint64(size) > free {
 		return nil, ErrNotEnoughSpace
 	}
-	in, err := os.Open(src)
+	in, err := openSource(src)
 	if err != nil {
-		return nil, err
+		return nil, InUse(err)
 	}
 	defer in.Close()
 	tmp := dst + PartSuffix
