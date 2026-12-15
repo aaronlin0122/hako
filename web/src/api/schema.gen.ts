@@ -3756,7 +3756,7 @@ export interface components {
       kind: 'resource' | 'manga' | 'anime';
       /** Format: date-time */
       lastDownloadAt?: string;
-      /** @description Its maker's account is disabled: the link opens nothing until the account is enabled again */
+      /** @description Its maker's account is disabled, or no longer let see what it opens: the link opens nothing until the maker is let in again */
       paused: boolean;
       /** @description The lasting link of a public resource; stopping it makes the resource private */
       public: boolean;

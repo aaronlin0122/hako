@@ -266,11 +266,17 @@ func TestMakerWithoutAccess(t *testing.T) {
 	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("R18 link of a friend who may not see R18: got %v", err)
 	}
+	if links, err := s.List(ctx, Filter{CreatedBy: 2}); err != nil || len(links) != 1 || !links[0].Paused {
+		t.Fatalf("listed as paused: %+v %v", links, err)
+	}
 	if _, err := s.db.Exec(`UPDATE users SET can_r18 = 1 WHERE id = 2`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Open(ctx, token, ""); err != nil {
 		t.Fatalf("let see R18: %v", err)
+	}
+	if links, err := s.List(ctx, Filter{CreatedBy: 2}); err != nil || len(links) != 1 || links[0].Paused {
+		t.Fatalf("listed as live: %+v %v", links, err)
 	}
 	// The admin's links do not depend on levels.
 	admin, _, _ := s.Create(ctx, 1, Target{Kind: KindAnime, ID: 3}, "7d", "", true)

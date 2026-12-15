@@ -40,7 +40,7 @@ type ListedShareLink struct {
 	TargetID  int64  `json:"targetId" doc:"The resource's, the series' or the work's id"`
 	Title     string `json:"title"`
 	CreatedBy string `json:"createdBy" doc:"Display name of who made it; empty if the account is gone"`
-	Paused    bool   `json:"paused" doc:"Its maker's account is disabled: the link opens nothing until the account is enabled again"`
+	Paused    bool   `json:"paused" doc:"Its maker's account is disabled, or no longer let see what it opens: the link opens nothing until the maker is let in again"`
 }
 
 type listedSharesOutput struct {
@@ -79,9 +79,9 @@ func (s *server) listed(ctx context.Context, links []share.Link) []ListedShareLi
 	for i := range links {
 		l := &links[i]
 		a := ListedShareLink{ShareLink: toShareLink(ctx, l, mayRevoke(ctx, l, nil)), Kind: string(l.Target.Kind), TargetID: l.Target.ID,
-			Title: s.shareTitle(ctx, l.Target)}
+			Title: s.shareTitle(ctx, l.Target), Paused: l.Paused}
 		if u, err := s.deps.Auth.User(ctx, l.CreatedBy); err == nil {
-			a.CreatedBy, a.Paused = u.DisplayName, u.Disabled
+			a.CreatedBy = u.DisplayName
 		}
 		out = append(out, a)
 	}

@@ -1310,7 +1310,7 @@
   "shares_col_expires": "期限",
   "shares_col_use": "使用情形",
   "shares_col_actions": "操作",
-  "shares_paused": "{name}（帳號已停用，連結暫停中）",
+  "shares_paused": "{name}（已停用或沒有權限，連結暫停中）",
   "shares_gone": "已刪除的帳號",
   "shares_no_title": "（找不到分享的內容）",
   "users_confirm_revoke": "確定作廢？",

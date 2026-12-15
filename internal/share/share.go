@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"net/netip"
@@ -87,6 +88,8 @@ type Link struct {
 	LastDownloadAt *time.Time
 	// Public marks the one lasting link of something made public.
 	Public bool
+	// Paused is a link its maker no longer lets open; List sets it.
+	Paused bool
 }
 
 // A link's password, if it has one, is this many characters long.
@@ -312,6 +315,18 @@ type row struct {
 	passwordHash string
 }
 
+// makerLets is true, for a link l joined to its maker u, while the maker
+// lets it open: a link stops with its maker's account. Deleted, it takes
+// its links along; disabled, or no longer let use what it opens, or see it
+// once it is marked R18, they wait until the maker is let in again.
+var makerLets = fmt.Sprintf(`(u.disabled_at IS NULL AND (u.role = 'admin' OR (CASE l.target_kind
+	WHEN '%[1]s' THEN u.resources_access WHEN '%[2]s' THEN u.anime_access WHEN '%[3]s' THEN u.manga_access END >= %[4]d
+	AND (u.can_r18 = 1 OR NOT COALESCE(CASE l.target_kind
+		WHEN '%[1]s' THEN (SELECT r18 FROM resources WHERE id = l.target_id)
+		WHEN '%[2]s' THEN (SELECT r18 FROM works WHERE id = l.target_id)
+		WHEN '%[3]s' THEN (SELECT r18 FROM manga WHERE id = l.target_id) END, 0)))))`,
+	KindResource, KindAnime, KindManga, auth.AccessView)
+
 func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 	if token == "" || len(token) > 64 {
 		return nil, ErrInvalid
@@ -322,19 +337,10 @@ func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 		created         int64
 		expires, revoke sql.NullInt64
 	)
-	// A link stops with its maker's account: deleted, it takes its links
-	// along; disabled, or no longer let use what it opens, or see it once it
-	// is marked R18, they wait until the maker is let in again.
 	err := s.db.QueryRowContext(ctx, `SELECT l.id, l.target_kind, l.target_id, l.password_hash, l.can_download,
 			l.created_by, l.created_at, l.expires_at, l.revoked_at
 		FROM share_links l JOIN users u ON u.id = l.created_by
-		WHERE l.token_hash = ?1 AND u.disabled_at IS NULL AND (u.role = 'admin' OR (CASE l.target_kind
-			WHEN ?2 THEN u.resources_access WHEN ?3 THEN u.anime_access WHEN ?4 THEN u.manga_access END >= ?5
-			AND (u.can_r18 = 1 OR NOT COALESCE(CASE l.target_kind
-				WHEN ?2 THEN (SELECT r18 FROM resources WHERE id = l.target_id)
-				WHEN ?3 THEN (SELECT r18 FROM works WHERE id = l.target_id)
-				WHEN ?4 THEN (SELECT r18 FROM manga WHERE id = l.target_id) END, 0))))`,
-		secret.HashToken(token), KindResource, KindAnime, KindManga, auth.AccessView).
+		WHERE l.token_hash = ? AND `+makerLets, secret.HashToken(token)).
 		Scan(&r.ID, &r.Target.Kind, &r.Target.ID, &pw, &r.CanDownload, &r.CreatedBy, &created, &expires, &revoke)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInvalid
@@ -502,16 +508,17 @@ type Filter struct {
 func (s *Service) List(ctx context.Context, f Filter) ([]Link, error) {
 	where, args := `1`, []any{}
 	if f.Target != nil {
-		where, args = where+` AND target_kind = ? AND target_id = ?`, append(args, f.Target.Kind, f.Target.ID)
+		where, args = where+` AND l.target_kind = ? AND l.target_id = ?`, append(args, f.Target.Kind, f.Target.ID)
 	}
 	if f.CreatedBy != 0 {
-		where, args = where+` AND created_by = ?`, append(args, f.CreatedBy)
+		where, args = where+` AND l.created_by = ?`, append(args, f.CreatedBy)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, token_sealed, target_kind, target_id, password_hash IS NOT NULL,
-			can_download, created_by, created_at, expires_at, downloads, last_download_at, public
-		FROM share_links
-		WHERE `+where+` AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
-		ORDER BY created_at DESC, id DESC`, append(args, s.now().Unix())...)
+	rows, err := s.db.QueryContext(ctx, `SELECT l.id, l.token_sealed, l.target_kind, l.target_id,
+			l.password_hash IS NOT NULL, l.can_download, l.created_by, l.created_at, l.expires_at, l.downloads,
+			l.last_download_at, l.public, NOT `+makerLets+`
+		FROM share_links l JOIN users u ON u.id = l.created_by
+		WHERE `+where+` AND l.revoked_at IS NULL AND (l.expires_at IS NULL OR l.expires_at > ?)
+		ORDER BY l.created_at DESC, l.id DESC`, append(args, s.now().Unix())...)
 	if err != nil {
 		return nil, err
 	}
@@ -525,7 +532,7 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Link, error) {
 			expires, downloads, lastDownloadAt sql.NullInt64
 		)
 		if err := rows.Scan(&l.ID, &sealed, &l.Target.Kind, &l.Target.ID, &l.HasPassword, &l.CanDownload, &l.CreatedBy,
-			&created, &expires, &downloads, &lastDownloadAt, &l.Public); err != nil {
+			&created, &expires, &downloads, &lastDownloadAt, &l.Public, &l.Paused); err != nil {
 			return nil, err
 		}
 		if sealed != nil {
