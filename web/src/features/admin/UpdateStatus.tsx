@@ -171,12 +171,24 @@ function TokenEditor({ update: u, onSaved }: TokenEditorProps) {
         {removing ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[13px] text-subtle-foreground">{m.settings_update_token_remove_confirm()}</span>
-            <Button size="sm" variant="outline" onClick={() => setRemoving(false)}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setRemoving(false);
+                save.reset();
+              }}
+            >
               {m.common_cancel()}
             </Button>
             <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ body: { token: '' } })}>
               {m.settings_update_token_remove()}
             </Button>
+            {save.isError && (
+              <p role="alert" className="basis-full text-[13px] text-destructive">
+                {errorMessage(save.error)}
+              </p>
+            )}
           </div>
         ) : (
           <div className="flex flex-wrap gap-3">
@@ -201,9 +213,12 @@ function TokenEditor({ update: u, onSaved }: TokenEditorProps) {
         save.mutate({ body: { token: token.trim() } });
       }}
     >
-      <p className="text-foreground">
-        {u.tokenSet ? m.settings_update_token_expired() : m.settings_update_token_needed()}
-      </p>
+      {/* Changed by choice, the token in use still works: nothing to warn of. */}
+      {u.tokenNeeded && (
+        <p className="text-foreground">
+          {u.tokenSet ? m.settings_update_token_expired() : m.settings_update_token_needed()}
+        </p>
+      )}
       <a
         href={createTokenURL}
         target="_blank"
@@ -228,6 +243,20 @@ function TokenEditor({ update: u, onSaved }: TokenEditorProps) {
           {save.isPending ? m.settings_update_checking() : m.common_save()}
         </Button>
       </div>
+      {editing && !u.tokenNeeded && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={() => {
+            setEditing(false);
+            setToken('');
+            save.reset();
+          }}
+        >
+          {m.common_cancel()}
+        </Button>
+      )}
     </form>
   );
 }

@@ -171,6 +171,11 @@ function RestorePending() {
       <Button size="sm" variant="ghost" disabled={cancel.isPending} onClick={() => cancel.mutate({})}>
         {m.common_cancel()}
       </Button>
+      {cancel.isError && (
+        <p role="alert" className="basis-full text-destructive">
+          {errorMessage(cancel.error)}
+        </p>
+      )}
     </div>
   );
 }

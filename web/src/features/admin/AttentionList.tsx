@@ -94,7 +94,7 @@ export function AttentionList({ items }: { items: Attention[] }) {
       {items.map((a) => (
         <li key={a.kind} className="flex items-center gap-4 px-4 py-3.5">
           <span className="size-2 shrink-0 rounded-full bg-destructive" aria-hidden />
-          <span className="flex-1 text-foreground">{attentionText(a)}</span>
+          <span className="min-w-0 flex-1 text-foreground wrap-anywhere">{attentionText(a)}</span>
           <AttentionAction item={a} />
         </li>
       ))}

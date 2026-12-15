@@ -30,7 +30,9 @@ export function ChooseWork({
         className="flex items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          setQuery(text.trim());
+          // The same words again, as after Bangumi failed to answer: ask again.
+          if (text.trim() === query) void results.refetch();
+          else setQuery(text.trim());
         }}
       >
         <TextField

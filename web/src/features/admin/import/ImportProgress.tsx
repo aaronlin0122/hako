@@ -23,10 +23,23 @@ export function ImportProgress({ jobId, title, area, open, onAgain }: ImportProg
   const queryClient = useQueryClient();
   const status = job.data?.status;
 
+  // The work is in the library from the start: the admin's list shows it
+  // at once, and its episodes and size once the files are placed.
+  useEffect(() => {
+    void invalidatePaths(queryClient, `/admin${area}`);
+  }, [queryClient, area]);
   useEffect(() => {
     // A manga import may also take a friend's upload out of review.
     if (status === 'done' || status === 'failed')
-      void invalidatePaths(queryClient, area, '/admin/reviews', '/admin/attention', '/admin/inbox', '/resources');
+      void invalidatePaths(
+        queryClient,
+        area,
+        `/admin${area}`,
+        '/admin/reviews',
+        '/admin/attention',
+        '/admin/inbox',
+        '/resources',
+      );
   }, [status, queryClient, area]);
 
   const done = job.data?.doneUnits ?? 0;
