@@ -1,6 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { pageVersion } from '@/api/queries';
+import { invalidatePaths, pageVersion } from '@/api/queries';
 import { $api, errorMessage, failureMessage, type UpdateInfo } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -21,7 +21,13 @@ export function UpdateStatus() {
   const queryClient = useQueryClient();
   const loaded = pageVersion(u.current);
   const [slow, setSlow] = useState(false);
-  const set = { onSuccess: (data: UpdateInfo) => queryClient.setQueryData(updateQuery.queryKey, data) };
+  // What needs the admin's attention counts an update waiting or failing.
+  const set = {
+    onSuccess: (data: UpdateInfo) => {
+      queryClient.setQueryData(updateQuery.queryKey, data);
+      void invalidatePaths(queryClient, '/admin/attention');
+    },
+  };
   const install = $api.useMutation('post', '/admin/update/install', set);
   const check = $api.useMutation('post', '/admin/update/check', set);
 
@@ -126,7 +132,13 @@ export function UpdateToken() {
     <>
       <dt>{m.settings_update_token()}</dt>
       <dd>
-        <TokenEditor update={u} onSaved={(data) => queryClient.setQueryData(updateQuery.queryKey, data)} />
+        <TokenEditor
+          update={u}
+          onSaved={(data) => {
+            queryClient.setQueryData(updateQuery.queryKey, data);
+            void invalidatePaths(queryClient, '/admin/attention');
+          }}
+        />
       </dd>
     </>
   );

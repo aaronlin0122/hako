@@ -77,6 +77,11 @@ function isProblem(err: unknown): err is ApiProblem {
   return typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number';
 }
 
+/** Whether err is the server's failure with code. */
+export function isProblemCode(err: unknown, code: ApiProblem['code']): boolean {
+  return isProblem(err) && err.code === code;
+}
+
 /** The HTTP status of a failed request; undefined when the server was not reached. */
 export function errorStatus(err: unknown): number | undefined {
   return isProblem(err) ? err.status : undefined;

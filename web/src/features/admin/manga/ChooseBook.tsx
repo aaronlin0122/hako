@@ -17,8 +17,9 @@ export function ChooseBook({
   initialKeyword?: string;
   onChoose: (book: Book) => void;
 }) {
-  const [text, setText] = useState(initialKeyword);
-  const [query, setQuery] = useState(initialKeyword);
+  // A folder name can run past what the search takes.
+  const [text, setText] = useState(initialKeyword.slice(0, 200));
+  const [query, setQuery] = useState(initialKeyword.slice(0, 200));
   const results = $api.useQuery(
     'get',
     '/admin/manga/search',
@@ -40,6 +41,7 @@ export function ChooseBook({
           label={m.manga_import_search_label()}
           hint={m.import_search_hint()}
           autoFocus
+          maxLength={200}
           value={text}
           onValueChange={setText}
           className="flex-1"
@@ -76,7 +78,7 @@ export function ChooseBook({
                 <span className="truncate text-[13px] text-subtle-foreground">
                   {[
                     r.platform,
-                    r.authors.join('、'),
+                    r.authors.join(m.list_separator()),
                     formatMonth(r.date),
                     r.volumes > 0 ? m.manga_volume_count({ count: r.volumes }) : '',
                     r.series ? '' : m.manga_import_single_volume(),

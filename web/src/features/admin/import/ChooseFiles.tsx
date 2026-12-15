@@ -108,6 +108,7 @@ export function ChooseFiles({ subject, source, onBack, onStarted }: ChooseFilesP
         <TextField
           label={m.import_display_name()}
           value={title ?? ''}
+          maxLength={200}
           disabled={title === undefined}
           onValueChange={setTitle}
           onBlur={() => {

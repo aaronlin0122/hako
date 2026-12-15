@@ -1,3 +1,4 @@
+import { invalidatePaths } from '@/api/queries';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -27,7 +28,13 @@ export function BackupStatus() {
   const [picking, setPicking] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [restoring, setRestoring] = useState<BackupCopy>();
-  const set = { onSuccess: (data: BackupInfo) => queryClient.setQueryData(backupQuery.queryKey, data) };
+  // What needs the admin's attention counts a backup that is off or failing.
+  const set = {
+    onSuccess: (data: BackupInfo) => {
+      queryClient.setQueryData(backupQuery.queryKey, data);
+      void invalidatePaths(queryClient, '/admin/attention');
+    },
+  };
   const setDir = $api.useMutation('put', '/admin/backup', {
     onSuccess: (data) => {
       set.onSuccess(data);

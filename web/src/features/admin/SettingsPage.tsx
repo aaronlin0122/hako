@@ -1,3 +1,4 @@
+import { invalidatePaths } from '@/api/queries';
 import { Card } from '@/components/ui/card';
 import { cn } from 'cn';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -83,7 +84,10 @@ function FFmpegStatus() {
   const { data: ffmpeg } = useSuspenseQuery(ffmpegQuery);
   const queryClient = useQueryClient();
   const update = $api.useMutation('post', '/admin/ffmpeg/update', {
-    onSuccess: (data) => queryClient.setQueryData(ffmpegQuery.queryKey, data),
+    onSuccess: (data) => {
+      queryClient.setQueryData(ffmpegQuery.queryKey, data);
+      void invalidatePaths(queryClient, '/admin/attention');
+    },
   });
 
   let state: ReactNode;
@@ -190,7 +194,9 @@ function LibrarySection() {
         <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setPicking(true)}>
           {m.settings_root_pick()}
         </Button>
-        <p className="text-muted-foreground">{m.settings_root_folders({ folders: library.folders.join('、') })}</p>
+        <p className="text-muted-foreground">
+          {m.settings_root_folders({ folders: library.folders.join(m.list_separator()) })}
+        </p>
         {changed && (
           <div className="flex gap-2">
             <Button type="submit" disabled={save.isPending}>

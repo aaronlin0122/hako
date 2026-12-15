@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Link } from '@tanstack/react-router';
 import { $api, errorMessage } from '@/api/client';
@@ -100,14 +101,21 @@ export function SecuritySection() {
 function Lifetimes() {
   const { data } = useSuspenseQuery(lifetimesQuery);
   const queryClient = useQueryClient();
+  // Saves go one at a time, so the server keeps the last pick; the answer to
+  // an earlier one is not shown over a pick made since.
+  const latest = useRef<typeof data>(undefined);
   const save = $api.useMutation('put', '/admin/session-lifetimes', {
-    onSuccess: (next) => queryClient.setQueryData(lifetimesQuery.queryKey, next),
+    scope: { id: 'session-lifetimes' },
+    onSuccess: (next, { body }) => {
+      if (body === latest.current) queryClient.setQueryData(lifetimesQuery.queryKey, next);
+    },
     onError: () => queryClient.invalidateQueries({ queryKey: lifetimesQuery.queryKey }),
   });
   // Shown at once, so a second pick before the first is saved builds on it
   // instead of sending the first one's old value back.
   const pick = (patch: Partial<typeof data>) => {
     const body = { ...data, ...patch };
+    latest.current = body;
     queryClient.setQueryData(lifetimesQuery.queryKey, body);
     save.mutate({ body });
   };

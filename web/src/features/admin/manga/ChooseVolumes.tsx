@@ -107,7 +107,7 @@ export function ChooseVolumes({ book, source, markR18, onBack, onStarted }: Choo
                 book.id === 0
                   ? [m.manga_import_no_book()]
                   : [
-                      book.authors.join('、'),
+                      book.authors.join(m.list_separator()),
                       formatMonth(book.date),
                       book.volumes > 0 && m.manga_volume_count({ count: book.volumes }),
                     ]

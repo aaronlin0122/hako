@@ -14,8 +14,9 @@ export function ChooseWork({
   initialKeyword?: string;
   onChoose: (subject: BangumiSubject) => void;
 }) {
-  const [text, setText] = useState(initialKeyword);
-  const [query, setQuery] = useState(initialKeyword);
+  // A folder name can run past what the search takes.
+  const [text, setText] = useState(initialKeyword.slice(0, 100));
+  const [query, setQuery] = useState(initialKeyword.slice(0, 100));
   const results = $api.useQuery(
     'get',
     '/admin/anime/search',
@@ -36,6 +37,7 @@ export function ChooseWork({
           label={m.import_search_label()}
           hint={m.import_search_hint()}
           autoFocus
+          maxLength={100}
           value={text}
           onValueChange={setText}
           className="flex-1"
