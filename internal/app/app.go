@@ -55,6 +55,12 @@ func Handler(deps api.Deps) http.Handler {
 
 // Run opens the data directory and serves until ctx is cancelled.
 func Run(ctx context.Context, cfg config.Config, version string) error {
+	// Private before anything is written in it: a link another account left
+	// there could send even the log elsewhere.
+	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
+		return err
+	}
+	removed, lockErr := lockdown.Folder(cfg.DataDir)
 	if err := os.MkdirAll(cfg.LogDir(), 0o755); err != nil {
 		return err
 	}
@@ -64,20 +70,17 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	}
 	defer logFile.Close()
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, logFile), nil)))
+	if len(removed) > 0 {
+		slog.Warn("data folder: removed links another account put there", "items", removed)
+	}
+	if lockErr != nil {
+		slog.Error("data folder not made private", "err", lockErr)
+	}
 
 	// A restore the admin chose replaces the database before it is opened.
 	restored, restoreErr := backup.ApplyPending(cfg.DataDir, cfg.CertDir(), cfg.CoverDir())
 	if restoreErr != nil {
 		slog.Error("backup not restored", "err", restoreErr)
-	}
-	// After the restore, which refuses a record another account left: taking
-	// such files over makes them the administrators'.
-	taken, err := lockdown.Folder(cfg.DataDir)
-	if len(taken) > 0 {
-		slog.Warn("data folder: took over what another account put there", "items", taken)
-	}
-	if err != nil {
-		slog.Error("data folder not made private", "err", err)
 	}
 
 	conn, err := db.Connect(cfg.DBPath())
