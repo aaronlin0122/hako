@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { useArmed } from '@/lib/use-armed';
 import { $api, errorMessage, failureMessage, type Failure, type ResourceDetail, type User } from '@/api/client';
 import { canUse } from '@/features/auth/guard';
+import { useBlurR18 } from '@/features/auth/blur';
 import { invalidatePaths } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -31,6 +32,8 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
   const [editing, setEditing] = useState(false);
   const [uploading, setUploading] = useState(false);
   const base = `/api/resources/${r.id}`;
+  // The lock screen and the system's media controls show no blurred cover.
+  const blur = useBlurR18(r.r18);
 
   return (
     <main id="main" className={cn(pageFrame, 'flex flex-col gap-8 pt-6 pb-24 md:pt-8')}>
@@ -96,7 +99,7 @@ export function ResourcePage({ id, user, reading }: { id: number; user: User; re
       <FileList
         files={r.files}
         href={(f) => `${base}/files/${f.id}`}
-        album={{ title: r.title, cover: coverURL(r, 'full') }}
+        album={{ title: r.title, cover: blur ? undefined : coverURL(r, 'full') }}
         reading={reading}
         isBook={r.category === 'book'}
         canDownload={r.canDownload}

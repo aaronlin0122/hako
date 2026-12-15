@@ -61,19 +61,21 @@ export function ImageViewer({ images, shown, onShow, href, canDownload }: ImageV
     const clamp = (v: number) => Math.min(1, Math.max(0, v));
     return [clamp((clientX - r.left) / r.width), clamp((clientY - r.top) / r.height)];
   };
-  useLayoutEffect(() => {
+  // Centred on the point once the picture as it is has its size.
+  const centre = () => {
     const el = box.current;
     const img = el?.querySelector('img');
-    if (!zoomed || !el || !img) return;
+    if (!zoomed || !el || !img || !img.naturalWidth) return;
     el.scrollLeft = zoom.x * img.naturalWidth - el.clientWidth / 2;
     el.scrollTop = zoom.y * img.naturalHeight - el.clientHeight / 2;
-  }, [zoomed, zoom]);
+  };
+  useLayoutEffect(centre, [zoomed, zoom]);
   // Dragged with the mouse while zoomed, as a hand moves a print.
   const drag = useRef<{ x: number; y: number; left: number; top: number }>(undefined);
 
   // The next picture loads while this one is looked at.
   const after = images.length > 1 ? at(1) : undefined;
-  const next = after && `${href(after)}?view=page`;
+  const next = after && `${href(after)}?view=screen`;
   useEffect(() => {
     if (next) new Image().src = next;
   }, [next]);
@@ -107,7 +109,10 @@ export function ImageViewer({ images, shown, onShow, href, canDownload }: ImageV
               className={cn(
                 'outline-none',
                 'max-h-[calc(100dvh-10rem)] min-h-0 rounded-md',
-                zoomed && 'cursor-grab touch-manipulation overflow-auto overscroll-contain active:cursor-grabbing',
+                // A sideways swipe turns the page; two fingers zoom the page, as anywhere on a phone.
+                zoomed
+                  ? 'cursor-grab touch-manipulation overflow-auto overscroll-contain active:cursor-grabbing'
+                  : 'touch-pan-y touch-pinch-zoom',
               )}
               onPointerDown={(e) => {
                 lastPointer.current = e.pointerType;
@@ -169,10 +174,12 @@ export function ImageViewer({ images, shown, onShow, href, canDownload }: ImageV
             >
               <img
                 key={image.id}
-                src={`${href(image)}?view=page`}
+                // Scaled for a screen, which a phone can hold; zoomed, as it is.
+                src={`${href(image)}?view=${zoomed ? 'page' : 'screen'}`}
                 alt={image.name}
                 draggable={false}
                 onLoad={(e) => {
+                  if (zoomed) return centre();
                   const img = e.currentTarget;
                   if (img.naturalWidth > img.clientWidth + 1 || img.naturalHeight > img.clientHeight + 1)
                     setShrunk(image.id);
@@ -181,7 +188,7 @@ export function ImageViewer({ images, shown, onShow, href, canDownload }: ImageV
                   'select-none',
                   zoomed
                     ? 'mx-auto max-w-none'
-                    : 'mx-auto max-h-[calc(100dvh-10rem)] w-auto max-w-full touch-pan-y rounded-md object-contain',
+                    : 'mx-auto max-h-[calc(100dvh-10rem)] w-auto max-w-full touch-pan-y touch-pinch-zoom rounded-md object-contain',
                   !zoomed && shrunk === image.id && 'cursor-zoom-in',
                 )}
               />

@@ -137,6 +137,8 @@ export function AudioBar({
         <audio
           ref={audioRef}
           controls
+          // Chrome and Edge offer a download in the player's menu.
+          controlsList={canDownload ? undefined : 'nodownload'}
           onTimeUpdate={(e) => keep(e.currentTarget, 5)}
           onPause={(e) => keep(e.currentTarget, 0)}
           onEnded={(e) => {

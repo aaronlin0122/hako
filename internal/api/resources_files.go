@@ -29,8 +29,8 @@ type resourceFileInput struct {
 type fileDownloadInput struct {
 	ID      int64  `path:"id"`
 	FileID  int64  `path:"fileId"`
-	View    string `query:"view" enum:"page,thumb,text,traditional" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; text: a part of a text file read in charset, as UTF-8; traditional: the same with its Simplified Chinese in Traditional characters. None counts as a download; other files are still saved"`
-	Charset string `query:"charset" enum:"utf-8,utf-16le,utf-16be,big5,gbk" default:"utf-8" doc:"What the text file is written in, for view=text and traditional"`
+	View    string `query:"view" enum:"page,thumb,screen,text,traditional" doc:"page: a picture or text file for the page to show; thumb: a picture scaled down for the grid; screen: a picture scaled down for a screen; text: a part of a text file read in charset, as UTF-8; traditional: the same with its Simplified Chinese in Traditional characters. None counts as a download; other files are still saved"`
+	Charset string `query:"charset" enum:"utf-8,utf-16le,utf-16be,big5,gbk,shift_jis" default:"utf-8" doc:"What the text file is written in, for view=text and traditional"`
 	Part    int    `query:"part" minimum:"0" maximum:"63" doc:"Which megabyte of a text file, from 0, for view=text and traditional; a part holds the characters that start in it"`
 }
 
@@ -131,13 +131,13 @@ func (s *server) registerResourceFiles() {
 
 // downloadFile saves one file of r. With view "page" it sends a picture or
 // text file for the page to show (resources.PreviewOf), with "thumb" a
-// picture scaled down for the grid, with "text" part of a text file read in
+// picture scaled down for the grid, with "screen" one scaled for a screen, with "text" part of a text file read in
 // charset and with "traditional" the same in Traditional characters; none
 // is counted as a download. A download through a share link counts for the
 // link too (via); without one the viewer must be let download.
 func (s *server) downloadFile(ctx context.Context, r *resources.Resource, via *share.Link, fileID int64, view, charset string, part int) (*huma.StreamResponse, error) {
-	if view == "thumb" {
-		path, t, err := s.deps.Resources.Thumbnail(ctx, r, fileID)
+	if size, ok := map[string]resources.Size{"thumb": resources.Thumb, "screen": resources.Screen}[view]; ok {
+		path, t, err := s.deps.Resources.Scaled(ctx, r, fileID, size)
 		if err != nil {
 			return nil, toHTTP(err)
 		}

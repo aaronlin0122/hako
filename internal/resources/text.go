@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/japanese"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/traditionalchinese"
 	"golang.org/x/text/encoding/unicode"
@@ -34,7 +35,8 @@ var charsets = map[string]encoding.Encoding{
 	"utf-16be": unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM),
 	"big5":     traditionalchinese.Big5,
 	// Browsers read gbk as GB18030, which it is part of.
-	"gbk": simplifiedchinese.GB18030,
+	"gbk":       simplifiedchinese.GB18030,
+	"shift_jis": japanese.ShiftJIS,
 }
 
 // boms are the byte order marks that start a file in a charset.
@@ -134,8 +136,8 @@ func partStart(f *os.File, size int64, charset string, dec transform.Transformer
 		// The last line runs to the end: it belongs to the part before.
 		return size, nil
 	}
-	// Only reading from the start tells where a character of Big5 or GBK
-	// begins.
+	// Only reading from the start tells where a character of Big5, GBK or
+	// Shift_JIS begins.
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return 0, err
 	}

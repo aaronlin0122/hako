@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/japanese"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/traditionalchinese"
 	"golang.org/x/text/encoding/unicode"
@@ -52,6 +53,7 @@ func TestReadText(t *testing.T) {
 	// Big5 off the parts' edges. With no line break near a part's edge the
 	// part ends at a character; with one, after the line.
 	oneLine := "a" + strings.Repeat("頭髮與出發。", TextPart/6)
+	kana := "a" + strings.Repeat("来週の会議です。", TextPart/8)
 	lines := "a" + strings.Repeat("頭髮與出發。\n", TextPart/7)
 	utf16 := unicode.UTF16(unicode.LittleEndian, unicode.IgnoreBOM)
 	for _, c := range []struct {
@@ -63,6 +65,7 @@ func TestReadText(t *testing.T) {
 		{"utf-8", unicode.UTF8, oneLine},
 		{"big5", traditionalchinese.Big5, lines},
 		{"gbk", simplifiedchinese.GB18030, lines},
+		{"shift_jis", japanese.ShiftJIS, kana},
 		{"utf-16le", utf16, lines},
 	} {
 		body, err := c.enc.NewEncoder().String(c.text)

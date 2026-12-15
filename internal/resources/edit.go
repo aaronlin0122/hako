@@ -378,9 +378,11 @@ func (s *Service) RemoveFile(ctx context.Context, u *auth.User, id, fileID int64
 	if err := s.keepInQuota(ctx, r.CreatedBy, uploaded); err != nil {
 		return err
 	}
-	for _, p := range []string{s.thumbPath(id, fileID), s.asIsPath(id, fileID)} {
-		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			slog.Warn("thumbnail not removed", "resource", id, "file", fileID, "err", err)
+	for _, size := range sizes {
+		for _, p := range []string{s.thumbPath(id, fileID, size), s.asIsPath(id, fileID, size)} {
+			if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				slog.Warn("thumbnail not removed", "resource", id, "file", fileID, "err", err)
+			}
 		}
 	}
 	_, err = s.db.ExecContext(ctx, `DELETE FROM resource_files WHERE id = ? AND resource_id = ?`, fileID, id)

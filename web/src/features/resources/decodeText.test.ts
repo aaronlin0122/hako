@@ -32,6 +32,20 @@ describe('decodeText', () => {
     expect(decodeText(gbk)).toEqual({ text: '这是测试的文字。', charset: 'gbk' });
   });
 
+  test('reads Japanese in Shift_JIS', () => {
+    const sjis = bytes(0x97, 0x88, 0x8f, 0x54, 0x82, 0xcc, 0x89, 0xef, 0x8b, 0x63, 0x82, 0xc5, 0x82, 0xb7, 0x81, 0x42);
+    expect(decodeText(sjis)).toEqual({ text: '来週の会議です。', charset: 'shift_jis' });
+  });
+
+  test('reads UTF-16 without a byte order mark by its zero bytes', () => {
+    const le = 'Track 01\n第一章\n';
+    const units = Array.from({ length: le.length }, (_, i) => le.charCodeAt(i));
+    const leBytes = Uint8Array.from(units.flatMap((u) => [u & 0xff, u >> 8]));
+    const beBytes = Uint8Array.from(units.flatMap((u) => [u >> 8, u & 0xff]));
+    expect(decodeText(leBytes)).toEqual({ text: le, charset: 'utf-16le' });
+    expect(decodeText(beBytes)).toEqual({ text: le, charset: 'utf-16be' });
+  });
+
   test('follows a UTF-16 byte order mark', () => {
     expect(decodeText(bytes(0xff, 0xfe, 0x2c, 0x7b))).toEqual({ text: '第', charset: 'utf-16le' });
   });

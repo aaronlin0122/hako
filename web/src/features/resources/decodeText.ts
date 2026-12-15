@@ -20,8 +20,15 @@ function score(text: string): number {
   return hits;
 }
 
+/** Hiragana and full-width katakana, which only Japanese read right has many of. */
+function kanaCount(text: string): number {
+  let n = 0;
+  for (const ch of text) if (ch >= '\u3041' && ch <= '\u30ff') n++;
+  return n;
+}
+
 /** An encoding a text file is read in, by the name both browsers and hako know it by. */
-export type Charset = 'utf-8' | 'utf-16le' | 'utf-16be' | 'big5' | 'gbk';
+export type Charset = 'utf-8' | 'utf-16le' | 'utf-16be' | 'big5' | 'gbk' | 'shift_jis';
 
 /** Decodes bytes that may stop partway through a character, which is held back, not shown broken. */
 function decode(bytes: Uint8Array, charset: Charset): string {
@@ -29,27 +36,51 @@ function decode(bytes: Uint8Array, charset: Charset): string {
 }
 
 /**
+ * UTF-16 without a byte order mark, by its zero bytes, which no other text
+ * has: the high half of every ASCII character, on one side of each pair.
+ */
+function utf16(bytes: Uint8Array): Charset | undefined {
+  let even = 0;
+  let odd = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] !== 0) continue;
+    if (i % 2 === 0) even++;
+    else odd++;
+  }
+  if (even + odd < 4) return undefined;
+  if (odd >= (even + odd) * 0.9) return 'utf-16le';
+  if (even >= (even + odd) * 0.9) return 'utf-16be';
+  return undefined;
+}
+
+/**
  * Reads a text file's bytes, which may stop partway through a character:
- * UTF-16 by its byte order mark, UTF-8 when it fits but for the odd broken
- * byte, otherwise Big5 or GBK, whichever reads as more ordinary Chinese.
+ * UTF-16 by its byte order mark or its zero bytes, UTF-8 when it fits but
+ * for the odd broken byte, otherwise Big5, GBK or Shift_JIS, whichever
+ * reads as more ordinary Chinese or Japanese.
  */
 export function decodeText(bytes: Uint8Array): { text: string; charset: Charset } {
   const read = (charset: Charset) => ({ text: decode(bytes, charset), charset });
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return read('utf-16le');
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return read('utf-16be');
+  const wide = utf16(bytes);
+  if (wide) return read(wide);
   const utf8 = read('utf-8');
   // Big5 or GBK read as UTF-8 breaks at nearly every character past ASCII,
   // however much English is around it.
   let broken = 0;
-  let wide = 0;
+  let past = 0;
   for (const ch of utf8.text) {
     if (ch === '\uFFFD') broken++;
-    if (ch > '\u007f') wide++;
+    if (ch > '\u007f') past++;
   }
-  if (broken * 100 <= wide) return utf8;
-  const big5 = read('big5');
-  const gbk = read('gbk');
-  return score(gbk.text) > score(big5.text) ? gbk : big5;
+  if (broken * 100 <= past) return utf8;
+  const scored = (['big5', 'gbk', 'shift_jis'] as const).map((charset) => {
+    const r = read(charset);
+    return { ...r, score: score(r.text) + kanaCount(r.text) };
+  });
+  const best = scored.reduce((best, r) => (r.score > best.score ? r : best));
+  return { text: best.text, charset: best.charset };
 }
 
 // Common characters written one way in Simplified and another in Traditional.
