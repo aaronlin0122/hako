@@ -2,6 +2,7 @@ package manga
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -109,5 +110,46 @@ func TestMovedVolumeRecorded(t *testing.T) {
 	}
 	if _, err := s.importOne(ctx, root, series, place.ModeCopy, gone); err == nil {
 		t.Error("a copy with no source was recorded")
+	}
+}
+
+// Two folders of pictures of one name, from different places, stay two
+// volumes: the second is not poured into the first.
+func TestPictureFoldersNotMerged(t *testing.T) {
+	ctx := context.Background()
+	s := progressDB(t)
+	addSeries(t, s.db, 1, 0, 0)
+	series, err := s.seriesByID(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, src := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, series.folder), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	folder := func(parent, page string) ImportItem {
+		dir := filepath.Join(src, parent, "第1卷")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, page), []byte(parent), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return ImportItem{Source: dir, Number: 1}
+	}
+	a, b := folder("A", "001.jpg"), folder("B", "002.jpg")
+	first, err := s.importOne(ctx, root, series, place.ModeCopy, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Run again, the same folder is the same volume.
+	if again, err := s.importOne(ctx, root, series, place.ModeCopy, a); err != nil || again != first {
+		t.Fatalf("again = %d, %v; want %d", again, err, first)
+	}
+	if _, err := s.importOne(ctx, root, series, place.ModeCopy, b); !errors.Is(err, place.ErrTaken) {
+		t.Fatalf("second folder of the name: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, series.folder, "第1卷", "002.jpg")); err == nil {
+		t.Fatal("folders merged")
 	}
 }

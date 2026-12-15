@@ -618,7 +618,14 @@ func (s *Service) importOne(ctx context.Context, root string, series *seriesRow,
 	}
 	storage := place.StorageMove
 	if !moved {
-		var err error
+		// A folder of that name recorded from another source is another
+		// volume (two folders both named 第1卷, from different places):
+		// the two are not merged into one.
+		var other string
+		err := s.db.QueryRowContext(ctx, `SELECT COALESCE(source_path, '') FROM manga_volumes WHERE path = ?`, rel).Scan(&other)
+		if err == nil && format == comic.FormatFolder && !strings.EqualFold(filepath.Clean(other), filepath.Clean(it.Source)) {
+			return 0, fmt.Errorf("%s: %w", filepath.Base(dst), place.ErrTaken)
+		}
 		if format == comic.FormatFolder {
 			storage, err = placeFolder(ctx, it.Source, dst, mode)
 		} else {
