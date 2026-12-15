@@ -248,8 +248,7 @@ func (s *Service) Playback(ctx context.Context, id int64) (*Playback, error) {
 		}
 	}
 	if s.tools() == nil {
-		// Without ffmpeg only files the browser plays on its own work.
-		if ext := strings.ToLower(filepath.Ext(f.video)); ext != ".mp4" && ext != ".m4v" && ext != ".webm" {
+		if !BrowserPlays(f.video) {
 			return nil, media.ErrNoFFmpeg
 		}
 		p.Subtitles = withTraditional(p.Subtitles)
@@ -467,4 +466,14 @@ func (s *Service) StoryboardFile(ctx context.Context, id int64, name string) (st
 		return "", ErrNotReady
 	}
 	return filepath.Join(s.cacheDir(id), "storyboard", name), err
+}
+
+// BrowserPlays reports whether a browser plays the video file at path on
+// its own: without ffmpeg, only such files play.
+func BrowserPlays(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".mp4", ".m4v", ".webm":
+		return true
+	}
+	return false
 }

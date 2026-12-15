@@ -245,7 +245,7 @@ func toWorkDetail(w *anime.WorkDetail, canDownload bool) WorkDetail {
 
 // video sends an episode's file for the player. With ffmpeg the player
 // streams HLS instead, and the file as it is goes only to those who may
-// save it (mayDownload).
+// save it (mayDownload); without, to others only a file the player plays.
 func (s *server) video(ctx context.Context, id int64, mayDownload bool) (*huma.StreamResponse, error) {
 	if s.deps.Anime.HasTools() && !mayDownload {
 		return nil, toHTTP(auth.ErrCannotDownload)
@@ -253,6 +253,9 @@ func (s *server) video(ctx context.Context, id int64, mayDownload bool) (*huma.S
 	path, err := s.deps.Anime.EpisodeFile(ctx, id)
 	if err != nil {
 		return nil, toHTTP(err)
+	}
+	if !mayDownload && !anime.BrowserPlays(path) {
+		return nil, toHTTP(auth.ErrCannotDownload)
 	}
 	return serveFile(path, videoType(path), "private, no-cache"), nil
 }

@@ -146,3 +146,16 @@ func TestOpeningFromChapters(t *testing.T) {
 		t.Errorf("stored chapters = %d, %v", stored, err)
 	}
 }
+
+// Without ffmpeg, only these play, and only these go to a viewer who may
+// not download.
+func TestBrowserPlays(t *testing.T) {
+	for path, want := range map[string]bool{
+		`D:\動漫\a.MP4`: true, "a.m4v": true, "a.webm": true,
+		"a.mkv": false, "a.avi": false, "a.ts": false, "a": false,
+	} {
+		if BrowserPlays(path) != want {
+			t.Errorf("BrowserPlays(%q) = %v", path, !want)
+		}
+	}
+}
