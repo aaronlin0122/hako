@@ -1,9 +1,11 @@
 package app
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"os"
+	"regexp"
 	"sync"
 )
 
@@ -20,6 +22,35 @@ type logFile struct {
 	limit int64
 	f     *os.File
 	size  int64
+}
+
+// tmdbKey is a TMDB v3 key in a URL. Versions before 0.133 logged the URL
+// of a TMDB request that failed on the network, the key in its query.
+var tmdbKey = regexp.MustCompile(`api_key=[^&\s"]+`)
+
+// scrubKeys blanks out TMDB keys in the log at path and the one set aside
+// before it, which hako writes nowhere else.
+func scrubKeys(path string) error {
+	for _, p := range []string{path, path + ".1", path + ".old"} {
+		data, err := os.ReadFile(p)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !bytes.Contains(data, []byte("api_key=")) {
+			continue
+		}
+		clean := tmdbKey.ReplaceAll(data, []byte("api_key=REDACTED"))
+		if bytes.Equal(clean, data) {
+			continue
+		}
+		if err := os.WriteFile(p, clean, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func openLog(path string, limit int64) (*logFile, error) {

@@ -81,3 +81,29 @@ func TestLogFileKeepsWritingWhenItCannotSetAside(t *testing.T) {
 		t.Fatalf("size after failed set-aside: %d", l.size)
 	}
 }
+
+func TestScrubKeysBlanksOldTMDBKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hako.log")
+	leaked := `level=WARN msg="tmdb" err="Get \"https://api.themoviedb.org/3/search/tv?api_key=abc123&query=x\": dial tcp: timeout"` + "\n"
+	clean := "level=INFO msg=started\n"
+	if err := os.WriteFile(path, []byte(leaked), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+".1", []byte(clean), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := scrubKeys(path); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `level=WARN msg="tmdb" err="Get \"https://api.themoviedb.org/3/search/tv?api_key=REDACTED&query=x\": dial tcp: timeout"` + "\n"
+	if string(got) != want {
+		t.Errorf("log = %q, want %q", got, want)
+	}
+	if got, _ := os.ReadFile(path + ".1"); string(got) != clean {
+		t.Errorf("clean log changed to %q", got)
+	}
+}

@@ -68,7 +68,9 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	if err := os.MkdirAll(cfg.LogDir(), 0o755); err != nil {
 		return err
 	}
-	logFile, err := openLog(filepath.Join(cfg.LogDir(), "hako.log"), logLimit)
+	logPath := filepath.Join(cfg.LogDir(), "hako.log")
+	keyErr := scrubKeys(logPath)
+	logFile, err := openLog(logPath, logLimit)
 	if err != nil {
 		return err
 	}
@@ -76,6 +78,9 @@ func Run(ctx context.Context, cfg config.Config, version string) error {
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, logFile), nil)))
 	if len(removed) > 0 {
 		slog.Warn("data folder: removed links another account put there", "items", removed)
+	}
+	if keyErr != nil {
+		slog.Warn("old logs: TMDB keys could not be blanked out", "err", keyErr)
 	}
 	if lockErr != nil {
 		slog.Error("data folder not made private", "err", lockErr)
