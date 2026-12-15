@@ -1,6 +1,6 @@
 // Package netpolicy classifies where a request comes from, by the TCP peer
-// address. Headers such as X-Forwarded-For only ever make a request from
-// this computer count as from farther away, never the other way.
+// address. Headers such as X-Forwarded-For only ever make a request count
+// as from farther away, never the other way.
 package netpolicy
 
 import (
@@ -33,7 +33,27 @@ var (
 // Tailscale's addresses are also the ones internet providers use behind
 // carrier-grade NAT, so one counts as Tailscale only when it came in on
 // this computer's own Tailscale address.
-func Classify(remoteAddr, localAddr string, header func(string) string) Origin {
+//
+// A program that passes requests on, here or on another computer at home
+// or on the tailnet, connects for clients that may be anywhere: a request
+// it passed on counts as from the internet, save Tailscale serve on this
+// computer passing on a tailnet member's.
+func Classify(remoteAddr, localAddr string, header http.Header) Origin {
+	o := peer(remoteAddr, localAddr)
+	switch {
+	case o == Public || header == nil:
+		return o
+	case o == Loopback:
+		return passedOn(header)
+	case forwarded(header):
+		return Public
+	default:
+		return o
+	}
+}
+
+// peer is the origin of the TCP peer alone.
+func peer(remoteAddr, localAddr string) Origin {
 	ap, err := netip.ParseAddrPort(remoteAddr)
 	if err != nil {
 		return Public
@@ -41,9 +61,6 @@ func Classify(remoteAddr, localAddr string, header func(string) string) Origin {
 	ip := ap.Addr().Unmap()
 	switch {
 	case ip.IsLoopback():
-		if header != nil {
-			return passedOn(header)
-		}
 		return Loopback
 	case tailscale(ip):
 		if local, err := netip.ParseAddrPort(localAddr); err == nil && tailscale(local.Addr().Unmap()) {
@@ -61,24 +78,41 @@ func Classify(remoteAddr, localAddr string, header func(string) string) Origin {
 // reverse proxy, cloudflared, Tailscale serve or Funnel.
 var forwardHeaders = []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip", "Cf-Connecting-Ip", "Tailscale-Funnel-Request"}
 
+func forwarded(header http.Header) bool {
+	for _, k := range forwardHeaders {
+		if len(header.Values(k)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // passedOn is the origin of a request from this computer: a program here
 // that passes requests on connects from it too, for clients elsewhere.
 // Tailscale serve marks a tailnet member's request with who they are, a
 // header it removes from what clients send, and their Tailscale address;
 // anything else passed on, Funnel included, counts as from the internet.
-func passedOn(header func(string) string) Origin {
-	if header("Tailscale-User-Login") != "" && header("Tailscale-Funnel-Request") == "" {
-		if a, err := netip.ParseAddr(header("X-Forwarded-For")); err == nil && tailscale(a.Unmap()) &&
-			header("Forwarded") == "" && header("X-Real-Ip") == "" && header("Cf-Connecting-Ip") == "" {
+// Each header is taken only when sent once, so one a client added cannot
+// stand beside the one serve did.
+func passedOn(header http.Header) Origin {
+	if one(header, "Tailscale-User-Login") != "" && len(header.Values("Tailscale-Funnel-Request")) == 0 &&
+		len(header.Values("Forwarded")) == 0 && len(header.Values("X-Real-Ip")) == 0 && len(header.Values("Cf-Connecting-Ip")) == 0 {
+		if a, err := netip.ParseAddr(one(header, "X-Forwarded-For")); err == nil && tailscale(a.Unmap()) {
 			return Tailscale
 		}
 	}
-	for _, k := range forwardHeaders {
-		if header(k) != "" {
-			return Public
-		}
+	if forwarded(header) {
+		return Public
 	}
 	return Loopback
+}
+
+// one is the header k when it was sent exactly once, else "".
+func one(header http.Header, k string) string {
+	if v := header.Values(k); len(v) == 1 {
+		return v[0]
+	}
+	return ""
 }
 
 func tailscale(ip netip.Addr) bool { return tailscaleV4.Contains(ip) || tailscaleV6.Contains(ip) }

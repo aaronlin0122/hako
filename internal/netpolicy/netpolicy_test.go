@@ -60,16 +60,26 @@ func TestClassifyPassedOn(t *testing.T) {
 		{"tailnet over IPv6", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"fd7a:115c:a1e0::1"}}, Tailscale},
 		{"a login with an internet address", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"203.0.113.9"}}, Public},
 		{"a login behind a chain", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"100.101.102.103, 203.0.113.9"}}, Public},
+		{"a second address added", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"100.101.102.103", "203.0.113.9"}}, Public},
+		{"a second login added", http.Header{"Tailscale-User-Login": {"x", "me@example.com"}, "X-Forwarded-For": {"100.101.102.103"}}, Public},
 		{"a login through cloudflared", http.Header{"Tailscale-User-Login": {"me@example.com"}, "X-Forwarded-For": {"100.101.102.103"},
 			"Cf-Connecting-Ip": {"203.0.113.9"}}, Public},
 	} {
-		if got := Classify("127.0.0.1:5000", "127.0.0.1:8080", c.header.Get); got != c.want {
+		if got := Classify("127.0.0.1:5000", "127.0.0.1:8080", c.header); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 	}
-	// Only from this computer: a LAN client's headers change nothing.
-	if got := Classify("192.168.1.20:5000", "192.168.1.5:8080", http.Header{"X-Forwarded-For": {"203.0.113.9"}}.Get); got != LAN {
+	// A proxy on another computer at home or on the tailnet passes on
+	// requests from anywhere too.
+	if got := Classify("192.168.1.20:5000", "192.168.1.5:8080", http.Header{"X-Forwarded-For": {"203.0.113.9"}}); got != Public {
 		t.Errorf("LAN with a forwarded header: %s", got)
+	}
+	if got := Classify("100.101.102.104:5000", "100.101.102.103:8080", http.Header{"Tailscale-User-Login": {"me@example.com"},
+		"X-Forwarded-For": {"100.101.102.105"}}); got != Public {
+		t.Errorf("serve on another tailnet computer: %s", got)
+	}
+	if got := Classify("192.168.1.20:5000", "192.168.1.5:8080", http.Header{"User-Agent": {"x"}}); got != LAN {
+		t.Errorf("LAN: %s", got)
 	}
 }
 
