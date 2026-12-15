@@ -266,6 +266,39 @@ func TestSongsFoundOnImport(t *testing.T) {
 	if !near(p.Opening, at[1][0]) || !near(p.Ending, at[1][1]) {
 		t.Fatalf("playback: opening %+v, ending %+v", p.Opening, p.Ending)
 	}
+
+	// The admin is told why an episode has none yet, and whether an
+	// analysis is coming to look.
+	from := func(i int) SongSource {
+		t.Helper()
+		songs, err := f.svc.WorkSongs(ctx, workID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return songs[i].OpeningFrom
+	}
+	if _, err := f.db.Exec(`UPDATE episode_songs SET pending = 1 WHERE episode_id = ?`, songs[0].EpisodeID); err != nil {
+		t.Fatal(err)
+	}
+	if got := from(0); got != SongLater {
+		t.Errorf("pending with no analysis queued: %s", got)
+	}
+	if err := f.svc.EnqueueAnalysis(ctx, workID); err != nil {
+		t.Fatal(err)
+	}
+	if got := from(0); got != SongWaiting {
+		t.Errorf("pending with an analysis queued: %s", got)
+	}
+	ep, err := f.svc.episodeFile(ctx, songs[2].EpisodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(ep.video); err != nil {
+		t.Fatal(err)
+	}
+	if got := from(2); got != SongMissing {
+		t.Errorf("file gone: %s", got)
+	}
 }
 
 // TestOpeningSharedWithOne: what an episode's start shares with only one

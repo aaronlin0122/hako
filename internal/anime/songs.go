@@ -8,9 +8,12 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/aaronlin0122/hako/internal/audioprint"
+	"github.com/aaronlin0122/hako/internal/jobs"
 	"github.com/aaronlin0122/hako/internal/media"
 )
 
@@ -509,8 +512,11 @@ const (
 	SongFromChapter SongSource = "chapter"    // a chapter mark named for it
 	SongFromEar     SongSource = "ear"        // found by comparing episodes
 	SongNone        SongSource = "none"       // neither knows one
-	SongWaiting     SongSource = "waiting"    // the episode is still to be analysed or compared
+	SongWaiting     SongSource = "waiting"    // an analysis under way or queued will analyse or compare it
+	SongLater       SongSource = "later"      // still to be analysed, by the next analysis
 	SongUnreadable  SongSource = "unreadable" // the file could not be analysed, and will not be until it changes
+	SongMissing     SongSource = "missing"    // the file is not where it was
+	SongNoFFmpeg    SongSource = "no_ffmpeg"  // still to be analysed, which needs ffmpeg
 )
 
 // EpisodeSongs are an episode's opening and ending, and where each comes from.
@@ -531,8 +537,19 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 	if !exists {
 		return nil, ErrWorkNotFound
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, COALESCE(m.info, ''),
-			s.episode_id IS NOT NULL AND s.file_size = m.file_size AND s.file_mtime = m.file_mtime AND s.pending = 0,
+	root, err := s.animeRoot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var analyzing bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = ? AND status IN (?, ?)
+		AND coalesce(json_extract(payload, '$.workId'), 0) IN (0, ?))`, analyzeJobKind, jobs.Queued, jobs.Running, workID).
+		Scan(&analyzing); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.number, e.path, COALESCE(m.info, ''),
+			s.episode_id IS NOT NULL AND s.file_size = m.file_size AND s.file_mtime = m.file_mtime,
+			s.pending = 0,
 			s.opening_start, s.opening_end, COALESCE(s.opening_auto, 0), s.ending_start, s.ending_end,
 			EXISTS (SELECT 1 FROM analysis_failures f WHERE f.episode_id = e.id)
 		FROM episodes e
@@ -542,40 +559,71 @@ func (s *Service) WorkSongs(ctx context.Context, workID int64) ([]EpisodeSongs, 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []EpisodeSongs
+	type row struct {
+		EpisodeSongs
+		path, raw                            string
+		printed, compared                    sql.NullBool
+		openStart, openEnd, endStart, endEnd sql.NullFloat64
+		auto, failed                         bool
+	}
+	var list []row
 	for rows.Next() {
-		var (
-			e                                    EpisodeSongs
-			raw                                  string
-			compared                             sql.NullBool
-			openStart, openEnd, endStart, endEnd sql.NullFloat64
-			auto, failed                         bool
-		)
-		if err := rows.Scan(&e.EpisodeID, &e.Number, &raw, &compared, &openStart, &openEnd, &auto,
-			&endStart, &endEnd, &failed); err != nil {
+		var r row
+		if err := rows.Scan(&r.EpisodeID, &r.Number, &r.path, &r.raw, &r.printed, &r.compared, &r.openStart, &r.openEnd,
+			&r.auto, &r.endStart, &r.endEnd, &r.failed); err != nil {
+			rows.Close()
 			return nil, err
 		}
+		list = append(list, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]EpisodeSongs, 0, len(list))
+	for _, r := range list {
+		e := r.EpisodeSongs
+		video := filepath.Join(root, filepath.FromSlash(r.path))
+		_, statErr := os.Stat(video)
 		var info media.Info
-		if raw != "" && json.Unmarshal([]byte(raw), &info) == nil {
+		if r.raw != "" && json.Unmarshal([]byte(r.raw), &info) == nil {
+			// As the player reads them, chapters of a file analysed before
+			// chapters were read included.
+			if statErr == nil {
+				withChapters, err := s.withChapters(ctx, &episodeFile{id: e.EpisodeID, video: video}, &info)
+				if err != nil {
+					return nil, err
+				}
+				info = *withChapters
+			}
 			e.Opening, e.Ending = songOf(&info, openingTitle), songOf(&info, endingTitle)
 		}
 		pick := func(chapter *Span, start, end sql.NullFloat64, auto bool) (*Span, SongSource) {
 			switch {
 			case chapter != nil:
 				return chapter, SongFromChapter
-			case failed && !compared.Bool:
+			case statErr != nil:
+				return nil, SongMissing
+			// A file whose sound was read is not unreadable for a
+			// thumbnail that failed.
+			case r.failed && !r.printed.Bool:
 				return nil, SongUnreadable
-			case raw == "" || !compared.Bool:
-				return nil, SongWaiting
+			case r.raw == "" || !r.printed.Bool || !r.compared.Bool:
+				switch {
+				case s.tools() == nil:
+					return nil, SongNoFFmpeg
+				case analyzing:
+					return nil, SongWaiting
+				}
+				return nil, SongLater
 			case start.Valid && end.Valid:
 				return &Span{Start: start.Float64, End: end.Float64, Auto: auto}, SongFromEar
 			}
 			return nil, SongNone
 		}
-		e.Opening, e.OpeningFrom = pick(e.Opening, openStart, openEnd, auto)
-		e.Ending, e.EndingFrom = pick(e.Ending, endStart, endEnd, true)
+		e.Opening, e.OpeningFrom = pick(e.Opening, r.openStart, r.openEnd, r.auto)
+		e.Ending, e.EndingFrom = pick(e.Ending, r.endStart, r.endEnd, true)
 		out = append(out, e)
 	}
-	return out, rows.Err()
+	return out, nil
 }

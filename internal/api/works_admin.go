@@ -95,7 +95,7 @@ type EpisodeSongs struct {
 
 // SongFound is an opening or an ending and where it comes from.
 type SongFound struct {
-	From string `json:"from" enum:"chapter,ear,none,waiting,unreadable" doc:"chapter: a chapter mark named for it; ear: found by comparing the work's episodes; none: neither; waiting: the episode is still to be analysed; unreadable: its file could not be analysed"`
+	From string `json:"from" enum:"chapter,ear,none,waiting,later,unreadable,missing,no_ffmpeg" doc:"chapter: a chapter mark named for it; ear: found by comparing the work's episodes; none: neither; waiting: an analysis under way or queued will analyse it; later: the next analysis will; unreadable: its file could not be analysed; missing: its file is gone; no_ffmpeg: analysing it needs ffmpeg"`
 	Span *Span  `json:"span,omitempty"`
 }
 

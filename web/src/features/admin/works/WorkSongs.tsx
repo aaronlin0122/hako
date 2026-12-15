@@ -11,12 +11,15 @@ const fromLabel: Record<Song['from'], () => string> = {
   ear: m.works_song_from_ear,
   none: m.works_song_none,
   waiting: m.works_song_waiting,
+  later: m.works_song_later,
   unreadable: m.works_song_unreadable,
+  missing: m.works_song_missing,
+  no_ffmpeg: m.works_song_no_ffmpeg,
 };
 
 /** How many of a work's episodes have an opening and an ending the player offers to skip, and where each came from. */
 export function WorkSongs({ work: w }: { work: AdminWork }) {
-  // Looked at again while episodes wait, so the list follows the analysis.
+  // Looked at again while an analysis is to come, so the list follows it.
   const { data } = $api.useQuery(
     'get',
     '/admin/anime/works/{id}/songs',

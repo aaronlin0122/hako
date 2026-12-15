@@ -4837,10 +4837,10 @@ export interface components {
     };
     SongFound: {
       /**
-       * @description chapter: a chapter mark named for it; ear: found by comparing the work's episodes; none: neither; waiting: the episode is still to be analysed; unreadable: its file could not be analysed
+       * @description chapter: a chapter mark named for it; ear: found by comparing the work's episodes; none: neither; waiting: an analysis under way or queued will analyse it; later: the next analysis will; unreadable: its file could not be analysed; missing: its file is gone; no_ffmpeg: analysing it needs ffmpeg
        * @enum {string}
        */
-      from: 'chapter' | 'ear' | 'none' | 'waiting' | 'unreadable';
+      from: 'chapter' | 'ear' | 'none' | 'waiting' | 'later' | 'unreadable' | 'missing' | 'no_ffmpeg';
       span?: components['schemas']['Span'];
     };
     Span: {
