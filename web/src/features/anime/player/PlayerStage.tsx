@@ -104,9 +104,9 @@ type PlayerStageProps = {
 const OPENING_WINDOW = 5 * 60;
 // Long enough to read what comes next and stop it, short enough not to wait.
 const UP_NEXT_SECONDS = 5;
-// More than a next-episode preview after the ending is more story: its
-// button skips the ending instead of leaving the episode.
-const STORY_AFTER_ENDING = 45;
+// More than a short preview after the ending may be more story: its button
+// skips the ending instead of leaving the episode, so what follows plays.
+const STORY_AFTER_ENDING = 20;
 
 // hls.js assumes 500 kbps until it has measured; friends watch over the LAN
 // or Tailscale, so start high and let it step down when the link is slow.
