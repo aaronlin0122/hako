@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"crypto/tls"
 	"encoding/json"
 	"net/http"
@@ -45,7 +46,7 @@ type client struct {
 	// plain sends a request from the internet over HTTP instead of the
 	// HTTPS that friends use.
 	plain bool
-	// host is the Host header; httptest's example.com when empty.
+	// host is the Host header; localhost:8080 when empty.
 	host string
 }
 
@@ -62,10 +63,7 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 	} else {
 		r = httptest.NewRequest(method, path, nil)
 	}
-	r.RemoteAddr = c.remote
-	if c.host != "" {
-		r.Host = c.host
-	}
+	r.RemoteAddr, r.Host = c.remote, cmp.Or(c.host, "localhost:8080")
 	if netpolicy.Classify(c.remote, "") == netpolicy.Public && !c.plain {
 		r.TLS = &tls.ConnectionState{}
 	}
@@ -170,14 +168,14 @@ func newDeps(t *testing.T, tools *media.Tools) api.Deps {
 const pw = "correct horse battery"
 
 func setupAdmin(t *testing.T, h http.Handler) *client {
-	// Setup is made at this computer's own address; later requests use
-	// the test's default host.
-	admin := &client{t: t, h: h, remote: local, host: "localhost:8080"}
+	// Setup is made at localhost; later requests at this computer's
+	// address, where browsers keep no passkeys.
+	admin := &client{t: t, h: h, remote: local}
 	expect(t, admin.do("POST", "/api/setup", map[string]string{
 		"username": "aaron", "displayName": "Aaron", "password": pw,
 		"libraryRoot": filepath.Join(t.TempDir(), "Library"),
 	}), http.StatusOK)
-	admin.host = ""
+	admin.host = "127.0.0.1:8080"
 	return admin
 }
 
@@ -275,8 +273,8 @@ func TestCrossSiteRequestsRefused(t *testing.T) {
 	admin.headers = map[string]string{"Sec-Fetch-Site": "cross-site"}
 	expect(t, admin.do("POST", "/api/auth/logout", nil), http.StatusForbidden)
 
-	// Same origin is fine. httptest requests have Host "example.com".
-	admin.headers = map[string]string{"Origin": "http://example.com", "Sec-Fetch-Site": "same-origin"}
+	// Same origin is fine.
+	admin.headers = map[string]string{"Origin": "http://127.0.0.1:8080", "Sec-Fetch-Site": "same-origin"}
 	expect(t, admin.do("POST", "/api/admin/invites", newInvite), http.StatusCreated)
 }
 
