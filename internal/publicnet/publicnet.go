@@ -8,12 +8,16 @@ package publicnet
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"database/sql"
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"math/big"
 	"net"
 	"os"
 	"regexp"
@@ -45,8 +49,32 @@ type Service struct {
 	host      string
 	lastErr   string
 	lastErrAt time.Time
+	// failed is set when getting the certificate failed, until it is got:
+	// visits then wait failedWait before asking again.
+	failed    error
 	listenErr *apperr.Error
 }
+
+// failedWait is how long after a failure to get the certificate a visit
+// leaves it be: each try is an order from Let's Encrypt, which refuses a
+// name after five failed in an hour, and strangers can visit at will.
+const failedWait = 15 * time.Minute
+
+// ecdsaOnly stands for the certificates hako serves, to ask a client
+// whether it takes one: Let's Encrypt would issue a second, RSA one for a
+// client that does not, which every browser of the last decade does.
+var ecdsaOnly = func() *tls.Certificate {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		panic(err)
+	}
+	return &tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}()
 
 // Options configure New.
 type Options struct {
@@ -99,7 +127,7 @@ func (s *Service) SetHost(ctx context.Context, host string) error {
 		return err
 	}
 	s.mu.Lock()
-	s.host, s.lastErr, s.lastErrAt = host, "", time.Time{}
+	s.host, s.lastErr, s.lastErrAt, s.failed = host, "", time.Time{}, nil
 	s.mu.Unlock()
 	if host != "" {
 		go s.Prefetch()
@@ -121,17 +149,47 @@ func (s *Service) TLSConfig() *tls.Config {
 		MinVersion: tls.VersionTLS12,
 		NextProtos: []string{"h2", "http/1.1", acme.ALPNProto},
 		GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-			cert, err := s.manager.GetCertificate(hello)
-			// Strangers scanning the address with other names, or none,
-			// are not a certificate problem.
-			if err != nil && hello.ServerName != "" && hello.ServerName == s.Host() {
-				s.mu.Lock()
-				s.lastErr, s.lastErrAt = certProblem(err), time.Now()
-				s.mu.Unlock()
-			}
-			return cert, err
+			return s.certificate(hello, false)
 		},
 	}
+}
+
+// takesECDSA reports whether the client would take hako's certificate,
+// whatever its name: ecdsaOnly is made out to none.
+func takesECDSA(hello *tls.ClientHelloInfo) bool {
+	anyName := *hello
+	anyName.ServerName = ""
+	return anyName.SupportsCertificate(ecdsaOnly) == nil
+}
+
+// certificate gets the certificate for hello; a visit (not now) waits
+// failedWait after a failure before asking Let's Encrypt again.
+func (s *Service) certificate(hello *tls.ClientHelloInfo, now bool) (*tls.Certificate, error) {
+	// Strangers scanning the address with other names, or none, are not a
+	// certificate problem; autocert refuses them itself.
+	ours := hello.ServerName != "" && hello.ServerName == s.Host()
+	if ours && !takesECDSA(hello) {
+		return nil, errors.New("publicnet: the client takes no ECDSA certificate")
+	}
+	if ours && !now {
+		s.mu.Lock()
+		failed, at := s.failed, s.lastErrAt
+		s.mu.Unlock()
+		if failed != nil && time.Since(at) < failedWait {
+			return nil, failed
+		}
+	}
+	cert, err := s.manager.GetCertificate(hello)
+	if ours {
+		s.mu.Lock()
+		if err != nil {
+			s.lastErr, s.lastErrAt, s.failed = certProblem(err), time.Now(), err
+		} else {
+			s.failed = nil
+		}
+		s.mu.Unlock()
+	}
+	return cert, err
 }
 
 // Prefetch obtains the certificate now rather than on the first visit, so
@@ -142,13 +200,13 @@ func (s *Service) Prefetch() {
 	if host == "" {
 		return
 	}
-	_, _ = s.TLSConfig().GetCertificate(&tls.ClientHelloInfo{
+	_, _ = s.certificate(&tls.ClientHelloInfo{
 		ServerName:        host,
 		SignatureSchemes:  []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256},
 		SupportedCurves:   []tls.CurveID{tls.CurveP256},
 		CipherSuites:      []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
 		SupportedVersions: []uint16{tls.VersionTLS13, tls.VersionTLS12},
-	})
+	}, true)
 }
 
 // Why the HTTPS port is not open.

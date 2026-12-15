@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 
@@ -157,9 +156,7 @@ type requestInfo struct {
 // request counts as from the internet, so it reaches no admin page and its
 // wrong passwords lock as a stranger's do; foreign says so. Over HTTPS the
 // certificate names hako's own address, so no other name gets that far.
-func (s *server) origin(ctx huma.Context) (o netpolicy.Origin, foreign bool) {
-	header := http.Header{}
-	ctx.EachHeader(header.Add)
+func (s *server) origin(ctx huma.Context, header http.Header) (o netpolicy.Origin, foreign bool) {
 	o = netpolicy.Classify(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context()), header)
 	if o == netpolicy.Public || ctx.TLS() != nil || netpolicy.HomeHost(ctx.Host()) {
 		return o, false
@@ -173,13 +170,12 @@ func (s *server) origin(ctx huma.Context) (o netpolicy.Origin, foreign bool) {
 }
 
 func (s *server) withRequestInfo(ctx huma.Context, next func(huma.Context)) {
-	ip, _, err := net.SplitHostPort(ctx.RemoteAddr())
-	if err != nil {
-		ip = ctx.RemoteAddr()
-	}
+	header := http.Header{}
+	ctx.EachHeader(header.Add)
+	ip := netpolicy.ClientIP(ctx.RemoteAddr(), netpolicy.LocalAddr(ctx.Context()), header)
 	info := requestInfo{ip: ip, tls: ctx.TLS() != nil, host: ctx.Host()}
 	info.device = deviceToken(ctx.Header("Cookie"), info.tls)
-	info.origin, info.foreignName = s.origin(ctx)
+	info.origin, info.foreignName = s.origin(ctx, header)
 	next(huma.WithValue(ctx, requestInfoKey, info))
 }
 

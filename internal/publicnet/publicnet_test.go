@@ -225,3 +225,36 @@ func TestProblems(t *testing.T) {
 		t.Errorf("other: %s", got)
 	}
 }
+
+// After a failure, visits do not ask Let's Encrypt again for failedWait;
+// Prefetch does. A client that takes no ECDSA certificate asks for nothing.
+func TestFailedCertificateWaits(t *testing.T) {
+	s, _ := newTestService(t)
+	const host = "hako.example.com"
+	if err := s.SetHost(t.Context(), host); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for s.Status(t.Context()).LastError == "" {
+		if time.Now().After(deadline) {
+			t.Fatal("Prefetch did not fail")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	ecdsaHello := &tls.ClientHelloInfo{ServerName: host, SignatureSchemes: []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256},
+		SupportedCurves: []tls.CurveID{tls.CurveP256}, CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
+		SupportedVersions: []uint16{tls.VersionTLS12}}
+	at := s.Status(t.Context()).LastErrorAt
+	time.Sleep(5 * time.Millisecond)
+	if _, err := s.certificate(ecdsaHello, false); err == nil || !s.Status(t.Context()).LastErrorAt.Equal(at) {
+		t.Errorf("a visit asked again: %v", err)
+	}
+	rsaHello := &tls.ClientHelloInfo{ServerName: host, SignatureSchemes: []tls.SignatureScheme{tls.PKCS1WithSHA256},
+		CipherSuites: []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256}, SupportedVersions: []uint16{tls.VersionTLS12}}
+	if _, err := s.certificate(rsaHello, true); err == nil || !s.Status(t.Context()).LastErrorAt.Equal(at) {
+		t.Errorf("an RSA-only client asked: %v", err)
+	}
+	if _, err := s.certificate(ecdsaHello, true); err == nil || s.Status(t.Context()).LastErrorAt.Equal(at) {
+		t.Errorf("Prefetch did not ask again: %v", err)
+	}
+}
