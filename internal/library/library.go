@@ -150,8 +150,14 @@ func (st Status) CheckSource(source string, dirs []string, taken []string) (inLi
 		return false, nil
 	}
 	if !Within(st.Root, source) {
-		if Within(source, st.Root) {
+		if Within(source, st.Root) || reaches(source, st.Root) {
 			return false, ErrSourceHoldsLibrary
+		}
+		// Reached another way (a link, a junction, another drive letter
+		// for the same folder), the library is not taken for somewhere
+		// else: its files would be moved out from under it.
+		if reaches(st.Root, source) {
+			return true, ErrSourceIsLibrary
 		}
 		return false, nil
 	}
@@ -165,6 +171,25 @@ func (st Status) CheckSource(source string, dirs []string, taken []string) (inLi
 		}
 	}
 	return true, nil
+}
+
+// reaches reports whether p is dir or inside it by what they are on disk,
+// however each is spelled.
+func reaches(dir, p string) bool {
+	want, err := os.Stat(dir)
+	if err != nil {
+		return false
+	}
+	for q := filepath.Clean(p); ; {
+		if fi, err := os.Stat(q); err == nil && os.SameFile(fi, want) {
+			return true
+		}
+		up := filepath.Dir(q)
+		if up == q {
+			return false
+		}
+		q = up
+	}
 }
 
 func samePath(a, b string) bool {

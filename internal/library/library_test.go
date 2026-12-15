@@ -62,6 +62,18 @@ func TestCheckSource(t *testing.T) {
 	st := Status{Configured: true, Root: root, AnimeDir: filepath.Join(root, AnimeDir)}
 	dirs := []string{st.Dir(SoftwareDir), st.Dir(OtherDir)}
 	taken := []string{"軟體/工具"}
+	// Another name for the library, and a folder reaching what holds it.
+	alias := filepath.Join(t.TempDir(), "alias")
+	holder := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "軟體", "新的"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(root, alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Dir(root), filepath.Join(holder, "lib")); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		source    string
 		inLibrary bool
@@ -77,7 +89,9 @@ func TestCheckSource(t *testing.T) {
 		{filepath.Join(root, "雜物"), true, ErrSourceIsLibrary},       // loose at the root
 		{root, true, ErrSourceIsLibrary},
 		{filepath.Join(root, ".hako", "trash"), true, ErrSourceIsLibrary},
-		{filepath.Dir(root), false, ErrSourceHoldsLibrary}, // the library is inside
+		{filepath.Dir(root), false, ErrSourceHoldsLibrary},           // the library is inside
+		{filepath.Join(alias, "軟體", "新的"), true, ErrSourceIsLibrary}, // the library by another name
+		{filepath.Join(holder, "lib"), false, ErrSourceHoldsLibrary},
 	} {
 		in, err := st.CheckSource(c.source, dirs, taken)
 		if in != c.inLibrary || !errors.Is(err, c.err) {
