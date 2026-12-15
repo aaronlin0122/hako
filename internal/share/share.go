@@ -349,15 +349,17 @@ type row struct {
 
 // makerLets is true, for a link l joined to its maker u, while the maker
 // lets it open: a link stops with its maker's account. Deleted, it takes
-// its links along; disabled, or no longer let use what it opens, or see it
-// once it is marked R18, they wait until the maker is let in again.
+// its links along; disabled, or no longer let use what it opens (download
+// it, for a link that lets its guests download), or see it once it is
+// marked R18, they wait until the maker is let in again.
 var makerLets = fmt.Sprintf(`(u.disabled_at IS NULL AND (u.role = 'admin' OR (CASE l.target_kind
-	WHEN '%[1]s' THEN u.resources_access WHEN '%[2]s' THEN u.anime_access WHEN '%[3]s' THEN u.manga_access END >= %[4]d
+	WHEN '%[1]s' THEN u.resources_access WHEN '%[2]s' THEN u.anime_access WHEN '%[3]s' THEN u.manga_access END
+		>= CASE WHEN l.can_download THEN %[5]d ELSE %[4]d END
 	AND (u.can_r18 = 1 OR NOT COALESCE(CASE l.target_kind
 		WHEN '%[1]s' THEN (SELECT r18 FROM resources WHERE id = l.target_id)
 		WHEN '%[2]s' THEN (SELECT r18 FROM works WHERE id = l.target_id)
 		WHEN '%[3]s' THEN (SELECT r18 FROM manga WHERE id = l.target_id) END, 0)))))`,
-	KindResource, KindAnime, KindManga, auth.AccessView)
+	KindResource, KindAnime, KindManga, auth.AccessView, auth.AccessDownload)
 
 func (s *Service) byToken(ctx context.Context, token string) (*row, error) {
 	if token == "" || len(token) > 64 {

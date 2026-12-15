@@ -180,6 +180,13 @@ func TestFriendUploadReviewFlow(t *testing.T) {
 	if CanDownload(shut, got) {
 		t.Fatal("shut-out uploader may download it")
 	}
+	// A resource's links let their guests download: only an uploader who
+	// may download it makes them.
+	viewOnly := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessView}}
+	downloads := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessDownload}}
+	if CanShare(viewOnly, got) || !CanShare(downloads, got) {
+		t.Fatalf("may share: let view %v, let download %v", CanShare(viewOnly, got), CanShare(downloads, got))
+	}
 	noR18 := &auth.User{ID: f.friend.ID, Role: auth.RoleFriend, Permissions: auth.Permissions{Resources: auth.AccessDownload}}
 	if _, err := f.s.db.Exec(`UPDATE resources SET r18 = 1 WHERE id = ?`, r.ID); err != nil {
 		t.Fatal(err)

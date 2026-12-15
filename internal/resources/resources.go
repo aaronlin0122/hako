@@ -321,9 +321,11 @@ func CanEdit(u *auth.User, r *Resource) bool {
 func CanDelete(u *auth.User, r *Resource) bool { return u.Manages() || ownUnpublished(u, r) }
 
 // CanShare reports whether u may make share links to r once it is
-// published: the admin at home, or the uploader while still let see it.
+// published: the admin at home, or the uploader while still let see it and
+// download it, as a resource's links always let their guests download.
 func CanShare(u *auth.User, r *Resource) bool {
-	return r.Status == Published && (u.Manages() || (u.ID == r.CreatedBy && canView(u, r)))
+	return r.Status == Published && (u.Manages() ||
+		(u.ID == r.CreatedBy && canView(u, r) && u.Can(auth.KindResources, auth.AccessDownload)))
 }
 
 func (s *Service) viewable(ctx context.Context, u *auth.User, id int64) (*Resource, error) {

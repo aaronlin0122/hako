@@ -264,6 +264,21 @@ func TestMakerWithoutAccess(t *testing.T) {
 	if _, err := s.db.Exec(`UPDATE users SET resources_access = 1 WHERE id = 2`); err != nil {
 		t.Fatal(err)
 	}
+	// Let only view, the maker's link that lets its guests download waits;
+	// one that does not still opens.
+	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("download link of a friend let only view: got %v", err)
+	}
+	viewToken, _, err := s.Create(ctx, 2, target, "never", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(ctx, viewToken, ""); err != nil {
+		t.Fatalf("view link of a friend let view: %v", err)
+	}
+	if _, err := s.db.Exec(`UPDATE users SET resources_access = 2 WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.Open(ctx, token, ""); err != nil {
 		t.Fatalf("let in again: %v", err)
 	}
@@ -275,7 +290,7 @@ func TestMakerWithoutAccess(t *testing.T) {
 	if _, err := s.Open(ctx, token, ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("R18 link of a friend who may not see R18: got %v", err)
 	}
-	if links, err := s.List(ctx, Filter{CreatedBy: 2}); err != nil || len(links) != 1 || !links[0].Paused {
+	if links, err := s.List(ctx, Filter{CreatedBy: 2}); err != nil || len(links) != 2 || !links[0].Paused || !links[1].Paused {
 		t.Fatalf("listed as paused: %+v %v", links, err)
 	}
 	if _, err := s.db.Exec(`UPDATE users SET can_r18 = 1 WHERE id = 2`); err != nil {
@@ -284,7 +299,7 @@ func TestMakerWithoutAccess(t *testing.T) {
 	if _, err := s.Open(ctx, token, ""); err != nil {
 		t.Fatalf("let see R18: %v", err)
 	}
-	if links, err := s.List(ctx, Filter{CreatedBy: 2}); err != nil || len(links) != 1 || links[0].Paused {
+	if links, err := s.List(ctx, Filter{CreatedBy: 2}); err != nil || len(links) != 2 || links[0].Paused || links[1].Paused {
 		t.Fatalf("listed as live: %+v %v", links, err)
 	}
 	// The admin's links do not depend on levels.
