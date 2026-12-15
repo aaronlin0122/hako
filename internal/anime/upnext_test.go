@@ -25,6 +25,7 @@ func TestUpNext(t *testing.T) {
 		{name: "next keeps its place", saves: saves(2, 700, 1, 1440), want: 2, at: 700},
 		{name: "all watched", saves: saves(1, 1440, 2, 1440, 3, 1440, 4, 1440, 5, 1440)},
 		{name: "watching again", saves: saves(1, 1440, 2, 1440, 3, 1440, 4, 1440, 5, 1440, 1, 1440), want: 2},
+		{name: "stopped watching again", saves: saves(1, 1440, 2, 1440, 3, 1440, 4, 1440, 5, 1440, 2, 600), want: 2, at: 600},
 		{name: "file gone", saves: saves(1, 1440, 2, 600), gone: []float64{2}, want: 3},
 		{name: "skipped one marked", saves: saves(1, 1440, 2, 1440, 4, 1440, 5, 600), marked: 3, want: 5, at: 600},
 	}

@@ -17,7 +17,7 @@ import { ImagesDialog } from './ImagesDialog';
 import { Poster } from './Poster';
 import { R18Image } from '@/components/ui/r18-image';
 import { useBlurR18 } from '@/features/auth/blur';
-import { episodeSummary, watchedFraction } from './progress';
+import { episodeSummary, finishedAt, watchedFraction } from './progress';
 import { seasonLabel } from './season';
 import { Summary } from '@/components/ui/summary';
 import { resolution } from './resolution';
@@ -326,7 +326,7 @@ function EpisodeCard({ episode: e, first, current, to, thumbnail, blur, menu }: 
           </Badge>
         )}
         {/* Without its file the length is unknown, and a place in it means nothing to play. */}
-        {e.available && !e.finished && e.position > 0 && (
+        {e.available && e.position > 0 && !finishedAt(e.position, e.durationSeconds) && (
           <Progress
             aria-label={m.common_watch_progress()}
             value={watchedFraction(e.position, e.durationSeconds) * 100}

@@ -227,7 +227,7 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
         const m = moved.current;
         // A watched episode played again, from its start or a scene in it,
         // is saved only once it has played on a while from there: a glance
-        // does not take its tick away.
+        // does not move where it goes on from.
         const place = places.current.get(stageId);
         const watched = place
           ? finishedAt(place.position, place.duration)
@@ -293,12 +293,12 @@ export function PlayerView({ work, episodeId, startAt, playback, source }: Playe
 
   const staged = work.episodes.find((e) => e.id === stageId);
   const place = places.current.get(stageId);
-  const left = place
-    ? { position: place.position, finished: finishedAt(place.position, place.duration) }
-    : { position: staged?.position ?? 0, finished: staged?.finished ?? false };
+  // Where it was left, watched or not: one watched again and stopped
+  // before its end goes on from there; one played to its end starts over.
+  const left = place ?? { position: staged?.position ?? 0, duration: staged?.duration ?? 0 };
   const resumeAt =
     (stageId === episodeId && asked.episodeId === episodeId ? asked.at : undefined) ??
-    (!left.finished && left.position > 0 ? Math.max(0, left.position - 3) : 0);
+    (left.position > 0 && !finishedAt(left.position, left.duration) ? Math.max(0, left.position - 3) : 0);
   const momentLink = () => {
     const p = seen.current;
     return source.moment(episodeId, p?.id === episodeId ? Math.floor(p.position) : 0);

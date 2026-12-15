@@ -24,9 +24,16 @@ func (s *Service) HideFromContinue(ctx context.Context, userID, workID int64) er
 	return err
 }
 
-// SaveProgress records how far userID got. An episode counts as finished
-// in its last 90 seconds (its last tenth, if that is shorter), where the
-// ending credits usually are.
+// atEnd reports whether position is in the last 90 seconds of an episode
+// (its last tenth, if that is shorter), where the ending credits usually
+// are.
+func atEnd(position, duration float64) bool {
+	return duration > 0 && duration-position <= min(duration*0.1, 90)
+}
+
+// SaveProgress records how far userID got. An episode is finished once
+// played to its end, and stays so when watched again: played again and
+// stopped earlier, only the place to go on from moves.
 func (s *Service) SaveProgress(ctx context.Context, userID, episodeID int64, position, duration float64) error {
 	var exists bool
 	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM episodes WHERE id = ? AND path IS NOT NULL)`,
@@ -37,12 +44,12 @@ func (s *Service) SaveProgress(ctx context.Context, userID, episodeID int64, pos
 		return ErrEpisodeNotFound
 	}
 	position = max(0, min(position, duration))
-	finished := duration > 0 && duration-position <= min(duration*0.1, 90)
 	_, err := s.db.ExecContext(ctx, `INSERT INTO watch_progress
 		(user_id, episode_id, position_seconds, duration_seconds, finished, updated_at) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (user_id, episode_id) DO UPDATE SET position_seconds = excluded.position_seconds,
-			duration_seconds = excluded.duration_seconds, finished = excluded.finished, updated_at = excluded.updated_at`,
-		userID, episodeID, position, duration, finished, time.Now().UnixMilli())
+			duration_seconds = excluded.duration_seconds, finished = max(finished, excluded.finished),
+			updated_at = excluded.updated_at`,
+		userID, episodeID, position, duration, atEnd(position, duration), time.Now().UnixMilli())
 	return err
 }
 

@@ -381,7 +381,7 @@ func (s *Service) continueWatching(ctx context.Context, userID int64, cards map[
 		if i := upNext(eps, latest(eps)); i >= 0 {
 			e := eps[i]
 			item := ContinueItem{Work: cards[work], Episode: e.ref}
-			if !e.finished {
+			if !e.ended() {
 				item.Position, item.Duration = e.position, e.duration
 			}
 			items = append(items, item)
@@ -402,6 +402,10 @@ type watchedEpisode struct {
 	// at is when they last watched it, in Unix milliseconds; 0 if never.
 	at int64
 }
+
+// ended reports whether the place to go on from in e is its end: not
+// watched, or watched, perhaps again, to the end.
+func (e watchedEpisode) ended() bool { return e.at > 0 && atEnd(e.position, e.duration) }
 
 // watched lists the work's episodes in order with how far userID got.
 func (s *Service) watched(ctx context.Context, userID, workID int64) ([]watchedEpisode, error) {
@@ -439,7 +443,8 @@ func latest(eps []watchedEpisode) int {
 }
 
 // upNext is where a viewer picks up after the episode watched last: that
-// one if it is unfinished and still has a file, else the first unfinished
+// one if they stopped before its end and it still has a file, else the
+// first unfinished
 // one with a file after it (one watched earlier, out of order, is passed
 // over), else, watching it all again, the next one with a file; -1 if
 // none is, or none was watched.
@@ -447,7 +452,7 @@ func upNext(eps []watchedEpisode, last int) int {
 	if last < 0 {
 		return -1
 	}
-	if e := eps[last]; e.available && !e.finished {
+	if e := eps[last]; e.available && !e.ended() {
 		return last
 	}
 	again := -1
@@ -558,7 +563,8 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 		}
 		e.Position, e.Duration, e.Finished = pos.Float64, dur.Float64, finished.Bool
 		d.Episodes = append(d.Episodes, e)
-		progress = append(progress, watchedEpisode{available: e.Available, finished: e.Finished, at: updated.Int64})
+		progress = append(progress, watchedEpisode{available: e.Available, position: e.Position, duration: e.Duration,
+			finished: e.Finished, at: updated.Int64})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

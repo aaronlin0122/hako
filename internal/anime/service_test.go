@@ -443,6 +443,19 @@ func TestImportThenWatch(t *testing.T) {
 	if !w.Episodes[0].Finished || w.Next.ID != ep2ID {
 		t.Fatalf("work after finishing: %+v", w)
 	}
+	// Played again and stopped before the end, it stays watched; only the
+	// place to go on from moves.
+	time.Sleep(2 * time.Millisecond)
+	if err := f.svc.SaveProgress(ctx, f.user, ep1ID, 300, 1440); err != nil {
+		t.Fatal(err)
+	}
+	if w, _ = f.svc.Work(ctx, workID, f.user); !w.Episodes[0].Finished || w.Episodes[0].Position != 300 || w.Next.ID != ep1ID {
+		t.Fatalf("work after watching again: %+v", w)
+	}
+	time.Sleep(2 * time.Millisecond)
+	if err := f.svc.SaveProgress(ctx, f.user, ep1ID, 1400, 1440); err != nil {
+		t.Fatal(err)
+	}
 
 	// Taken out of continue watching, it stays out until watched again.
 	if err := f.svc.HideFromContinue(ctx, f.user, workID); err != nil {
