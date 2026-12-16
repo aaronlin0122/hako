@@ -74,7 +74,8 @@ func Folder(dir string) (removed []string, err error) {
 	if err != nil {
 		return nil, err
 	}
-	// Only one hako or an administrator made is used, and taken over.
+	// Only one hako or an administrator made is used, and taken over: the
+	// owner's own account counts when it is an administrator's.
 	if ok, err := ownedByUs(h); err != nil {
 		return nil, err
 	} else if !ok {
@@ -395,11 +396,60 @@ func ownedByUs(h windows.Handle) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return trusted(owner), nil
+	return trustedOwner(owner), nil
 }
 
 func trusted(sid *windows.SID) bool {
 	return sid != nil && (sid.IsWellKnown(windows.WinLocalSystemSid) || sid.IsWellKnown(windows.WinBuiltinAdministratorsSid))
+}
+
+// trustedOwner is trusted, or an account among the administrators: the
+// owner's own, when they first ran hako from the desktop before it was
+// installed and it made the data folder. It may own what hako takes over;
+// what is private stays the service's and the administrators' alone.
+func trustedOwner(sid *windows.SID) bool {
+	return trusted(sid) || anAdministrator(sid)
+}
+
+var procNetLocalGroupGetMembers = windows.NewLazySystemDLL("netapi32.dll").NewProc("NetLocalGroupGetMembers")
+
+// anAdministrator reports whether sid is a direct member of this computer's
+// Administrators group, whatever its name in this language of Windows.
+func anAdministrator(sid *windows.SID) bool {
+	ba, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
+	if err != nil {
+		return false
+	}
+	group, _, _, err := ba.LookupAccount("")
+	if err != nil {
+		return false
+	}
+	name, err := windows.UTF16PtrFromString(group)
+	if err != nil {
+		return false
+	}
+	var (
+		buf           *byte
+		read, total   uint32
+		resume        uintptr
+		preferredSize = uint32(0xFFFFFFFF) // MAX_PREFERRED_LENGTH: all at once
+	)
+	r, _, _ := procNetLocalGroupGetMembers.Call(0, uintptr(unsafe.Pointer(name)), 0,
+		uintptr(unsafe.Pointer(&buf)), uintptr(preferredSize), uintptr(unsafe.Pointer(&read)),
+		uintptr(unsafe.Pointer(&total)), uintptr(unsafe.Pointer(&resume)))
+	if buf != nil {
+		defer windows.NetApiBufferFree(buf)
+	}
+	if r != 0 || buf == nil {
+		return false
+	}
+	// LOCALGROUP_MEMBERS_INFO_0 holds just the member's SID.
+	for _, member := range unsafe.Slice((**windows.SID)(unsafe.Pointer(buf)), read) {
+		if member != nil && member.Equals(sid) {
+			return true
+		}
+	}
+	return false
 }
 
 func attributes(h windows.Handle) (windows.ByHandleFileInformation, error) {
