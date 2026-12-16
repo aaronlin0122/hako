@@ -25,11 +25,12 @@ type MangaCard struct {
 	ImageVersion int64  `json:"imageVersion" doc:"Changes with the cover; its URL carries it as v"`
 	Volumes      int    `json:"volumes" doc:"Volumes ready to read"`
 	R18          bool   `json:"r18"`
+	AddedAt      int64  `json:"addedAt" doc:"Unix time its latest readable volume came in"`
 }
 
 func toMangaCard(c manga.Card) MangaCard {
 	return MangaCard{ID: c.ID, Title: c.Title, Authors: c.Authors, HasCover: c.HasCover, ImageVersion: c.CoverAt,
-		Volumes: c.Volumes, R18: c.R18}
+		Volumes: c.Volumes, R18: c.R18, AddedAt: c.AddedAt}
 }
 
 // MangaShelfItem is a series on the shelf with the user's way through it.

@@ -4403,6 +4403,11 @@ export interface components {
       path: string;
     };
     MangaCard: {
+      /**
+       * Format: int64
+       * @description Unix time its latest readable volume came in
+       */
+      addedAt: number;
       authors: string;
       hasCover: boolean;
       /** Format: int64 */
@@ -4421,6 +4426,11 @@ export interface components {
       volumes: number;
     };
     MangaDetail: {
+      /**
+       * Format: int64
+       * @description Unix time its latest readable volume came in
+       */
+      addedAt: number;
       authors: string;
       canDownload: boolean;
       /** @description YYYY-MM-DD it began, or empty */
@@ -4561,6 +4571,11 @@ export interface components {
       title: string;
     };
     MangaShelfItem: {
+      /**
+       * Format: int64
+       * @description Unix time its latest readable volume came in
+       */
+      addedAt: number;
       authors: string;
       hasCover: boolean;
       /** Format: int64 */
@@ -5579,6 +5594,11 @@ export interface components {
       works: components['schemas']['ShelfWork'][];
     };
     ShelfWork: {
+      /**
+       * Format: int64
+       * @description Unix time its latest episode file came in
+       */
+      addedAt: number;
       /** @description YYYY-MM-DD, or empty */
       airDate: string;
       /**
@@ -5884,6 +5904,11 @@ export interface components {
       items: components['schemas']['Watching'][];
     };
     WorkCard: {
+      /**
+       * Format: int64
+       * @description Unix time its latest episode file came in
+       */
+      addedAt: number;
       /** @description YYYY-MM-DD, or empty */
       airDate: string;
       /**
@@ -5911,6 +5936,11 @@ export interface components {
       total: number;
     };
     WorkDetail: {
+      /**
+       * Format: int64
+       * @description Unix time its latest episode file came in
+       */
+      addedAt: number;
       /** @description YYYY-MM-DD, or empty */
       airDate: string;
       /**

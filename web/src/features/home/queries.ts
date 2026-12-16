@@ -7,6 +7,12 @@ export function homeQueries(user: User) {
     anime: $api.queryOptions('get', '/anime/home'),
     manga: $api.queryOptions('get', '/manga/home'),
     resources: $api.queryOptions('get', '/resources', { params: { query: { sort: 'newest' } } }),
-    allowed: { anime: canUse(user, 'anime'), manga: canUse(user, 'manga'), resources: canUse(user, 'resources') },
+    albums: $api.queryOptions('get', '/music/albums'),
+    allowed: {
+      anime: canUse(user, 'anime'),
+      manga: canUse(user, 'manga'),
+      resources: canUse(user, 'resources'),
+      music: canUse(user, 'music'),
+    },
   };
 }

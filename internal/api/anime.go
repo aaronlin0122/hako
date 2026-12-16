@@ -30,12 +30,13 @@ type WorkCard struct {
 	Available    int    `json:"available" doc:"Episodes with a file"`
 	Total        int    `json:"total" doc:"Episodes Bangumi lists"`
 	R18          bool   `json:"r18"`
+	AddedAt      int64  `json:"addedAt" doc:"Unix time its latest episode file came in"`
 }
 
 func toWorkCard(c anime.WorkCard) WorkCard {
 	return WorkCard{
 		ID: c.ID, Title: c.Title, AirDate: c.AirDate, Season: c.Season, HasPoster: c.HasPoster, HasBackdrop: c.HasBackdrop,
-		ImageVersion: c.ImagesAt, Available: c.Available, Total: c.Total, R18: c.R18,
+		ImageVersion: c.ImagesAt, Available: c.Available, Total: c.Total, R18: c.R18, AddedAt: c.AddedAt,
 	}
 }
 

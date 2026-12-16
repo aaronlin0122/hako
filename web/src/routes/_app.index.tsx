@@ -18,6 +18,7 @@ export const Route = createFileRoute('/_app/')({
       q.allowed.anime && context.queryClient.ensureQueryData(q.anime),
       q.allowed.manga && context.queryClient.ensureQueryData(q.manga),
       q.allowed.resources && context.queryClient.ensureQueryData(q.resources),
+      q.allowed.music && context.queryClient.ensureQueryData(q.albums),
     ]);
   },
   component: function Home() {

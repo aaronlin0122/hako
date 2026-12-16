@@ -24,6 +24,8 @@ type Card struct {
 	// Volumes is how many volumes can be read.
 	Volumes int
 	R18     bool
+	// AddedAt is the Unix time its latest readable volume came in.
+	AddedAt int64
 }
 
 // ShelfItem is a series on the shelf with the user's way through it.
@@ -97,7 +99,8 @@ type Reader struct {
 }
 
 const cardColumns = `m.id, m.title, m.authors, m.has_cover, m.cover_at,
-	(SELECT COUNT(*) FROM manga_volumes v WHERE v.manga_id = m.id AND v.view = 'ready'), m.r18`
+	(SELECT COUNT(*) FROM manga_volumes v WHERE v.manga_id = m.id AND v.view = 'ready'), m.r18,
+	(SELECT COALESCE(MAX(v.added_at), 0) FROM manga_volumes v WHERE v.manga_id = m.id AND v.view = 'ready')`
 
 // shown keeps series marked R18 out unless the first parameter, whether the
 // user may see them, is true.
@@ -235,7 +238,7 @@ func (s *Service) Home(ctx context.Context, userID int64, r18 bool) (*Home, erro
 	for rows.Next() {
 		var it ShelfItem
 		var last, hidden sql.NullInt64
-		if err := rows.Scan(&it.ID, &it.Title, &it.Authors, &it.HasCover, &it.CoverAt, &it.Volumes, &it.R18,
+		if err := rows.Scan(&it.ID, &it.Title, &it.Authors, &it.HasCover, &it.CoverAt, &it.Volumes, &it.R18, &it.AddedAt,
 			&it.Read, &it.Started, &last, &hidden); err != nil {
 			return nil, err
 		}
@@ -293,7 +296,7 @@ func (s *Service) Series(ctx context.Context, id, userID int64) (*Detail, error)
 	var err error
 	row := s.db.QueryRowContext(ctx, `SELECT `+cardColumns+`, m.original_title, m.summary, m.date, m.total_volumes
 		FROM manga m WHERE m.id = ?`, id)
-	err = row.Scan(&d.ID, &d.Title, &d.Authors, &d.HasCover, &d.CoverAt, &d.Card.Volumes, &d.R18,
+	err = row.Scan(&d.ID, &d.Title, &d.Authors, &d.HasCover, &d.CoverAt, &d.Card.Volumes, &d.R18, &d.AddedAt,
 		&d.OriginalTitle, &d.Summary, &d.Date, &d.TotalVolumes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSeriesNotFound
@@ -473,7 +476,7 @@ func (s *Service) Find(ctx context.Context, q string, limit int, r18 bool) ([]Ca
 	for rows.Next() && len(out) < limit {
 		var c Card
 		var original string
-		if err := rows.Scan(&c.ID, &c.Title, &c.Authors, &c.HasCover, &c.CoverAt, &c.Volumes, &c.R18, &original); err != nil {
+		if err := rows.Scan(&c.ID, &c.Title, &c.Authors, &c.HasCover, &c.CoverAt, &c.Volumes, &c.R18, &c.AddedAt, &original); err != nil {
 			return nil, err
 		}
 		if textfold.Contains(c.Title, q) || textfold.Contains(original, q) || textfold.Contains(c.Authors, q) {

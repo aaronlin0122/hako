@@ -31,6 +31,8 @@ type WorkCard struct {
 	Available int
 	Total     int
 	R18       bool
+	// AddedAt is the Unix time its latest episode file came in.
+	AddedAt int64
 }
 
 // Shelf is the works of one broadcast season.
@@ -126,7 +128,8 @@ type WorkDetail struct {
 }
 
 const cardColumns = `w.id, w.title, w.air_date, w.has_poster, w.backdrop_file != '', w.images_at, w.total_episodes,
-	(SELECT COUNT(*) FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL), w.r18`
+	(SELECT COUNT(*) FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL), w.r18,
+	(SELECT COALESCE(MAX(e.added_at), 0) FROM episodes e WHERE e.work_id = w.id AND e.path IS NOT NULL)`
 
 // shown keeps works marked R18 out unless the first parameter, whether the
 // user may see them, is true.
@@ -134,7 +137,7 @@ const shown = `(? OR w.r18 = 0)`
 
 func scanCard(s interface{ Scan(...any) error }) (WorkCard, error) {
 	var c WorkCard
-	err := s.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.HasBackdrop, &c.ImagesAt, &c.Total, &c.Available, &c.R18)
+	err := s.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.HasBackdrop, &c.ImagesAt, &c.Total, &c.Available, &c.R18, &c.AddedAt)
 	c.Season = season(c.AirDate)
 	return c, err
 }
@@ -507,7 +510,7 @@ func (s *Service) History(ctx context.Context, userID int64, r18 bool) ([]Histor
 		var h HistoryItem
 		c := &h.Work
 		if err := rows.Scan(&c.ID, &c.Title, &c.AirDate, &c.HasPoster, &c.HasBackdrop, &c.ImagesAt, &c.Total,
-			&c.Available, &c.R18, &h.Episode.ID, &h.Episode.Number, &h.Episode.Title, &h.Episode.Thumbnail,
+			&c.Available, &c.R18, &c.AddedAt, &h.Episode.ID, &h.Episode.Number, &h.Episode.Title, &h.Episode.Thumbnail,
 			&h.Position, &h.Duration, &h.Finished, &h.At); err != nil {
 			return nil, err
 		}
@@ -523,7 +526,7 @@ func (s *Service) Work(ctx context.Context, id, userID int64) (*WorkDetail, erro
 	row := s.db.QueryRowContext(ctx, `SELECT `+cardColumns+`, w.original_title, w.summary
 		FROM works w WHERE w.id = ?`, id)
 	err := row.Scan(&d.ID, &d.Title, &d.AirDate, &d.HasPoster, &d.HasBackdrop, &d.ImagesAt, &d.Total, &d.Available,
-		&d.R18, &d.OriginalTitle, &d.Summary)
+		&d.R18, &d.AddedAt, &d.OriginalTitle, &d.Summary)
 	d.Season = season(d.AirDate)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrWorkNotFound
